@@ -36,3 +36,26 @@ CREATE INDEX IF NOT EXISTS idx_codes_email ON login_codes (email, created_at DES
 CREATE INDEX IF NOT EXISTS idx_daily_day ON daily (day);
 CREATE INDEX IF NOT EXISTS idx_send_log_ip ON send_log (ip, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_send_log_time ON send_log (created_at);
+
+-- 付费用户「请求编曲」队列（2026-11-28）
+-- 限额：每天 100 句、每周 300 句；交付周期 3 天–1 周
+CREATE TABLE IF NOT EXISTS song_requests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL,
+  book       TEXT NOT NULL,              -- 书名
+  para       TEXT NOT NULL,              -- 段落 id，如 b12
+  text       TEXT NOT NULL,              -- 选段原文
+  sentences  INTEGER NOT NULL,           -- 句数（计入额度）
+  hash       TEXT NOT NULL,              -- book+para+text 的指纹，用于去重
+  day        TEXT NOT NULL,              -- YYYY-MM-DD（Asia/Shanghai）
+  week       TEXT NOT NULL,              -- YYYY-Www（ISO 周）
+  created_at INTEGER NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',  -- pending | done | rejected
+  song_key   TEXT,                       -- 交付时的编曲缓存键
+  note       TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_song_req_hash ON song_requests (hash, status);
+CREATE INDEX IF NOT EXISTS idx_song_req_user_day ON song_requests (user_id, day);
+CREATE INDEX IF NOT EXISTS idx_song_req_week ON song_requests (user_id, week);
+CREATE INDEX IF NOT EXISTS idx_song_req_status ON song_requests (status, created_at);

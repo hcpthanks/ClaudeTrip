@@ -512,6 +512,23 @@ export default {
         if (!snap) return json({ ok: false, error: '账号不存在' }, 401, cors);
         return json(Object.assign({ ok: true }, snap), 200, cors);
       }
+      if (request.method === 'POST' && path === '/song-request') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(await songRequest(env, uid, body), 200, cors);
+      }
+      if (request.method === 'GET' && path === '/song-requests') {
+        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+          return json({ ok: false, error: '没有权限' }, 403, cors);
+        }
+        return json(await listSongRequests(env, url.searchParams.get('status') || 'pending'), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/song-request-done') {
+        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+          return json({ ok: false, error: '没有权限' }, 403, cors);
+        }
+        return json(await markSongRequest(env, body), 200, cors);
+      }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
       console.error('unhandled', err && (err.stack || err.message) || err);
@@ -524,4 +541,92 @@ async function withCors(res, cors) {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors)) headers.set(k, v);
   return new Response(res.body, { status: res.status, headers });
+}
+
+/* ---------- 编曲请求（仅通票用户；每天 100 句、每周 300 句） ---------- */
+const REQ_DAILY_MAX = 100;
+const REQ_WEEKLY_MAX = 300;
+
+function shDay(now) {
+  return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function isoWeek(now) {
+  const d = new Date(now + 8 * 3600 * 1000);
+  const dow = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dow + 3);
+  const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const fdow = (first.getUTCDay() + 6) % 7;
+  first.setUTCDate(first.getUTCDate() - fdow + 3);
+  const week = 1 + Math.round((d - first) / (7 * 24 * 3600 * 1000));
+  return d.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
+}
+
+async function hashText(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+async function songRequest(env, uid, body) {
+  const user = await loadUser(env, uid);
+  if (!user) return { ok: false, error: '账号不存在' };
+  const now = Date.now();
+  if (!(user.access_until && user.access_until > now)) {
+    return { ok: false, error: '这功能只对通票用户开放' };
+  }
+  const book = String(body.book || '').slice(0, 120);
+  const para = String(body.para || '').slice(0, 32);
+  const text = String(body.text || '').trim().slice(0, 600);
+  if (!book || !para || !text) return { ok: false, error: '缺少选段内容' };
+  const sentences = Math.max(1, Math.min(8, parseInt(body.sentences, 10) || 1));
+  const hash = await hashText(book + '|' + para + '|' + text);
+  const day = shDay(now);
+  const week = isoWeek(now);
+
+  const dup = await env.DB.prepare(
+    "SELECT id, status FROM song_requests WHERE hash = ? AND status IN ('pending','done') LIMIT 1"
+  ).bind(hash).first();
+  if (dup) return { ok: true, id: dup.id, dup: true, status: dup.status };
+
+  const dSum = await env.DB.prepare(
+    'SELECT COALESCE(SUM(sentences),0) AS n FROM song_requests WHERE user_id = ? AND day = ?'
+  ).bind(uid, day).first();
+  const wSum = await env.DB.prepare(
+    'SELECT COALESCE(SUM(sentences),0) AS n FROM song_requests WHERE user_id = ? AND week = ?'
+  ).bind(uid, week).first();
+  const dn = (dSum && dSum.n) || 0;
+  const wn = (wSum && wSum.n) || 0;
+  if (dn + sentences > REQ_DAILY_MAX) {
+    return { ok: false, error: '今天已登记 ' + dn + ' 句，上限 ' + REQ_DAILY_MAX + ' 句' };
+  }
+  if (wn + sentences > REQ_WEEKLY_MAX) {
+    return { ok: false, error: '本周已登记 ' + wn + ' 句，上限 ' + REQ_WEEKLY_MAX + ' 句' };
+  }
+
+  const ins = await env.DB.prepare(
+    'INSERT INTO song_requests (user_id, book, para, text, sentences, hash, day, week, created_at) VALUES (?,?,?,?,?,?,?,?,?)'
+  ).bind(uid, book, para, text, sentences, hash, day, week, now).run();
+  return {
+    ok: true,
+    id: ins.meta && ins.meta.last_row_id,
+    day_left: REQ_DAILY_MAX - dn - sentences,
+    week_left: REQ_WEEKLY_MAX - wn - sentences
+  };
+}
+
+async function listSongRequests(env, status) {
+  const rows = await env.DB.prepare(
+    'SELECT id, user_id, book, para, text, sentences, created_at, status FROM song_requests WHERE status = ? ORDER BY created_at LIMIT 200'
+  ).bind(status).all();
+  return { ok: true, items: rows.results || [] };
+}
+
+async function markSongRequest(env, body) {
+  const id = parseInt(body.id, 10);
+  if (!id) return { ok: false, error: '缺少 id' };
+  const songKey = String(body.song_key || '').slice(0, 64) || null;
+  const status = body.status === 'rejected' ? 'rejected' : 'done';
+  await env.DB.prepare('UPDATE song_requests SET status = ?, song_key = ? WHERE id = ?')
+    .bind(status, songKey, id).run();
+  return { ok: true };
 }
