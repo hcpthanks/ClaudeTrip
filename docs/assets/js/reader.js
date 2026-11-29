@@ -314,9 +314,39 @@ const TTS = (() => {
   const synth = speechSynthesis;
   const TTS_LANG = /^zh/i.test(document.documentElement.lang) ? 'zh' : 'ja';
   const VOICE_KEY = 'jp-tts-voice' + (TTS_LANG === 'zh' ? '-zh' : '');
+  // 线上 AI 音色（2026-11-29）：/tts + <audio>，失败或超额回落到浏览器语音
+  const AI_VOICES = {
+    ja: [
+      { id: 'Chelsie', name: 'Chelsie · 女声' },
+      { id: 'Cherry', name: 'Cherry · 女声' },
+      { id: 'Ethan', name: 'Ethan · 男声' },
+      { id: 'Nofish', name: 'Nofish · 男声' }
+    ],
+    zh: [
+      { id: 'Chelsie', name: 'Chelsie · 女声' },
+      { id: 'Cherry', name: 'Cherry · 女声' },
+      { id: 'Ethan', name: 'Ethan · 男声' },
+      { id: 'Nofish', name: 'Nofish · 男声' }
+    ]
+  };
+  const AI_PREFIX = 'ai:';
+  const auditionAudio = new Audio();
+  let browserVoiceURI = '';
+  // AI 音色运行态：失败一次就整场回落到浏览器语音，不打断阅读
+  let aiFailed = false;
+  let aiAudio = null;
+  let aiAudioUrl = '';
+  let aiRemain = null;
+  const aiCache = new Map();
+  try {
+    const ent = JSON.parse(JP_LS.getItem('jp-ent') || 'null');
+    if (ent && typeof ent.ttsMinutes === 'number') aiRemain = ent.ttsMinutes;
+  } catch (e) { }
   const playBtn = document.getElementById('ttsPlayBtn');
   const rcPlay = document.getElementById('rcPlay');
   const voiceSel = document.getElementById('ttsVoice');
+  const auditionBtn = document.getElementById('ttsAudition');
+  const voiceNote = document.getElementById('ttsVoiceNote');
   const rateEl = document.getElementById('ttsRate');
   const rateVal = document.getElementById('ttsRateVal');
   const repeatSel = document.getElementById('ttsRepeat');
@@ -502,7 +532,8 @@ const TTS = (() => {
   }
 
   function currentVoice() {
-    const uri = voiceSel.value;
+    const val = voiceSel.value || '';
+    const uri = val.indexOf(AI_PREFIX) === 0 ? browserVoiceURI : val;
     return synth.getVoices().find(v => v.voiceURI === uri) || null;
   }
 
@@ -616,17 +647,129 @@ const TTS = (() => {
     updateRepeatBadge();
     updatePlayer();
     speakChunk();
+    if (aiActive()) {
+      const nextIdx = i + 1;
+      if (nextIdx < queue.length && (endIdx == null || nextIdx <= endIdx)) {
+        chunkText(queue[nextIdx].text, chunkLen()).forEach(function (t) { aiFetch(t); });
+      }
+    }
   }
 
-  function speakChunk() {
-    if (curChunk === 0) { lineStart = Date.now(); updatePlayer(); }
-    const u = new SpeechSynthesisUtterance(curChunks[curChunk]);
+  function aiActive() {
+    if (aiFailed || !window.JP_API || !hasToken()) return false;
+    if ((voiceSel.value || '').indexOf(AI_PREFIX) !== 0) return false;
+    if (aiRemain != null && aiRemain <= 0) return false;
+    return true;
+  }
+
+  function aiFetch(text) {
+    const voice = (voiceSel.value || '').slice(AI_PREFIX.length);
+    const key = TTS_LANG + '|' + voice + '|' + text;
+    if (aiCache.has(key)) return aiCache.get(key);
+    const base = String(window.JP_API || '').replace(/\/+$/, '');
+    const token = JP_LS.getItem('jp-token') || '';
+    const p = fetch(base + '/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ text: text, voice: voice, lang: TTS_LANG })
+    }).then(function (r) {
+      if (r.status === 402) {
+        const err = new Error('quota');
+        err.quota = true;
+        throw err;
+      }
+      if (!r.ok) throw new Error('tts ' + r.status);
+      const left = r.headers.get('X-TTS-Remaining-Minutes');
+      if (left != null) { aiRemain = left; syncVoiceNote(); }
+      return r.blob();
+    });
+    aiCache.set(key, p);
+    if (aiCache.size > 24) aiCache.delete(aiCache.keys().next().value);
+    p.catch(function () { aiCache.delete(key); });
+    return p;
+  }
+
+  function cleanupAiAudio() {
+    if (aiAudio) { try { aiAudio.pause(); } catch (e) { } aiAudio = null; }
+    if (aiAudioUrl) { try { URL.revokeObjectURL(aiAudioUrl); } catch (e) { } aiAudioUrl = ''; }
+  }
+
+  function browserSpeak(text, g, onend, onerror) {
+    const u = new SpeechSynthesisUtterance(text);
     const v = currentVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = TTS_LANG === 'zh' ? 'zh-CN' : 'ja-JP'; }
     u.rate = parseFloat(rateEl.value) || 1;
     liveUtt = u;
+    u.onend = () => { if (g === gen) onend(); };
+    u.onerror = ev => { if (g === gen) onerror(ev); };
+    synth.speak(u);
+  }
+
+  function aiSpeak(text, g, onend, onerror) {
+    aiFetch(text).then(function (blob) {
+      if (g !== gen || (state !== 'playing' && state !== 'paused')) return;
+      cleanupAiAudio();
+      aiAudioUrl = URL.createObjectURL(blob);
+      const a = new Audio(aiAudioUrl);
+      a.playbackRate = parseFloat(rateEl.value) || 1;
+      aiAudio = a;
+      a.onended = function () { cleanupAiAudio(); if (g === gen) onend(); };
+      a.onerror = function () {
+        cleanupAiAudio(); aiFailed = true; syncVoiceNote();
+        if (g === gen) onerror({ error: 'synthesis-failed' });
+      };
+      if (state !== 'playing') return;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {
+        cleanupAiAudio(); aiFailed = true; syncVoiceNote();
+        if (g === gen) browserSpeak(text, g, onend, onerror);
+      });
+    }).catch(function (err) {
+      if (g !== gen) return;
+      if (err && err.quota) {
+        aiFailed = true;
+        aiRemain = 0;
+        syncVoiceNote();
+        voiceNote.textContent = 'AI 音色用完了，已切回浏览器语音。读满 1 小时送 10 分钟，或购买时长包。';
+        voiceNote.classList.add('warn');
+      } else if (err && /tts 401/.test(String(err.message))) {
+        aiFailed = true;
+        syncVoiceNote();
+        voiceNote.textContent = '登录已过期，已切回浏览器语音。';
+      } else {
+        aiFailed = true;
+        syncVoiceNote();
+      }
+      browserSpeak(text, g, onend, onerror);
+    });
+  }
+
+  function pauseSpeaking() {
+    if (aiAudio) { try { aiAudio.pause(); } catch (e) { } }
+    else synth.pause();
+  }
+
+  function resumeSpeaking() {
+    if (aiAudio) {
+      const p = aiAudio.play();
+      if (p && p.catch) p.catch(function () { });
+    } else synth.resume();
+  }
+
+  function stopSpeaking() {
+    cleanupAiAudio();
+    try { synth.cancel(); } catch (e) { }
+  }
+
+  function isSpeakingNow() {
+    return aiAudio ? !aiAudio.paused : (synth.speaking || synth.pending);
+  }
+
+  function speakChunk() {
+    if (curChunk === 0) { lineStart = Date.now(); updatePlayer(); }
+    const text = curChunks[curChunk];
     const g = ++gen;
-    u.onend = () => {
+    const onend = () => {
       if (state !== 'playing' || g !== gen) return;
       if (curChunk + 1 < curChunks.length) { curChunk++; speakChunk(); return; }
       const next = () => {
@@ -649,7 +792,7 @@ const TTS = (() => {
       const wait = repeatMode() === 'recall' ? recallMs() : gapMs();
       if (wait > 0) startGap(wait, next); else next();
     };
-    u.onerror = ev => {
+    const onerror = ev => {
       if (g !== gen || state !== 'playing') return;
       if (ev.error === 'interrupted' || ev.error === 'canceled') return;
       if (ev.error === 'synthesis-failed' || ev.error === 'language-unavailable'
@@ -661,7 +804,8 @@ const TTS = (() => {
       repDone = 0;
       speak(idx + 1);
     };
-    synth.speak(u);
+    if (aiActive()) aiSpeak(text, g, onend, onerror);
+    else browserSpeak(text, g, onend, onerror);
   }
 
   function updateBtn() {
@@ -708,7 +852,7 @@ const TTS = (() => {
     const wasIdle = state === 'idle';
     state = 'playing';
     // 空闲时没有待读内容，cancel 紧跟 speak 在 Android Chrome 里会吞掉第一句
-    if (!wasIdle || synth.speaking || synth.pending) synth.cancel();
+    if (!wasIdle || isSpeakingNow()) stopSpeaking();
     gen++;
     const g = gen;
     setTimeout(() => { if (state === 'playing' && g === gen) speak(idx); }, 60);
@@ -717,7 +861,7 @@ const TTS = (() => {
 
   function playPause() {
     if (state === 'playing') {
-      synth.pause();
+      pauseSpeaking();
       state = 'paused';
     } else if (state === 'gap') {
       gapRemain = Math.max(0, gapEndAt - Date.now());
@@ -733,10 +877,10 @@ const TTS = (() => {
         return;
       }
       state = 'playing';
-      synth.resume();
+      resumeSpeaking();
     } else {
       if (hlIdx < 0 && startIdx == null) idx = indexAtViewport();
-      if (typeof BROWSER_TIP !== 'undefined' && !BROWSER_TIP.hasJaVoice()) {
+      if (!aiActive() && typeof BROWSER_TIP !== 'undefined' && !BROWSER_TIP.hasJaVoice()) {
         BROWSER_TIP.warnNoVoice(() => startFrom(idx));
       } else {
         startFrom(idx);
@@ -756,7 +900,7 @@ const TTS = (() => {
     gen++;
     repDone = 0;
     loopDone = 0;
-    synth.cancel();
+    stopSpeaking();
     clearHL();
     hlIdx = -1;
     updateBtn();
@@ -1066,28 +1210,97 @@ const TTS = (() => {
     // 普通单击：不改范围。单击起读由 TTS 的 320ms 单击处理器统一负责（中日同一套）。
   }
 
+  function assetBase() {
+    const s = document.querySelector('script[src*="assets/js/reader"]');
+    const src = s ? (s.getAttribute('src') || '') : '';
+    const i = src.indexOf('assets/');
+    return i >= 0 ? src.slice(0, i) + 'assets/' : 'assets/';
+  }
+
+  function hasToken() {
+    try { return !!JP_LS.getItem('jp-token'); } catch (e) { return false; }
+  }
+
+  function refreshWallet() {
+    if (!hasToken() || !window.JP_API) return;
+    const token = JP_LS.getItem('jp-token') || '';
+    fetch(String(window.JP_API).replace(/\/+$/, '') + '/tts/wallet', {
+      headers: { Authorization: 'Bearer ' + token }
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (d && typeof d.minutes === 'number') {
+        aiRemain = d.minutes;
+        syncVoiceNote();
+      }
+    }).catch(function () { });
+  }
+
+  function syncVoiceNote() {
+    const val = voiceSel.value || '';
+    const isAi = val.indexOf(AI_PREFIX) === 0;
+    auditionBtn.hidden = !isAi;
+    if (!isAi) {
+      voiceNote.textContent = '设备自带语音，全部功能可用。';
+      voiceNote.classList.remove('warn');
+      return;
+    }
+    voiceNote.classList.add('warn');
+    if (aiFailed) {
+      voiceNote.textContent = 'AI 音色暂时不可用，已切回浏览器语音。';
+    } else if (!hasToken()) {
+      voiceNote.textContent = 'AI 音色需要登记：读满 1 小时送 10 分钟。';
+    } else if (aiRemain != null && aiRemain > 0) {
+      voiceNote.textContent = 'AI 音色 · 剩余 ' + aiRemain + ' 分钟';
+    } else if (aiRemain === 0) {
+      voiceNote.textContent = 'AI 音色：读满 1 小时送 10 分钟，或用时长包。';
+    } else {
+      voiceNote.textContent = 'AI 音色：按剩余时长计费，从下一句开始生效。';
+    }
+  }
+
   function loadVoices() {
     const list = synth.getVoices().filter(v => new RegExp('^' + TTS_LANG, 'i').test(v.lang));
     voiceSel.innerHTML = '';
-    if (!list.length) {
+    const browserGroup = document.createElement('optgroup');
+    browserGroup.label = '浏览器语音';
+    if (list.length) {
+      for (const v of list) {
+        const o = document.createElement('option');
+        o.value = v.voiceURI;
+        o.textContent = v.name + (v.localService ? '' : ' · 在线');
+        browserGroup.appendChild(o);
+      }
+    } else {
       const o = document.createElement('option');
       o.value = '';
-      o.textContent = TTS_LANG === 'zh' ? '没有中文语音。用 Edge 打开试试。' : '没有日语语音。用 Edge 打开试试。';
-      voiceSel.appendChild(o);
-      return;
+      o.textContent = TTS_LANG === 'zh' ? '没有中文语音' : '没有日语语音';
+      browserGroup.appendChild(o);
     }
-    for (const v of list) {
+    voiceSel.appendChild(browserGroup);
+    const aiGroup = document.createElement('optgroup');
+    aiGroup.label = 'AI 音色 · 更自然';
+    for (const v of (AI_VOICES[TTS_LANG] || [])) {
       const o = document.createElement('option');
-      o.value = v.voiceURI;
-      o.textContent = v.name + (v.localService ? '' : ' · 在线');
-      voiceSel.appendChild(o);
+      o.value = AI_PREFIX + v.id;
+      o.textContent = v.name;
+      aiGroup.appendChild(o);
     }
+    voiceSel.appendChild(aiGroup);
     const saved = JP_LS.getItem(VOICE_KEY);
     const pref = TTS_LANG === 'zh' ? /xiaoxiao|yunxi|natural|online/i : /nanami|natural|online/i;
     const chosen = list.find(v => v.voiceURI === saved)
       || list.find(v => pref.test(v.name))
       || list[0];
-    voiceSel.value = chosen.voiceURI;
+    browserVoiceURI = chosen ? chosen.voiceURI : '';
+    const savedAi = JP_LS.getItem('jp-tts-voice-ai');
+    const aiOk = (AI_VOICES[TTS_LANG] || []).some(v => v.id === savedAi);
+    if (JP_LS.getItem('jp-tts-source') === 'ai' && aiOk) {
+      voiceSel.value = AI_PREFIX + savedAi;
+    } else if (chosen) {
+      voiceSel.value = chosen.voiceURI;
+    } else if (aiOk) {
+      voiceSel.value = AI_PREFIX + savedAi;
+    }
+    syncVoiceNote();
   }
 
   rateEl.value = JP_LS.getItem('jp-tts-rate') || '1';
@@ -1121,7 +1334,25 @@ const TTS = (() => {
     updatePlayer();
   });
   voiceSel.addEventListener('change', () => {
-    JP_LS.setItem(VOICE_KEY, voiceSel.value);
+    const val = voiceSel.value || '';
+    if (val.indexOf(AI_PREFIX) === 0) {
+      JP_LS.setItem('jp-tts-source', 'ai');
+      JP_LS.setItem('jp-tts-voice-ai', val.slice(AI_PREFIX.length));
+      refreshWallet();
+    } else {
+      JP_LS.setItem('jp-tts-source', 'browser');
+      JP_LS.setItem(VOICE_KEY, val);
+      browserVoiceURI = val;
+    }
+    syncVoiceNote();
+  });
+  auditionBtn.addEventListener('click', () => {
+    const val = voiceSel.value || '';
+    if (val.indexOf(AI_PREFIX) !== 0) return;
+    const id = val.slice(AI_PREFIX.length).toLowerCase();
+    auditionAudio.pause();
+    auditionAudio.src = assetBase() + 'tts-samples/' + TTS_LANG + '-' + id + '.mp3';
+    auditionAudio.play().catch(() => {});
   });
   document.addEventListener('click', onDocClick);
   // 单击正文：延后 320ms，等双击判定；双击时由查词脚本调用 TTS.cancelTap() 取消
@@ -1140,6 +1371,7 @@ const TTS = (() => {
   document.getElementById('jpPlayerExit').addEventListener('click', exitPlayer);
   synth.onvoiceschanged = loadVoices;
   loadVoices();
+  refreshWallet();
   setTimeout(loadVoices, 500);
   updateRangeInfo();
   updateBtn();
@@ -2098,6 +2330,7 @@ const EXPLAIN = (() => {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
   var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   var API = localish ? 'http://127.0.0.1:8787' : PROD_API;
+  try { window.JP_API = API; } catch (e) { }
 
   var de = document.documentElement;
   var chip = document.getElementById('jpChip');

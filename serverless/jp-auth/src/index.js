@@ -32,7 +32,9 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:4321',
   'http://127.0.0.1:4321',
   'http://localhost:8902',
-  'http://127.0.0.1:8902'
+  'http://127.0.0.1:8902',
+  'http://localhost:8903',
+  'http://127.0.0.1:8903'
 ]);
 
 function corsHeaders(env, request) {
@@ -43,6 +45,7 @@ function corsHeaders(env, request) {
     'Access-Control-Allow-Origin': ok ? origin || '*' : 'https://hcpthanks.com',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Expose-Headers': 'X-TTS-Remaining-Chars, X-TTS-Remaining-Minutes, X-TTS-Source',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -164,6 +167,8 @@ async function snapshot(env, userId) {
   let today = await loadDaily(env, userId, day);
   today = await ensureGrant(env, userId, day, today, user, now);
   const verdict = decide(user, today, now);
+  const wallet = await ensureTtsTrial(env, userId, await loadWallet(env, userId));
+  const ttsChars = (wallet && wallet.chars_balance) || 0;
   return Object.assign(verdict, {
     userId: user.id,
     email: user.email,
@@ -171,6 +176,9 @@ async function snapshot(env, userId) {
     trialEndsAt: user.trial_ends_at,
     accessUntil: user.access_until,
     todaySeconds: today ? today.seconds : 0,
+    ttsMinutes: Math.round(ttsChars / TTS_CHARS_PER_MIN * 10) / 10,
+    ttsChars,
+    ttsTrialGranted: !!(wallet && wallet.trial_granted_at),
     day
   });
 }
@@ -513,6 +521,11 @@ export default {
         if (!snap) return json({ ok: false, error: '账号不存在' }, 401, cors);
         return json(Object.assign({ ok: true }, snap), 200, cors);
       }
+      if (request.method === 'GET' && path === '/tts/wallet') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(await ttsWallet(env, uid), 200, cors);
+      }
       if (request.method === 'POST' && path === '/song-request') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
@@ -539,6 +552,11 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return json(Object.assign({ ok: true }, await readMessages(env, uid, body)), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/tts') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await tts(env, uid, body, cors);
       }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
@@ -668,4 +686,157 @@ async function readMessages(env, uid, body) {
     'UPDATE messages SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL'
   ).bind(now, id, uid).run();
   return { ok: true };
+}
+
+/* ---------- AI 朗读音色（2026-11-29） ---------- */
+
+const TTS_TRIAL_CHARS = 3000;     // 送 10 分钟，300 字/分钟
+const TTS_CHARS_PER_MIN = 300;
+const TTS_MAX_CHARS = 800;        // 单句上限，防止一次刷掉整本
+const TTS_VOICES = new Set(['Chelsie', 'Ethan', 'Cherry', 'Nofish']);
+const TTS_CACHE_BASE = 'https://tts-cache.hcpthanks.com/';
+
+async function loadWallet(env, uid) {
+  let row = await env.DB.prepare('SELECT * FROM tts_wallet WHERE user_id = ?').bind(uid).first();
+  if (row) return row;
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO tts_wallet (user_id, trial_granted_at, chars_balance, expires_at, updated_at) VALUES (?, NULL, 0, 0, ?)'
+  ).bind(uid, Date.now()).run();
+  return env.DB.prepare('SELECT * FROM tts_wallet WHERE user_id = ?').bind(uid).first();
+}
+
+/* 注册用户累计读满 1 小时，发一次 10 分钟体验 */
+async function ensureTtsTrial(env, uid, wallet) {
+  if (!wallet || wallet.trial_granted_at) return wallet;
+  const sum = await env.DB.prepare(
+    'SELECT COALESCE(SUM(seconds), 0) AS s FROM daily WHERE user_id = ?'
+  ).bind(uid).first();
+  if (!sum || (sum.s || 0) < 3600) return wallet;
+  const now = Date.now();
+  const upd = await env.DB.prepare(
+    'UPDATE tts_wallet SET trial_granted_at = ?, chars_balance = chars_balance + ?, updated_at = ? WHERE user_id = ? AND trial_granted_at IS NULL'
+  ).bind(now, TTS_TRIAL_CHARS, now, uid).run();
+  if (upd && upd.meta && upd.meta.changes) {
+    await env.DB.prepare(
+      'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
+    ).bind(uid, 'AI 音色体验已到账',
+      '读满一小时，送你 10 分钟 AI 朗读音色。设置面板里的 Chelsie、Cherry、Ethan、Nofish 可以用了。', now).run();
+  }
+  return env.DB.prepare('SELECT * FROM tts_wallet WHERE user_id = ?').bind(uid).first();
+}
+
+async function ttsWallet(env, uid) {
+  const wallet = await ensureTtsTrial(env, uid, await loadWallet(env, uid));
+  const chars = (wallet && wallet.chars_balance) || 0;
+  return {
+    ok: true,
+    minutes: Math.round(chars / TTS_CHARS_PER_MIN * 10) / 10,
+    chars,
+    trialGranted: !!(wallet && wallet.trial_granted_at),
+    expiresAt: (wallet && wallet.expires_at) || 0
+  };
+}
+
+async function cacheGetTts(key) {
+  try {
+    return await caches.default.match(new Request(TTS_CACHE_BASE + key));
+  } catch (e) {
+    return null;
+  }
+}
+
+async function cachePutTts(key, resp) {
+  try {
+    await caches.default.put(new Request(TTS_CACHE_BASE + key), resp);
+  } catch (e) { /* 缓存不可用不影响主流程 */ }
+}
+
+function audioResponse(buf, cors, remaining, source) {
+  const left = Math.max(0, remaining);
+  return new Response(buf, {
+    status: 200,
+    headers: Object.assign({}, cors, {
+      'Content-Type': 'audio/wav',
+      'Cache-Control': 'private, max-age=3600',
+      'X-TTS-Remaining-Chars': String(left),
+      'X-TTS-Remaining-Minutes': String(Math.round(left / TTS_CHARS_PER_MIN * 10) / 10),
+      'X-TTS-Source': source
+    })
+  });
+}
+
+async function tts(env, uid, body, cors) {
+  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const voice = String((body && body.voice) || '');
+  const lang = body && body.lang === 'zh' ? 'zh' : 'ja';
+  if (!text) return json({ ok: false, error: '没有要朗读的文字' }, 400, cors);
+  if (text.length > TTS_MAX_CHARS) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+  if (!TTS_VOICES.has(voice)) return json({ ok: false, error: '没有这个音色' }, 400, cors);
+
+  const cacheKey = await sha256Hex(lang + '|' + voice + '|' + text);
+  const cached = await cacheGetTts(cacheKey);
+
+  let wallet = await loadWallet(env, uid);
+  wallet = await ensureTtsTrial(env, uid, wallet);
+  const now = Date.now();
+  const balance = (wallet && wallet.chars_balance) || 0;
+  const expired = !!(wallet && wallet.expires_at && wallet.expires_at < now);
+
+  /* 缓存命中不扣费：重听、跟读重复不产生成本 */
+  if (cached) {
+    return audioResponse(await cached.arrayBuffer(), cors, balance, 'cache');
+  }
+  if (expired || balance <= 0) {
+    return json({ ok: false, error: 'AI 音色需要先开通', remaining: 0 }, 402, cors);
+  }
+  if (balance < text.length) {
+    return json({ ok: false, error: 'AI 音色余额不足', remaining: balance }, 402, cors);
+  }
+
+  const apiKey = env.DASHSCOPE_API_KEY;
+  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
+  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
+
+  const upstream = await fetch(
+    'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model: 'qwen3-tts-flash',
+        input: { text, voice },
+        parameters: { language_type: lang === 'zh' ? 'Chinese' : 'Japanese' }
+      })
+    }
+  );
+  if (!upstream.ok) {
+    console.error('tts upstream', upstream.status, (await upstream.text()).slice(0, 300));
+    return json({ ok: false, error: '合成服务暂时不可用' }, 502, cors);
+  }
+  const data = await upstream.json();
+  const audioUrl = data && data.output && data.output.audio && data.output.audio.url;
+  if (!audioUrl) {
+    console.error('tts upstream shape', JSON.stringify(data).slice(0, 300));
+    return json({ ok: false, error: '合成服务返回异常' }, 502, cors);
+  }
+  const audioRes = await fetch(audioUrl);
+  if (!audioRes.ok) return json({ ok: false, error: '音频下载失败' }, 502, cors);
+  const buf = await audioRes.arrayBuffer();
+
+  const remaining = Math.max(0, balance - text.length);
+  await env.DB.prepare(
+    'UPDATE tts_wallet SET chars_balance = ?, updated_at = ? WHERE user_id = ?'
+  ).bind(remaining, now, uid).run();
+  await env.DB.prepare(
+    'INSERT INTO tts_usage (user_id, day, chars) VALUES (?, ?, ?) '
+    + 'ON CONFLICT(user_id, day) DO UPDATE SET chars = chars + excluded.chars'
+  ).bind(uid, dayInShanghai(now), text.length).run();
+
+  const cacheResp = new Response(buf.slice(0), {
+    status: 200,
+    headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=2592000' }
+  });
+  await cachePutTts(cacheKey, cacheResp);
+
+  return audioResponse(buf, cors, remaining, 'api');
 }

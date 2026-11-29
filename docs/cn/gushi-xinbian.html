@@ -1009,7 +1009,11 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
   <div class="tts-panel" id="ttsPanel">
     <div class="tts-field">
       <label for="ttsVoice">语音</label>
-      <select id="ttsVoice"></select>
+      <div class="tts-voice-row">
+        <select id="ttsVoice"></select>
+        <button type="button" class="tts-audition" id="ttsAudition" hidden>试听</button>
+      </div>
+      <p class="tts-voice-note" id="ttsVoiceNote"></p>
     </div>
     <div class="tts-field">
       <label for="ttsRate">语速 <span id="ttsRateVal">1</span> 倍</label>

@@ -73,3 +73,23 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS idx_messages_user ON messages (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (user_id, read_at);
+
+-- AI 朗读音色（2026-11-29）：余额按字符计，300 字 ≈ 1 分钟
+-- 体验 10 分钟 = 3000 字，注册后累计读满 1 小时发放一次
+CREATE TABLE IF NOT EXISTS tts_wallet (
+  user_id          TEXT PRIMARY KEY,
+  trial_granted_at INTEGER,                    -- 体验发放时刻，NULL = 还没发
+  chars_balance    INTEGER NOT NULL DEFAULT 0, -- 剩余字符（体验 + 购买）
+  expires_at       INTEGER NOT NULL DEFAULT 0, -- 0 = 不过期
+  updated_at       INTEGER NOT NULL DEFAULT 0
+);
+
+-- 每天的合成字符，用于对账和成本监控
+CREATE TABLE IF NOT EXISTS tts_usage (
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,                       -- YYYY-MM-DD（Asia/Shanghai）
+  chars   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tts_usage_day ON tts_usage (day);
