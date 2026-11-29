@@ -31,6 +31,8 @@
 .up-msg[data-tone="ok"] { color: #3a8f5c; }
 .up-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
 .up-tip a { color: var(--accent); }
+.up-device { margin: 0 0 18px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
 .up-list { list-style: none; padding: 0; margin: 18px 0 0; }
 .up-list li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--line); }
 .up-list .t { flex: 1; min-width: 0; }
@@ -40,6 +42,9 @@
 .up-list a.go { font-size: 13px; color: var(--accent); text-decoration: none; }
 .up-list button { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .up-list button:hover { color: var(--accent); }
+.up-queue { margin: 12px 0 2px; }
+.up-queue li { border-top: 0; border-bottom: 1px solid var(--line); padding: 9px 2px; }
+.up-queue .t b { font-size: 14px; font-weight: 500; font-family: inherit; }
 .up-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .up-back:hover { color: var(--accent); }
 </style>
@@ -64,15 +69,17 @@
     </div>
 
     <div id="anyForm" hidden>
-      <label class="up-label" for="anyFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，50 MB 以内）</label>
+      <p class="up-device" id="anyDeviceTip"></p>
+      <label class="up-label" for="anyFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</label>
       <label class="up-file" id="anyDrop" for="anyFile">
-        <input type="file" id="anyFile" accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
-        <span id="anyDropText">点这里选一本书，或者把文件拖进来</span>
+        <input type="file" id="anyFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
+        <span id="anyDropText">点这里选书（可多选），或者把文件拖进来</span>
       </label>
+      <ul class="up-list up-queue" id="anyQueue"></ul>
       <p class="up-msg" id="anyMsg" role="status"></p>
       <button class="up-btn" id="anySave" type="button" disabled>存进书架</button>
       <p class="up-tip">日文书进日文书库（自动注假名），中文书进中文书库（可标拼音）。<br>
-        两边是分开的两个本地书库，不会互相看见。</p>
+        两边是分开的两个本地书库，不会互相看见。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。</p>
     </div>
 
     <a class="up-back" href="./cn.html">← 中文书库</a>
@@ -93,9 +100,11 @@
   var dropText = document.getElementById('anyDropText');
   var saveBtn = document.getElementById('anySave');
   var msgEl = document.getElementById('anyMsg');
-  var picked = null;
-  var parsed = null;
-  var lang = null;
+  var queueEl = document.getElementById('anyQueue');
+  var deviceTip = document.getElementById('anyDeviceTip');
+  var picked = [];
+  var busy = false;
+  var reading = false;
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
 
@@ -109,34 +118,131 @@
   var OK_EXT = /\.(txt|pdf|epub|mobi|azw3|fb2)$/i;
   var MAX_BYTES = 50 * 1024 * 1024;
 
-  function reset() {
-    parsed = null; lang = null; saveBtn.disabled = true; msg('');
+  function deviceHint() {
+    var ua = navigator.userAgent || '';
+    var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var android = /Android/i.test(ua);
+    var apps = '微信、QQ、LINE、WhatsApp、Telegram、KakaoTalk';
+    if (iOS) return '手机 / iPad：' + apps + ' 里收到的文件，先在聊天里点开 →「用其他应用打开 / 共享」→「存储到文件」，再回到这里选。一次可以选多本。';
+    if (android) return '安卓：在聊天软件（' + apps + '）里点开文件 →「保存到手机」，下载完了从这里选。一次可以选多本。';
+    return '电脑：点这里选书，也可以把文件直接拖进窗口；按住 Ctrl / ⌘ 再点可以一次选多本。';
+  }
+  deviceTip.textContent = deviceHint();
+
+  function sizeText(n) {
+    var mb = n / 1024 / 1024;
+    return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
-  function pick(file) {
-    if (!file) return;
-    if (!OK_EXT.test(file.name) && file.type !== 'text/plain') {
-      msg('只收 txt / pdf / epub / mobi / azw3 / fb2', 'err'); return;
+  function readyCount() {
+    return picked.filter(function (it) { return it.status === 'ready'; }).length;
+  }
+
+  function updateSummary() {
+    if (busy || !picked.length) return;
+    if (picked.length === 1) {
+      var it0 = picked[0];
+      if (it0.status === 'ready') msg(it0.note + '。', 'ok');
+      else if (it0.status === 'bad') msg(it0.note, 'err');
+      return;
     }
-    if (file.size > MAX_BYTES) { msg('文件超过 50 MB 了', 'err'); return; }
-    picked = file;
-    reset();
-    var mb = file.size / 1024 / 1024;
-    dropText.textContent = file.name + ' · ' + (mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB');
-    msg('正在读…');
-    CNStore.inspect(file).then(function (p) {
-      parsed = p;
-      lang = CNStore.langOf(p);
-      if (lang === 'ja') msg('《' + p.title + '》看起来是日文原书，会存进日文书库。', 'ok');
-      else if (lang === 'zh') msg('《' + p.title + '》看起来是中文书，会存进中文书库。', 'ok');
-      else { msg('看不出是日文还是中文，先不收。', 'err'); return; }
-      saveBtn.disabled = false;
-    }).catch(function (e) {
-      msg((e && e.message) || '这个文件读不出来', 'err');
+    var bad = picked.filter(function (it) { return it.status === 'bad'; }).length;
+    msg('已选 ' + picked.length + ' 本，能读的 ' + readyCount() + ' 本' + (bad ? '，' + bad + ' 本读不了' : '') + '。',
+      bad ? 'err' : 'ok');
+  }
+
+  function pump() {
+    if (reading || busy) return;
+    var next = null;
+    for (var k = 0; k < picked.length; k++) {
+      if (picked[k].status === 'wait') { next = picked[k]; break; }
+    }
+    if (!next) { updateSummary(); return; }
+    reading = true;
+    next.status = 'reading';
+    renderQueue();
+    msg('正在读 ' + next.file.name + '…');
+    CNStore.inspect(next.file).then(function (p) {
+      var lang = CNStore.langOf(p);
+      next.title = p.title;
+      if (lang === 'ja') {
+        next.parsed = p; next.lang = 'ja'; next.status = 'ready';
+        next.note = '《' + p.title + '》看起来是日文原书，会存进日文书库';
+      } else if (lang === 'zh') {
+        next.parsed = p; next.lang = 'zh'; next.status = 'ready';
+        next.note = '《' + p.title + '》看起来是中文书，会存进中文书库';
+      } else {
+        next.status = 'bad';
+        next.note = '《' + p.title + '》看不出是日文还是中文，先不收';
+      }
+    }, function (e) {
+      next.status = 'bad';
+      next.note = (e && e.message) || '这个文件读不出来';
+    }).then(function () {
+      reading = false;
+      renderQueue();
+      updateSummary();
+      pump();
     });
   }
 
-  fileEl.addEventListener('change', function () { pick(fileEl.files && fileEl.files[0]); });
+  function addFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var bad = [];
+    list.forEach(function (f) {
+      if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + '：只收 txt / pdf / epub / mobi / azw3 / fb2'); return; }
+      if (f.size > MAX_BYTES) { bad.push(f.name + '：超过 50 MB'); return; }
+      var dup = picked.some(function (p) {
+        return p.file.name === f.name && p.file.size === f.size && p.file.lastModified === f.file.lastModified;
+      });
+      if (!dup) picked.push({ file: f, status: 'wait', note: '' });
+    });
+    if (bad.length) msg(bad.join('；'), 'err');
+    renderQueue();
+    pump();
+  }
+
+  function statusText(it) {
+    if (it.status === 'ok') return it.note || '存好了';
+    if (it.status === 'bad') return it.note || '没存进去';
+    if (it.status === 'ready') return it.note;
+    if (it.status === 'reading') return '正在读…';
+    if (it.status === 'saving') return '正在保存…';
+    return '排队中';
+  }
+
+  function renderQueue() {
+    queueEl.innerHTML = '';
+    picked.forEach(function (it, i) {
+      var li = document.createElement('li');
+      var t = document.createElement('div'); t.className = 't';
+      var b = document.createElement('b'); b.textContent = it.file.name;
+      var s = document.createElement('span');
+      s.textContent = sizeText(it.file.size) + ' · ' + statusText(it);
+      t.appendChild(b); t.appendChild(s);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '移除';
+      rm.addEventListener('click', function () {
+        if (busy || it.status === 'reading') return;
+        picked.splice(i, 1);
+        renderQueue();
+        updateSummary();
+      });
+      li.appendChild(t); li.appendChild(rm);
+      queueEl.appendChild(li);
+    });
+    var n = readyCount();
+    saveBtn.textContent = n > 1 ? '存进书架（' + n + ' 本）' : '存进书架';
+    saveBtn.disabled = busy || n === 0;
+    dropText.textContent = picked.length
+      ? '还可以接着选（已选 ' + picked.length + ' 本）'
+      : '点这里选书（可多选），或者把文件拖进来';
+  }
+
+  fileEl.addEventListener('change', function () {
+    addFiles(fileEl.files);
+    fileEl.value = '';
+  });
   ['dragenter', 'dragover'].forEach(function (ev) {
     dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('drag'); });
   });
@@ -144,21 +250,49 @@
     dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove('drag'); });
   });
   dropEl.addEventListener('drop', function (e) {
-    pick(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    addFiles(e.dataTransfer && e.dataTransfer.files);
   });
 
   saveBtn.addEventListener('click', function () {
-    if (!parsed || !lang) return;
-    saveBtn.disabled = true;
+    if (busy) return;
+    var queue = picked.filter(function (it) { return it.status === 'ready'; });
+    if (!queue.length) return;
+    var i = 0, done = 0, failed = 0, firstBook = null;
+    busy = true;
     msg('正在保存…');
-    var store = lang === 'ja' ? window.JPStore : window.CNStore;
-    store.saveParsed(parsed).then(function (book) {
-      location.href = (lang === 'ja' ? './reader-ja.html?id=' : './reader-cn.html?id=') + encodeURIComponent(book.id);
-    }).catch(function (e) {
-      saveBtn.disabled = false;
-      msg((e && e.message) || '没存进去，再试一次', 'err');
-    });
+    renderQueue();
+    function step() {
+      if (i >= queue.length) {
+        busy = false;
+        msg('存好了 ' + done + ' 本' + (failed ? '，' + failed + ' 本没存进去' : '') + '。', failed ? 'err' : 'ok');
+        picked = picked.filter(function (it) { return it.status !== 'ok'; });
+        renderQueue();
+        if (queue.length === 1 && firstBook) {
+          location.href = (firstBook.lang === 'ja' ? './reader-ja.html?id=' : './reader-cn.html?id=') + encodeURIComponent(firstBook.id);
+        }
+        return;
+      }
+      var item = queue[i++];
+      item.status = 'saving';
+      renderQueue();
+      var store = item.lang === 'ja' ? window.JPStore : window.CNStore;
+      store.saveParsed(item.parsed).then(function (book) {
+        item.status = 'ok';
+        item.note = item.lang === 'ja' ? '日文原书 · 存进日文书库' : '中文书 · 存进中文书库';
+        done++;
+        if (!firstBook) firstBook = { id: book.id, lang: item.lang };
+      }, function (e) {
+        item.status = 'bad';
+        item.note = (e && e.message) || '没存进去';
+        failed++;
+      }).then(function () {
+        renderQueue();
+        step();
+      });
+    }
+    step();
   });
+  renderQueue();
 })();
 </script>
 </body>

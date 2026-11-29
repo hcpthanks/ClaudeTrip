@@ -138,7 +138,11 @@
       email = String(s.email).toLowerCase();
       emailEl.textContent = s.email;
     }
-    if (s.userId) uidEl.textContent = s.userId;
+    if (s.userId) {
+      var hex = String(s.userId).replace(/-/g, '').slice(0, 12).toUpperCase();
+      uidEl.textContent = hex.replace(/(.{4})(?=.)/g, '$1-');
+      uidEl.title = s.userId;
+    }
   }
 
   function renderStatus(s) {

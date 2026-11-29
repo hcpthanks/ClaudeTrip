@@ -31,6 +31,8 @@
 .up-msg[data-tone="ok"] { color: #3a8f5c; }
 .up-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
 .up-tip a { color: var(--accent); }
+.up-device { margin: 0 0 18px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
 .up-list { list-style: none; padding: 0; margin: 18px 0 0; }
 .up-list li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--line); }
 .up-list .t { flex: 1; min-width: 0; }
@@ -40,6 +42,9 @@
 .up-list a.go { font-size: 13px; color: var(--accent); text-decoration: none; }
 .up-list button { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .up-list button:hover { color: var(--accent); }
+.up-queue { margin: 12px 0 2px; }
+.up-queue li { border-top: 0; border-bottom: 1px solid var(--line); padding: 9px 2px; }
+.up-queue .t b { font-size: 14px; font-weight: 500; font-family: inherit; }
 .up-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .up-back:hover { color: var(--accent); }
 </style>
@@ -64,16 +69,18 @@
     </div>
 
     <div id="upForm" hidden>
-      <label class="up-label" for="upTitle">书名</label>
+      <p class="up-device" id="upDeviceTip"></p>
+      <label class="up-label" for="upTitle">书名（只存一本时用；多选用文件名）</label>
       <input class="up-input" id="upTitle" type="text" placeholder="不填就用文件名">
-      <label class="up-label" for="upFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，50 MB 以内）</label>
+      <label class="up-label" for="upFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</label>
       <label class="up-file" id="upDrop" for="upFile">
-        <input type="file" id="upFile" accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
-        <span id="upDropText">点这里选一本书，或者把文件拖进来</span>
+        <input type="file" id="upFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
+        <span id="upDropText">点这里选书（可多选），或者把文件拖进来</span>
       </label>
+      <ul class="up-list up-queue" id="upQueue"></ul>
       <button class="up-btn" id="upSave" type="button" disabled>存进书架</button>
       <p class="up-msg" id="upMsg" role="status"></p>
-      <p class="up-tip">带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。<br>
+      <p class="up-tip">带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。<br>
         单本不超过 50 MB。epub / mobi / azw3 / fb2 / pdf 的章节自动读出来；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</p>
     </div>
 
@@ -101,7 +108,10 @@
   var msgEl = document.getElementById('upMsg');
   var listEl = document.getElementById('upList');
   var emptyEl = document.getElementById('upEmpty');
-  var picked = null;
+  var queueEl = document.getElementById('upQueue');
+  var deviceTip = document.getElementById('upDeviceTip');
+  var picked = [];
+  var busy = false;
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
 
@@ -115,22 +125,74 @@
   var OK_EXT = /\.(txt|pdf|epub|mobi|azw3|fb2)$/i;
   var MAX_BYTES = 50 * 1024 * 1024;
 
-  function pick(file) {
-    if (!file) return;
-    if (!OK_EXT.test(file.name) && file.type !== 'text/plain') {
-      msg('只收 txt / pdf / epub / mobi / azw3 / fb2', 'err'); return;
-    }
-    if (file.size > MAX_BYTES) {
-      msg('文件超过 50 MB 了', 'err'); return;
-    }
-    picked = file;
-    var mb = file.size / 1024 / 1024;
-    dropText.textContent = file.name + ' · ' + (mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB');
-    saveBtn.disabled = false;
-    msg('读一下看看', '');
+  function deviceHint() {
+    var ua = navigator.userAgent || '';
+    var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var android = /Android/i.test(ua);
+    var apps = '微信、QQ、LINE、WhatsApp、Telegram、KakaoTalk';
+    if (iOS) return '手机 / iPad：' + apps + ' 里收到的文件，先在聊天里点开 →「用其他应用打开 / 共享」→「存储到文件」，再回到这里选。一次可以选多本。';
+    if (android) return '安卓：在聊天软件（' + apps + '）里点开文件 →「保存到手机」，下载完了从这里选。一次可以选多本。';
+    return '电脑：点这里选书，也可以把文件直接拖进窗口；按住 Ctrl / ⌘ 再点可以一次选多本。';
+  }
+  deviceTip.textContent = deviceHint();
+
+  function sizeText(n) {
+    var mb = n / 1024 / 1024;
+    return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
-  fileEl.addEventListener('change', function () { pick(fileEl.files && fileEl.files[0]); });
+  function addFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var bad = [];
+    list.forEach(function (f) {
+      if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + '：只收 txt / pdf / epub / mobi / azw3 / fb2'); return; }
+      if (f.size > MAX_BYTES) { bad.push(f.name + '：超过 50 MB'); return; }
+      var dup = picked.some(function (p) {
+        return p.file.name === f.name && p.file.size === f.size && p.file.lastModified === f.file.lastModified;
+      });
+      if (!dup) picked.push({ file: f, status: 'wait', note: '' });
+    });
+    msg(bad.length ? bad.join('；') : '', bad.length ? 'err' : '');
+    renderQueue();
+  }
+
+  function statusText(it) {
+    if (it.status === 'ok') return '存好了';
+    if (it.status === 'bad') return '没存进去：' + (it.note || '');
+    if (it.status === 'working') return '正在解析…';
+    return '等保存';
+  }
+
+  function renderQueue() {
+    queueEl.innerHTML = '';
+    picked.forEach(function (it, i) {
+      var li = document.createElement('li');
+      var t = document.createElement('div'); t.className = 't';
+      var b = document.createElement('b'); b.textContent = it.file.name;
+      var s = document.createElement('span');
+      s.textContent = sizeText(it.file.size) + ' · ' + statusText(it);
+      t.appendChild(b); t.appendChild(s);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '移除';
+      rm.addEventListener('click', function () {
+        if (busy) return;
+        picked.splice(i, 1);
+        renderQueue();
+      });
+      li.appendChild(t); li.appendChild(rm);
+      queueEl.appendChild(li);
+    });
+    saveBtn.textContent = picked.length > 1 ? '存进书架（' + picked.length + ' 本）' : '存进书架';
+    saveBtn.disabled = busy || picked.length === 0;
+    dropText.textContent = picked.length
+      ? '还可以接着选（已选 ' + picked.length + ' 本）'
+      : '点这里选书（可多选），或者把文件拖进来';
+  }
+
+  fileEl.addEventListener('change', function () {
+    addFiles(fileEl.files);
+    fileEl.value = '';
+  });
   ['dragenter', 'dragover'].forEach(function (ev) {
     dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('drag'); });
   });
@@ -138,25 +200,47 @@
     dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove('drag'); });
   });
   dropEl.addEventListener('drop', function (e) {
-    pick(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    addFiles(e.dataTransfer && e.dataTransfer.files);
   });
 
   saveBtn.addEventListener('click', function () {
-    if (!picked) return;
-    saveBtn.disabled = true;
+    if (!picked.length || busy) return;
+    var queue = picked.slice();
+    queue.forEach(function (it) { it.status = 'wait'; it.note = ''; });
+    var i = 0, done = 0, failed = 0, firstBook = null;
+    busy = true;
     msg('正在解析并保存…');
-    JPStore.saveBook(picked, { title: (titleEl.value || '').trim(), requireLang: 'ja' }).then(function (book) {
-      msg('存好了。', 'ok');
-      picked = null;
-      fileEl.value = '';
-      dropText.textContent = '点这里选一本书，或者把文件拖进来';
-      titleEl.value = '';
-      render();
-      location.href = './reader-ja.html?id=' + encodeURIComponent(book.id);
-    }).catch(function (e) {
-      saveBtn.disabled = false;
-      msg((e && e.message) || '没存进去，再试一次', 'err');
-    });
+    renderQueue();
+    function step() {
+      if (i >= queue.length) {
+        busy = false;
+        if (queue.length === 1 && failed === 1) msg(queue[0].note || '没存进去，再试一次', 'err');
+        else msg('存好了 ' + done + ' 本' + (failed ? '，' + failed + ' 本没存进去' : '') + '。', failed ? 'err' : 'ok');
+        picked = queue.filter(function (it) { return it.status !== 'ok'; });
+        renderQueue();
+        render();
+        if (queue.length === 1 && firstBook) location.href = './reader-ja.html?id=' + encodeURIComponent(firstBook.id);
+        return;
+      }
+      var item = queue[i++];
+      item.status = 'working';
+      renderQueue();
+      var opts = { requireLang: 'ja' };
+      if (queue.length === 1) opts.title = (titleEl.value || '').trim();
+      JPStore.saveBook(item.file, opts).then(function (book) {
+        item.status = 'ok';
+        done++;
+        if (!firstBook) firstBook = book;
+      }, function (e) {
+        item.status = 'bad';
+        item.note = (e && e.message) || '没存进去';
+        failed++;
+      }).then(function () {
+        renderQueue();
+        step();
+      });
+    }
+    step();
   });
 
   function render() {
@@ -188,6 +272,7 @@
       });
     }).catch(function () { });
   }
+  renderQueue();
   render();
 })();
 </script>
