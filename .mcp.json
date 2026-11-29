@@ -6,7 +6,7 @@
         "E:\\WorkBuddy\\CLAW\\agents\\agnes-mcp\\server.py"
       ],
       "env": {
-        "AGNES_API_KEY": "sk-eLoemyGvfmA071rCCQQaSCxHfpUPLuSo0F4g2R5tiFJHHLtc"
+        "AGNES_API_KEY": "${AGNES_API_KEY}"
       },
       "description": "Agnes AI 全模态 API — 文本对话(agnes-2.0-flash)、图片生成(agnes-image-2.0-flash)、视频生成(agnes-video-v2.0)，三者全免费"
     },
@@ -30,7 +30,7 @@
       ],
       "env": {
         "OPTIMIZER_API_BASE": "https://api.deepseek.com/v1",
-        "OPTIMIZER_API_KEY": "sk-6a05ce7cf86f4bc7a4e0d6b3e2f45393",
+        "OPTIMIZER_API_KEY": "${OPTIMIZER_DEEPSEEK_KEY}",
         "OPTIMIZER_MODEL": "deepseek-chat"
       }
     }
