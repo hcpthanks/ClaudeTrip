@@ -190,7 +190,7 @@
       item.status = 'wait';
     }, function (e) {
       item.status = 'bad';
-      item.note = errText(e);
+      item.note = '读入失败：' + errText(e);
       try { console.error('读入失败', item.raw && item.raw.name, e); } catch (_) { }
     }).then(function () {
       renderQueue();
@@ -288,18 +288,23 @@
       }
       var item = queue[i++];
       item.status = 'working';
+      item.stage = 'parse';
       renderQueue();
       var opts = { requireLang: 'ja' };
       if (queue.length === 1) opts.title = (titleEl.value || '').trim();
-      JPStore.saveBook(item.file, opts).then(function (book) {
+      JPStore.inspect(item.file, opts).then(function (parsed) {
+        JPStore.checkLang(parsed, opts.requireLang);
+        item.stage = 'save';
+        return JPStore.saveParsed(parsed, opts);
+      }).then(function (book) {
         item.status = 'ok';
         done++;
         if (!firstBook) firstBook = book;
       }, function (e) {
         item.status = 'bad';
-        item.note = errText(e);
+        item.note = (item.stage === 'save' ? '入库失败：' : '解析失败：') + errText(e);
         failed++;
-        try { console.error('上传失败', item.file && item.file.name, e); } catch (_) { }
+        try { console.error('上传失败', item.stage, item.file && item.file.name, e); } catch (_) { }
       }).then(function () {
         renderQueue();
         step();

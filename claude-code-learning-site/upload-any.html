@@ -215,8 +215,8 @@
       }
     }, function (e) {
       next.status = 'bad';
-      next.note = errText(e);
-      try { console.error('读不了', next.file && next.file.name, e); } catch (_) { }
+      next.note = '解析失败：' + errText(e);
+      try { console.error('解析失败', next.file && next.file.name, e); } catch (_) { }
     }).then(function () {
       reading = false;
       renderQueue();
@@ -236,7 +236,7 @@
       item.status = 'wait';
     }, function (e) {
       item.status = 'bad';
-      item.note = errText(e);
+      item.note = '读入失败：' + errText(e);
       try { console.error('读入失败', item.raw && item.raw.name, e); } catch (_) { }
     }).then(function () {
       renderQueue();
@@ -348,7 +348,7 @@
         if (!firstBook) firstBook = { id: book.id, lang: item.lang };
       }, function (e) {
         item.status = 'bad';
-        item.note = errText(e);
+        item.note = '入库失败：' + errText(e);
         failed++;
         try { console.error('上传失败', item.file && item.file.name, e); } catch (_) { }
       }).then(function () {

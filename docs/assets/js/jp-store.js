@@ -131,6 +131,165 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
     if (want === 'zh' && got !== 'zh') throw new Error(LANG_ERR.zh);
   }
 
+  /* ---------- EPUB 兜底解析 ----------
+     个别 EPUB 的 ZIP 目录会让 foliate 的读取器越界（RangeError: Offset is outside the
+     bounds of the DataView）。这里用中央目录 + DecompressionStream 自己解一遍，
+     只取 container.xml → OPF → spine 里的正文。ZIP64 不兜。 */
+  function zipEntries(buf) {
+    var dv = new DataView(buf), len = buf.byteLength, eocd = -1;
+    for (var i = len - 22; i >= Math.max(0, len - 22 - 65535); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('ZIP 结尾找不到');
+    var count = dv.getUint16(eocd + 10, true);
+    var p = dv.getUint32(eocd + 16, true);
+    var map = {};
+    for (var n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP 目录不对');
+      var method = dv.getUint16(p + 10, true);
+      var csize = dv.getUint32(p + 20, true);
+      var usize = dv.getUint32(p + 24, true);
+      var nameLen = dv.getUint16(p + 28, true);
+      var extraLen = dv.getUint16(p + 30, true);
+      var cmtLen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      if (usize === 0xffffffff || csize === 0xffffffff || lho === 0xffffffff) throw new Error('ZIP64 不兜底');
+      var name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen));
+      map[name] = { method: method, csize: csize, lho: lho };
+      p += 46 + nameLen + extraLen + cmtLen;
+    }
+    return map;
+  }
+
+  function zipRead(buf, map, name) {
+    var e = map[name];
+    if (!e) return Promise.reject(new Error('缺文件：' + name));
+    var dv = new DataView(buf);
+    if (dv.getUint32(e.lho, true) !== 0x04034b50) return Promise.reject(new Error('ZIP 条目不对'));
+    var nameLen = dv.getUint16(e.lho + 26, true);
+    var extraLen = dv.getUint16(e.lho + 28, true);
+    var start = e.lho + 30 + nameLen + extraLen;
+    var data = new Uint8Array(buf, start, e.csize);
+    if (e.method === 0) return Promise.resolve(data);
+    if (e.method !== 8) return Promise.reject(new Error('不支持的压缩方式'));
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('浏览器不支持解压'));
+    try {
+      var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    } catch (err) { return Promise.reject(err); }
+  }
+
+  function zipText(buf, map, name) {
+    return zipRead(buf, map, name).then(function (bytes) {
+      var s = new TextDecoder('utf-8').decode(bytes);
+      if (s.indexOf('�') >= 0) {
+        try {
+          var g = new TextDecoder('gbk').decode(bytes);
+          if (g.indexOf('�') < 0) return g;
+        } catch (e) { }
+      }
+      return s;
+    });
+  }
+
+  function joinEntry(base, href) {
+    href = String(href || '').split('#')[0];
+    try { href = decodeURIComponent(href); } catch (e) { }
+    var parts = (base + href).replace(/^\/+/, '').split('/');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i] || parts[i] === '.') continue;
+      if (parts[i] === '..') out.pop(); else out.push(parts[i]);
+    }
+    return out.join('/');
+  }
+
+  function sectionText(html) {
+    var doc;
+    try { doc = new DOMParser().parseFromString(html, 'application/xhtml+xml'); } catch (e) { doc = null; }
+    if (!doc || !doc.documentElement || doc.getElementsByTagName('parsererror').length) {
+      doc = new DOMParser().parseFromString(html, 'text/html');
+    }
+    var body = doc.body || doc.documentElement;
+    var out = { title: '', paras: [] };
+    if (!body) return out;
+    var junk = body.querySelectorAll('script,style,svg,nav');
+    for (var j = 0; j < junk.length; j++) junk[j].parentNode.removeChild(junk[j]);
+    var ruby = body.querySelectorAll('rt,rp');
+    for (var r = 0; r < ruby.length; r++) ruby[r].parentNode.removeChild(ruby[r]);
+    var nodes = body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,blockquote,li');
+    for (var i = 0; i < nodes.length; i++) {
+      var t = (nodes[i].textContent || '').replace(/[\s　]+/g, ' ').trim();
+      if (!t) continue;
+      if (/^H[1-6]$/.test(nodes[i].tagName) && !out.title && !out.paras.length) out.title = t;
+      else out.paras.push(t);
+    }
+    if (!out.paras.length) {
+      /* 有些 EPUB 只用 div 排版：取最内层的 div/section */
+      var blocks = body.querySelectorAll('div,section,article');
+      for (var b = 0; b < blocks.length; b++) {
+        if (blocks[b].querySelector('p,div,section,article,blockquote,li,h1,h2,h3,h4,h5,h6')) continue;
+        var bt = (blocks[b].textContent || '').replace(/[\s　]+/g, ' ').trim();
+        if (bt) out.paras.push(bt);
+      }
+    }
+    if (!out.paras.length) {
+      var raw = (body.textContent || '').replace(/\r/g, '').split('\n');
+      for (var k = 0; k < raw.length; k++) {
+        var line = raw[k].replace(/[\s　]+/g, ' ').trim();
+        if (line) out.paras.push(line);
+      }
+    }
+    return out;
+  }
+
+  function parseEpubZip(buf) {
+    var map = zipEntries(buf);
+    return zipText(buf, map, 'META-INF/container.xml').then(function (xml) {
+      var doc = new DOMParser().parseFromString(xml, 'application/xml');
+      var rf = doc.getElementsByTagNameNS('urn:oasis:names:tc:opendocument:xmlns:container', 'rootfile')[0]
+        || doc.getElementsByTagName('rootfile')[0];
+      var opfPath = rf && rf.getAttribute('full-path');
+      if (!opfPath) throw new Error('找不到 OPF');
+      var base = opfPath.replace(/[^\/]*$/, '');
+      return zipText(buf, map, opfPath).then(function (opf) {
+        var od = new DOMParser().parseFromString(opf, 'application/xml');
+        var titleEl = od.getElementsByTagNameNS('http://purl.org/dc/elements/1.1/', 'title')[0];
+        var creatorEl = od.getElementsByTagNameNS('http://purl.org/dc/elements/1.1/', 'creator')[0];
+        var byId = {}, manifest = od.getElementsByTagName('item');
+        for (var i = 0; i < manifest.length; i++) {
+          byId[manifest[i].getAttribute('id')] = manifest[i].getAttribute('href');
+        }
+        var order = [], refs = od.getElementsByTagName('itemref');
+        for (var j = 0; j < refs.length; j++) {
+          var href = byId[refs[j].getAttribute('idref')];
+          if (href) order.push(joinEntry(base, href));
+        }
+        if (!order.length) throw new Error('OPF 里没有正文');
+        var chapters = [], chars = 0, k = 0;
+        function next() {
+          if (k >= order.length) {
+            return {
+              title: (titleEl && titleEl.textContent) || '',
+              author: (creatorEl && creatorEl.textContent) || '',
+              format: 'epub', chapters: chapters, chars: chars
+            };
+          }
+          var name = order[k++];
+          return zipText(buf, map, name).then(function (html) {
+            var sec = sectionText(html);
+            if (sec.paras.length) {
+              chapters.push({ title: sec.title || ('第 ' + (chapters.length + 1) + ' 节'), paras: sec.paras });
+              for (var m = 0; m < sec.paras.length; m++) chars += sec.paras[m].length;
+            }
+            return next();
+          });
+        }
+        return next();
+      });
+    });
+  }
+
   /* PDF 解析库按需加载：1.5MB，不放进主包，选到 PDF 时才下载 */
   function ensurePdfLib() {
     if (window.PdfText) return Promise.resolve(window.PdfText);
@@ -166,7 +325,7 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
       });
     }
     if (!window.FoliateLoader) return Promise.reject(new Error('解析库没有加载'));
-    return FoliateLoader.parseBook(file).then(function (b) {
+    function toBook(b) {
       var out = {
         title: opts.title || b.title || file.name.replace(/\.[^.]+$/, ''),
         author: b.author || '', format: b.format,
@@ -177,6 +336,14 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
       };
       for (var k2 in common) out[k2] = common[k2];
       return out;
+    }
+    var isEpub = /\.epub$/i.test(file.name || '') || /epub/i.test(file.type || '');
+    return FoliateLoader.parseBook(file).then(toBook, function (err) {
+      if (!isEpub) throw err;
+      return file.arrayBuffer().then(parseEpubZip).then(function (book) {
+        if (!book || !book.chars) throw err;
+        return toBook(book);
+      });
     });
   }
 
@@ -239,6 +406,7 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
     parse: parse,
     inspect: parseFile,
     langOf: langOf,
+    checkLang: checkLang,
     saveParsed: saveParsed,
     saveBook: saveBook,
     list: function (who) {
