@@ -73,6 +73,12 @@ html.jp-limited rt { display: none !important; }
 .read-cluster .rc-play .icon-pause { display: none; }
 .read-cluster .rc-play[aria-pressed="true"] .icon-play { display: none; }
 .read-cluster .rc-play[aria-pressed="true"] .icon-pause { display: block; }
+.read-cluster .rc-stop {
+  position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%);
+  width: 42px; height: 42px; opacity: .92;
+}
+.read-cluster .rc-stop svg { width: 16px; height: 16px; }
+body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); opacity: 1; }
 
 .gate {
   position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
@@ -154,6 +160,19 @@ ruby { ruby-position: over; }
 rt { font-size: .5em; line-height: 1; color: var(--ruby); letter-spacing: .02em; }
 html.no-ruby rt, body.no-ruby rt { display: none; }
 html.no-ruby ruby, body.no-ruby ruby { ruby-position: inherit; }
+/* 拼音比假名长：字号 .5em、每个 ruby 留一点间距，开启时正文行高放宽 */
+html[data-reader-lang="zh"] rt { font-size: .5em; letter-spacing: 0; }
+html[data-reader-lang="zh"] ruby { margin: 0 .06em; }
+html[data-reader-lang="zh"].pinyin-on main p,
+html[data-reader-lang="zh"].pinyin-on main h2 { line-height: 2.35; }
+/* 运行期注音的加载提示（日文上传书首次要下词典） */
+.ruby-chip {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+  z-index: 60; padding: 6px 12px; border-radius: 999px;
+  background: rgba(0, 0, 0, .78); color: #fff; font-size: 12.5px; line-height: 1.4;
+  pointer-events: none; white-space: nowrap;
+}
+.ruby-chip[hidden] { display: none; }
 .book-back {
   position: fixed; top: 14px; left: 14px; z-index: 9; text-decoration: none;
   font-family: system-ui, sans-serif; font-size: 12px; color: var(--muted);
@@ -237,6 +256,14 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
 .tts-panel .tts-pick { display: flex; gap: 8px; }
 .toolbar .tts-pick .tts-mini { flex: 1; margin-top: 8px; }
 .tts-panel .tts-tip { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+#singField select {
+  width: auto; min-width: 128px; padding: 6px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: 13px;
+}
+#singAudio { width: 100%; margin-top: 8px; }
+#singLines { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+#singLines p { margin: 0; transition: color .15s; }
+#singLines p.on { color: var(--accent); font-weight: 600; }
 .toolbar .tts-mini {
   width: 100%; height: auto; margin-top: 8px; padding: 6px 8px; border-radius: 6px;
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: 13px; box-shadow: none;
@@ -259,6 +286,43 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   font-variant-numeric: tabular-nums;
 }
 .tts-repeat-badge.on { display: block; }
+/* ---------- 选段播放器 ---------- */
+.jp-player {
+  position: fixed; left: 16px; bottom: 16px; z-index: 25;
+  width: min(340px, calc(100vw - 32px));
+  display: none; flex-direction: column; gap: 6px;
+  padding: 8px 10px 9px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 24px rgba(0,0,0,.16);
+  font-family: system-ui, sans-serif; font-size: 12.5px; color: var(--fg);
+}
+.jp-player.on { display: flex; }
+body.jp-player-on:not(.tools-open) .tts-repeat-badge { display: none; }
+body.tools-open .jp-player { display: none; }
+.jp-player-progress { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.jp-player-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .2s; }
+.jp-player-row { display: flex; align-items: center; gap: 4px; }
+.jp-player-row button {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  border: 1px solid transparent; background: none; color: var(--fg);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.jp-player-row button:hover { background: var(--hl); }
+.jp-player-row button svg { width: 17px; height: 17px; display: block; }
+.jp-player-row .jp-main { width: 38px; height: 38px; background: var(--accent-strong); color: #fff; }
+.jp-player-row .jp-main:hover { background: var(--accent); }
+.jp-player-row .jp-main .icon-pause { display: none; }
+.jp-player-row .jp-main.is-playing .icon-play { display: none; }
+.jp-player-row .jp-main.is-playing .icon-pause { display: block; }
+.jp-player-text {
+  flex: 1; min-width: 0; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.jp-player-row .jp-exit { width: 26px; height: 26px; font-size: 15px; color: var(--muted); }
+@media (pointer: coarse), (max-width: 820px) {
+  .jp-player { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  body.jp-player-on .read-cluster { display: none; }
+}
 @media (pointer: coarse), (max-width: 820px) {
   .toolbar {
     left: 8px; right: 8px; transform: none; width: auto; bottom: 8px;
@@ -375,9 +439,6 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
 @media (prefers-reduced-motion: reduce) {
   .dict-jump { animation: none; }
 }
-
-html.cn-mode #rubyField, html.cn-mode #dictField,
-html.cn-mode #aiBtn, html.cn-mode #rubyBtn { display: none; }
 
 @media print {
   .toolbar, .book-back, .read-cluster, .read-progress, .skip-link, .ai-panel, .fs-toast, .tts-repeat-badge { display: none; }

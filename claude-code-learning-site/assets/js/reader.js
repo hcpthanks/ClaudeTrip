@@ -2,7 +2,7 @@ const FONT_PRESETS = [[19, '标准'], [22, '大'], [25, '超大']];
 function nearestPreset(v) {
   return FONT_PRESETS.reduce((a, p) => Math.abs(p[0] - v) < Math.abs(a - v) ? p[0] : a, FONT_PRESETS[0][0]);
 }
-let fs = nearestPreset(parseFloat(localStorage.getItem('jp-fs')) || 19);
+let fs = nearestPreset(parseFloat(JP_LS.getItem('jp-fs')) || 19);
 const BOOK_ID = document.body.dataset.book || 'default';
 const JP_RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JP_BEHAVIOR = JP_RM ? 'auto' : 'smooth';
@@ -17,6 +17,14 @@ function bookBlocks() {
   return Array.from(document.querySelectorAll('h2, p')).filter(el =>
     !el.closest('.toolbar') && !el.closest('.jp-btip') && !el.closest('.jp-btip-mask')
     && !el.closest('.ai-panel') && !el.closest('.provenance'));
+}
+// 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
+// 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
+const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
+  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
+  + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .skip-link';
+function isUiTarget(el) {
+  return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
 // 整本书改字号要重排全部段落（~1.5s），所以点击立即回显，连点合并成一次重排
 let fontTimer = null;
@@ -36,7 +44,7 @@ function markFontBtns() {
 }
 function setFont(px) {
   fs = px;
-  localStorage.setItem('jp-fs', String(fs));
+  JP_LS.setItem('jp-fs', String(fs));
   const label = (FONT_PRESETS.find(p => p[0] === px) || [, '自定义'])[1];
   const toast = document.getElementById('fsToast');
   if (toast) {
@@ -49,13 +57,15 @@ function setFont(px) {
   clearTimeout(fontTimer);
   fontTimer = setTimeout(applyFont, 150);
 }
+// 注音叫什么，按页面语言决定：日文是假名，中文是拼音
+const RUBY_NAME = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? '拼音' : '假名';
 function syncRubyUI() {
   const off = document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
   const btn = document.getElementById('rubyBtn');
   if (btn) {
     btn.classList.toggle('on', !off);
     btn.setAttribute('aria-pressed', String(!off));
-    btn.setAttribute('aria-label', off ? '显示假名' : '隐藏假名');
+    btn.setAttribute('aria-label', off ? '显示' + RUBY_NAME : '隐藏' + RUBY_NAME);
   }
   const sel = document.getElementById('rubyMode');
   if (sel) sel.value = off ? 'off' : 'on';
@@ -65,7 +75,10 @@ function setRuby(mode) {
   const off = mode === 'off';
   document.documentElement.classList.toggle('no-ruby', off);
   document.body.classList.toggle('no-ruby', off);
-  try { localStorage.setItem('jp-ruby', off ? 'off' : 'on'); } catch (e) {}
+  try { JP_LS.setItem('jp-ruby', off ? 'off' : 'on'); } catch (e) {}
+  // 中文的拼音 / 日文上传书的假名都是运行时生成的，跟着开关一起装 / 卸
+  const rt = window.RUBY_RUNTIME || window.PINYIN;
+  if (rt) { try { rt.setEnabled(!off); } catch (e) {} }
   syncRubyUI();
 }
 function toggleRuby() {
@@ -104,15 +117,15 @@ function toggleTheme() {
   }
   function savePos() {
     try {
-      localStorage.setItem(SCROLL_KEY, scrollY);
+      JP_LS.setItem(SCROLL_KEY, scrollY);
       const max = document.documentElement.scrollHeight - innerHeight;
-      localStorage.setItem('jp-progress:' + BOOK_ID, String(max > 0 ? Math.min(1, scrollY / max) : 0));
-      localStorage.setItem('jp-last:' + BOOK_ID, String(Date.now()));
+      JP_LS.setItem('jp-progress:' + BOOK_ID, String(max > 0 ? Math.min(1, scrollY / max) : 0));
+      JP_LS.setItem('jp-last:' + BOOK_ID, String(Date.now()));
       const i = topBlock();
       if (i >= 0) {
         const el = blocks()[i];
-        localStorage.setItem(ANCHOR_KEY, i + ':' + Math.round(el.getBoundingClientRect().top));
-        localStorage.setItem(CHAPTER_KEY, String(chapterAt(i)));
+        JP_LS.setItem(ANCHOR_KEY, i + ':' + Math.round(el.getBoundingClientRect().top));
+        JP_LS.setItem(CHAPTER_KEY, String(chapterAt(i)));
       }
     } catch (e) { /* 隐私模式等写入失败时忽略 */ }
   }
@@ -140,12 +153,12 @@ function toggleTheme() {
         return;
       }
     }
-    const parts = (localStorage.getItem(ANCHOR_KEY) || '').split(':');
+    const parts = (JP_LS.getItem(ANCHOR_KEY) || '').split(':');
     const i = parseInt(parts[0], 10);
     const off = parseInt(parts[1], 10);
     const ps = blocks();
     const el = i >= 0 && i < ps.length ? ps[i] : null;
-    const y = localStorage.getItem(SCROLL_KEY) || localStorage.getItem('jp-book-scroll');
+    const y = JP_LS.getItem(SCROLL_KEY) || JP_LS.getItem('jp-book-scroll');
     if (el) {
       el.scrollIntoView({ block: 'start', behavior: 'instant' });
       if (off) scrollBy(0, -off);
@@ -158,14 +171,14 @@ function toggleTheme() {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => setTimeout(restorePos, 80));
   }
-  const darkSaved = localStorage.getItem(THEME_KEY) !== null
-    ? localStorage.getItem(THEME_KEY)
-    : localStorage.getItem('jp-book-scroll-dark');
+  const darkSaved = JP_LS.getItem(THEME_KEY) !== null
+    ? JP_LS.getItem(THEME_KEY)
+    : JP_LS.getItem('jp-book-scroll-dark');
   if (darkSaved === '1') document.body.classList.add('dark');
   const orig = toggleTheme;
   toggleTheme = function () {
     orig();
-    localStorage.setItem(THEME_KEY, document.body.classList.contains('dark') ? '1' : '0');
+    JP_LS.setItem(THEME_KEY, document.body.classList.contains('dark') ? '1' : '0');
   };
 })();
 (function () {
@@ -200,12 +213,12 @@ function toggleTheme() {
   function restorePos() {
     if (isNarrow()) return;
     try {
-      const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      const p = JSON.parse(JP_LS.getItem(POS_KEY) || 'null');
       if (p && typeof p.x === 'number') place(p.x, p.y);
     } catch (e) { }
   }
   function resetPos() {
-    try { localStorage.removeItem(POS_KEY); } catch (e) { }
+    try { JP_LS.removeItem(POS_KEY); } catch (e) { }
     sheet.style.left = sheet.style.top = sheet.style.right = sheet.style.bottom = '';
     sheet.classList.remove('dragged');
   }
@@ -223,7 +236,7 @@ function toggleTheme() {
         document.removeEventListener('pointerup', up);
         document.removeEventListener('pointercancel', up);
         const r2 = sheet.getBoundingClientRect();
-        try { localStorage.setItem(POS_KEY, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
+        try { JP_LS.setItem(POS_KEY, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
       };
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
@@ -277,11 +290,16 @@ function toggleTheme() {
 })();
 (function () {
   if (!window.JP_FULL) {
-    try { if (localStorage.getItem('jp-ruby') === null) document.documentElement.classList.add('no-ruby'); } catch (e) {}
+    try { if (JP_LS.getItem('jp-ruby') === null) document.documentElement.classList.add('no-ruby'); } catch (e) {}
   }
   const sel = document.getElementById('rubyMode');
   if (sel) sel.addEventListener('change', () => setRuby(sel.value));
   syncRubyUI();
+  // 中文拼音 / 日文上传书假名：按当前开关状态装载（没有运行时注音的页面直接跳过）
+  const rt = window.RUBY_RUNTIME || window.PINYIN;
+  if (rt) {
+    try { rt.setEnabled(!document.documentElement.classList.contains('no-ruby')); } catch (e) {}
+  }
 })();
 markFontBtns();
 
@@ -307,6 +325,14 @@ const TTS = (() => {
   const endInfo = document.getElementById('ttsEndInfo');
   const panel = document.getElementById('ttsPanel');
   const repeatBadge = document.getElementById('ttsRepeatBadge');
+  const gapSel = document.getElementById('ttsGap');
+  const playerEl = document.getElementById('jpPlayer');
+  const playerPlay = document.getElementById('jpPlayerPlay');
+  const playerText = document.getElementById('jpPlayerText');
+  const playerFill = document.getElementById('jpPlayerFill');
+  const playerPrev = document.getElementById('jpPlayerPrev');
+  const playerNext = document.getElementById('jpPlayerNext');
+  const TRACK_KEY = 'jp-track:' + BOOK_ID;
   const Q_OPEN = '「『（(“';
   const Q_CLOSE = '」』）)”';
   const STOP = '。！？!?';
@@ -327,6 +353,16 @@ const TTS = (() => {
   let liveUtt = null;  // 持有当前 utterance 引用，Android Chrome 里被回收会静音
   let startIdx = null; // 朗读起点（含）
   let endIdx = null;   // 朗读终点（含），null 表示读到书末
+  let lineStart = 0;   // 本句开始发声的时间戳，跟读留白按实际朗读时长算
+  let gapTimer = null; // 句间停顿定时器
+  let gapEndAt = 0;    // 停顿结束时间戳
+  let gapRemain = 0;   // 暂停时剩余停顿毫秒
+  let gapCb = null;    // 停顿结束后要执行的步骤
+  let gapTick = null;  // 停顿倒计时刷新
+  let trackHidden = false; // 收起播放条后不再自动弹出
+  let trackLoaded = false; // 已读过持久化的选段，之后才允许写回
+  let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免 320ms 后又被当成「从这句开始读」
+  let tapTimer = null;     // 单击起读的 320ms 延迟，双击时取消
   let wraps = [];
   let rubyHls = [];
 
@@ -336,10 +372,18 @@ const TTS = (() => {
     }
     return false;
   }
+  /* 译文等辅助层带 data-no-tts，永远不进入句子队列、选区与朗读。
+     这里是唯一的取文本入口，W5 的对照译文靠它挡住。 */
+  function inNoTts(node) {
+    for (let p = node.parentNode; p; p = p.parentNode) {
+      if (p.nodeType === 1 && p.hasAttribute && p.hasAttribute('data-no-tts')) return true;
+    }
+    return false;
+  }
   function textNodesOf(el) {
     const out = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: n => inRt(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+      acceptNode: n => (inRt(n) || inNoTts(n)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
     return out;
@@ -468,10 +512,60 @@ const TTS = (() => {
   }
 
   function repeatMode() {
-    return modeSel.value === 'passage' ? 'passage' : 'sentence';
+    const v = modeSel.value;
+    return v === 'passage' || v === 'recall' ? v : 'sentence';
+  }
+
+  function gapMs() {
+    const n = parseInt(gapSel.value, 10);
+    return (n > 0 ? n : 0) * 1000;
+  }
+
+  // 跟读留白：留出与刚刚这一句实际朗读差不多的时间，至少 1.5 秒
+  function recallMs() {
+    const d = Date.now() - lineStart;
+    return Math.max(1500, Math.min(15000, d));
+  }
+
+  function cancelGap() {
+    if (gapTimer) clearTimeout(gapTimer);
+    gapTimer = null;
+    gapCb = null;
+    gapRemain = 0;
+    if (gapTick) { clearInterval(gapTick); gapTick = null; }
+  }
+
+  function startGap(ms, cb) {
+    cancelGap();
+    if (!(ms > 0)) { cb(); return; }
+    state = 'gap';
+    gapCb = cb;
+    gapRemain = ms;
+    gapEndAt = Date.now() + ms;
+    const g = gen;
+    gapTimer = setTimeout(() => {
+      gapTimer = null;
+      if (state !== 'gap' || g !== gen) return;
+      state = 'playing';
+      const f = gapCb;
+      gapCb = null;
+      gapRemain = 0;
+      updateBtn();
+      updatePlayer();
+      if (f) f();
+    }, ms);
+    if (!gapTick) {
+      gapTick = setInterval(() => {
+        if (state !== 'gap') { clearInterval(gapTick); gapTick = null; return; }
+        updatePlayer();
+      }, 250);
+    }
+    updateBtn();
+    updatePlayer();
   }
 
   function finish() {
+    cancelGap();
     state = 'idle';
     gen++;
     idx = startIdx == null ? 0 : startIdx;
@@ -481,6 +575,7 @@ const TTS = (() => {
     clearHL();
     updateBtn();
     updateRepeatBadge();
+    updatePlayer();
   }
 
   function chunkLen() {
@@ -517,11 +612,14 @@ const TTS = (() => {
     if (hlIdx !== i) { highlight(queue[i]); hlIdx = i; }
     curChunks = chunkText(queue[i].text, chunkLen());
     curChunk = 0;
+    lineStart = Date.now();
     updateRepeatBadge();
+    updatePlayer();
     speakChunk();
   }
 
   function speakChunk() {
+    if (curChunk === 0) { lineStart = Date.now(); updatePlayer(); }
     const u = new SpeechSynthesisUtterance(curChunks[curChunk]);
     const v = currentVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = TTS_LANG === 'zh' ? 'zh-CN' : 'ja-JP'; }
@@ -531,21 +629,25 @@ const TTS = (() => {
     u.onend = () => {
       if (state !== 'playing' || g !== gen) return;
       if (curChunk + 1 < curChunks.length) { curChunk++; speakChunk(); return; }
-      if (repeatMode() === 'passage') {
-        const last = endIdx == null ? queue.length - 1 : endIdx;
-        if (idx < last) { speak(idx + 1); return; }
-        loopDone++;
-        if (loopDone < repeatCount()) { speak(startIdx == null ? 0 : startIdx); return; }
-        loopDone = 0;
-        finish();
-        return;
-      }
-      repDone++;
-      if (repDone < repeatCount()) {
-        curChunk = 0;
-        updateRepeatBadge();
-        speakChunk();
-      } else { repDone = 0; speak(idx + 1); }
+      const next = () => {
+        if (repeatMode() === 'passage') {
+          const last = endIdx == null ? queue.length - 1 : endIdx;
+          if (idx < last) { speak(idx + 1); return; }
+          loopDone++;
+          if (loopDone < repeatCount()) { speak(startIdx == null ? 0 : startIdx); return; }
+          loopDone = 0;
+          finish();
+          return;
+        }
+        repDone++;
+        if (repDone < repeatCount()) {
+          curChunk = 0;
+          updateRepeatBadge();
+          speakChunk();
+        } else { repDone = 0; speak(idx + 1); }
+      };
+      const wait = repeatMode() === 'recall' ? recallMs() : gapMs();
+      if (wait > 0) startGap(wait, next); else next();
     };
     u.onerror = ev => {
       if (g !== gen || state !== 'playing') return;
@@ -563,7 +665,8 @@ const TTS = (() => {
   }
 
   function updateBtn() {
-    const playing = state === 'playing';
+    const playing = state === 'playing' || state === 'gap';
+    document.body.classList.toggle('jp-playing', playing);
     playBtn.classList.toggle('is-playing', playing);
     playBtn.setAttribute('aria-label', playing ? '暂停朗读' : '朗读');
     playBtn.setAttribute('aria-pressed', String(playing));
@@ -596,6 +699,8 @@ const TTS = (() => {
   function startFrom(i) {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
+    cancelGap();
+    trackHidden = false;
     idx = Math.max(0, Math.min(i, queue.length - 1));
     if (endIdx != null && idx > endIdx) idx = startIdx == null ? 0 : startIdx;
     repDone = 0;
@@ -614,7 +719,19 @@ const TTS = (() => {
     if (state === 'playing') {
       synth.pause();
       state = 'paused';
+    } else if (state === 'gap') {
+      gapRemain = Math.max(0, gapEndAt - Date.now());
+      if (gapTimer) clearTimeout(gapTimer);
+      gapTimer = null;
+      if (gapTick) { clearInterval(gapTick); gapTick = null; }
+      state = 'paused';
     } else if (state === 'paused') {
+      if (gapRemain > 0 && gapCb) {
+        const cb = gapCb;
+        gapCb = null;
+        startGap(gapRemain, cb);
+        return;
+      }
       state = 'playing';
       synth.resume();
     } else {
@@ -628,9 +745,13 @@ const TTS = (() => {
     }
     updateBtn();
     updateRepeatBadge();
+    updatePlayer();
   }
 
   function stop() {
+    cancelGap();
+    clearTimeout(tapTimer);   // 停止后不再接受待触发的单击起读
+    tapTimer = null;
     state = 'idle';
     gen++;
     repDone = 0;
@@ -640,16 +761,20 @@ const TTS = (() => {
     hlIdx = -1;
     updateBtn();
     updateRepeatBadge();
+    updatePlayer();
   }
 
   function jump(delta) {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
+    // 只有一句的范围没有上一句 / 下一句
+    if (startIdx != null && endIdx != null && startIdx === endIdx) return;
     let i = Math.max(0, Math.min(queue.length - 1, idx + delta));
     if (endIdx != null && i > endIdx) i = endIdx;
     repDone = 0;
     if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
     else startFrom(i);
+    updatePlayer();
   }
 
   function replay() { startFrom(idx); }
@@ -672,26 +797,100 @@ const TTS = (() => {
     startInfo.textContent = startIdx == null ? '未设置' : snippet(startIdx);
     endInfo.textContent = endIdx == null ? '书末' : snippet(endIdx);
     if (queue.length) markRange();
+    trackHidden = false;
+    saveTrack();
+    updatePlayer();
+    try { window.dispatchEvent(new Event('jp-range-changed')); } catch (e) { }
+  }
+
+  /* ---------- 选段播放条 ---------- */
+  function updatePlayer() {
+    const hasRange = !trackHidden && (startIdx != null || endIdx != null) && queue.length > 0;
+    playerEl.classList.toggle('on', hasRange);
+    document.body.classList.toggle('jp-player-on', hasRange);
+    if (!hasRange) return;
+    const single = startIdx != null && endIdx != null && startIdx === endIdx;
+    playerPrev.disabled = single;
+    playerNext.disabled = single;
+    const s = startIdx == null ? 0 : startIdx;
+    const e = endIdx == null ? queue.length - 1 : endIdx;
+    const total = Math.max(1, e - s + 1);
+    const done = Math.max(0, Math.min(total, idx - s + 1));
+    const live = state !== 'idle';
+    playerFill.style.width = (live ? done / total * 100 : 0) + '%';
+    const n = repeatCount();
+    const passed = (repeatMode() === 'passage' ? loopDone : repDone) + (live ? 1 : 0);
+    let text = live ? '第 ' + done + '/' + total + ' 句' : '选段 ' + total + ' 句';
+    if (n > 1) text += ' · 第 ' + Math.max(1, Math.min(n, passed)) + '/' + n + ' 遍';
+    if (state === 'gap') {
+      const left = Math.max(0, Math.ceil((gapEndAt - Date.now()) / 1000));
+      text = repeatMode() === 'recall' ? '轮到你读 · ' + left + ' 秒' : '停顿 · ' + left + ' 秒';
+    } else if (state === 'paused') {
+      text = '已暂停 · ' + text;
+    }
+    playerText.textContent = text;
+    const playing = state === 'playing' || state === 'gap';
+    playerPlay.classList.toggle('is-playing', playing);
+    playerPlay.setAttribute('aria-pressed', String(playing));
+    playerPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
+  }
+
+  function saveTrack() {
+    if (!trackLoaded) return;
+    try {
+      if (startIdx == null && endIdx == null) JP_LS.removeItem(TRACK_KEY);
+      else JP_LS.setItem(TRACK_KEY, JSON.stringify({ s: startIdx, e: endIdx }));
+    } catch (e) { }
+  }
+
+  function restoreTrack() {
+    if (startIdx != null || endIdx != null) { trackLoaded = true; return; }
+    let t = null;
+    try { t = JSON.parse(JP_LS.getItem(TRACK_KEY) || 'null'); } catch (e) { t = null; }
+    if (!t) { trackLoaded = true; return; }
+    if (!queue.length) buildQueue();
+    if (!queue.length) { trackLoaded = true; return; }
+    const clamp = v => Math.max(0, Math.min(queue.length - 1, v));
+    if (typeof t.s === 'number') startIdx = clamp(t.s);
+    if (typeof t.e === 'number') endIdx = clamp(t.e);
+    if (startIdx == null && endIdx == null) { trackLoaded = true; return; }
+    if (endIdx != null && startIdx != null && endIdx < startIdx) endIdx = startIdx;
+    idx = startIdx == null ? 0 : startIdx;
+    trackLoaded = true;
+    updateRangeInfo();
+  }
+
+  function exitPlayer() {
+    stop();
+    trackHidden = true;
+    updatePlayer();
   }
 
   function clearRange() {
+    if (state !== 'idle') stop();
+    clearTimeout(tapTimer);
+    tapTimer = null;
     startIdx = null;
     endIdx = null;
     updateRangeInfo();
     // 清完范围通常是要重新选，面板保持打开
   }
 
+  let flashTimer = null;
+  function flash(msg) {
+    const toast = document.getElementById('fsToast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => toast.classList.remove('on'), 1800);
+  }
+
   function setPick(mode) {
     pickMode = mode === 'end' ? 'end' : 'start';
     if (window.closeToolSheet) window.closeToolSheet();
     else panel.classList.remove('open');
-    const toast = document.getElementById('fsToast');
-    if (toast) {
-      toast.textContent = pickMode === 'end' ? '点正文中的句子 = 终点' : '点正文中的句子 = 起点';
-      toast.classList.add('on');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('on'), 1800);
-    }
+    flash(pickMode === 'end' ? '点正文中的句子 = 终点' : '点正文中的句子 = 起点');
   }
 
   function pointRange(x, y) {
@@ -810,15 +1009,23 @@ const TTS = (() => {
     startIdx = s;
     endIdx = e;
     idx = s;
+    pickConsumed = Date.now();
+    if (state !== 'idle') stop();   // 拖选即改范围，先停再改
     updateRangeInfo();
-    if (state === 'playing' || state === 'paused') startFrom(s);
     return true;
   }
 
   function onDocMouseUp(ev) {
     if (ev.shiftKey) return;
-    if (ev.target.closest && ev.target.closest('.toolbar')) return;
-    if (applySelectionRange() && window.closeToolSheet) window.closeToolSheet();
+    // 双击查词的第二次 mouseup 会把选区展开成整词，不能当成拖选
+    if (ev.detail > 1) return;
+    if (isUiTarget(ev.target)) return;
+    if (applySelectionRange() && window.closeToolSheet) {
+      window.closeToolSheet();
+      const s0 = startIdx || 0;
+      const e0 = endIdx == null ? queue.length - 1 : endIdx;
+      flash('选段 ' + (e0 - s0 + 1) + ' 句 · 按 ▶ 或点句子开始');
+    }
   }
 
   let downX = 0;
@@ -826,8 +1033,7 @@ const TTS = (() => {
   document.addEventListener('mousedown', ev => { downX = ev.clientX; downY = ev.clientY; });
 
   function onDocClick(ev) {
-    if (!panel.classList.contains('open') && !pickMode) return;
-    if (ev.target.closest && ev.target.closest('.toolbar')) return;
+    if (isUiTarget(ev.target)) return;
     if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
     if (!queue.length) buildQueue();
     if (!queue.length) return;
@@ -844,18 +1050,20 @@ const TTS = (() => {
         if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
       }
       pickMode = null;
+      pickConsumed = Date.now();
+      // 范围变了，声音不能还停在旧范围里
+      if (state !== 'idle') stop();
       updateRangeInfo();
       return;
     }
     if (ev.shiftKey) {
       if (startIdx != null && i < startIdx) i = startIdx;
       endIdx = i;
-    } else {
-      startIdx = i;
-      if (endIdx != null && endIdx < startIdx) endIdx = null;
-      if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
+      pickConsumed = Date.now();
+      if (state !== 'idle') stop();
+      updateRangeInfo();
     }
-    updateRangeInfo();
+    // 普通单击：不改范围。单击起读由 TTS 的 320ms 单击处理器统一负责（中日同一套）。
   }
 
   function loadVoices() {
@@ -874,7 +1082,7 @@ const TTS = (() => {
       o.textContent = v.name + (v.localService ? '' : ' · 在线');
       voiceSel.appendChild(o);
     }
-    const saved = localStorage.getItem(VOICE_KEY);
+    const saved = JP_LS.getItem(VOICE_KEY);
     const pref = TTS_LANG === 'zh' ? /xiaoxiao|yunxi|natural|online/i : /nanami|natural|online/i;
     const chosen = list.find(v => v.voiceURI === saved)
       || list.find(v => pref.test(v.name))
@@ -882,63 +1090,223 @@ const TTS = (() => {
     voiceSel.value = chosen.voiceURI;
   }
 
-  rateEl.value = localStorage.getItem('jp-tts-rate') || '1';
+  rateEl.value = JP_LS.getItem('jp-tts-rate') || '1';
   const syncRate = () => { rateVal.textContent = parseFloat(rateEl.value); };
   syncRate();
   rateEl.addEventListener('input', () => {
     syncRate();
-    localStorage.setItem('jp-tts-rate', rateEl.value);
+    JP_LS.setItem('jp-tts-rate', rateEl.value);
     updateRepeatBadge();
   });
-  repeatSel.value = localStorage.getItem('jp-tts-repeat') || '1';
+  repeatSel.value = JP_LS.getItem('jp-tts-repeat') || '1';
   if (!repeatSel.value) repeatSel.value = '1';
   repeatSel.addEventListener('change', () => {
-    localStorage.setItem('jp-tts-repeat', repeatSel.value);
+    JP_LS.setItem('jp-tts-repeat', repeatSel.value);
     updateRepeatBadge();
+    updatePlayer();
   });
-  modeSel.value = localStorage.getItem('jp-tts-mode') || 'sentence';
+  modeSel.value = JP_LS.getItem('jp-tts-mode') || 'sentence';
+  if (!['sentence', 'passage', 'recall'].includes(modeSel.value)) modeSel.value = 'sentence';
   modeSel.addEventListener('change', () => {
-    localStorage.setItem('jp-tts-mode', modeSel.value);
+    JP_LS.setItem('jp-tts-mode', modeSel.value);
     loopDone = 0;
     updateRepeatBadge();
+    updatePlayer();
+  });
+  gapSel.value = JP_LS.getItem('jp-tts-gap') || '0';
+  if (!Array.prototype.some.call(gapSel.options, o => o.value === gapSel.value)) gapSel.value = '0';
+  gapSel.addEventListener('change', () => {
+    JP_LS.setItem('jp-tts-gap', gapSel.value);
+    updateRepeatBadge();
+    updatePlayer();
   });
   voiceSel.addEventListener('change', () => {
-    localStorage.setItem(VOICE_KEY, voiceSel.value);
+    JP_LS.setItem(VOICE_KEY, voiceSel.value);
   });
   document.addEventListener('click', onDocClick);
+  // 单击正文：延后 320ms，等双击判定；双击时由查词脚本调用 TTS.cancelTap() 取消
+  document.addEventListener('click', ev => {
+    clearTimeout(tapTimer);
+    if (isUiTarget(ev.target)) return;
+    // 面板开着时点正文只关面板，不顺手起读
+    const sheetWasOpen = document.body.classList.contains('tools-open');
+    tapTimer = setTimeout(() => { if (!sheetWasOpen) jumpToPoint(ev.clientX, ev.clientY); }, 320);
+  }, true);
   document.addEventListener('mouseup', onDocMouseUp);
+  playerPlay.addEventListener('click', playPause);
+  document.getElementById('jpPlayerPrev').addEventListener('click', () => jump(-1));
+  document.getElementById('jpPlayerNext').addEventListener('click', () => jump(1));
+  document.getElementById('jpPlayerStop').addEventListener('click', stop);
+  document.getElementById('jpPlayerExit').addEventListener('click', exitPlayer);
   synth.onvoiceschanged = loadVoices;
   loadVoices();
   setTimeout(loadVoices, 500);
   updateRangeInfo();
   updateBtn();
+  setTimeout(restoreTrack, 600);
+
+  function rangeInfo() {
+    return { set: startIdx != null || endIdx != null, from: startIdx, to: endIdx };
+  }
+
+  function rangeText() {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return '';
+    const s = startIdx == null ? 0 : startIdx;
+    const e = endIdx == null ? queue.length - 1 : endIdx;
+    if (e - s + 1 < 2) return '';
+    return queue.slice(s, e + 1).map(x => x.text).join('');
+  }
+
+  /* 单击正文：只移动播放位置，不改选段；选段外的句子不接管播放。
+     中日两页共用这一个入口（以前只在查词脚本里接线，中文页因此没有单击起读）。 */
+  function jumpToPoint(x, y) {
+    if (Date.now() - pickConsumed < 500) return false;
+    if (panel.classList.contains('open') || pickMode) return false;
+    const hasRange = startIdx != null || endIdx != null;
+    if (!hasRange && state !== 'playing' && state !== 'paused' && state !== 'gap') return false;
+    if (!queue.length) buildQueue();
+    if (!queue.length) return false;
+    const i = queueIndexAtRange(pointRange(x, y));
+    if (i < 0) return false;
+    if (hasRange) {
+      const s = startIdx == null ? 0 : startIdx;
+      const e = endIdx == null ? queue.length - 1 : endIdx;
+      if (i < s || i > e) { flash('这一句在选段之外，先清除或重设范围'); return false; }
+    }
+    idx = i;
+    startFrom(i);
+    updatePlayer();
+    return true;
+  }
 
   return {
     playPause,
     stop,
+    rangeText,
+    rangeInfo,
     prev() { jump(-1); },
     next() { jump(1); },
     replay,
     clearRange,
     setPick,
     isPicking() { return !!pickMode; },
-    /* 单击正文：朗读中从该句接着读；停止时不做事 */
-    jumpToPoint(x, y) {
-      if (state !== 'playing' && state !== 'paused') return false;
-      if (!queue.length) buildQueue();
-      if (!queue.length) return false;
-      const i = queueIndexAtRange(pointRange(x, y));
-      if (i < 0) return false;
-      startIdx = i;
-      idx = i;
-      if (endIdx != null && endIdx < startIdx) endIdx = null;
-      startFrom(i);
-      updateRangeInfo();
-      return true;
-    },
+    jumpToPoint,
+    cancelTap() { clearTimeout(tapTimer); },
+    /* 正文后追加了新内容（分批加载的书）时重建句子队列，已读位置不变 */
+    refreshQueue() { queue = []; if (state !== 'idle') buildQueue(); },
     getTarget: explainTarget,
-    togglePanel() { panel.classList.toggle('open'); }
+    togglePanel() { panel.classList.toggle('open'); },
+    /* 只读快照，供 ?debug=1 下的自动化测试断言「句子总数不变」 */
+    debugSnapshot() {
+      buildQueue();
+      return {
+        count: queue.length,
+        sentences: queue.map(q => q.text),
+        blocks: bookBlocks().map(el => ({ id: el.id, text: el.textContent })),
+        state: state,
+        idx: idx,
+        range: { start: startIdx, end: endIdx },
+        current: queue[idx] ? queue[idx].text : null
+      };
+    }
   };
+})();
+
+if (/[?&]debug=1(?=&|$)/.test(location.search)) {
+  window.__readerTest = {
+    snap: function () { return TTS.debugSnapshot(); },
+    count: function () { return TTS.debugSnapshot().count; },
+    lang: function () { return document.documentElement.lang; }
+  };
+}
+
+/* ---------- 编曲：把选段交给本机编曲服务 ---------- */
+const SING = (() => {
+  const API = 'http://127.0.0.1:8011';
+  const btn = document.getElementById('singBtn');
+  const styleSel = document.getElementById('singStyle');
+  const status = document.getElementById('singStatus');
+  const audio = document.getElementById('singAudio');
+  let timer = null;
+
+  function say(t) { if (status) status.textContent = t; }
+
+  async function start() {
+    const info = (typeof TTS !== 'undefined' && TTS.rangeInfo) ? TTS.rangeInfo() : { set: false };
+    if (!info.set) {
+      say('还没有选段：先在正文里拖选 2–4 句，或点「设起点 / 设终点」');
+      return;
+    }
+    const text = (typeof TTS !== 'undefined' && TTS.rangeText) ? TTS.rangeText() : '';
+    if (!text) { say('选段太短：至少要挑两句'); return; }
+    btn.disabled = true;
+    say('提交中…');
+    try {
+      const r = await fetch(API + '/sing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, style: styleSel.value })
+      });
+      const j = await r.json();
+      if (!r.ok || !j.job) { say(j.error || '提交失败'); btn.disabled = false; return; }
+      say('已提交 · ' + j.morae + ' 个假名，排队生成…');
+      poll(j.job);
+    } catch (e) {
+      say('连不上本机编曲服务（127.0.0.1:8011），先启动 sing_server.py');
+      btn.disabled = false;
+    }
+  }
+
+  async function poll(id) {
+    try {
+      const r = await fetch(API + '/job/' + id);
+      const j = await r.json();
+      if (j.status === 'done') {
+        audio.src = API + j.audio;
+        audio.hidden = false;
+        say('完成 · ' + j.lines.length + ' 行 · ' + j.morae + ' 假名 · 约 ' + Math.round(j.duration) + ' 秒');
+        const box = document.getElementById('singLines');
+        if (box && j.lines) {
+          const esc = t => String(t).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+          const timed = j.timed || [];
+          box.innerHTML = timed.length
+            ? timed.map(x => '<p data-t="' + x[0] + '">' + esc(x[1]) + '</p>').join('')
+            : j.lines.map(t => '<p>' + esc(t) + '</p>').join('');
+          audio.onplay = audio.ontimeupdate = () => {
+            const ps = box.querySelectorAll('p[data-t]');
+            let cur = -1;
+            ps.forEach((el, i) => { if (parseFloat(el.dataset.t) <= audio.currentTime + 0.15) cur = i; });
+            ps.forEach((el, i) => el.classList.toggle('on', i === cur));
+          };
+          audio.onended = () => box.querySelectorAll('p.on').forEach(el => el.classList.remove('on'));
+        }
+        btn.disabled = false;
+        return;
+      }
+      if (j.status === 'failed') {
+        say('失败：' + (j.error || '未知'));
+        btn.disabled = false;
+        return;
+      }
+      say((j.stage || '生成中') + '…');
+      timer = setTimeout(() => poll(id), 4000);
+    } catch (e) {
+      say('服务中断，请检查 sing_server.py');
+      btn.disabled = false;
+    }
+  }
+
+  let busy = false;
+  window.addEventListener('jp-range-changed', () => {
+    if (busy) return;
+    const i = (typeof TTS !== 'undefined' && TTS.rangeInfo) ? TTS.rangeInfo() : { set: false };
+    say(i.set ? '选段已设置，点按钮开始编曲' : '还没有选段：先在正文里拖选 2–4 句');
+  });
+  const _start = start;
+  start = async () => { busy = true; try { await _start(); } finally { busy = false; } };
+
+  return { start };
 })();
 
 /* ---------- 查词：点正文里的词，右侧出词条 ---------- */
@@ -951,7 +1319,7 @@ const DICT = (() => {
   let cur = null;
   let downX = 0, downY = 0;
 
-  const enabled = () => localStorage.getItem(STORE_KEY) !== '0';
+  const enabled = () => JP_LS.getItem(STORE_KEY) !== '0';
   const readonly = () => document.documentElement.classList.contains('jp-limited');
 
   function load() {
@@ -1199,12 +1567,10 @@ const DICT = (() => {
     bodyEl.scrollTop = 0;
   }
 
-  let tapTimer = null;
-
   function textBlock(ev) {
     const t = ev.target;
     if (!t || !t.closest) return null;
-    if (t.closest('.toolbar, .ai-panel, .dict-panel, .read-cluster, .tool-gear, .book-back, .skip-link, .read-progress, .trial-chip')) return null;
+    if (t.closest('.toolbar, .ai-panel, .dict-panel, .read-cluster, .tool-gear, .book-back, .skip-link, .read-progress, .trial-chip, .jp-player')) return null;
     if (document.body.classList.contains('tools-open')) return null;
     if (typeof TTS !== 'undefined' && typeof TTS.isPicking === 'function' && TTS.isPicking()) return null;
     if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return null;  // 拖动选字
@@ -1237,21 +1603,10 @@ const DICT = (() => {
     downY = ev.clientY;
   }, true);
 
-  // 单击：延后 320ms 执行，等双击判定；双击时被取消
-  document.addEventListener('click', ev => {
-    if (!textBlock(ev)) return;
-    clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => {
-      if (typeof TTS !== 'undefined' && typeof TTS.jumpToPoint === 'function') {
-        TTS.jumpToPoint(ev.clientX, ev.clientY);
-      }
-    }, 320);
-  }, true);
-
-  // 双击：查词（浏览器自己判定，比手写计时间隔可靠）
+  // 单击起读由 TTS 统一处理（中日共用），这里只负责双击查词时取消那次单击
   document.addEventListener('dblclick', ev => {
     if (!textBlock(ev)) return;
-    clearTimeout(tapTimer);
+    if (typeof TTS !== 'undefined' && TTS.cancelTap) TTS.cancelTap();
     lookupAt(ev);
   }, true);
   document.addEventListener('keydown', ev => {
@@ -1263,7 +1618,7 @@ const DICT = (() => {
     if (!mode) return;
     mode.value = enabled() ? 'on' : 'off';
     mode.addEventListener('change', () => {
-      localStorage.setItem(STORE_KEY, mode.value === 'on' ? '1' : '0');
+      JP_LS.setItem(STORE_KEY, mode.value === 'on' ? '1' : '0');
       if (mode.value === 'off') close();
     });
   }
@@ -1319,10 +1674,10 @@ const EXPLAIN = (() => {
   let ctrl = null;
   let gen = 0;
 
-  const base = () => (localStorage.getItem('jp-ai-base') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
-  const model = () => localStorage.getItem('jp-ai-model') || 'qwen2.5:7b-instruct';
-  const apiKey = () => localStorage.getItem('jp-ai-key') || '';
-  const presetId = () => localStorage.getItem('jp-ai-preset') || 'ollama';
+  const base = () => (JP_LS.getItem('jp-ai-base') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const model = () => JP_LS.getItem('jp-ai-model') || 'qwen2.5:7b-instruct';
+  const apiKey = () => JP_LS.getItem('jp-ai-key') || '';
+  const presetId = () => JP_LS.getItem('jp-ai-preset') || 'ollama';
   const preset = () => PRESETS.find(p => p.id === presetId()) || PRESETS[0];
   const needsKey = () => {
     const p = preset();
@@ -1336,21 +1691,21 @@ const EXPLAIN = (() => {
   }
   function cacheGet(k) {
     try {
-      const all = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+      const all = JSON.parse(JP_LS.getItem(CACHE_KEY) || '{}');
       const hit = all[k];
       return hit && hit.v ? hit.v : null;
     } catch (e) { return null; }
   }
   function cachePut(k, v) {
     try {
-      const all = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+      const all = JSON.parse(JP_LS.getItem(CACHE_KEY) || '{}');
       all[k] = { t: Date.now(), v: v };
       const keys = Object.keys(all);
       if (keys.length > CACHE_MAX) {
         keys.sort((a, b) => (all[a].t || 0) - (all[b].t || 0));
         keys.slice(0, keys.length - CACHE_MAX).forEach(x => delete all[x]);
       }
-      localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+      JP_LS.setItem(CACHE_KEY, JSON.stringify(all));
     } catch (e) { /* 存不下就放弃缓存，不影响解析 */ }
   }
 
@@ -1484,23 +1839,23 @@ const EXPLAIN = (() => {
     ui.stopBtn.addEventListener('click', stop);
     panel.querySelector('#aiGear').addEventListener('click', () => ui.setBox.classList.toggle('open'));
     ui.presetSel.addEventListener('change', () => {
-      localStorage.setItem('jp-ai-preset', ui.presetSel.value);
+      JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
       const p = preset();
       if (p.id !== 'custom') {
         ui.baseInput.value = p.base;
         ui.modelInput.value = p.model;
-        localStorage.setItem('jp-ai-base', p.base);
-        localStorage.setItem('jp-ai-model', p.model);
+        JP_LS.setItem('jp-ai-base', p.base);
+        JP_LS.setItem('jp-ai-model', p.model);
       }
       updateHint();
     });
     ui.baseInput.addEventListener('change', () => {
-      localStorage.setItem('jp-ai-base', ui.baseInput.value.trim());
+      JP_LS.setItem('jp-ai-base', ui.baseInput.value.trim());
       updateHint();
     });
-    ui.modelInput.addEventListener('change', () => localStorage.setItem('jp-ai-model', ui.modelInput.value.trim()));
+    ui.modelInput.addEventListener('change', () => JP_LS.setItem('jp-ai-model', ui.modelInput.value.trim()));
     ui.keyInput.addEventListener('change', () => {
-      localStorage.setItem('jp-ai-key', ui.keyInput.value.trim());
+      JP_LS.setItem('jp-ai-key', ui.keyInput.value.trim());
       updateHint();
     });
   }
@@ -1764,35 +2119,35 @@ const EXPLAIN = (() => {
   var sessionSec = 0;
   var reminded = false;
 
-  try { snap = JSON.parse(localStorage.getItem('jp-ent') || 'null'); } catch (e) { snap = null; }
+  try { snap = JSON.parse(JP_LS.getItem('jp-ent') || 'null'); } catch (e) { snap = null; }
 
   /* 未注册用户：每个自然日一次 15 分钟，按北京时间切日 */
   function guestDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   function guestUsed() {
     try {
-      if (localStorage.getItem('jp-guest-day') !== guestDay()) {
-        localStorage.setItem('jp-guest-day', guestDay());
-        localStorage.setItem('jp-guest-used', '0');
+      if (JP_LS.getItem('jp-guest-day') !== guestDay()) {
+        JP_LS.setItem('jp-guest-day', guestDay());
+        JP_LS.setItem('jp-guest-used', '0');
         return 0;
       }
-      return +(localStorage.getItem('jp-guest-used') || 0) || 0;
+      return +(JP_LS.getItem('jp-guest-used') || 0) || 0;
     } catch (e) { return 0; }
   }
   function addGuestUsed(ms) {
     try {
       var v = guestUsed() + ms;
-      localStorage.setItem('jp-guest-day', guestDay());
-      localStorage.setItem('jp-guest-used', String(v));
+      JP_LS.setItem('jp-guest-day', guestDay());
+      JP_LS.setItem('jp-guest-used', String(v));
       return v;
     } catch (e) { return GUEST_MS; }
   }
 
-  function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function tok() { try { return JP_LS.getItem('jp-token') || ''; } catch (e) { return ''; } }
   function storeEnt(s) {
-    try { s._at = Date.now(); s.exp = Date.now() + REFRESH_MS; localStorage.setItem('jp-ent', JSON.stringify(s)); } catch (e) { }
+    try { s._at = Date.now(); s.exp = Date.now() + REFRESH_MS; JP_LS.setItem('jp-ent', JSON.stringify(s)); } catch (e) { }
   }
   function wipe() {
-    try { localStorage.removeItem('jp-token'); localStorage.removeItem('jp-ent'); } catch (e) { }
+    try { JP_LS.removeItem('jp-token'); JP_LS.removeItem('jp-ent'); } catch (e) { }
     snap = null;
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -1809,11 +2164,17 @@ const EXPLAIN = (() => {
     // 权限恢复时，若用户没显式关过假名，就把它放回来
     if (full && !wasFull) {
       var pref = null;
-      try { pref = localStorage.getItem('jp-ruby'); } catch (e) { }
+      try { pref = JP_LS.getItem('jp-ruby'); } catch (e) { }
       if (pref === null) {
         de.classList.remove('no-ruby');
         document.body.classList.remove('no-ruby');
       }
+    }
+    // 运行期注音（拼音 / 上传书的假名）跟着权限与开关一起同步。
+    // BASE 初始化时权限还没算出来，这里必须补一刀，否则永远停在「关」。
+    var rt = window.RUBY_RUNTIME || window.PINYIN;
+    if (rt) {
+      try { rt.setEnabled(!!full && !de.classList.contains('no-ruby')); } catch (e) { }
     }
   }
   function label(a, b, t) {
@@ -1950,7 +2311,7 @@ const EXPLAIN = (() => {
     api('/auth/verify', { email: email, code: code }).then(function (res) {
       loginBtn.disabled = false;
       if (res.data && res.data.ok && res.data.token) {
-        try { localStorage.setItem('jp-token', res.data.token); } catch (e) { }
+        try { JP_LS.setItem('jp-token', res.data.token); } catch (e) { }
         applySnap(res.data);
         close(auth);
         codeWrap.hidden = true;

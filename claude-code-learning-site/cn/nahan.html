@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="cn-mode">
+<html lang="zh-CN" data-reader-lang="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,17 +7,37 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <title>呐喊</title>
 <link rel="stylesheet" href="../assets/css/reader.css">
-<script>try{var f=parseFloat(localStorage.getItem('jp-fs'));if(f){var P=[19,22,25];f=P.reduce(function(a,b){return Math.abs(b-f)<Math.abs(a-f)?b:a});localStorage.setItem('jp-fs',String(f));document.documentElement.style.setProperty('--fs',f+'px')}}catch(e){}</script>
+<script>
+/* 存储命名空间：日中两套阅读器同源，localStorage 默认是共用的。
+   按 <html data-reader-lang> 分开读写，避免字号、朗读位置、选段互相串。
+   账号与每日额度属于账号级，故意保持共用。 */
+(function () {
+  if (window.JP_LS) return;
+  var lang = document.documentElement.getAttribute('data-reader-lang');
+  var NS = (lang === 'zh') ? 'cn' : 'jp';
+  var SHARED = { 'jp-token': 1, 'jp-ent': 1, 'jp-guest-day': 1, 'jp-guest-used': 1 };
+  function map(k) {
+    k = String(k);
+    if (SHARED[k] || k.slice(0, 3) !== 'jp-') return k;
+    return NS + k.slice(2);
+  }
+  window.JP_LS = {
+    getItem: function (k) { try { return localStorage.getItem(map(k)); } catch (e) { return null; } },
+    setItem: function (k, v) { try { localStorage.setItem(map(k), v); } catch (e) { } },
+    removeItem: function (k) { try { localStorage.removeItem(map(k)); } catch (e) { } }
+  };
+})();
+</script><script>try{var f=parseFloat(JP_LS.getItem('jp-fs'));if(f){var P=[19,22,25];f=P.reduce(function(a,b){return Math.abs(b-f)<Math.abs(a-f)?b:a});JP_LS.setItem('jp-fs',String(f));document.documentElement.style.setProperty('--fs',f+'px')}}catch(e){}</script>
 <script>try{
 var now=Date.now(),ent=null;
-try{ent=JSON.parse(localStorage.getItem('jp-ent')||'null')}catch(e){}
+try{ent=JSON.parse(JP_LS.getItem('jp-ent')||'null')}catch(e){}
 var full=false;
 if(ent&&ent.exp>now){full=!!ent.full}
-else if(!localStorage.getItem('jp-token')){
+else if(!JP_LS.getItem('jp-token')){
   var d=new Date(now+28800000).toISOString().slice(0,10);
   var used=0;
-  if(localStorage.getItem('jp-guest-day')===d){used=+(localStorage.getItem('jp-guest-used')||0)||0}
-  else{localStorage.setItem('jp-guest-day',d);localStorage.setItem('jp-guest-used','0')}
+  if(JP_LS.getItem('jp-guest-day')===d){used=+(JP_LS.getItem('jp-guest-used')||0)||0}
+  else{JP_LS.setItem('jp-guest-day',d);JP_LS.setItem('jp-guest-used','0')}
   full=used<900000;
 }
 document.documentElement.classList.add(full?'jp-full':'jp-limited');
@@ -1214,6 +1234,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 <div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel">首次体验</span> <b id="jpChipTime">15:00</b></div>
 
 <div class="read-cluster" id="readCluster" role="group" aria-label="朗读控制">
+  <button type="button" class="rc-stop" id="rcStop" onclick="TTS.stop()" aria-label="停止朗读" title="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
   <button type="button" onclick="TTS.prev()" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
   <button type="button" class="rc-play" id="rcPlay" onclick="TTS.playPause()" aria-label="朗读" aria-pressed="false" title="朗读 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.4v13.2c0 .8.9 1.3 1.6.9l10.1-6.6c.6-.4.6-1.3 0-1.7L9.6 4.5c-.7-.4-1.6.1-1.6.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   <button type="button" onclick="TTS.next()" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
@@ -1298,20 +1319,23 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
       <select id="ttsMode">
         <option value="sentence">每句重复（精听）</option>
         <option value="passage">整段循环（背诵）</option>
+        <option value="recall">跟读留白（听一遍再留白）</option>
+      </select>
+    </div>
+    <div class="tts-field">
+      <label for="ttsGap">句间停顿</label>
+      <select id="ttsGap">
+        <option value="0">不停顿</option>
+        <option value="1">1 秒</option>
+        <option value="2">2 秒</option>
+        <option value="3">3 秒</option>
       </select>
     </div>
     <div class="tts-field tts-wide tts-inline" id="rubyField">
-      <label for="rubyMode">假名标注</label>
+      <label for="rubyMode">拼音标注</label>
       <select id="rubyMode">
         <option value="on">显示</option>
         <option value="off">隐藏（自测）</option>
-      </select>
-    </div>
-    <div class="tts-field tts-wide tts-inline" id="dictField">
-      <label for="dictMode">双击查词</label>
-      <select id="dictMode">
-        <option value="on">开启</option>
-        <option value="off">关闭</option>
       </select>
     </div>
     <div class="tts-field tts-wide">
@@ -1330,14 +1354,13 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     </div>
     <p class="tts-tip tts-wide">拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。「整段循环」不设终点 = 读到书末。</p>
   </div>
-  <button id="aiBtn" onclick="EXPLAIN.toggle()" title="解析句子（选中文字或点击句子后点此）" aria-label="解析句子">解</button>
   <button onclick="jpTop()" title="回到顶部" aria-label="回到顶部">↑</button>
   <div class="fs-group" role="group" aria-label="字号">
     <button id="fsBtn0" onclick="setFont(19)" title="标准字号 19px" aria-label="标准字号 19 像素">A</button>
     <button id="fsBtn1" onclick="setFont(22)" title="大字号 22px" aria-label="大字号 22 像素">A+</button>
     <button id="fsBtn2" onclick="setFont(25)" title="超大字号 25px" aria-label="超大字号 25 像素">A++</button>
   </div>
-  <button id="rubyBtn" class="on" onclick="toggleRuby()" title="显示/隐藏假名" aria-label="显示假名" aria-pressed="true">ふ</button>
+  <button id="rubyBtn" class="on" onclick="toggleRuby()" title="显示/隐藏拼音" aria-label="显示拼音" aria-pressed="true">拼</button>
   <button id="themeBtn" onclick="toggleTheme()" title="深色/浅色" aria-label="深色模式" aria-pressed="false">◐</button>
   <div class="tts-transport" role="group" aria-label="朗读控制">
     <button onclick="TTS.prev()" title="上一句" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
@@ -1350,9 +1373,21 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 </div>
 <button type="button" class="tool-gear" id="toolGear" aria-label="打开阅读设置" title="阅读设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 <div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div>
+<div class="jp-player" id="jpPlayer" role="group" aria-label="选段播放器">
+  <div class="jp-player-progress" aria-hidden="true"><i id="jpPlayerFill"></i></div>
+  <div class="jp-player-row">
+    <button type="button" id="jpPlayerPrev" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
+    <button type="button" class="jp-main" id="jpPlayerPlay" aria-label="播放" aria-pressed="false" title="播放 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <button type="button" id="jpPlayerNext" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+    <span class="jp-player-text" id="jpPlayerText" aria-live="off">选段</span>
+    <button type="button" class="jp-exit" id="jpPlayerStop" aria-label="停止朗读" title="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+    <button type="button" class="jp-exit" id="jpPlayerExit" aria-label="停止并收起播放器" title="停止并收起">×</button>
+  </div>
+</div>
 <script>
 var EXPLAIN = { toggle: function () { }, open: function () { }, close: function () { } };
 </script>
+<script src="../assets/js/pinyin-pro.js"></script>
 <script src="../assets/js/reader-cn.js"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@
   <a class="brand" href="./">読<em>書</em></a>
   <nav>
     <a href="#books">书库</a>
+    <a href="#mine">我的书</a>
     <a href="#how">读懂之后</a>
     <a href="#about">来源说明</a>
     <a href="./cn.html">中文</a>
@@ -123,6 +124,13 @@
       </a>
     </div>
   </section>
+  <section class="books" id="mine">
+    <h2>我的书</h2>
+    <p class="sub">你自己上传的日文原书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。</p>
+    <p><a class="cta" href="./upload-ja.html">放一本进来</a></p>
+    <div class="grid" id="myGrid"></div>
+    <p class="book-note" id="myEmpty">书架还是空的。</p>
+  </section>
   <section class="how" id="how">
     <h2>读懂之后，日子会多出一点什么</h2>
     <p class="sub">不是多背几千个单词。是少了一层翻译。</p>
@@ -143,7 +151,7 @@
   </section>
   <section class="about" id="about">
     <p><b>来源说明：</b>文本来自 <a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文库</a>，每本书页底部标注了底本与录入者信息，转载时请保留。</p>
-    <p><b>关于自己上传的书：</b>在<a href="./cn.html">中文书库</a>里上传你自己的 txt。文件只存在你的浏览器里，不公开、不索引，换设备要重传。</p>
+    <p><b>关于自己上传的书：</b>日文原书放<a href="./upload-ja.html">日文书库 · 我的书</a>，中文书放<a href="./cn.html">中文书库</a>。支持 txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内。文件只存在你的浏览器里，不公开、不索引，换设备要重传。</p>
   </section>
 </main>
 <footer>
@@ -220,6 +228,36 @@
       }
     })
     .catch(function () { });
+})();
+</script>
+<script src="assets/js/jp-store.js"></script>
+<script>
+(function () {
+  var grid = document.getElementById('myGrid');
+  var empty = document.getElementById('myEmpty');
+  if (!window.JPStore || !grid) return;
+  function fmt(ts) {
+    var d = new Date(ts), now = new Date();
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日' + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
+  }
+  JPStore.list(JPStore.owner()).then(function (list) {
+    if (!list.length) return;
+    empty.hidden = true;
+    list.sort(function (a, b) { return b.createdAt - a.createdAt; }).forEach(function (b) {
+      var a = document.createElement('a');
+      a.className = 'book-card';
+      a.href = './reader-ja.html?id=' + encodeURIComponent(b.id);
+      var who = document.createElement('span'); who.className = 'book-author'; who.textContent = '我的书';
+      var t = document.createElement('h3'); t.className = 'book-title'; t.textContent = b.title;
+      var f = document.createElement('span'); f.className = 'book-facts';
+      var s1 = document.createElement('span'); s1.textContent = '约 ' + Math.max(1, Math.round(b.chars / 1000)) + ' 千字';
+      var s2 = document.createElement('span'); s2.textContent = fmt(b.createdAt) + ' 放进来';
+      f.appendChild(s1); f.appendChild(s2);
+      var n = document.createElement('span'); n.className = 'book-note'; n.textContent = '只在这台电脑上';
+      a.appendChild(who); a.appendChild(t); a.appendChild(f); a.appendChild(n);
+      grid.appendChild(a);
+    });
+  }).catch(function () { });
 })();
 </script>
 <script src="assets/js/browser-tip.js"></script>

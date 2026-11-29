@@ -56,7 +56,7 @@
   <div class="up-card">
     <p class="eyebrow">我的书</p>
     <h1>把书放进来，只放在这台电脑上。</h1>
-    <p class="up-lead">txt 不会离开你的浏览器。换一台电脑，书不会跟过去；清理浏览器数据，它也就没了。</p>
+    <p class="up-lead">书不会离开你的浏览器。换一台电脑，书不会跟过去；清理浏览器数据，它也就没了。</p>
 
     <div id="upGate" hidden>
       <p class="up-lead">上传要先登记。留个邮箱，验证码十分钟内有效。</p>
@@ -66,23 +66,25 @@
     <div id="upForm" hidden>
       <label class="up-label" for="upTitle">书名</label>
       <input class="up-input" id="upTitle" type="text" placeholder="不填就用文件名">
-      <label class="up-label" for="upFile">txt 文件</label>
+      <label class="up-label" for="upFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，50 MB 以内）</label>
       <label class="up-file" id="upDrop" for="upFile">
-        <input type="file" id="upFile" accept=".txt,text/plain">
-        <span id="upDropText">点这里选一个 txt，或者把文件拖进来</span>
+        <input type="file" id="upFile" accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
+        <span id="upDropText">点这里选一本书，或者把文件拖进来</span>
       </label>
       <button class="up-btn" id="upSave" type="button" disabled>存进书架</button>
       <p class="up-msg" id="upMsg" role="status"></p>
-      <p class="up-tip">扫描版 PDF 先转成 txt：<a href="https://tools.pdf24.org/zh/pdf-to-txt" target="_blank" rel="noopener">tools.pdf24.org</a>。<br>
-        编码用 UTF-8，单本不超过 5 MB。章节按「第一章 / 序言 / 楔子」这类行自动分开。</p>
+      <p class="up-tip">带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。<br>
+        单本不超过 50 MB。epub / mobi / azw3 / fb2 / pdf 的章节自动读出来；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</p>
     </div>
 
     <h2 style="font-size:17px;margin:28px 0 0">书架</h2>
     <ul class="up-list" id="upList"></ul>
     <p class="up-msg" id="upEmpty">还没有书。</p>
+    <a class="up-back" href="./upload-any.html">分不清是哪国书？让它自己选 →</a><br>
     <a class="up-back" href="./cn.html">← 回中文书库</a>
   </div>
 </main>
+<script src="assets/js/foliate.bundle.js"></script>
 <script src="assets/js/cn-store.js"></script>
 <script>
 (function () {
@@ -110,12 +112,20 @@
   }
   form.hidden = false;
 
+  var OK_EXT = /\.(txt|pdf|epub|mobi|azw3|fb2)$/i;
+  var MAX_BYTES = 50 * 1024 * 1024;
+
   function pick(file) {
     if (!file) return;
-    if (!/\.txt$/i.test(file.name) && file.type !== 'text/plain') { msg('只收 txt 文件', 'err'); return; }
-    if (file.size > 5 * 1024 * 1024) { msg('文件超过 5 MB 了', 'err'); return; }
+    if (!OK_EXT.test(file.name) && file.type !== 'text/plain') {
+      msg('只收 txt / pdf / epub / mobi / azw3 / fb2', 'err'); return;
+    }
+    if (file.size > MAX_BYTES) {
+      msg('文件超过 50 MB 了', 'err'); return;
+    }
     picked = file;
-    dropText.textContent = file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
+    var mb = file.size / 1024 / 1024;
+    dropText.textContent = file.name + ' · ' + (mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB');
     saveBtn.disabled = false;
     msg('读一下看看', '');
   }
@@ -134,12 +144,12 @@
   saveBtn.addEventListener('click', function () {
     if (!picked) return;
     saveBtn.disabled = true;
-    msg('正在存…');
-    CNStore.save(picked, (titleEl.value || '').trim()).then(function (book) {
+    msg('正在解析并保存…');
+    CNStore.saveBook(picked, { title: (titleEl.value || '').trim(), requireLang: 'zh' }).then(function (book) {
       msg('存好了。', 'ok');
       picked = null;
       fileEl.value = '';
-      dropText.textContent = '点这里选一个 txt，或者把文件拖进来';
+      dropText.textContent = '点这里选一本书，或者把文件拖进来';
       titleEl.value = '';
       render();
       location.href = './reader-cn.html?id=' + encodeURIComponent(book.id);
@@ -166,7 +176,10 @@
         del.addEventListener('click', function () {
           if (!confirm('删掉《' + b.title + '》？书和阅读进度都会没。')) return;
           CNStore.del(b.id).then(function () {
-            try { localStorage.removeItem('jp-progress:' + b.title); } catch (e) { }
+            try {
+              localStorage.removeItem('cn-progress:' + b.title);
+              localStorage.removeItem('jp-progress:' + b.title);
+            } catch (e) { }
             render();
           });
         });
