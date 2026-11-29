@@ -141,21 +141,48 @@
     return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
-  /* 文件层的错误（iOS 从聊天软件直接选、权限失效）说人话；其余原样带出，方便排查 */
+  /* 文件层的错误（iOS 从聊天软件直接选、权限失效）说人话；底层错误名附在括号里，方便排查 */
   function errText(e) {
     var m = (e && (e.message || e.name)) || '';
+    var raw = (e && e.name && m && m.indexOf(e.name) !== 0) ? e.name + '：' + m : m;
     if (e && (e.name === 'NotReadableError' || e.name === 'SecurityError' ||
         /access|permission|not readable|bounds/i.test(m))) {
-      return '这个文件读不出来：先把文件存到「文件」App 或「下载」里，再回来选一次';
+      return '这个文件读不出来：先把文件存到「文件」App 或「下载」里，再回来选一次' + (raw ? '（' + raw + '）' : '');
     }
-    if (e && e.name && m) return e.name + '：' + m;
-    return m || '没存进去，再试一次';
+    return raw || '没存进去，再试一次';
+  }
+
+  /* iOS 上读文件要在 change 回调里同步发起 FileReader；晚一拍系统就收回引用。
+     失败再依次换 blob.arrayBuffer、Response。 */
+  function readBytes(file) {
+    return new Promise(function (res, rej) {
+      var firstErr = null;
+      function viaResponse() {
+        try {
+          new Response(file).arrayBuffer().then(res, function (e) { rej(firstErr || e); });
+        } catch (e) { rej(firstErr || e); }
+      }
+      function viaBlob() {
+        if (file && file.arrayBuffer) {
+          try {
+            file.arrayBuffer().then(res, function (e) { firstErr = firstErr || e; viaResponse(); },
+              function (e) { firstErr = firstErr || e; viaResponse(); });
+          } catch (e) { firstErr = firstErr || e; viaResponse(); }
+        } else viaResponse();
+      }
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { res(fr.result); };
+        fr.onerror = function () { firstErr = fr.error || firstErr; viaBlob(); };
+        fr.readAsArrayBuffer(file);
+      } catch (e) { firstErr = e; viaBlob(); }
+    });
   }
 
   /* iOS Safari 的文件访问有作用域：选中后隔一会儿再读/再存会失败
      （典型报错 Out of bounds access / NotReadableError）。选完立刻把字节复制成普通 Blob。 */
   function loadBytes(item) {
-    item.raw.arrayBuffer().then(function (buf) {
+    readBytes(item.raw).then(function (buf) {
       item.file = new File([buf], item.raw.name, {
         type: item.raw.type || '',
         lastModified: item.raw.lastModified || Date.now()
