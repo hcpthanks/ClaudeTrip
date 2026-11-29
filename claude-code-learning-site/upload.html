@@ -141,6 +141,36 @@
     return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
+  /* 文件层的错误（iOS 从聊天软件直接选、权限失效）说人话；其余原样带出，方便排查 */
+  function errText(e) {
+    var m = (e && (e.message || e.name)) || '';
+    if (e && (e.name === 'NotReadableError' || e.name === 'SecurityError' ||
+        /access|permission|not readable|bounds/i.test(m))) {
+      return '这个文件读不出来：先把文件存到「文件」App 或「下载」里，再回来选一次';
+    }
+    if (e && e.name && m) return e.name + '：' + m;
+    return m || '没存进去，再试一次';
+  }
+
+  /* iOS Safari 的文件访问有作用域：选中后隔一会儿再读/再存会失败
+     （典型报错 Out of bounds access / NotReadableError）。选完立刻把字节复制成普通 Blob。 */
+  function loadBytes(item) {
+    item.raw.arrayBuffer().then(function (buf) {
+      item.file = new File([buf], item.raw.name, {
+        type: item.raw.type || '',
+        lastModified: item.raw.lastModified || Date.now()
+      });
+      item.status = 'wait';
+    }, function (e) {
+      item.status = 'bad';
+      item.note = errText(e);
+      try { console.error('读入失败', item.raw && item.raw.name, e); } catch (_) { }
+    }).then(function () {
+      renderQueue();
+      if (!busy && item.status === 'bad') msg(item.note || '这个文件读不出来', 'err');
+    });
+  }
+
   function addFiles(files) {
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) return;
@@ -149,9 +179,12 @@
       if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + '：只收 txt / pdf / epub / mobi / azw3 / fb2'); return; }
       if (f.size > MAX_BYTES) { bad.push(f.name + '：超过 50 MB'); return; }
       var dup = picked.some(function (p) {
-        return p.file.name === f.name && p.file.size === f.size && p.file.lastModified === f.file.lastModified;
+        return p.raw.name === f.name && p.raw.size === f.size && p.raw.lastModified === f.lastModified;
       });
-      if (!dup) picked.push({ file: f, status: 'wait', note: '' });
+      if (dup) return;
+      var item = { raw: f, file: null, status: 'loading', note: '' };
+      picked.push(item);
+      loadBytes(item);
     });
     msg(bad.length ? bad.join('；') : '', bad.length ? 'err' : '');
     renderQueue();
@@ -161,6 +194,7 @@
     if (it.status === 'ok') return '存好了';
     if (it.status === 'bad') return '没存进去：' + (it.note || '');
     if (it.status === 'working') return '正在解析…';
+    if (it.status === 'loading') return '正在读入…';
     return '等保存';
   }
 
@@ -169,21 +203,22 @@
     picked.forEach(function (it, i) {
       var li = document.createElement('li');
       var t = document.createElement('div'); t.className = 't';
-      var b = document.createElement('b'); b.textContent = it.file.name;
+      var b = document.createElement('b'); b.textContent = it.raw.name;
       var s = document.createElement('span');
-      s.textContent = sizeText(it.file.size) + ' · ' + statusText(it);
+      s.textContent = sizeText(it.raw.size) + ' · ' + statusText(it);
       t.appendChild(b); t.appendChild(s);
       var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '移除';
       rm.addEventListener('click', function () {
         if (busy) return;
         picked.splice(i, 1);
+        if (!picked.length) fileEl.value = '';
         renderQueue();
       });
       li.appendChild(t); li.appendChild(rm);
       queueEl.appendChild(li);
     });
     saveBtn.textContent = picked.length > 1 ? '存进书架（' + picked.length + ' 本）' : '存进书架';
-    saveBtn.disabled = busy || picked.length === 0;
+    saveBtn.disabled = busy || picked.length === 0 || picked.some(function (it) { return it.status === 'loading'; });
     dropText.textContent = picked.length
       ? '还可以接着选（已选 ' + picked.length + ' 本）'
       : '点这里选书（可多选），或者把文件拖进来';
@@ -191,7 +226,7 @@
 
   fileEl.addEventListener('change', function () {
     addFiles(fileEl.files);
-    fileEl.value = '';
+    /* 不清空 input：iOS 上清空会让刚选中的文件失效，队列空了再清 */
   });
   ['dragenter', 'dragover'].forEach(function (ev) {
     dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('drag'); });
@@ -204,8 +239,9 @@
   });
 
   saveBtn.addEventListener('click', function () {
-    if (!picked.length || busy) return;
-    var queue = picked.slice();
+    if (busy) return;
+    var queue = picked.filter(function (it) { return it.file && it.status !== 'ok'; });
+    if (!queue.length) return;
     queue.forEach(function (it) { it.status = 'wait'; it.note = ''; });
     var i = 0, done = 0, failed = 0, firstBook = null;
     busy = true;
@@ -217,6 +253,7 @@
         if (queue.length === 1 && failed === 1) msg(queue[0].note || '没存进去，再试一次', 'err');
         else msg('存好了 ' + done + ' 本' + (failed ? '，' + failed + ' 本没存进去' : '') + '。', failed ? 'err' : 'ok');
         picked = queue.filter(function (it) { return it.status !== 'ok'; });
+        if (!picked.length) fileEl.value = '';
         renderQueue();
         render();
         if (queue.length === 1 && firstBook) location.href = './reader-cn.html?id=' + encodeURIComponent(firstBook.id);
@@ -233,8 +270,9 @@
         if (!firstBook) firstBook = book;
       }, function (e) {
         item.status = 'bad';
-        item.note = (e && e.message) || '没存进去';
+        item.note = errText(e);
         failed++;
+        try { console.error('上传失败', item.file && item.file.name, e); } catch (_) { }
       }).then(function () {
         renderQueue();
         step();
