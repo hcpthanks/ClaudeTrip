@@ -183,7 +183,7 @@
   function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   var tok = ls('jp-token');
   var loginLink = document.getElementById('navLogin');
-  if (loginLink && tok) loginLink.textContent = '已登录';
+  if (loginLink && tok) { loginLink.textContent = '已登录'; loginLink.href = './profile.html'; }
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
     note.innerHTML = '本地预览 · 不计时。';
     return;

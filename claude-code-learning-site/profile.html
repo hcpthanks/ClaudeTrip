@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的账户 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.pf-main { max-width: 820px; margin: 0 auto; padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 32px) 96px; }
+.pf-head { margin-bottom: 22px; }
+.pf-head h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.45; margin: 0 0 8px; word-break: break-all; }
+.pf-id { color: var(--muted); font-size: 12.5px; margin: 0; font-variant-numeric: tabular-nums; }
+.pf-id b { color: var(--ink); font-weight: 600; letter-spacing: .04em; word-break: break-all; }
+.pf-card { margin-top: 16px; padding: clamp(18px, 3vw, 26px); background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; }
+.pf-card h2 { font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 0 0 12px; }
+.pf-rows { list-style: none; margin: 0; padding: 0; }
+.pf-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.pf-rows li:last-child { border-bottom: 0; }
+.pf-rows .k { color: var(--muted); flex: none; }
+.pf-rows .v { color: var(--ink); text-align: right; }
+.pf-note { color: var(--muted); font-size: 12.5px; line-height: 1.75; margin: 0 0 12px; }
+.pf-group { margin: 14px 0 8px; font-size: 12.5px; color: var(--muted); }
+.pf-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 10px; }
+.pf-book { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-decoration: none; color: var(--ink); }
+.pf-book:hover { border-color: var(--accent); }
+.pf-book b { display: block; font-size: 14.5px; line-height: 1.45; margin: 2px 0 5px; }
+.pf-book span { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.pf-book em { font-style: normal; color: var(--accent); font-size: 11.5px; }
+.pf-empty { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.pf-link { display: inline-block; margin-top: 14px; color: var(--accent); font-size: 13.5px; text-decoration: none; }
+.pf-msg { list-style: none; margin: 0; padding: 0; }
+.pf-msg li { padding: 12px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.pf-msg li:last-child { border-bottom: 0; }
+.pf-msg h3 { font-size: 14.5px; margin: 0 0 4px; font-weight: 600; }
+.pf-msg h3 i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 7px; vertical-align: 2px; }
+.pf-msg p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; }
+.pf-msg time { display: block; color: var(--muted); font-size: 11.5px; margin-top: 5px; }
+.pf-msg li.read { cursor: default; }
+.pf-msg li.read h3 i { display: none; }
+.pf-msg li.read h3 { color: var(--muted); }
+.pf-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.pf-btn { height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; font-size: 13.5px; cursor: pointer; }
+.pf-btn:hover { color: var(--ink); border-color: var(--ink); }
+.pf-btn.danger { color: var(--accent); border-color: var(--accent); }
+.pf-btn.danger:hover { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./index.html#books">日文书库</a>
+    <a href="./cn.html">中文书库</a>
+  </nav>
+</header>
+<main class="pf-main" role="main">
+  <section class="pf-head">
+    <p class="eyebrow">账户</p>
+    <h1 id="pfEmail">正在读你的登记…</h1>
+    <p class="pf-id">账户 ID <b id="pfUid">—</b></p>
+  </section>
+
+  <section class="pf-card">
+    <h2>现在的权限</h2>
+    <ul class="pf-rows" id="pfStatus"><li><span class="k">正在核对…</span><span class="v"></span></li></ul>
+  </section>
+
+  <section class="pf-card">
+    <h2>我的书架</h2>
+    <p class="pf-note">书存在这台设备上。换一台电脑，书架会空着；清理浏览器数据，书也就没了。</p>
+    <div id="pfShelfJp"></div>
+    <div id="pfShelfCn"></div>
+    <p class="pf-empty" id="pfShelfEmpty" hidden>书架还是空的。</p>
+    <a class="pf-link" href="./upload-any.html">放一本书进来 →</a>
+  </section>
+
+  <section class="pf-card">
+    <h2>我的消息</h2>
+    <p class="pf-empty" id="pfMsgEmpty">还没有消息。</p>
+    <ul class="pf-msg" id="pfMsgs"></ul>
+  </section>
+
+  <div class="pf-actions">
+    <button class="pf-btn" id="pfHome" type="button">回书库</button>
+    <button class="pf-btn danger" id="pfLogout" type="button">退出登录</button>
+  </div>
+</main>
+<script src="assets/js/cn-store.js"></script>
+<script src="assets/js/jp-store.js"></script>
+<script>
+(function () {
+  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+    ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function lrem(k) { try { localStorage.removeItem(k); } catch (e) { } }
+
+  var token = ls('jp-token');
+  if (!token) { location.replace('./login.html?next=./profile.html'); return; }
+
+  var email = '';
+  var emailEl = document.getElementById('pfEmail');
+  var uidEl = document.getElementById('pfUid');
+  var statusEl = document.getElementById('pfStatus');
+  var shelfJp = document.getElementById('pfShelfJp');
+  var shelfCn = document.getElementById('pfShelfCn');
+  var shelfEmpty = document.getElementById('pfShelfEmpty');
+  var msgList = document.getElementById('pfMsgs');
+  var msgEmpty = document.getElementById('pfMsgEmpty');
+
+  function fmtDay(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function fmtTime(ms) {
+    var d = new Date(ms);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function hDur(ms) {
+    var m = Math.max(0, Math.round(ms / 60000));
+    var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    if (d) return d + ' 天 ' + h + ' 小时';
+    if (h) return h + ' 小时 ' + mm + ' 分';
+    return mm + ' 分钟';
+  }
+  function expOf(t) {
+    var p = String(t || '').split('.');
+    return p.length === 3 ? (Number(p[1]) || 0) : 0;
+  }
+  function loggedOut() {
+    lrem('jp-token'); lrem('jp-ent');
+    location.replace('./login.html?next=./profile.html');
+  }
+
+  function paintHead(s) {
+    if (s.email) {
+      email = String(s.email).toLowerCase();
+      emailEl.textContent = s.email;
+    }
+    if (s.userId) uidEl.textContent = s.userId;
+  }
+
+  function renderStatus(s) {
+    var rows = [];
+    if (s.registeredAt) rows.push(['注册', fmtDay(s.registeredAt)]);
+    if (s.state === 'paid') {
+      rows.push(['通票', '有效至 ' + fmtDay(s.accessUntil)]);
+    } else if (s.state === 'member') {
+      rows.push(['前 72 小时', '还剩 ' + hDur(s.remaining)]);
+      rows.push(['三天之后', '每天第一次打开，送 15 分钟']);
+    } else if (s.state === 'daily') {
+      rows.push(['今天的 15 分钟', '还剩 ' + hDur(s.remaining)]);
+    } else {
+      rows.push(['今天的 15 分钟', '已经用完']);
+      if (s.todaySeconds) rows.push(['今天读了', Math.round(s.todaySeconds / 60) + ' 分钟']);
+      rows.push(['明天', '第一次打开再送 15 分钟']);
+    }
+    var ex = expOf(token);
+    if (ex) rows.push(['登录', '有效至 ' + fmtDay(ex)]);
+    statusEl.innerHTML = rows.map(function (r) {
+      return '<li><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></li>';
+    }).join('');
+  }
+
+  function chapterOf(id) {
+    var n = Number(ls('jp-chapter:cnp:' + id) || 0);
+    return n > 0 ? '读到第 ' + n + ' 章' : '还没开始读';
+  }
+
+  function bookCard(b, lang) {
+    var a = document.createElement('a');
+    a.className = 'pf-book';
+    a.href = (lang === 'ja' ? './reader-ja.html?id=' : './reader-cn.html?id=') + encodeURIComponent(b.id);
+    var em = document.createElement('em');
+    em.textContent = lang === 'ja' ? '日文' : '中文';
+    var t = document.createElement('b');
+    t.textContent = b.title || '（无题）';
+    var s1 = document.createElement('span');
+    s1.textContent = '约 ' + Math.max(1, Math.round((b.chars || 0) / 1000)) + ' 千字 · ' + (b.chapterCount || 0) + ' 章 · ' + String(b.format || '').toUpperCase();
+    var s2 = document.createElement('span');
+    s2.textContent = chapterOf(b.id);
+    a.appendChild(em); a.appendChild(t); a.appendChild(s1); a.appendChild(s2);
+    return a;
+  }
+
+  function renderShelf() {
+    if (!email) return;
+    var jobs = [];
+    if (window.JPStore) {
+      jobs.push(window.JPStore.list(email).then(function (l) { return { lang: 'ja', list: l || [] }; },
+        function () { return { lang: 'ja', list: [] }; }));
+    }
+    if (window.CNStore) {
+      jobs.push(window.CNStore.list(email).then(function (l) { return { lang: 'zh', list: l || [] }; },
+        function () { return { lang: 'zh', list: [] }; }));
+    }
+    Promise.all(jobs).then(function (groups) {
+      var total = 0;
+      groups.forEach(function (g) {
+        g.list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        var box = g.lang === 'ja' ? shelfJp : shelfCn;
+        box.innerHTML = '';
+        if (!g.list.length) return;
+        var h = document.createElement('p');
+        h.className = 'pf-group';
+        h.textContent = (g.lang === 'ja' ? '日文 · ' : '中文 · ') + g.list.length + ' 本';
+        box.appendChild(h);
+        var grid = document.createElement('div');
+        grid.className = 'pf-books';
+        g.list.forEach(function (b) { grid.appendChild(bookCard(b, g.lang)); });
+        box.appendChild(grid);
+        total += g.list.length;
+      });
+      shelfEmpty.hidden = total > 0;
+    });
+  }
+
+  function readMsg(li, id) {
+    if (li.className === 'read') return;
+    li.className = 'read';
+    fetch(API + '/messages/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ id: id })
+    }).then(function (r) {
+      if (!r.ok) li.className = '';
+    }).catch(function () { li.className = ''; });
+  }
+
+  function renderMessages(list) {
+    msgList.innerHTML = '';
+    msgEmpty.hidden = list.length > 0;
+    list.forEach(function (m) {
+      var li = document.createElement('li');
+      if (m.read_at) li.className = 'read';
+      var h = document.createElement('h3');
+      h.appendChild(document.createElement('i'));
+      h.appendChild(document.createTextNode(m.title || '消息'));
+      var t = document.createElement('time');
+      t.textContent = fmtTime(m.created_at);
+      li.appendChild(h);
+      if (m.body) {
+        var p = document.createElement('p');
+        p.textContent = m.body;
+        li.appendChild(p);
+      }
+      li.appendChild(t);
+      li.addEventListener('click', function () { readMsg(li, m.id); });
+      msgList.appendChild(li);
+    });
+  }
+
+  function loadMessages() {
+    fetch(API + '/messages', { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
+      .then(function (res) {
+        if (res.s === 401) { loggedOut(); return; }
+        if (!(res.d && res.d.ok)) return;
+        renderMessages(res.d.messages || []);
+      })
+      .catch(function () {
+        msgEmpty.hidden = false;
+        msgEmpty.textContent = '消息没有拉到，稍后再打开。';
+      });
+  }
+
+  var cached = null;
+  try { cached = JSON.parse(ls('jp-ent') || 'null'); } catch (e) { }
+  if (cached && cached.email) {
+    paintHead(cached);
+    renderStatus(cached);
+    renderShelf();
+  }
+
+  fetch(API + '/entitlement', { headers: { Authorization: 'Bearer ' + token } })
+    .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
+    .then(function (res) {
+      if (res.s === 401) { loggedOut(); return; }
+      if (!(res.d && res.d.ok)) return;
+      var s = res.d;
+      s._at = Date.now(); s.exp = Date.now() + 2 * 60 * 1000;
+      lset('jp-ent', JSON.stringify(s));
+      paintHead(s);
+      renderStatus(s);
+      renderShelf();
+    })
+    .catch(function () {
+      if (!cached) statusEl.innerHTML = '<li><span class="k">没连上服务</span><span class="v">稍后再打开</span></li>';
+    });
+
+  loadMessages();
+
+  document.getElementById('pfHome').addEventListener('click', function () {
+    location.href = './index.html';
+  });
+  document.getElementById('pfLogout').addEventListener('click', function () {
+    lrem('jp-token'); lrem('jp-ent');
+    location.href = './index.html';
+  });
+})();
+</script>
+</body>
+</html>

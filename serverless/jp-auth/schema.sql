@@ -59,3 +59,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_song_req_hash ON song_requests (hash, stat
 CREATE INDEX IF NOT EXISTS idx_song_req_user_day ON song_requests (user_id, day);
 CREATE INDEX IF NOT EXISTS idx_song_req_week ON song_requests (user_id, week);
 CREATE INDEX IF NOT EXISTS idx_song_req_status ON song_requests (status, created_at);
+
+-- 站内消息（2026-11-29）：权益通知、服务开通、到期提醒
+-- 管理员先通过 wrangler d1 execute 手动写入，后台发送界面后补
+CREATE TABLE IF NOT EXISTS messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  read_at    INTEGER                -- NULL = 未读
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_user ON messages (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (user_id, read_at);

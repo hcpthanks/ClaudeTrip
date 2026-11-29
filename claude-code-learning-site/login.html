@@ -62,7 +62,9 @@
 
     <div id="authDone" hidden>
       <p class="auth-lead">已经登记：<b id="who"></b></p>
-      <a class="auth-btn" href="./index.html#books">去读书</a>
+      <p class="auth-tip" id="authExp"></p>
+      <a class="auth-btn" href="./profile.html">进入个人中心</a>
+      <a class="auth-back" href="./index.html#books">← 先去读书</a>
       <button class="auth-quiet" id="logout" type="button">换个邮箱</button>
     </div>
   </div>
@@ -80,13 +82,26 @@
   var formBox = document.getElementById('authForm');
   var doneBox = document.getElementById('authDone');
   var whoEl = document.getElementById('who');
+  var expEl = document.getElementById('authExp');
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
   function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
   function storeSnap(s) {
     try { s._at = Date.now(); s.exp = Date.now() + 2 * 60 * 1000; localStorage.setItem('jp-ent', JSON.stringify(s)); } catch (e) { }
   }
-  function showDone(email) { formBox.hidden = true; doneBox.hidden = false; whoEl.textContent = email || ''; }
+  function expOf(t) {
+    var p = String(t || '').split('.');
+    return p.length === 3 ? (Number(p[1]) || 0) : 0;
+  }
+  function fmtDay(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function showDone(email) {
+    formBox.hidden = true; doneBox.hidden = false; whoEl.textContent = email || '';
+    var ex = expOf(tok());
+    expEl.textContent = ex ? '登录保留 30 天，这次有效至 ' + fmtDay(ex) + '。换设备或清理浏览器数据后要重新验证。' : '';
+  }
   function showForm() { doneBox.hidden = true; formBox.hidden = false; }
   function next() {
     var n = new URLSearchParams(location.search).get('next') || '';

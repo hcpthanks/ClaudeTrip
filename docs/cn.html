@@ -86,7 +86,7 @@
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
   var loginLink = document.getElementById('navLogin');
-  if (loginLink && tok) loginLink.textContent = '已登录';
+  if (loginLink && tok) { loginLink.textContent = '已登录'; loginLink.href = './profile.html'; }
 
   var grid = document.getElementById('myGrid');
   var empty = document.getElementById('myEmpty');

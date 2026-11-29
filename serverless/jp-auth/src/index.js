@@ -165,6 +165,7 @@ async function snapshot(env, userId) {
   today = await ensureGrant(env, userId, day, today, user, now);
   const verdict = decide(user, today, now);
   return Object.assign(verdict, {
+    userId: user.id,
     email: user.email,
     registeredAt: user.created_at,
     trialEndsAt: user.trial_ends_at,
@@ -529,6 +530,16 @@ export default {
         }
         return json(await markSongRequest(env, body), 200, cors);
       }
+      if (request.method === 'GET' && path === '/messages') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(Object.assign({ ok: true }, await listMessages(env, uid)), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/messages/read') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(Object.assign({ ok: true }, await readMessages(env, uid, body)), 200, cors);
+      }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
       console.error('unhandled', err && (err.stack || err.message) || err);
@@ -628,5 +639,33 @@ async function markSongRequest(env, body) {
   const status = body.status === 'rejected' ? 'rejected' : 'done';
   await env.DB.prepare('UPDATE song_requests SET status = ?, song_key = ? WHERE id = ?')
     .bind(status, songKey, id).run();
+  return { ok: true };
+}
+
+/* ---------- 站内消息 ---------- */
+
+async function listMessages(env, uid) {
+  const rows = await env.DB.prepare(
+    'SELECT id, title, body, created_at, read_at FROM messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 50'
+  ).bind(uid).all();
+  const unread = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM messages WHERE user_id = ? AND read_at IS NULL'
+  ).bind(uid).first();
+  return { messages: rows.results || [], unread: (unread && unread.n) || 0 };
+}
+
+async function readMessages(env, uid, body) {
+  const now = Date.now();
+  if (body && body.all) {
+    await env.DB.prepare(
+      'UPDATE messages SET read_at = ? WHERE user_id = ? AND read_at IS NULL'
+    ).bind(now, uid).run();
+    return { ok: true };
+  }
+  const id = parseInt(body && body.id, 10);
+  if (!id) return { ok: false, error: '缺少消息 id' };
+  await env.DB.prepare(
+    'UPDATE messages SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL'
+  ).bind(now, id, uid).run();
   return { ok: true };
 }
