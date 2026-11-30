@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS song_requests (
   note       TEXT
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_song_req_hash ON song_requests (hash, status);
+DROP INDEX IF EXISTS idx_song_req_hash;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_song_req_user_hash ON song_requests (user_id, hash, status);
 CREATE INDEX IF NOT EXISTS idx_song_req_user_day ON song_requests (user_id, day);
 CREATE INDEX IF NOT EXISTS idx_song_req_week ON song_requests (user_id, week);
 CREATE INDEX IF NOT EXISTS idx_song_req_status ON song_requests (status, created_at);
@@ -93,3 +94,32 @@ CREATE TABLE IF NOT EXISTS tts_usage (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tts_usage_day ON tts_usage (day);
+
+-- 编曲任务（W15b）：一条 song_requests 对应一条任务。
+-- 音频不存 D1，存 R2；result 里只放自己的地址（/song-audio/<key>）。
+CREATE TABLE IF NOT EXISTS song_jobs (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id   INTEGER NOT NULL,
+  user_id      TEXT NOT NULL,
+  provider     TEXT NOT NULL DEFAULT 'stub',   -- stub | suno
+  status       TEXT NOT NULL DEFAULT 'queued', -- queued | running | done | failed
+  progress     INTEGER NOT NULL DEFAULT 0,
+  payload      TEXT NOT NULL DEFAULT '{}',     -- 歌词 / 曲风 / 人声 / 语言
+  task_id      TEXT,                           -- 服务商任务号
+  result       TEXT,                           -- JSON {tracks, lyrics, timings}
+  error        TEXT,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL,
+  last_poll_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_song_jobs_user ON song_jobs (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_song_jobs_status ON song_jobs (status, updated_at);
+
+-- 运行时需要写的密钥（如 Suno refresh token 轮换后的新值）。
+-- 初始值仍放 Worker secret；表里只存轮换后的覆盖值。
+CREATE TABLE IF NOT EXISTS app_secrets (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);

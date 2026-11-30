@@ -23,6 +23,12 @@ const PING_STEP_SEC = 15;
 const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
 
+/* 编曲开关：off 关闭；stub 本地假数据；suno 真服务。
+   线上默认 off，要开只改环境变量，不改代码。 */
+function singOpen(env) {
+  return env.SING_MODE === 'stub' || env.SING_MODE === 'suno';
+}
+
 const ALLOWED_ORIGINS = new Set([
   'https://hcpthanks.com',
   'https://www.hcpthanks.com',
@@ -169,7 +175,14 @@ async function snapshot(env, userId) {
   const verdict = decide(user, today, now);
   const wallet = await ensureTtsTrial(env, userId, await loadWallet(env, userId));
   const ttsChars = (wallet && wallet.chars_balance) || 0;
+  // tier 是身份，full 是当前这段时间有没有基础功能。
+  // 未注册用户没有 token，不走到这里，前端按游客规则算。
+  const tier = verdict.state === 'paid' ? 'paid'
+    : verdict.state === 'member' ? 'trial'
+      : 'registered';
+  if (verdict.state === 'paid') await ensurePassNotice(env, user, now);
   return Object.assign(verdict, {
+    tier,
     userId: user.id,
     email: user.email,
     registeredAt: user.created_at,
@@ -179,6 +192,11 @@ async function snapshot(env, userId) {
     ttsMinutes: Math.round(ttsChars / TTS_CHARS_PER_MIN * 10) / 10,
     ttsChars,
     ttsTrialGranted: !!(wallet && wallet.trial_granted_at),
+    // 升级功能只由服务端开；前端不自行判断额度
+    features: {
+      aiVoice: ttsChars > 0,
+      sing: singOpen(env)
+    },
     day
   });
 }
@@ -449,11 +467,53 @@ async function verifyCode(env, body) {
       'INSERT INTO users (id, email, created_at, trial_ends_at, access_until) VALUES (?, ?, ?, ?, 0)'
     ).bind(id, email, now, now + TRIAL_MS).run();
     user = { id, email, created_at: now, trial_ends_at: now + TRIAL_MS, access_until: 0 };
+    await sendWelcome(env, id, now);
   }
 
   const token = await issueToken(env, user.id);
   const snap = await snapshot(env, user.id);
   return json(Object.assign({ ok: true, token }, snap));
+}
+
+/* 新用户的第一条站内消息：规则写在这里，不往页面上堆小字 */
+async function sendWelcome(env, userId, now) {
+  const body = [
+    '七十二小时，从现在开始算。假名、重复、停顿、查词、选段，都在里面。',
+    '七十二小时之后，每天第一次打开，送十五分钟同样的功能。书不限时，随时能读。',
+    '读满一小时，会再送你十分钟 AI 音色。那是另一本账：三千字，按分钟算，和每天十五分钟的基础功能不叠加。',
+    'AI 音色和编曲不在通票里，需要的时候再单独开。'
+  ].join('\n');
+  try {
+    await env.DB.prepare(
+      'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
+    ).bind(userId, '登记好了', body, now).run();
+  } catch (err) {
+    console.error('welcome message failed', err && err.message);
+  }
+}
+
+const PASS_TITLE = '通票已开通';
+const passNoticed = new Set();
+
+async function ensurePassNotice(env, user, now) {
+  if (!(user.access_until && user.access_until > now)) return;
+  if (passNoticed.has(user.id)) return;
+  const until = dayInShanghai(user.access_until);
+  const body = [
+    '基础功能不限时，到 ' + until + ' 为止：假名、拼音、重复、停顿、查词、选段、位置记忆，还有我的书。',
+    'AI 音色不含在通票里，按分钟计费；编曲按首计，上线后单独开。',
+    '这两个入口还能点，用不了的时候会提示。'
+  ].join('\n');
+  try {
+    await env.DB.prepare(
+      'INSERT INTO messages (user_id, title, body, created_at) ' +
+      'SELECT ?, ?, ?, ? WHERE NOT EXISTS ' +
+      '(SELECT 1 FROM messages WHERE user_id = ? AND title = ?)'
+    ).bind(user.id, PASS_TITLE, body, now, user.id, PASS_TITLE).run();
+    passNoticed.add(user.id);
+  } catch (err) {
+    console.error('pass notice failed', err && err.message);
+  }
 }
 
 async function heartbeat(env, userId) {
@@ -531,6 +591,21 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return json(await songRequest(env, uid, body), 200, cors);
       }
+      if (request.method === 'GET' && path === '/song-status') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        const id = parseInt(url.searchParams.get('id'), 10) || 0;
+        return json(await songStatus(env, uid, id), 200, cors);
+      }
+      if (request.method === 'GET' && path.indexOf('/song-audio/') === 0) {
+        const key = decodeURIComponent(path.slice('/song-audio/'.length));
+        const file = await getSongFile(env, key);
+        if (!file) return json({ ok: false, error: '没有这个音频' }, 404, cors);
+        const headers = new Headers(cors);
+        headers.set('Content-Type', file.contentType);
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        return new Response(file.body, { status: 200, headers });
+      }
       if (request.method === 'GET' && path === '/song-requests') {
         if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
           return json({ ok: false, error: '没有权限' }, 403, cors);
@@ -572,9 +647,15 @@ async function withCors(res, cors) {
   return new Response(res.body, { status: res.status, headers });
 }
 
-/* ---------- 编曲请求（仅通票用户；每天 100 句、每周 300 句） ---------- */
+/* ---------- 编曲请求 / 任务（W15b） ----------
+ * 请求只登记，任务单独排队；前端拿 job id 轮询 /song-status。
+ * 服务商解耦：stub（本地假数据）→ suno（W15b2 接 MCP）。
+ * 音频不存 D1：成品落到 R2，result 里只放自己的 /song-audio/<key>。
+ */
 const REQ_DAILY_MAX = 100;
 const REQ_WEEKLY_MAX = 300;
+const SING_STUB_MS = 2500;
+const SING_POLL_MS = 1800;
 
 function shDay(now) {
   return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -596,13 +677,47 @@ async function hashText(s) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
+function safeJson(s) {
+  try { return JSON.parse(s || 'null'); } catch (e) { return null; }
+}
+
+function singProvider(env) {
+  return env.SING_MODE === 'suno' ? 'suno' : 'stub';
+}
+
+/* 每日按次限额：注册 1 次，通票 3 次；环境变量可调。 */
+function singLimit(env, user, now) {
+  const paid = !!(user && user.access_until && user.access_until > now);
+  const raw = parseInt(paid ? env.SING_DAILY_PAID : env.SING_DAILY, 10);
+  const fallback = paid ? 3 : 1;
+  return raw > 0 ? raw : fallback;
+}
+
+function cleanPayload(body) {
+  const mode = ['origin', 'draft', 'bgm'].indexOf(body.mode) >= 0 ? body.mode : 'origin';
+  return {
+    mode,
+    style: String(body.style || '').slice(0, 300),
+    vocal: body.vocal === 'male' ? 'male' : 'female',
+    instrumental: mode === 'bgm' || body.instrumental === true,
+    lang: body.lang === 'zh' ? 'zh' : 'ja',
+    lyrics: String(body.lyrics || '').slice(0, 1200),
+    text: String(body.text || '').slice(0, 600)
+  };
+}
+
+async function songJobForRequest(env, requestId) {
+  const row = await env.DB.prepare(
+    'SELECT id, status FROM song_jobs WHERE request_id = ? ORDER BY id DESC LIMIT 1'
+  ).bind(requestId).first();
+  return row || null;
+}
+
 async function songRequest(env, uid, body) {
+  if (!singOpen(env)) return { ok: false, error: '编曲还没有开通' };
   const user = await loadUser(env, uid);
   if (!user) return { ok: false, error: '账号不存在' };
   const now = Date.now();
-  if (!(user.access_until && user.access_until > now)) {
-    return { ok: false, error: '这功能只对通票用户开放' };
-  }
   const book = String(body.book || '').slice(0, 120);
   const para = String(body.para || '').slice(0, 32);
   const text = String(body.text || '').trim().slice(0, 600);
@@ -613,9 +728,35 @@ async function songRequest(env, uid, body) {
   const week = isoWeek(now);
 
   const dup = await env.DB.prepare(
-    "SELECT id, status FROM song_requests WHERE hash = ? AND status IN ('pending','done') LIMIT 1"
-  ).bind(hash).first();
-  if (dup) return { ok: true, id: dup.id, dup: true, status: dup.status };
+    "SELECT id, status FROM song_requests WHERE hash = ? AND user_id = ? AND status IN ('pending','done') LIMIT 1"
+  ).bind(hash, uid).first();
+  if (dup) {
+    const job = await songJobForRequest(env, dup.id);
+    return {
+      ok: true, id: dup.id, job: job ? job.id : 0, dup: true,
+      status: job ? job.status : dup.status
+    };
+  }
+
+  // 每日按次限额（不是按句）
+  const dayStart = startOfShanghaiDay(now);
+  if (singProvider(env) === 'suno') {
+    const g = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM song_jobs WHERE provider = 'suno' AND created_at >= ? AND status <> 'failed'"
+    ).bind(dayStart).first();
+    const cap = parseInt(env.SING_GLOBAL_DAILY, 10) || 3;
+    if (((g && g.n) || 0) >= cap) {
+      return { ok: false, error: '今天的编曲名额用完了，明天再来' };
+    }
+  }
+  const used = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM song_jobs WHERE user_id = ? AND created_at >= ? AND status <> 'failed'"
+  ).bind(uid, dayStart).first();
+  const usedN = (used && used.n) || 0;
+  const limit = singLimit(env, user, now);
+  if (usedN >= limit) {
+    return { ok: false, error: '今天的编曲次数用完了，明天再来' };
+  }
 
   const dSum = await env.DB.prepare(
     'SELECT COALESCE(SUM(sentences),0) AS n FROM song_requests WHERE user_id = ? AND day = ?'
@@ -635,12 +776,378 @@ async function songRequest(env, uid, body) {
   const ins = await env.DB.prepare(
     'INSERT INTO song_requests (user_id, book, para, text, sentences, hash, day, week, created_at) VALUES (?,?,?,?,?,?,?,?,?)'
   ).bind(uid, book, para, text, sentences, hash, day, week, now).run();
+  const requestId = ins.meta && ins.meta.last_row_id;
+
+  const payload = cleanPayload(body);
+  const job = await env.DB.prepare(
+    'INSERT INTO song_jobs (request_id, user_id, provider, status, progress, payload, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)'
+  ).bind(requestId, uid, singProvider(env), 'queued', 0, JSON.stringify(payload), now, now).run();
+
   return {
     ok: true,
-    id: ins.meta && ins.meta.last_row_id,
-    day_left: REQ_DAILY_MAX - dn - sentences,
-    week_left: REQ_WEEKLY_MAX - wn - sentences
+    id: requestId,
+    job: job.meta && job.meta.last_row_id,
+    status: 'queued',
+    day_left: Math.max(0, limit - usedN - 1)
   };
+}
+
+function stubResult(env, payload) {
+  const a = env.SING_STUB_AUDIO_A || '/assets/song-samples/ja-demo-a.mp3';
+  const b = env.SING_STUB_AUDIO_B || '/assets/song-samples/ja-demo-b.mp3';
+  return {
+    demo: true,
+    tracks: [
+      { key: 'a', url: a, cover: '', duration: 37 },
+      { key: 'b', url: b, cover: '', duration: 32 }
+    ],
+    lyrics: payload.lyrics || payload.text || '',
+    timings: []
+  };
+}
+
+async function failJob(env, job, now, error) {
+  await env.DB.prepare(
+    'UPDATE song_jobs SET status = ?, error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+  ).bind('failed', error, now, now, job.id).run();
+  // 失败的单不再挡住下一次：请求层标成 rejected，去重只认 pending / done
+  await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
+    .bind('rejected', job.request_id).run();
+}
+
+async function advanceStub(env, job, now) {
+  const elapsed = now - (job.created_at || now);
+  if (elapsed >= SING_STUB_MS) {
+    const payload = safeJson(job.payload) || {};
+    const result = stubResult(env, payload);
+    await env.DB.prepare(
+      'UPDATE song_jobs SET status = ?, progress = ?, result = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+    ).bind('done', 100, JSON.stringify(result), now, now, job.id).run();
+    await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
+      .bind('done', job.request_id).run();
+    return;
+  }
+  const progress = Math.max(0, Math.min(90, Math.round(elapsed / SING_STUB_MS * 90)));
+  await env.DB.prepare(
+    'UPDATE song_jobs SET status = ?, progress = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+  ).bind('running', progress, now, now, job.id).run();
+}
+
+/* ---------- Suno MCP 适配器（W15b2） ----------
+ * prepare（报价）→ budget → confirm（唯一扣费闸门）→ poll → 下载 → R2。
+ * 确认单提交后如果结果不确定，绝不自动重试，也不把请求标成 rejected。
+ */
+const SUNO_MCP = 'https://agent.suno.cn/mcp/v1';
+const SUNO_TOKEN_URL = 'https://agent.suno.cn/oauth/token';
+const SUNO_AUDIO_MAX = 25 * 1024 * 1024;
+let sunoTokenCache = { token: '', exp: 0 };
+let mcpSession = '';
+
+async function secretValue(env, key) {
+  try {
+    const row = await env.DB.prepare('SELECT value FROM app_secrets WHERE key = ?').bind(key).first();
+    if (row && row.value) return row.value;
+  } catch (e) { }
+  return env[key] || '';
+}
+
+async function storeSecret(env, key, value) {
+  try {
+    await env.DB.prepare(
+      'INSERT INTO app_secrets (key, value, updated_at) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+    ).bind(key, value, Date.now()).run();
+  } catch (e) { }
+}
+
+async function sunoAccessToken(env) {
+  const now = Date.now();
+  if (sunoTokenCache.token && sunoTokenCache.exp > now + 60000) return sunoTokenCache.token;
+  const refresh = await secretValue(env, 'SUNO_REFRESH_TOKEN');
+  if (!refresh) throw new Error('编曲授权还没配置');
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refresh
+  });
+  const res = await fetch(SUNO_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.access_token) throw new Error('编曲授权失效，需要重新授权');
+  sunoTokenCache = { token: j.access_token, exp: now + (j.expires_in || 3600) * 1000 };
+  if (j.refresh_token && j.refresh_token !== refresh) {
+    await storeSecret(env, 'SUNO_REFRESH_TOKEN', j.refresh_token);
+  }
+  return j.access_token;
+}
+
+function parseMcpBody(text) {
+  const t = (text || '').trim();
+  if (!t) return {};
+  try { return JSON.parse(t); } catch (e) { }
+  const lines = t.split('\n').filter(l => l.indexOf('data:') === 0);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    try { return JSON.parse(lines[i].slice(5).trim()); } catch (e) { }
+  }
+  return {};
+}
+
+async function mcpRpc(env, method, params, id) {
+  const token = await sunoAccessToken(env);
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream'
+  };
+  if (mcpSession) headers['Mcp-Session-Id'] = mcpSession;
+  const res = await fetch(SUNO_MCP, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ jsonrpc: '2.0', id: id || 1, method, params })
+  });
+  const sid = res.headers.get('Mcp-Session-Id');
+  if (sid) mcpSession = sid;
+  const raw = await res.text();
+  if (!res.ok) throw new Error('编曲服务 ' + res.status);
+  const j = parseMcpBody(raw);
+  if (j.error) throw new Error(j.error.message || '编曲服务返回错误');
+  return j;
+}
+
+async function mcpTool(env, name, args) {
+  async function call() {
+    if (!mcpSession) {
+      await mcpRpc(env, 'initialize', {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'jp-reader-worker', version: '1.0.0' }
+      }, 1);
+    }
+    const j = await mcpRpc(env, 'tools/call', { name, arguments: args }, 3);
+    const sc = (j.result && j.result.structuredContent) || {};
+    if (sc.status === 'authorization_required') throw new Error('编曲授权失效，需要重新授权');
+    return sc;
+  }
+  try {
+    return await call();
+  } catch (e) {
+    // 只在安全工具上重开一次 MCP 会话；确认扣费的单子绝不重放
+    if (name !== 'suno_confirm_action' && /session|initialize|初始化/i.test((e && e.message) || '')) {
+      mcpSession = '';
+      return await call();
+    }
+    throw e;
+  }
+}
+
+async function putSongFile(env, key, bytes, contentType) {
+  if (env.SONG_R2) {
+    await env.SONG_R2.put(key, bytes, { httpMetadata: { contentType } });
+    return;
+  }
+  // 没绑 R2 时先放 Cache API，够本地联调；线上应绑 R2。
+  await caches.default.put(new Request('https://song-cache.local/' + key), new Response(bytes, {
+    headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000' }
+  }));
+}
+
+async function getSongFile(env, key) {
+  if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.indexOf('..') >= 0) return null;
+  if (env.SONG_R2) {
+    const obj = await env.SONG_R2.get(key);
+    if (!obj) return null;
+    return {
+      body: obj.body,
+      contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream'
+    };
+  }
+  const res = await caches.default.match(new Request('https://song-cache.local/' + key));
+  if (!res) return null;
+  return { body: res.body, contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
+}
+
+async function fetchSongBytes(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('音频下载失败 ' + res.status);
+  const len = Number(res.headers.get('Content-Length') || 0);
+  if (len > SUNO_AUDIO_MAX) throw new Error('音频太大');
+  return { bytes: await res.arrayBuffer(), contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
+}
+
+async function stopJob(env, job, now, error, keepRequest) {
+  await env.DB.prepare(
+    'UPDATE song_jobs SET status = ?, error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+  ).bind('failed', error, now, now, job.id).run();
+  if (!keepRequest) {
+    await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
+      .bind('rejected', job.request_id).run();
+  }
+}
+
+async function storeTrack(env, job, song, index) {
+  const id = String(song.songId || (job.id + '-' + index));
+  const audioKey = 'songs/' + job.id + '/' + id + '.mp3';
+  const audio = await fetchSongBytes(song.audioUrl);
+  await putSongFile(env, audioKey, audio.bytes, audio.contentType);
+  let cover = '';
+  if (song.coverUrl) {
+    try {
+      const img = await fetchSongBytes(song.coverUrl);
+      const ext = /png/i.test(img.contentType) ? '.png' : '.jpg';
+      const coverKey = 'songs/' + job.id + '/' + id + ext;
+      await putSongFile(env, coverKey, img.bytes, img.contentType);
+      cover = '/song-audio/' + coverKey;
+    } catch (e) { }
+  }
+  return { key: id, url: '/song-audio/' + audioKey, cover, duration: song.durationSec || 0 };
+}
+
+async function finishSuno(env, job, st, now) {
+  const songs = (st.songs || (st.toolResult && st.toolResult.songs) || [])
+    .filter(s => s && s.audioUrl);
+  if (!songs.length) {
+    await stopJob(env, job, now, '生成成功但没有音频', true);
+    return;
+  }
+  const tracks = [];
+  for (let i = 0; i < Math.min(2, songs.length); i++) {
+    try { tracks.push(await storeTrack(env, job, songs[i], i)); } catch (e) { }
+  }
+  // 任务通常只回第一首，第二首去作品库找同标题的另一首
+  if (tracks.length < 2) {
+    try {
+      const list = await mcpTool(env, 'music_list_works', { limit: 10, page: 1 });
+      const items = (list.items || []).filter(x => x && x.audioUrl && x.status === 'succeeded');
+      const used = new Set(songs.map(s => String(s.songId)));
+      const same = items.find(x => String(x.songId) !== String(songs[0].songId) &&
+        x.title && songs[0].title && x.title === songs[0].title);
+      const pick = same || items.find(x => !used.has(String(x.songId)));
+      if (pick) tracks.push(await storeTrack(env, job, pick, 1));
+    } catch (e) { }
+  }
+  const payload = safeJson(job.payload) || {};
+  const result = {
+    tracks,
+    lyrics: payload.lyrics || payload.text || '',
+    timings: []
+  };
+  await env.DB.prepare(
+    'UPDATE song_jobs SET status = ?, progress = ?, result = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+  ).bind('done', 100, JSON.stringify(result), now, now, job.id).run();
+  await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
+    .bind('done', job.request_id).run();
+}
+
+async function advanceSuno(env, job, now) {
+  try {
+    if (!job.task_id) {
+      const p = safeJson(job.payload) || {};
+      const args = {
+        mode: 'custom',
+        title: '读物选段 ' + job.request_id,
+        styleTags: p.style || '',
+        instrumental: !!p.instrumental,
+        model: env.SUNO_MODEL || 'suno_v6'
+      };
+      if (p.instrumental) {
+        args.mode = 'inspiration';
+        args.prompt = '纯音乐配乐，' + (p.style || '') + '，' + (p.text || '').slice(0, 200);
+      } else {
+        args.lyrics = p.lyrics || p.text || '';
+      }
+      const quote = await mcpTool(env, 'music_prepare_song', args);
+      const points = Number(quote.quotePoints || quote.points || 0);
+      const max = parseInt(env.SING_MAX_POINTS, 10) || 20;
+      if (points > max) {
+        await failJob(env, job, now, '报价 ' + points + ' 积分，超过单首上限');
+        return;
+      }
+      const cid = quote.confirmationId;
+      if (!cid) {
+        await failJob(env, job, now, '没有拿到报价单');
+        return;
+      }
+      let conf;
+      try {
+        conf = await mcpTool(env, 'suno_confirm_action', { confirmationId: cid });
+      } catch (e) {
+        // 扣费闸门的结果不确定：保持 pending，不允许重试
+        await stopJob(env, job, now, '提交结果不确定，先别重试；已保留请求', true);
+        return;
+      }
+      const taskId = conf.taskId || conf.task_id || (conf.task && conf.task.id);
+      if (!taskId) {
+        await stopJob(env, job, now, '提交后没有拿到任务号', true);
+        return;
+      }
+      await env.DB.prepare(
+        'UPDATE song_jobs SET status = ?, progress = ?, task_id = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+      ).bind('running', 5, String(taskId), now, now, job.id).run();
+      return;
+    }
+
+    let st;
+    try {
+      st = await mcpTool(env, 'music_get_task_status', { taskId: job.task_id, taskKind: 'music' });
+    } catch (e) {
+      // 已有任务号：不判失败，下一轮继续问
+      await env.DB.prepare(
+        'UPDATE song_jobs SET error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+      ).bind((e && e.message) || '查询失败', now, now, job.id).run();
+      return;
+    }
+    const status = st.status || st.state;
+    if (status === 'succeeded' || status === 'success') {
+      await finishSuno(env, job, st, now);
+      return;
+    }
+    if (status === 'failed' || status === 'error' || status === 'canceled') {
+      await stopJob(env, job, now, st.error || '生成失败', true);
+      return;
+    }
+    const progress = Math.max(5, Math.min(95, Number(st.progress) || (job.progress || 5) + 5));
+    await env.DB.prepare(
+      'UPDATE song_jobs SET status = ?, progress = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
+    ).bind('running', progress, now, now, job.id).run();
+  } catch (e) {
+    await failJob(env, job, now, (e && e.message) || '编曲服务出错');
+  }
+}
+
+function jobView(job) {
+  const result = safeJson(job.result) || {};
+  return {
+    ok: true,
+    id: job.id,
+    status: job.status,
+    progress: job.progress || 0,
+    demo: result.demo === true,
+    tracks: result.tracks || [],
+    lyrics: result.lyrics || '',
+    timings: result.timings || [],
+    error: job.error || ''
+  };
+}
+
+async function songStatus(env, uid, id) {
+  if (!singOpen(env)) return { ok: false, error: '编曲还没有开通' };
+  if (!id) return { ok: false, error: '缺少任务号' };
+  let job = await env.DB.prepare(
+    'SELECT * FROM song_jobs WHERE id = ? AND user_id = ?'
+  ).bind(id, uid).first();
+  if (!job) return { ok: false, error: '没有这个任务' };
+
+  const now = Date.now();
+  if (job.status === 'queued' || job.status === 'running') {
+    if (now - (job.last_poll_at || 0) >= SING_POLL_MS) {
+      if (job.provider === 'suno') await advanceSuno(env, job, now);
+      else await advanceStub(env, job, now);
+      job = await env.DB.prepare('SELECT * FROM song_jobs WHERE id = ?').bind(id).first();
+    }
+  }
+  return jobView(job);
 }
 
 async function listSongRequests(env, status) {

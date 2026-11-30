@@ -187,7 +187,7 @@ const BROWSER_TIP = (() => {
       close();
       if (onProceed) onProceed();
     });
-    if (!onProceed) mask.querySelector('.jp-btip-proceed').style.display = 'none';
+    if (!onProceed || jaVoices().length === 0) mask.querySelector('.jp-btip-proceed').style.display = 'none';
     mask.addEventListener('click', ev => { if (ev.target === mask) close(); });
     document.body.appendChild(mask);
   }

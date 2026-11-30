@@ -956,7 +956,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     <button class="gate-x" type="button" id="jpGateX" aria-label="关闭">×</button>
     <p class="gate-kicker">通票 · 两年</p>
     <h2 id="jpGateTitle">换一张通票，这趟车随便坐。</h2>
-    <p class="gate-lead">慢车会一直开。但假名、重复、段落循环、查词和 AI 讲解，只在通票上。</p>
+    <p class="gate-lead">慢车会一直开。通票管的不是多出来的功能，是把每天十五分钟，换成两年不限时。</p>
     <div class="gate-price"><b>¥100</b><span>两年 · 全站所有书</span></div>
     <ul class="gate-list">
       <li>汉字带假名，随时可以关掉自测</li>
@@ -1009,7 +1009,11 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
   <div class="tts-panel" id="ttsPanel">
     <div class="tts-field">
       <label for="ttsVoice">语音</label>
-      <select id="ttsVoice"></select>
+      <div class="tts-voice-row">
+        <select id="ttsVoice"></select>
+        <button type="button" class="tts-audition" id="ttsAudition" hidden>试听</button>
+      </div>
+      <p class="tts-voice-note" id="ttsVoiceNote"></p>
     </div>
     <div class="tts-field">
       <label for="ttsRate">语速 <span id="ttsRateVal">1</span> 倍</label>
@@ -1090,6 +1094,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     <button type="button" id="jpPlayerPrev" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
     <button type="button" class="jp-main" id="jpPlayerPlay" aria-label="播放" aria-pressed="false" title="播放 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
     <button type="button" id="jpPlayerNext" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+    <button type="button" class="jp-song" id="jpPlayerSong" aria-label="编曲" title="把选段编成歌"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a2.5 2.5 0 1 1-1.6-2.33V5.2l9-1.7v2.1l-7 1.32v9.26A2.5 2.5 0 0 1 9 18.5z"/></svg></button>
     <span class="jp-player-text" id="jpPlayerText" aria-live="off">选段</span>
     <button type="button" class="jp-exit" id="jpPlayerStop" aria-label="停止朗读" title="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
     <button type="button" class="jp-exit" id="jpPlayerExit" aria-label="停止并收起播放器" title="停止并收起">×</button>

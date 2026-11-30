@@ -817,7 +817,7 @@ const TTS = (() => {
         aiFailed = true;
         aiRemain = 0;
         syncVoiceNote();
-        voiceNote.textContent = 'AI 音色用完了，已切回浏览器语音。读满 1 小时送 10 分钟，或购买时长包。';
+        voiceNote.textContent = 'AI 音色用完了，已切回浏览器语音。';
         voiceNote.classList.add('warn');
       } else if (err && /tts 401/.test(String(err.message))) {
         aiFailed = true;
@@ -1334,11 +1334,11 @@ const TTS = (() => {
     if (aiFailed) {
       voiceNote.textContent = 'AI 音色暂时不可用，已切回浏览器语音。';
     } else if (!hasToken()) {
-      voiceNote.textContent = 'AI 音色需要登记：读满 1 小时送 10 分钟。';
+      voiceNote.textContent = 'AI 音色需要先登记。';
     } else if (aiRemain != null && aiRemain > 0) {
       voiceNote.textContent = 'AI 音色 · 剩余 ' + aiRemain + ' 分钟';
     } else if (aiRemain === 0) {
-      voiceNote.textContent = 'AI 音色：读满 1 小时送 10 分钟，或用时长包。';
+      voiceNote.textContent = 'AI 音色还没有开通。';
     } else {
       voiceNote.textContent = 'AI 音色：按剩余时长计费，从下一句开始生效。';
     }
@@ -1477,6 +1477,58 @@ const TTS = (() => {
     return queue.slice(s, e + 1).map(x => x.text).join('');
   }
 
+  /* 编曲用：选段的句子、字数与假名数（按 <rt> 读，比字数更接近唱出来的长度） */
+  const KANA_RE = /[぀-ヿー]/;
+  const KANJI_RE = /[㐀-鿿々]/;
+  const PUNCT_RE = /[\s、。！？!?…‥・「」『』（）()【】〈〉《》,.;:：；\-—―~～"']/g;
+
+  function countChars(text) {
+    return (text || '').replace(PUNCT_RE, '').length;
+  }
+
+  function moraeOf(item) {
+    const nodes = textNodesOf(item.el);
+    let pos = 0, n = 0;
+    for (const node of nodes) {
+      const len = node.nodeValue.length, ns = pos;
+      pos += len;
+      const s = Math.max(item.start, ns) - ns;
+      const e = Math.min(item.end, pos) - ns;
+      if (s >= e) continue;
+      const parent = node.parentNode;
+      if (parent && parent.nodeName === 'RUBY') {
+        const rt = parent.querySelector('rt');
+        const reading = rt ? rt.textContent.replace(/[\s・]/g, '') : '';
+        if (reading) { n += reading.length; continue; }
+      }
+      const part = node.nodeValue.slice(s, e);
+      for (const ch of part) {
+        if (KANA_RE.test(ch)) n += 1;
+        else if (KANJI_RE.test(ch)) n += 1.6;
+        else if (/[A-Za-z]/.test(ch)) n += 0.6;
+      }
+    }
+    return Math.round(n);
+  }
+
+  function rangeDetail() {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return null;
+    const s = startIdx == null ? 0 : startIdx;
+    const e = endIdx == null ? queue.length - 1 : endIdx;
+    if (e < s) return null;
+    const items = queue.slice(s, e + 1);
+    return {
+      set: startIdx != null || endIdx != null,
+      from: s,
+      to: e,
+      count: items.length,
+      texts: items.map(x => x.text),
+      morae: items.reduce((n, x) => n + moraeOf(x), 0),
+      chars: items.reduce((n, x) => n + countChars(x.text), 0)
+    };
+  }
+
   /* 单击正文：只移动播放位置，不改选段；选段外的句子不接管播放。
      中日两页共用这一个入口（以前只在查词脚本里接线，中文页因此没有单击起读）。 */
   function jumpToPoint(x, y) {
@@ -1503,6 +1555,7 @@ const TTS = (() => {
     playPause,
     stop,
     rangeText,
+    rangeDetail,
     rangeInfo,
     prev() { jump(-1); },
     next() { jump(1); },
@@ -1540,94 +1593,6 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   };
 }
 
-/* ---------- 编曲：把选段交给本机编曲服务 ---------- */
-const SING = (() => {
-  const API = 'http://127.0.0.1:8011';
-  const btn = document.getElementById('singBtn');
-  const styleSel = document.getElementById('singStyle');
-  const status = document.getElementById('singStatus');
-  const audio = document.getElementById('singAudio');
-  let timer = null;
-
-  function say(t) { if (status) status.textContent = t; }
-
-  async function start() {
-    const info = (typeof TTS !== 'undefined' && TTS.rangeInfo) ? TTS.rangeInfo() : { set: false };
-    if (!info.set) {
-      say('还没有选段：先在正文里拖选 2–4 句，或点「设起点 / 设终点」');
-      return;
-    }
-    const text = (typeof TTS !== 'undefined' && TTS.rangeText) ? TTS.rangeText() : '';
-    if (!text) { say('选段太短：至少要挑两句'); return; }
-    btn.disabled = true;
-    say('提交中…');
-    try {
-      const r = await fetch(API + '/sing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, style: styleSel.value })
-      });
-      const j = await r.json();
-      if (!r.ok || !j.job) { say(j.error || '提交失败'); btn.disabled = false; return; }
-      say('已提交 · ' + j.morae + ' 个假名，排队生成…');
-      poll(j.job);
-    } catch (e) {
-      say('连不上本机编曲服务（127.0.0.1:8011），先启动 sing_server.py');
-      btn.disabled = false;
-    }
-  }
-
-  async function poll(id) {
-    try {
-      const r = await fetch(API + '/job/' + id);
-      const j = await r.json();
-      if (j.status === 'done') {
-        audio.src = API + j.audio;
-        audio.hidden = false;
-        say('完成 · ' + j.lines.length + ' 行 · ' + j.morae + ' 假名 · 约 ' + Math.round(j.duration) + ' 秒');
-        const box = document.getElementById('singLines');
-        if (box && j.lines) {
-          const esc = t => String(t).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-          const timed = j.timed || [];
-          box.innerHTML = timed.length
-            ? timed.map(x => '<p data-t="' + x[0] + '">' + esc(x[1]) + '</p>').join('')
-            : j.lines.map(t => '<p>' + esc(t) + '</p>').join('');
-          audio.onplay = audio.ontimeupdate = () => {
-            const ps = box.querySelectorAll('p[data-t]');
-            let cur = -1;
-            ps.forEach((el, i) => { if (parseFloat(el.dataset.t) <= audio.currentTime + 0.15) cur = i; });
-            ps.forEach((el, i) => el.classList.toggle('on', i === cur));
-          };
-          audio.onended = () => box.querySelectorAll('p.on').forEach(el => el.classList.remove('on'));
-        }
-        btn.disabled = false;
-        return;
-      }
-      if (j.status === 'failed') {
-        say('失败：' + (j.error || '未知'));
-        btn.disabled = false;
-        return;
-      }
-      say((j.stage || '生成中') + '…');
-      timer = setTimeout(() => poll(id), 4000);
-    } catch (e) {
-      say('服务中断，请检查 sing_server.py');
-      btn.disabled = false;
-    }
-  }
-
-  let busy = false;
-  window.addEventListener('jp-range-changed', () => {
-    if (busy) return;
-    const i = (typeof TTS !== 'undefined' && TTS.rangeInfo) ? TTS.rangeInfo() : { set: false };
-    say(i.set ? '选段已设置，点按钮开始编曲' : '还没有选段：先在正文里拖选 2–4 句');
-  });
-  const _start = start;
-  start = async () => { busy = true; try { await _start(); } finally { busy = false; } };
-
-  return { start };
-})();
-
 /* ---------- 登记 / 权限 / 每日额度 ---------- */
 (function () {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
@@ -1657,6 +1622,16 @@ const SING = (() => {
 
   try { snap = JSON.parse(JP_LS.getItem('jp-ent') || 'null'); } catch (e) { snap = null; }
 
+  /* 身份只认服务端给的 tier；旧缓存没有 tier 时按 state 推一次，兼容已登录的老用户。 */
+  function tierOf(s) {
+    if (!s) return '';
+    if (s.tier) return s.tier;
+    if (s.state === 'paid') return 'paid';
+    if (s.state === 'member') return 'trial';
+    return 'registered';
+  }
+  if (snap) de.dataset.tier = tierOf(snap);
+
   /* 未注册用户：每个自然日一次 15 分钟，按北京时间切日 */
   function guestDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
   function guestUsed() {
@@ -1685,6 +1660,7 @@ const SING = (() => {
   function wipe() {
     try { JP_LS.removeItem('jp-token'); JP_LS.removeItem('jp-ent'); } catch (e) { }
     snap = null;
+    delete de.dataset.tier;
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function fmt(ms) {
@@ -1692,11 +1668,29 @@ const SING = (() => {
     if (s >= 3600) return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60);
     return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
   }
+  function dateOf(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  /* 额度到期时，设置面板、讲解面板、选段播放器一起收起。
+     底下的四个按钮（上一句 / 播放暂停 / 停止 / 下一句）不动，阅读继续。 */
+  function closeUpgradePanels() {
+    document.body.classList.remove('tools-open');
+    document.body.classList.remove('ai-open');
+    var gateOpen = gate && !gate.hidden;
+    var authOpen = auth && !auth.hidden;
+    var remindOpen = remind && !remind.hidden;
+    if (!gateOpen && !authOpen && !remindOpen) document.body.style.overflow = '';
+  }
   function setFull(full) {
     var wasFull = de.classList.contains('jp-full');
     de.classList.toggle('jp-full', !!full);
     de.classList.toggle('jp-limited', !full);
     window.JP_FULL = !!full;
+    var gear = document.getElementById('toolGear');
+    if (gear) gear.hidden = !full;
+    if (!full) closeUpgradePanels();
     // 权限恢复时，若用户没显式关过假名，就把它放回来
     if (full && !wasFull) {
       var pref = null;
@@ -1728,7 +1722,7 @@ const SING = (() => {
     chip.title = snap ? '已登记' : '点此登记';
     if (snap) {
       var r = remainOf(snap);
-      if (snap.state === 'paid') { label('通票', fmt(r), 'ok'); return; }
+      if (snap.state === 'paid') { label('通票', dateOf(snap.accessUntil), 'ok'); return; }
       if (snap.state === 'member') { label('完整功能', fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label('今日', fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'limited') { label('今天先到这儿', '', 'off'); return; }
@@ -1741,6 +1735,7 @@ const SING = (() => {
   function applySnap(s) {
     snap = s;
     storeEnt(s);
+    de.dataset.tier = tierOf(s);
     setFull(!!s.full);
     renderChip();
   }
