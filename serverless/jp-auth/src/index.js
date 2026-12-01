@@ -29,6 +29,17 @@ function singOpen(env) {
   return env.SING_MODE === 'stub' || env.SING_MODE === 'suno';
 }
 
+/* 编曲权益（W15c）：credits 按首预付费；until_ms 是订阅截止时间。
+   订阅期内不扣 credits；两者都没有就是没开通。 */
+async function loadSingWallet(env, uid) {
+  const row = await env.DB.prepare('SELECT * FROM sing_wallet WHERE user_id = ?').bind(uid).first();
+  return row || { user_id: uid, credits: 0, until_ms: 0 };
+}
+
+function singEntitled(wallet, now) {
+  return !!(wallet && ((wallet.credits || 0) > 0 || (wallet.until_ms || 0) > now));
+}
+
 const ALLOWED_ORIGINS = new Set([
   'https://hcpthanks.com',
   'https://www.hcpthanks.com',
@@ -175,6 +186,9 @@ async function snapshot(env, userId) {
   const verdict = decide(user, today, now);
   const wallet = await ensureTtsTrial(env, userId, await loadWallet(env, userId));
   const ttsChars = (wallet && wallet.chars_balance) || 0;
+  const singWallet = await loadSingWallet(env, userId);
+  const singCredits = (singWallet && singWallet.credits) || 0;
+  const singUntil = (singWallet && singWallet.until_ms) || 0;
   // tier 是身份，full 是当前这段时间有没有基础功能。
   // 未注册用户没有 token，不走到这里，前端按游客规则算。
   const tier = verdict.state === 'paid' ? 'paid'
@@ -192,10 +206,12 @@ async function snapshot(env, userId) {
     ttsMinutes: Math.round(ttsChars / TTS_CHARS_PER_MIN * 10) / 10,
     ttsChars,
     ttsTrialGranted: !!(wallet && wallet.trial_granted_at),
+    singCredits,
+    singUntil,
     // 升级功能只由服务端开；前端不自行判断额度
     features: {
       aiVoice: ttsChars > 0,
-      sing: singOpen(env)
+      sing: singOpen(env) && singEntitled(singWallet, now)
     },
     day
   });
@@ -633,10 +649,31 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await tts(env, uid, body, cors);
       }
+      if (request.method === 'POST' && path === '/song-assist') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await songAssist(env, uid, body, cors);
+      }
+      if (request.method === 'POST' && path === '/pay-order') {
+        return json(await createPayOrder(env, body, request), 200, cors);
+      }
+      if (request.method === 'GET' && path === '/pay-orders') {
+        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+          return json({ ok: false, error: '没有权限' }, 403, cors);
+        }
+        return json(await listPayOrders(env, url.searchParams.get('status') || 'pending'), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/pay-order-done') {
+        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+          return json({ ok: false, error: '没有权限' }, 403, cors);
+        }
+        return json(await completePayOrder(env, body), 200, cors);
+      }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
       console.error('unhandled', err && (err.stack || err.message) || err);
-      return json({ ok: false, error: '服务出了点问题' }, 500, cors);
+      const detail = env.MAIL_MODE === 'dev' ? String(err && (err.message || err)) : '服务出了点问题';
+      return json({ ok: false, error: detail }, 500, cors);
     }
   }
 };
@@ -718,6 +755,9 @@ async function songRequest(env, uid, body) {
   const user = await loadUser(env, uid);
   if (!user) return { ok: false, error: '账号不存在' };
   const now = Date.now();
+  const singWallet = await loadSingWallet(env, uid);
+  if (!singEntitled(singWallet, now)) return { ok: false, error: '编曲还没有开通' };
+  const singByPass = (singWallet.until_ms || 0) > now;
   const book = String(body.book || '').slice(0, 120);
   const para = String(body.para || '').slice(0, 32);
   const text = String(body.text || '').trim().slice(0, 600);
@@ -782,13 +822,35 @@ async function songRequest(env, uid, body) {
   const job = await env.DB.prepare(
     'INSERT INTO song_jobs (request_id, user_id, provider, status, progress, payload, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)'
   ).bind(requestId, uid, singProvider(env), 'queued', 0, JSON.stringify(payload), now, now).run();
+  const jobId = job.meta && job.meta.last_row_id;
+
+  /* 订阅期内不扣首数；按首付费的用户提交一次扣一首。
+     并发时用 credits > 0 的条件更新兜底，扣不到就把这张单标为失败。 */
+  let credits = singWallet.credits || 0;
+  if (!singByPass) {
+    const dec = await env.DB.prepare(
+      'UPDATE sing_wallet SET credits = credits - 1, updated_at = ? WHERE user_id = ? AND credits > 0'
+    ).bind(now, uid).run();
+    if (!dec.meta || !dec.meta.changes) {
+      await env.DB.prepare(
+        "UPDATE song_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?"
+      ).bind('编曲次数用完了', now, jobId).run();
+      await env.DB.prepare(
+        "UPDATE song_requests SET status = 'failed' WHERE id = ?"
+      ).bind(requestId).run();
+      return { ok: false, error: '编曲次数用完了' };
+    }
+    credits = Math.max(0, credits - 1);
+  }
 
   return {
     ok: true,
     id: requestId,
-    job: job.meta && job.meta.last_row_id,
+    job: jobId,
     status: 'queued',
-    day_left: Math.max(0, limit - usedN - 1)
+    day_left: Math.max(0, limit - usedN - 1),
+    singCredits: credits,
+    singUntil: singWallet.until_ms || 0
   };
 }
 
@@ -1346,4 +1408,224 @@ async function tts(env, uid, body, cors) {
   await cachePutTts(cacheKey, cacheResp);
 
   return audioResponse(buf, cors, remaining, 'api');
+}
+
+/* ---------- 编曲 AI 助手（W16-1）：纯文本，不调用 Suno ---------- */
+
+const ASSIST_TASKS = new Set(['style', 'lyrics', 'structure']);
+const ASSIST_STYLE_IDS = ['folk', 'piano', 'citypop', 'electro', 'rock', 'healing'];
+const ASSIST_TEXT_MAX = 600;
+
+function assistPrompt(task, body) {
+  const text = String(body.text || '').trim();
+  const lang = body.lang === 'zh' ? '中文' : '日文';
+  const tier = [100, 200, 300].includes(Number(body.tier)) ? Number(body.tier) : 100;
+  if (task === 'style') {
+    return {
+      json: true,
+      system: 'You are a song style assistant for Chinese and Japanese lyrics. '
+        + 'Choose 1-2 styles from: folk (和风民谣), piano (钢琴叙事), citypop (城市流行), '
+        + 'electro (电子), rock (摇滚), healing (治愈). Reply with JSON only: '
+        + '{"styles":["id"],"vocal":"female"|"male","why":"中文一句，不超过40字","tip":"中文一句，不超过40字"}',
+      user: '选段文字（' + lang + '）：\n' + text
+    };
+  }
+  if (task === 'lyrics') {
+    return {
+      json: false,
+      system: 'You are a lyric assistant. Rewrite the given passage into singable lyrics in the same language. '
+        + 'Keep the meaning, adjust order and omit what does not sing. '
+        + 'Japanese: at most about 16 mora per line. Chinese: at most about 12 characters per line. '
+        + 'Use [Verse] and [Chorus] sections (at least one Chorus). Output only the lyrics, no explanation.',
+      user: '原文：\n' + text + '\n目标篇幅：约 ' + tier + ' 字（每行短一点，方便唱）'
+    };
+  }
+  return {
+    json: false,
+    system: 'You are a song structure assistant. Suggest a Verse/Chorus/Bridge layout for the lyrics. '
+      + 'Answer in Chinese, with Japanese terms in brackets (Aメロ/サビ/ブリッジ). Max 120 Chinese characters. '
+      + 'Do not rewrite the lyrics.',
+    user: '歌词：\n' + String(body.lyrics || text)
+  };
+}
+
+function parseAssistStyle(reply) {
+  const s = String(reply || '').replace(/```json|```/g, '').trim();
+  const i = s.indexOf('{');
+  const j = s.lastIndexOf('}');
+  if (i < 0 || j <= i) return null;
+  try {
+    const o = JSON.parse(s.slice(i, j + 1));
+    const styles = (Array.isArray(o.styles) ? o.styles : [])
+      .map(x => String(x)).filter(x => ASSIST_STYLE_IDS.includes(x));
+    if (!styles.length) return null;
+    return {
+      styles: styles.slice(0, 2),
+      vocal: o.vocal === 'male' ? 'male' : 'female',
+      why: String(o.why || '').slice(0, 120),
+      tip: String(o.tip || '').slice(0, 120)
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function songAssist(env, uid, body, cors) {
+  const task = String((body && body.task) || '');
+  if (!ASSIST_TASKS.has(task)) return json({ ok: false, error: '没有这个任务' }, 400, cors);
+  const text = String((body && body.text) || '').trim();
+  const lyrics = String((body && body.lyrics) || '').trim();
+  if (!text && !lyrics) return json({ ok: false, error: '没有要处理的文字' }, 400, cors);
+  if (text.length + lyrics.length > ASSIST_TEXT_MAX * 2) {
+    return json({ ok: false, error: '文字太长了' }, 400, cors);
+  }
+  const apiKey = env.DASHSCOPE_API_KEY;
+  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
+
+  const now = Date.now();
+  const day = dayInShanghai(now);
+  const max = parseInt(env.ASSIST_DAILY, 10) || 30;
+  const row = await env.DB.prepare(
+    'SELECT n FROM assist_usage WHERE user_id = ? AND day = ?'
+  ).bind(uid, day).first();
+  const used = (row && row.n) || 0;
+  if (used >= max) return json({ ok: false, error: '今天的 AI 助手次数用完了' }, 429, cors);
+
+  const p = assistPrompt(task, body);
+  const model = env.ASSIST_MODEL || 'qwen-turbo';
+  const assistUrl = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+  const upstream = await fetch(assistUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
+      temperature: 0.7,
+      max_tokens: 600
+    })
+  });
+  if (!upstream.ok) {
+    console.error('assist upstream', upstream.status, (await upstream.text()).slice(0, 300));
+    return json({ ok: false, error: 'AI 助手暂时不可用' }, 502, cors);
+  }
+  const data = await upstream.json();
+  const reply = data && data.choices && data.choices[0] && data.choices[0].message
+    ? String(data.choices[0].message.content || '').trim() : '';
+  if (!reply) return json({ ok: false, error: 'AI 助手没有返回内容' }, 502, cors);
+
+  await env.DB.prepare(
+    'INSERT INTO assist_usage (user_id, day, n) VALUES (?, ?, 1) '
+    + 'ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1'
+  ).bind(uid, day).run();
+
+  const result = { ok: true, task, reply, remaining: Math.max(0, max - used - 1) };
+  if (task === 'style') {
+    const parsed = parseAssistStyle(reply);
+    if (parsed) result.style = parsed;
+  }
+  return json(result, 200, cors);
+}
+
+/* ---------- 支付订单（W16a）：扫码付款 + 人工核对开通 ---------- */
+
+const PAY_SKUS = {
+  pass: { amount: 100, usd: 20, days: 730, label: '通票 · 两年' }
+};
+const PAY_ORDER_DAILY = 5;
+
+function dayLabel(ms) {
+  const d = new Date(ms + SHANGHAI_OFFSET_MS);
+  return d.toISOString().slice(0, 10);
+}
+
+async function createPayOrder(env, body, request) {
+  const email = normalizeEmail(body && body.email);
+  if (!isEmail(email)) return { ok: false, error: '邮箱格式不对' };
+  const sku = String((body && body.sku) || 'pass');
+  const def = PAY_SKUS[sku];
+  if (!def) return { ok: false, error: '没有这个商品' };
+  const now = Date.now();
+  const dayStart = startOfShanghaiDay(now);
+  const cnt = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM pay_orders WHERE email = ? AND created_at >= ?'
+  ).bind(email, dayStart).first();
+  if (((cnt && cnt.n) || 0) >= PAY_ORDER_DAILY) {
+    return { ok: false, error: '今天的下单次数太多了，明天再来或联系站长' };
+  }
+  const tokenUser = await readToken(env, request.headers.get('Authorization'));
+  const user = tokenUser
+    ? await loadUser(env, tokenUser)
+    : await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  const note = String((body && body.note) || '').slice(0, 300);
+  const channel = (body && body.channel) === 'paypal' ? 'paypal' : 'wechat';
+  const currency = channel === 'paypal' ? 'USD' : 'CNY';
+  const amount = channel === 'paypal' ? def.usd : def.amount;
+  const ins = await env.DB.prepare(
+    'INSERT INTO pay_orders (user_id, email, sku, channel, currency, amount, note, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)'
+  ).bind(user ? user.id : null, email, sku, channel, currency, amount, note, 'pending', now, now).run();
+  const id = ins.meta && ins.meta.last_row_id;
+  if (user) {
+    await env.DB.prepare(
+      'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
+    ).bind(user.id, '订单已收到',
+      '收到你的「' + def.label + '」订单，金额 ' + (currency === 'USD' ? '$' + amount : '¥' + amount) +
+      '。站长核对付款后会开通，通常 24 小时内；开通后这里会再收到一条消息。', now).run();
+  }
+  return { ok: true, id, sku, channel, currency, amount, email, registered: !!user };
+}
+
+async function listPayOrders(env, status) {
+  const st = ['pending', 'done', 'rejected'].indexOf(status) >= 0 ? status : 'pending';
+  const rows = await env.DB.prepare(
+    'SELECT * FROM pay_orders WHERE status = ? ORDER BY id DESC LIMIT 50'
+  ).bind(st).all();
+  return { ok: true, status: st, items: rows.results || [] };
+}
+
+async function completePayOrder(env, body) {
+  const id = parseInt(body && body.id, 10);
+  if (!id) return { ok: false, error: '缺少订单 id' };
+  const row = await env.DB.prepare('SELECT * FROM pay_orders WHERE id = ?').bind(id).first();
+  if (!row) return { ok: false, error: '没有这个订单' };
+  if (row.status !== 'pending') return { ok: false, error: '这个订单已经处理过了' };
+  const now = Date.now();
+  const reject = body.status === 'rejected';
+
+  if (reject) {
+    await env.DB.prepare(
+      'UPDATE pay_orders SET status = ?, updated_at = ? WHERE id = ?'
+    ).bind('rejected', now, id).run();
+    if (row.user_id) {
+      await env.DB.prepare(
+        'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
+      ).bind(row.user_id, '订单没有通过',
+        '你的「' + ((PAY_SKUS[row.sku] && PAY_SKUS[row.sku].label) || row.sku) +
+        '」订单没有核对上。如果已经付款，请联系站长并提供付款记录。', now).run();
+    }
+    return { ok: true, status: 'rejected', id: id };
+  }
+
+  const user = row.user_id
+    ? await loadUser(env, row.user_id)
+    : await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first();
+  if (!user) return { ok: false, error: '这个邮箱还没登记，先让对方登记再开通' };
+
+  const def = PAY_SKUS[row.sku];
+  if (!def) return { ok: false, error: '订单商品不认识' };
+
+  let until = 0;
+  if (row.sku === 'pass') {
+    const base = Math.max(now, user.access_until || 0);
+    until = base + def.days * 86400000;
+    await env.DB.prepare('UPDATE users SET access_until = ? WHERE id = ?').bind(until, user.id).run();
+  }
+
+  await env.DB.prepare(
+    'UPDATE pay_orders SET status = ?, updated_at = ?, granted_at = ?, user_id = ? WHERE id = ?'
+  ).bind('done', now, now, user.id, id).run();
+  await env.DB.prepare(
+    'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
+  ).bind(user.id, '通票已开通',
+    '付款已核对，通票开通到 ' + dayLabel(until) + '。两年内站内所有书的基础功能不限时。', now).run();
+  return { ok: true, status: 'done', id: id, userId: user.id, accessUntil: until };
 }

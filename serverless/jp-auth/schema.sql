@@ -123,3 +123,43 @@ CREATE TABLE IF NOT EXISTS app_secrets (
   value      TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- 编曲 AI 助手（W16-1）：纯文本任务，按天计数，不消耗 Suno 积分。
+CREATE TABLE IF NOT EXISTS assist_usage (
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,                       -- YYYY-MM-DD（Asia/Shanghai）
+  n       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_assist_usage_day ON assist_usage (day);
+
+-- 编曲权益（W15c）：按用户开通。
+-- credits = 预付费剩余首数；until_ms = 订阅有效期的截止毫秒（0 = 没有订阅）。
+-- 两者任一有效即可提交编曲；订阅期内不扣 credits，仍受每日次数（SING_DAILY*）限制。
+CREATE TABLE IF NOT EXISTS sing_wallet (
+  user_id    TEXT PRIMARY KEY,
+  credits    INTEGER NOT NULL DEFAULT 0,
+  until_ms   INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+-- 支付订单（W16a）：收款码付款后人工核对开通。
+-- sku 目前只有 pass（通票两年）；以后可加 sing3 / ai10 等。
+CREATE TABLE IF NOT EXISTS pay_orders (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT,
+  email      TEXT NOT NULL,
+  sku        TEXT NOT NULL DEFAULT 'pass',
+  channel    TEXT NOT NULL DEFAULT 'wechat',  -- wechat | paypal
+  currency   TEXT NOT NULL DEFAULT 'CNY',     -- CNY | USD
+  amount     INTEGER NOT NULL DEFAULT 0,      -- 元 / 美元
+  note       TEXT,
+  status     TEXT NOT NULL DEFAULT 'pending', -- pending | done | rejected
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  granted_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_pay_orders_status ON pay_orders (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_pay_orders_email ON pay_orders (email, created_at);

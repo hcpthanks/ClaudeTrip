@@ -32,6 +32,10 @@ SING_STUB_AUDIO_B = "/assets/song-samples/ja-demo-b.mp3"
 SING_MAX_POINTS = "20"
 SUNO_MODEL = "suno_v6"
 
+# 编曲 AI 助手（W16-1）：纯文本，走百炼；每人每天次数上限
+ASSIST_MODEL = "qwen-turbo"
+ASSIST_DAILY = "30"
+
 # 成品音频 / 封面（Suno CDN 链接会过期，必须落到自己的存储）
 [[r2_buckets]]
 binding = "SONG_R2"
