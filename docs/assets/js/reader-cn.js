@@ -1528,6 +1528,997 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   };
 }
 
+/* ---------- 编曲工作台（W15a 骨架：歌词工作台 / 风格预设 / 提交前检查） ---------- */
+const SONG = (() => {
+  const panel = document.getElementById('songPanel');
+  if (!panel) return { open() { }, close() { } };
+
+  const BOOK = document.body.dataset.book || location.pathname;
+  const HIST_KEY = 'jp-songs:' + BOOK;
+  const DRAFT_KEY = 'jp-song-draft:' + BOOK;
+  const LOCAL_API = 'http://127.0.0.1:8011';
+  const JP_BUDGET = 16;
+  const ZH_BUDGET = 12;
+  const MIN_CHARS = 8;
+  const TIERS = [100, 200, 300];   // 篇幅档：字数上限 ↔ Suno 约 1/2/3 分钟（Suno 单曲上限约 8 分钟）
+  const MAX_SENTENCES = 8;
+
+  const STYLES = [
+    { id: 'folk', label: '和风民谣 / 和風', tag: 'Japanese folk, acoustic guitar, warm, gentle storytelling' },
+    { id: 'piano', label: '钢琴叙事 / ピアノ', tag: 'piano ballad, slow, intimate, emotional' },
+    { id: 'citypop', label: '城市流行 / シティポップ', tag: 'city pop, 80s groove, bright synths' },
+    { id: 'electro', label: '电子 / エレクトロ', tag: 'electronic pop, synthwave, steady beat' },
+    { id: 'rock', label: '摇滚 / ロック', tag: 'j-rock, electric guitar, driving drums' },
+    { id: 'healing', label: '治愈 / 癒し', tag: 'ambient, soft piano, calm, breathy' }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const source = $('songSource'), meta = $('songMeta'), status = $('songStatus');
+  const lyricBox = $('songLyrics'), countEl = $('songCount'), lineHint = $('songLineHint');
+  const styleBox = $('songStyles'), freeInput = $('songStyleFree'), voiceBox = $('songVoice');
+  const durEl = $('songDur'), checkEl = $('songCheck');
+  const submitBtn = $('songSubmit'), submitNote = $('songSubmitNote');
+  const histBox = $('songHist'), histBlock = $('songHistBlock');
+  const langEl = $('songLang'), lyricsBlock = $('songLyricsBlock');
+  const audio = $('songAudio'), resultBox = $('songResult');
+  const singStatus = $('singStatus');
+  const tierBox = $('songTiers'), tierNote = $('songTierNote');
+  const aiOut = $('songAiOut'), aiText = $('songAiText'), aiApply = $('songAiApply'), aiNote = $('songAiNote');
+  let aiTask = '', aiStyle = null, aiBusy = false;
+  const pPlay = $('jpPlayerPlay'), pFill = $('jpPlayerFill');
+  const pText = $('jpPlayerText'), pPrev = $('jpPlayerPrev'), pNext = $('jpPlayerNext');
+  const pStop = $('jpPlayerStop'), pExit = $('jpPlayerExit');
+  let curTimings = [];   // 当前成品每一行的起始秒数
+
+  const state = {
+    mode: 'origin', style: 'folk', vocal: 'female', lang: '', tier: 100,
+    detail: null, dirty: false, busy: false, rangeSig: '', note: ''
+  };
+  let timer = null;
+
+  /* ---------- 基础 ---------- */
+  function esc(t) {
+    return String(t).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  }
+  /* 界面双语：中文 / 日文，写在一行里，两边都看得懂 */
+  function L(zh, ja) { return ja ? zh + ' / ' + ja : zh; }
+  function localFile() { return location.protocol === 'file:'; }
+  function token() { try { return JP_LS.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function ent() {
+    try { return JSON.parse(JP_LS.getItem('jp-ent') || 'null'); } catch (e) { return null; }
+  }
+  function gateState() {
+    if (localFile()) return { ok: true, local: true };
+    if (!token()) return { ok: false, msg: L('编曲需要先登记。', '編曲には登録が必要です。') };
+    const s = ent();
+    if (!(s && s.features && s.features.sing)) {
+      return { ok: false, msg: L('编曲还没有开通。', '編曲はまだ開通していません。') };
+    }
+    return { ok: true };
+  }
+  function setNote(t) { state.note = t || ''; submitNote.textContent = state.note; }
+  function relTime(ms) {
+    const d = Date.now() - ms;
+    if (d < 60000) return L('刚刚', 'たった今');
+    if (d < 3600000) return L(Math.floor(d / 60000) + ' 分钟前', Math.floor(d / 60000) + '分前');
+    if (d < 86400000) return L(Math.floor(d / 3600000) + ' 小时前', Math.floor(d / 3600000) + '時間前');
+    return L(Math.floor(d / 86400000) + ' 天前', Math.floor(d / 86400000) + '日前');
+  }
+
+  /* ---------- 文字与断行 ---------- */
+  const KANA = /[぀-ヿー]/;
+  const HAN = /[㐀-鿿々]/;
+
+  function cleanText(t) {
+    return (t || '')
+      .replace(/[「」『』"'“”‘’（）()【】〈〉《》]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function langOf(t) {
+    const plain = (t || '').replace(/\s/g, '');
+    const total = plain.length || 1;
+    const kana = (plain.match(/[぀-ヿ]/g) || []).length;
+    const han = (plain.match(/[㐀-鿿]/g) || []).length;
+    if (kana / total >= 0.05) return 'ja';
+    if (han / total >= 0.2) return 'zh';
+    return '';
+  }
+
+  function unitsOf(t, lang) {
+    let n = 0;
+    for (const ch of (t || '')) {
+      if (KANA.test(ch)) n += 1;
+      else if (HAN.test(ch)) n += lang === 'zh' ? 1 : 1.7;
+      else if (/[A-Za-z]/.test(ch)) n += 0.6;
+    }
+    return n;
+  }
+
+  function lyricText(t) {
+    return (t || '').split('\n')
+      .filter(l => !/^\s*\[[^\]]+\]\s*$/.test(l))
+      .join(' ')
+      .trim();
+  }
+
+  function charCount(t) {
+    return lyricText(t).replace(/[\s、。！？!?…‥・：；,.;:「」『』（）()]/g, '').length;
+  }
+
+  function estimateDuration(t, lang) {
+    const u = unitsOf(lyricText(t), lang || 'ja');
+    const sec = Math.round(u / (lang === 'zh' ? 3.2 : 2.8) + 25);
+    return Math.max(20, Math.min(240, sec));
+  }
+
+  function splitLyrics(texts, lang) {
+    const budget = lang === 'zh' ? ZH_BUDGET : JP_BUDGET;
+    const chunks = [];
+    texts.forEach(t => {
+      cleanText(t).split(/[、。！？!?…‥・：；,.;:]/).forEach(p => {
+        const s = p.trim();
+        if (s) chunks.push(s);
+      });
+    });
+    const lines = [];
+    let cur = '';
+    const push = () => { if (cur) { lines.push(cur); cur = ''; } };
+    chunks.forEach(chunk => {
+      let rest = chunk;
+      while (rest) {
+        const avail = budget - unitsOf(cur, lang);
+        if (unitsOf(rest, lang) <= avail) { cur += rest; break; }
+        let take = '';
+        for (const ch of rest) {
+          if (unitsOf(take + ch, lang) > Math.max(1, avail)) break;
+          take += ch;
+        }
+        if (!take) { push(); continue; }
+        cur += take;
+        rest = rest.slice(take.length);
+        push();
+      }
+    });
+    push();
+    return lines;
+  }
+
+  function withSections(lines) {
+    if (!lines.length) return '';
+    if (lines.length >= 6) {
+      const cut = Math.ceil(lines.length * 2 / 3);
+      return ['[Verse]'].concat(lines.slice(0, cut), ['[Chorus]'], lines.slice(cut)).join('\n');
+    }
+    return ['[Verse]'].concat(lines).join('\n');
+  }
+
+  /* ---------- 面板渲染 ---------- */
+  function syncModes() {
+    panel.querySelectorAll('#songModes button').forEach(b => {
+      b.classList.toggle('on', b.dataset.mode === state.mode);
+    });
+  }
+  function syncStyles() {
+    styleBox.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', b.dataset.style === state.style);
+    });
+  }
+  function syncVoice() {
+    voiceBox.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', b.dataset.vocal === state.vocal);
+    });
+  }
+  function syncTiers() {
+    tierBox.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', Number(b.dataset.tier) === state.tier);
+    });
+  }
+
+  function fullStyle() {
+    const base = STYLES.find(s => s.id === state.style) || STYLES[0];
+    const voice = state.mode === 'bgm' ? 'instrumental, no vocals' : (state.vocal === 'male' ? 'male vocal' : 'female vocal');
+    const free = freeInput.value.trim();
+    return [base.tag, voice, free].filter(Boolean).join(', ');
+  }
+
+  function check(d, chars, body) {
+    const max = state.tier;
+    if (!d || !d.set) return { ok: false, msg: L('先在正文里拖选 2–8 句。', '本文で2–8文を選んでください。') };
+    if (d.count < 2) return { ok: false, msg: L('至少选两句。', '2文以上選んでください。') };
+    if (d.count > MAX_SENTENCES) {
+      return { ok: false, msg: L('一次最多八句，删掉一些。', '一度に8文までです。減らしてください。') };
+    }
+    if (state.mode === 'bgm') {
+      if (d.chars < MIN_CHARS) return { ok: false, msg: L('再选长一点，至少八个字。', '8字以上選んでください。') };
+      if (d.chars > max) {
+        return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些，或把篇幅调到更大一档。',
+          max + '字を超えました。減らすか、長さを上げてください。') };
+      }
+      return { ok: true, msg: L('纯音乐按选段的语气配曲。', '純音楽は選んだ文の雰囲気で作曲します。') };
+    }
+    if (!state.lang) {
+      return { ok: false, msg: L('这段文字识别不出日文或中文。', '日本語か中国語を判別できませんでした。') };
+    }
+    if (chars < MIN_CHARS) return { ok: false, msg: L('再选长一点，至少八个字。', '8字以上選んでください。') };
+    if (chars > max) {
+      return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些，或把篇幅调到更大一档。',
+        max + '字を超えました。減らすか、長さを上げてください。') };
+    }
+    const dur = estimateDuration(body, state.lang);
+    return { ok: true, msg: L('可以提交 · 约 ' + dur + ' 秒', '送信できます・約' + dur + '秒') };
+  }
+
+  function updateMeter() {
+    const d = state.detail;
+    const bgm = state.mode === 'bgm';
+    lyricsBlock.hidden = bgm;
+    const body = bgm ? (d ? d.texts.join('') : '') : lyricBox.value;
+    const chars = bgm ? (d ? d.chars : 0) : charCount(body);
+    const dur = estimateDuration(body, state.lang || 'ja');
+
+    countEl.textContent = chars ? chars + ' / ' + state.tier + ' 字' : '';
+    durEl.textContent = chars ? L('约 ' + dur + ' 秒', '約' + dur + '秒') : '';
+    const lines = (lyricBox.value || '').split('\n').filter(l => l.trim() && !/^\s*\[/.test(l));
+    const longest = Math.max(0, ...lines.map(l => unitsOf(l, state.lang)));
+    if (bgm) {
+      lineHint.textContent = '';
+      lineHint.classList.remove('warn');
+    } else {
+      const unit = state.lang === 'zh' ? '字' : '音';
+      lineHint.textContent = lines.length
+        ? L(lines.length + ' 行 · 最长 ' + Math.round(longest) + ' ' + unit,
+            lines.length + '行・最長 ' + Math.round(longest) + unit)
+        : '';
+      lineHint.classList.toggle('warn', longest > (state.lang === 'zh' ? ZH_BUDGET : JP_BUDGET) * 1.4);
+    }
+
+    const c = check(d, chars, body);
+    checkEl.textContent = c.msg;
+    checkEl.classList.toggle('warn', !c.ok);
+
+    tierNote.textContent = L('目标约 ' + (state.tier / 100) + ' 分钟', '目標 約' + (state.tier / 100) + '分');
+    status.textContent = d && d.set
+      ? L(d.count + ' 句 · ' + d.chars + ' 字', d.count + '文・' + d.chars + '字')
+      : L('选段 2–8 句，8–' + state.tier + ' 字', '2–8文・8–' + state.tier + '字');
+
+    const g = gateState();
+    submitBtn.disabled = state.busy || !c.ok || !g.ok;
+    if (!state.note) {
+      submitNote.textContent = g.ok
+        ? (g.local ? L('本机试听，按原文断行', 'ローカル試聴・原文どおり改行')
+                   : L('提交后放进「我的消息」', '送信後「マイメッセージ」に入ります'))
+        : g.msg;
+    }
+  }
+
+  function refresh(regen) {
+    const d = (typeof TTS !== 'undefined' && TTS.rangeDetail) ? TTS.rangeDetail() : null;
+    state.detail = d;
+    if (!d || !d.set) {
+      source.textContent = '还没有选段。在正文里拖选 2–8 句，或点「设起点 / 设终点」。（本文を2–8文ドラッグ、または始点・終点で）';
+      meta.textContent = '—';
+      langEl.textContent = '';
+      state.lang = '';
+      state.note = '';
+      if (regen) { lyricBox.value = ''; state.dirty = false; }
+      updateMeter();
+      return;
+    }
+
+    const text = d.texts.join('');
+    source.textContent = cleanText(text);
+    meta.textContent = L(d.count + ' 句 · ' + d.chars + ' 字', d.count + '文・' + d.chars + '字');
+
+    const lang = langOf(text);
+    state.lang = lang;
+    langEl.textContent = lang === 'ja' ? L('日文', '日本語') : lang === 'zh' ? L('中文', '中国語') : L('语言不明', '言語不明');
+
+    const sig = d.from + '-' + d.to;
+    if (regen || (!state.dirty && state.rangeSig !== sig)) {
+      state.rangeSig = sig;
+      lyricBox.value = withSections(splitLyrics(d.texts, state.lang || 'ja'));
+      state.dirty = false;
+      state.note = '';
+    } else if (state.rangeSig !== sig) {
+      state.note = '';
+      setNote(L('选段变了，点「重新断行」更新歌词。', '範囲が変わりました。「改行し直す」で歌詞を更新してください。'));
+    }
+    updateMeter();
+  }
+
+  /* ---------- 历史 ---------- */
+  function loadHist() {
+    try { return JSON.parse(JP_LS.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function saveHist(arr) {
+    try { JP_LS.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 8))); } catch (e) { }
+  }
+  function addHist(p, hash, id, statusText, extra) {
+    const arr = loadHist().filter(x => x.hash !== hash);
+    arr.unshift(Object.assign({
+      hash: hash, id: id || '', at: Date.now(), mode: p.mode, style: state.style,
+      vocal: p.vocal, tier: p.tier || state.tier, status: statusText || 'pending',
+      lyrics: p.lyrics || '',
+      first: lyricText(p.lyrics || p.text || '').replace(/\s+/g, ' ').slice(0, 42)
+    }, extra || {}));
+    saveHist(arr);
+    renderHistory();
+  }
+  function renderHistory() {
+    const arr = loadHist();
+    histBlock.hidden = !arr.length;
+    histBox.innerHTML = '';
+    arr.slice(0, 5).forEach(x => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<span>' + esc(x.first || '（纯音乐）') + '</span><small>' +
+        relTime(x.at) + ' · ' + (x.status === 'done' ? L('已完成', '完成') : L('排队中', '待機中')) + '</small>';
+      b.addEventListener('click', () => {
+        state.mode = x.mode || 'origin';
+        state.style = x.style || 'folk';
+        state.vocal = x.vocal || 'female';
+        state.tier = TIERS.indexOf(x.tier) >= 0 ? x.tier : 100;
+        syncModes(); syncStyles(); syncVoice(); syncTiers();
+        if (x.lyrics) { lyricBox.value = x.lyrics; state.dirty = true; }
+        if (x.tracks && x.tracks.length) {
+          renderResult({ tracks: x.tracks, lyrics: x.lyrics || '', timings: x.timings || [] });
+        } else if (x.audio) {
+          curTimings = [];
+          audio.src = x.audio;
+          resultBox.innerHTML = (x.lines || []).map(l => '<p class="song-result-line">' + esc(l) + '</p>').join('');
+        }
+        setNote(L('已载入这一段的设置。', 'この段落の設定を読み込みました。'));
+        updateMeter();
+      });
+      histBox.appendChild(b);
+    });
+  }
+
+  /* ---------- 提交 ---------- */
+  async function hashOf(s) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return [...new Uint8Array(buf)].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(16);
+    }
+  }
+
+  async function submit() {
+    if (state.busy) return;
+    const g = gateState();
+    if (!g.ok) { setNote(g.msg); return; }
+    const d = state.detail;
+    const bgm = state.mode === 'bgm';
+    const body = bgm ? (d ? d.texts.join('') : '') : lyricBox.value;
+    const chars = bgm ? (d ? d.chars : 0) : charCount(body);
+    const c = check(d, chars, body);
+    if (!c.ok) { checkEl.textContent = c.msg; checkEl.classList.add('warn'); return; }
+
+    const payload = {
+      book: BOOK,
+      para: d.from + '-' + d.to,
+      text: bgm ? d.texts.join('') : lyricText(lyricBox.value),
+      sentences: d.count,
+      lyrics: bgm ? '' : lyricBox.value,
+      mode: state.mode,
+      style: fullStyle(),
+      vocal: state.vocal,
+      instrumental: bgm,
+      lang: state.lang,
+      tier: state.tier
+    };
+    const hash = await hashOf([
+      payload.book, payload.para, payload.text, payload.lyrics,
+      payload.style, payload.vocal, payload.mode, payload.tier
+    ].join('|'));
+    payload.hash = hash;
+
+    const dup = loadHist().find(x => x.hash === hash);
+    if (dup) {
+      if (dup.tracks && dup.tracks.length) {
+        renderResult({ tracks: dup.tracks, lyrics: dup.lyrics || '', timings: dup.timings || [] });
+        setNote(L('这一段做过了，直接放上次的成品。', 'この段落は作成済みです。前回の作品を再生します。'));
+      } else {
+        setNote(L('这一段做过了，成品在「我的消息」。', 'この段落は作成済みです。作品は「マイメッセージ」にあります。'));
+      }
+      return;
+    }
+
+    state.busy = true;
+    updateMeter();
+    setNote(L('提交中…', '送信中…'));
+    if (g.local) { await submitLocal(payload, hash); return; }
+    let handedOff = false;
+    try {
+      const res = await fetch((window.JP_API || '') + '/song-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token()
+        },
+        body: JSON.stringify(payload)
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 401) { setNote(L('登录已过期，重新登记一下。', 'ログインの期限が切れました。再登録してください。')); return; }
+      if (res.status === 404) { setNote(L('编曲服务还没接通。', '編曲サービスはまだ接続されていません。')); return; }
+      if (!res.ok || !j.ok) { setNote(j.error || L('提交失败，稍后再试。', '送信に失敗しました。後でもう一度お試しください。')); return; }
+      if (j.job) {
+        handedOff = true;
+        addHist(payload, hash, j.job, 'pending');
+        setNote(j.dup ? L('这一段做过了，取上次的成品…', 'この段落は作成済みです。前回の作品を取得します…') : '已记下，正在编…');
+        pollJob(j.job, payload, hash);
+        return;
+      }
+      setNote(L('已记下。成品会放进「我的消息」。', '受け付けました。作品は「マイメッセージ」に入ります。'));
+      addHist(payload, hash, j.id, 'pending');
+    } catch (e) {
+      setNote(L('网络不通，稍后再试。', 'ネットワークに接続できません。後でもう一度。'));
+    } finally {
+      if (!handedOff) {
+        state.busy = false;
+        const keep = state.note;
+        updateMeter();
+        setNote(keep);
+      }
+    }
+  }
+
+  /* ---------- 线上任务轮询 / 结果页 ---------- */
+  function pollJob(id, p, hash) {
+    if (!id) return;
+    fetch((window.JP_API || '') + '/song-status?id=' + encodeURIComponent(id), {
+      headers: { 'Authorization': 'Bearer ' + token() }
+    }).then(r => r.json().then(j => ({ status: r.status, data: j })))
+      .then(res => {
+        const j = res.data || {};
+        if (res.status === 401) { setNote(L('登录已过期，重新登记一下。', 'ログインの期限が切れました。再登録してください。')); return done(); }
+        if (!j.ok) { setNote(j.error || L('查不到这个任务。', 'このタスクが見つかりません。')); return done(); }
+        if (j.status === 'done') {
+          renderResult(j);
+          addHist(p, hash, id, 'done', { tracks: j.tracks, lyrics: j.lyrics, timings: j.timings });
+          setNote(L('做好了，选一首听听。', 'できました。1曲選んで聴いてください。'));
+          return done();
+        }
+        if (j.status === 'failed') { setNote(j.error || L('这次没做成。', '今回は作成できませんでした。')); return done(); }
+        setNote(L('编曲中 · ' + (j.progress || 0) + '%', '編曲中・' + (j.progress || 0) + '%'));
+        timer = setTimeout(() => pollJob(id, p, hash), 3000);
+      })
+      .catch(() => { setNote(L('网络不通，稍后再试。', 'ネットワークに接続できません。後でもう一度。')); done(); });
+
+    function done() {
+      state.busy = false;
+      const keep = state.note;
+      updateMeter();
+      setNote(keep);
+    }
+  }
+
+  function renderResult(d) {
+    const tracks = d.tracks || [];
+    const timings = d.timings || [];
+    if (!tracks.length) { resultBox.innerHTML = ''; audio.pause(); audio.removeAttribute('src'); curTimings = []; playerSync(); return; }
+    const mediaUrl = u => (u && u.indexOf('/song-audio/') === 0) ? ((window.JP_API || '') + u) : u;
+    const lines = (d.lyrics || '').split('\n').filter(l => l.trim() && !/^\s*\[/.test(l));
+    resultBox.innerHTML =
+      (d.demo ? '<p class="song-hint">' + L('样片 · 不是你的选段', 'サンプル・あなたの選んだ文ではありません') + '</p>' : '') +
+      '<div class="song-tracks">' + tracks.map((t, i) =>
+        '<button type="button" class="song-track' + (i === 0 ? ' on' : '') + '" data-i="' + i + '">' +
+        '<b>' + String.fromCharCode(65 + i) + '</b><small>' +
+        (t.duration ? Math.round(t.duration) + ' 秒' : L('成品', '作品')) + '</small></button>'
+      ).join('') + '</div>' +
+      (!tracks[0].cover ? '' : '<img class="song-cover" alt="" src="' + esc(mediaUrl(tracks[0].cover)) + '">') +
+      '<div class="song-lines">' + lines.map(l => '<p class="song-result-line">' + esc(l) + '</p>').join('') + '</div>';
+
+    const lineEls = resultBox.querySelectorAll('.song-result-line');
+    const btns = resultBox.querySelectorAll('.song-track');
+    const cover = resultBox.querySelector('.song-cover');
+
+    function bind(i) {
+      const t = tracks[i] || tracks[0];
+      curTimings = timings || [];
+      audio.preload = 'metadata';
+      audio.src = mediaUrl(t.url);
+      if (cover && t.cover) cover.src = mediaUrl(t.cover);
+      const start = timings.length ? Math.max(0, Number(timings[0][0]) - 0.5) : 0;
+      audio.onloadedmetadata = () => {
+        if (start > 0.5 && audio.duration > start) audio.currentTime = start;
+        playerSync();
+        audio.onloadedmetadata = null;
+      };
+      audio.onplay = audio.ontimeupdate = () => {
+        lineEls.forEach((el, n) => {
+          const at = timings[n] ? Number(timings[n][0]) : -1;
+          const next = timings[n + 1] ? Number(timings[n + 1][0]) : Infinity;
+          el.classList.toggle('on', at >= 0 && audio.currentTime >= at && audio.currentTime < next);
+        });
+        playerSync();
+      };
+      audio.onended = () => { lineEls.forEach(el => el.classList.remove('on')); playerSync(); };
+    }
+    btns.forEach((btn, i) => btn.addEventListener('click', () => {
+      btns.forEach(x => x.classList.remove('on'));
+      btn.classList.add('on');
+      bind(i);
+      audio.play().catch(() => { });
+    }));
+    bind(0);
+    playerSync();
+    const scroller = panel.querySelector('.song-body');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  async function submitLocal(p, hash) {
+    const map = { folk: 'folk', healing: 'folk', piano: 'piano', citypop: 'citypop', electro: 'citypop', rock: 'citypop' };
+    try {
+      const res = await fetch(LOCAL_API + '/sing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: p.text, style: map[state.style] || 'folk' })
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.job) {
+        setNote(j.error || L('本机服务没有接上。', 'ローカルサービスに接続できません。'));
+        state.busy = false;
+        updateMeter();
+        return;
+      }
+      addHist(p, hash, j.job, 'pending');
+      setNote('已提交 · 排队生成…');
+      pollLocal(j.job, p, hash);
+    } catch (e) {
+      setNote('连不上本机编曲服务（127.0.0.1:8011）。');
+      state.busy = false;
+      updateMeter();
+    }
+  }
+
+  function pollLocal(id, p, hash) {
+    fetch(LOCAL_API + '/job/' + id).then(r => r.json()).then(j => {
+      if (j.status === 'done') {
+        audio.src = LOCAL_API + j.audio;
+        audio.hidden = false;
+        const timed = j.timed || [];
+        const lines = j.lines || [];
+        resultBox.innerHTML = timed.length
+          ? timed.map(x => '<p class="song-result-line" data-t="' + x[0] + '">' + esc(x[1]) + '</p>').join('')
+          : lines.map(l => '<p class="song-result-line">' + esc(l) + '</p>').join('');
+        audio.onplay = audio.ontimeupdate = () => {
+          const ps = resultBox.querySelectorAll('p[data-t]');
+          let cur = -1;
+          ps.forEach((el, i) => { if (parseFloat(el.dataset.t) <= audio.currentTime + 0.15) cur = i; });
+          ps.forEach((el, i) => el.classList.toggle('on', i === cur));
+        };
+        audio.onended = () => resultBox.querySelectorAll('.on').forEach(el => el.classList.remove('on'));
+        setNote(L('完成 · ' + lines.length + ' 行 · 约 ' + Math.round(j.duration || 0) + ' 秒',
+          '完成・' + lines.length + '行・約' + Math.round(j.duration || 0) + '秒'));
+        addHist(p, hash, id, 'done', { audio: LOCAL_API + j.audio, lines: lines });
+        state.busy = false;
+        updateMeter();
+        setNote(L('完成 · ' + lines.length + ' 行 · 约 ' + Math.round(j.duration || 0) + ' 秒',
+          '完成・' + lines.length + '行・約' + Math.round(j.duration || 0) + '秒'));
+        return;
+      }
+      if (j.status === 'failed') {
+        setNote(L('生成失败：', '生成に失敗：') + (j.error || L('未知', '不明')));
+        state.busy = false;
+        updateMeter();
+        return;
+      }
+      setNote((j.stage || L('生成中', '生成中')) + '…');
+      timer = setTimeout(() => pollLocal(id, p, hash), 4000);
+    }).catch(() => {
+      setNote(L('本机服务断开了。', 'ローカルサービスが切断されました。'));
+      state.busy = false;
+      updateMeter();
+    });
+  }
+
+  /* ---------- 播放条（停在编曲工作台底部，只管成品歌曲） ---------- */
+  function fmtTime(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function lineIndexAt(t) {
+    let i = -1;
+    curTimings.forEach((x, n) => { if (Number(x[0]) <= t + 0.05) i = n; });
+    return i;
+  }
+  function playerSync() {
+    const has = !!audio.getAttribute('src');
+    const dur = audio.duration || 0;
+    const playing = has && !audio.paused && !audio.ended;
+    pPlay.classList.toggle('is-playing', playing);
+    pPlay.setAttribute('aria-pressed', String(playing));
+    pFill.style.width = (has && dur ? Math.min(100, audio.currentTime / dur * 100) : 0) + '%';
+    const total = curTimings.length;
+    const line = has ? lineIndexAt(audio.currentTime) : -1;
+    pPrev.disabled = pNext.disabled = !has || total < 2;
+    if (!has) pText.textContent = '还没有编曲 / 未作成';
+    else if (total) pText.textContent = L('第 ' + (line + 1) + '/' + total + ' 行 · ' + fmtTime(audio.currentTime),
+      '第' + (line + 1) + '/' + total + '行・' + fmtTime(audio.currentTime));
+    else pText.textContent = fmtTime(audio.currentTime) + (dur ? ' / ' + fmtTime(dur) : '');
+  }
+  function seekLine(dir) {
+    if (!audio.getAttribute('src') || !curTimings.length) return;
+    const at = lineIndexAt(audio.currentTime);
+    const n = dir < 0
+      ? (at > 0 ? at - 1 : 0)
+      : Math.min(curTimings.length - 1, Math.max(0, at) + 1);
+    audio.currentTime = Math.max(0, Number(curTimings[n][0]) - 0.2);
+    if (audio.paused) audio.play().catch(() => { });
+    playerSync();
+  }
+  let toastTimer = null;
+  function togglePlay() {
+    if (!audio.getAttribute('src')) {
+      const tip = L('先选段编曲', '先に範囲を選んで編曲してください');
+      setNote(tip);
+      const toast = document.getElementById('fsToast');
+      if (toast) {
+        toast.textContent = tip;
+        toast.classList.add('on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('on'), 1600);
+      }
+      return;
+    }
+    if (audio.paused) audio.play().catch(() => { });
+    else audio.pause();
+    playerSync();
+  }
+  function stopPlay() {
+    audio.pause();
+    audio.currentTime = 0;
+    playerSync();
+  }
+  audio.addEventListener('timeupdate', playerSync);
+  audio.addEventListener('play', playerSync);
+  audio.addEventListener('pause', playerSync);
+  audio.addEventListener('ended', playerSync);
+  audio.addEventListener('loadedmetadata', playerSync);
+  pPlay.addEventListener('click', togglePlay);
+  pPrev.addEventListener('click', () => seekLine(-1));
+  pNext.addEventListener('click', () => seekLine(1));
+  pStop.addEventListener('click', stopPlay);
+  pExit.addEventListener('click', () => close());
+
+  /* ---------- AI 助手（W16-1，纯文本，不花 Suno 积分） ---------- */
+  function assistGate() {
+    if (localFile()) return { ok: true, local: true };
+    if (!token()) {
+      return { ok: false, msg: L('AI 助手需要先登记。', 'AIアシスタントは登録が必要です。') };
+    }
+    return { ok: true };
+  }
+
+  function assistPayload(task) {
+    const d = state.detail;
+    return {
+      task: task,
+      text: d ? d.texts.join('') : '',
+      lyrics: lyricBox.value,
+      lang: state.lang,
+      tier: state.tier
+    };
+  }
+
+  async function assistRemote(payload) {
+    const res = await fetch((window.JP_API || '') + '/song-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      body: JSON.stringify(payload)
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error(L('登录已过期，重新登记一下。', 'ログインの期限が切れました。再登録してください。'));
+    if (res.status === 429) throw new Error(L('今天的 AI 助手次数用完了。', '今日のAIアシスタント回数が終わりました。'));
+    if (!res.ok || !j.ok) throw new Error(j.error || L('AI 助手暂时不可用。', 'AIアシスタントは一時的に使えません。'));
+    return j;
+  }
+
+  function assistLocalPrompts(task, payload) {
+    if (task === 'style') {
+      return {
+        system: '你是编曲助手。只输出 JSON：{"styles":["folk"|"piano"|"citypop"|"electro"|"rock"|"healing"],'
+          + '"vocal":"female"|"male","why":"中文40字内","tip":"中文40字内"}',
+        user: '选段文字：\n' + payload.text
+      };
+    }
+    if (task === 'lyrics') {
+      return {
+        system: '把原文改写成可唱的歌词，保持原文语言。日文每行约16音以内，中文每行约12字以内；'
+          + '用 [Verse] 和 [Chorus] 分段；只输出歌词，不要解释。',
+        user: '原文：\n' + payload.text + '\n目标篇幅：约 ' + payload.tier + ' 字'
+      };
+    }
+    return {
+      system: '给歌词排主歌/副歌/桥段，中文回答，术语带日文（Aメロ/サビ），120字内；不要重写歌词。',
+      user: '歌词：\n' + payload.lyrics
+    };
+  }
+
+  async function assistLocal(payload) {
+    const base = (JP_LS.getItem('jp-ai-base') || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+    const model = JP_LS.getItem('jp-ai-model') || 'qwen2.5:7b-instruct';
+    const key = JP_LS.getItem('jp-ai-key') || '';
+    const p = assistLocalPrompts(payload.task, payload);
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers['Authorization'] = 'Bearer ' + key;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60000);
+    let j = null;
+    try {
+      const res = await fetch(base + '/v1/chat/completions', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({
+          model: model,
+          temperature: 0.7,
+          max_tokens: 600,
+          messages: [
+            { role: 'system', content: p.system },
+            { role: 'user', content: p.user }
+          ]
+        }),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error(L('本机 AI 没有响应。', 'ローカルAIが応答しません。'));
+      j = await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+    const reply = j && j.choices && j.choices[0] && j.choices[0].message
+      ? String(j.choices[0].message.content || '').trim() : '';
+    if (!reply) throw new Error(L('AI 没有返回内容。', 'AIが内容を返しませんでした。'));
+    const out = { ok: true, task: payload.task, reply: reply };
+    if (payload.task === 'style') out.style = parseStyleReply(reply);
+    return out;
+  }
+
+  function parseStyleReply(reply) {
+    const s = String(reply || '').replace(/```json|```/g, '').trim();
+    const i = s.indexOf('{');
+    const j = s.lastIndexOf('}');
+    if (i < 0 || j <= i) return null;
+    try {
+      const o = JSON.parse(s.slice(i, j + 1));
+      const ids = (Array.isArray(o.styles) ? o.styles : [])
+        .map(x => String(x)).filter(x => STYLES.some(st => st.id === x));
+      if (!ids.length) return null;
+      return {
+        styles: ids.slice(0, 2),
+        vocal: o.vocal === 'male' ? 'male' : 'female',
+        why: String(o.why || '').slice(0, 120),
+        tip: String(o.tip || '').slice(0, 120)
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function aiShow(task, j) {
+    aiTask = task;
+    aiStyle = task === 'style' ? (j.style || parseStyleReply(j.reply)) : null;
+    let text = String(j.reply || '');
+    if (aiStyle) {
+      const first = STYLES.find(s => s.id === aiStyle.styles[0]);
+      text = (first ? first.label : aiStyle.styles[0]) + (aiStyle.why ? '\n' + aiStyle.why : '') +
+        (aiStyle.tip ? '\n' + aiStyle.tip : '');
+    }
+    aiText.textContent = text;
+    aiApply.hidden = !(task === 'style' || task === 'lyrics');
+    aiApply.textContent = task === 'style' ? L('用这个曲风', 'この曲調を使う') : L('用这版歌词', 'この歌詞を使う');
+    aiNote.textContent = (typeof j.remaining === 'number')
+      ? L('今天还剩 ' + j.remaining + ' 次', '本日あと' + j.remaining + '回') : '';
+    aiOut.hidden = false;
+  }
+
+  async function aiRun(task) {
+    if (aiBusy) return;
+    const g = assistGate();
+    if (!g.ok) { setNote(g.msg); return; }
+    const d = state.detail;
+    if (task !== 'structure' && !(d && d.set)) {
+      setNote(L('先选段。', '先に範囲を選んでください。'));
+      return;
+    }
+    if (task === 'structure' && !lyricBox.value.trim()) {
+      setNote(L('先有歌词。', '先に歌詞が必要です。'));
+      return;
+    }
+    aiBusy = true;
+    aiOut.hidden = false;
+    aiApply.hidden = true;
+    aiText.textContent = L('等一下…', '少々お待ちください…');
+    aiNote.textContent = '';
+    try {
+      const payload = assistPayload(task);
+      const j = g.local ? await assistLocal(payload) : await assistRemote(payload);
+      aiShow(task, j);
+    } catch (e) {
+      aiOut.hidden = true;
+      setNote(e && e.message ? e.message : L('AI 助手暂时不可用。', 'AIアシスタントは一時的に使えません。'));
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  aiApply.addEventListener('click', () => {
+    if (aiTask === 'style' && aiStyle) {
+      state.style = aiStyle.styles[0];
+      state.vocal = aiStyle.vocal || 'female';
+      syncStyles(); syncVoice();
+      updateMeter();
+      saveDraft();
+      setNote(L('已换成 AI 推荐的曲风。', 'AIのおすすめの曲調に変えました。'));
+    } else if (aiTask === 'lyrics') {
+      const text = aiText.textContent.replace(/```[a-z]*/gi, '').trim();
+      if (text) {
+        lyricBox.value = text;
+        state.dirty = true;
+        updateMeter();
+        saveDraft();
+        setNote(L('已换成 AI 版歌词。', 'AIの歌詞に差し替えました。'));
+      }
+    }
+    aiOut.hidden = true;
+  });
+  $('songAiStyle').addEventListener('click', () => aiRun('style'));
+  $('songAiLyrics').addEventListener('click', () => aiRun('lyrics'));
+  $('songAiStructure').addEventListener('click', () => aiRun('structure'));
+  $('songAiClose').addEventListener('click', () => { aiOut.hidden = true; });
+
+  /* ---------- 开关 ---------- */
+  function open() {
+    if (typeof EXPLAIN !== 'undefined' && EXPLAIN.close) { try { EXPLAIN.close(); } catch (e) { } }
+    if (window.closeToolSheet) window.closeToolSheet();
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('song-open');
+    playerSync();
+
+    const draft = (() => {
+      try { return JSON.parse(JP_LS.getItem(DRAFT_KEY) || 'null'); } catch (e) { return null; }
+    })();
+    const d = (typeof TTS !== 'undefined' && TTS.rangeDetail) ? TTS.rangeDetail() : null;
+    const sig = d && d.set ? d.from + '-' + d.to : '';
+
+    if (draft && sig && draft.rangeSig === sig) {
+      state.mode = draft.mode || 'origin';
+      state.style = draft.style || 'folk';
+      state.vocal = draft.vocal || 'female';
+      state.tier = TIERS.indexOf(draft.tier) >= 0 ? draft.tier : 100;
+      state.rangeSig = sig;
+      lyricBox.value = draft.lyrics || '';
+      freeInput.value = draft.free || '';
+      state.dirty = !!draft.lyrics;
+      syncModes(); syncStyles(); syncVoice(); syncTiers();
+      refresh(false);
+    } else {
+      state.dirty = false;
+      refresh(true);
+    }
+    renderHistory();
+  }
+
+  function close() {
+    audio.pause();
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('song-open');
+    playerSync();
+    saveDraft();
+  }
+
+  function saveDraft() {
+    try {
+      JP_LS.setItem(DRAFT_KEY, JSON.stringify({
+        mode: state.mode, style: state.style, vocal: state.vocal, tier: state.tier,
+        lyrics: lyricBox.value, free: freeInput.value, rangeSig: state.rangeSig
+      }));
+    } catch (e) { }
+  }
+
+  function insertTag(tag) {
+    const v = lyricBox.value.replace(/\s+$/, '');
+    lyricBox.value = (v ? v + '\n' : '') + tag + '\n';
+    state.dirty = true;
+    updateMeter();
+    saveDraft();
+    lyricBox.focus();
+  }
+
+  /* ---------- 事件 ---------- */
+  STYLES.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s.label;
+    b.dataset.style = s.id;
+    b.addEventListener('click', () => {
+      state.style = s.id;
+      syncStyles();
+      updateMeter();
+      saveDraft();
+    });
+    styleBox.appendChild(b);
+  });
+
+  panel.querySelectorAll('#songTiers button').forEach(b => {
+    b.addEventListener('click', () => {
+      state.tier = Number(b.dataset.tier) || 100;
+      syncTiers();
+      updateMeter();
+      saveDraft();
+    });
+  });
+
+  panel.querySelectorAll('#songModes button').forEach(b => {
+    b.addEventListener('click', () => {
+      const was = state.mode;
+      state.mode = b.dataset.mode;
+      syncModes();
+      if (state.mode !== 'bgm' && was === 'bgm' && !lyricBox.value.trim()) {
+        state.dirty = false;
+        refresh(true);
+      } else {
+        updateMeter();
+      }
+      saveDraft();
+    });
+  });
+
+  voiceBox.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      state.vocal = b.dataset.vocal;
+      if (state.mode === 'bgm') state.mode = 'origin';
+      syncModes(); syncVoice();
+      updateMeter();
+      saveDraft();
+    });
+  });
+
+  lyricBox.addEventListener('input', () => {
+    state.dirty = true;
+    updateMeter();
+    saveDraft();
+  });
+  freeInput.addEventListener('input', () => { updateMeter(); saveDraft(); });
+
+  $('songBreak').addEventListener('click', () => {
+    state.dirty = false;
+    refresh(true);
+    setNote(L('按短语重新断行了。', 'フレーズで改行し直しました。'));
+  });
+  $('songVerse').addEventListener('click', () => insertTag('[Verse]'));
+  $('songChorus').addEventListener('click', () => insertTag('[Chorus]'));
+  submitBtn.addEventListener('click', submit);
+  $('songClose').addEventListener('click', close);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && panel.classList.contains('open')) close();
+  });
+
+  const sbtn = document.getElementById('singBtn');
+  if (sbtn) sbtn.addEventListener('click', open);
+
+  window.addEventListener('jp-range-changed', () => {
+    const d = (typeof TTS !== 'undefined' && TTS.rangeDetail) ? TTS.rangeDetail() : null;
+    if (singStatus) {
+      singStatus.textContent = d && d.set
+        ? L('选段 ' + d.count + ' 句 · ' + d.chars + ' 字，可以打开工作台。', d.count + '文・' + d.chars + '字。ワークベンチを開けます。')
+        : '选段 2–8 句、8–100/200/300 字（按篇幅档，2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。';
+    }
+    if (panel.classList.contains('open')) refresh(false);
+  });
+
+  syncModes(); syncStyles(); syncVoice(); syncTiers();
+  window.SONG = { open: open, close: close };
+  return window.SONG;
+})();
+
 /* ---------- 登记 / 权限 / 每日额度 ---------- */
 (function () {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
