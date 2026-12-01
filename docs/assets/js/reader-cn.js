@@ -1594,7 +1594,33 @@ const SONG = (() => {
     if (!(s && s.features && s.features.sing)) {
       return { ok: false, msg: L('编曲还没有开通。', '編曲はまだ開通していません。') };
     }
-    return { ok: true };
+    const until = Number(s.singUntil || 0);
+    const credits = Number(s.singCredits || 0);
+    const msg = until > Date.now()
+      ? L('编曲已开通 · 有效至 ' + fmtDay(until), '編曲有効・' + fmtDay(until) + 'まで')
+      : credits > 0
+        ? L('编曲已开通 · 还剩 ' + credits + ' 首', '編曲OK・残り' + credits + '首')
+        : L('编曲已开通。', '編曲は開通しています。');
+    return { ok: true, credits: credits, until: until, msg: msg };
+  }
+  function fmtDay(ms) {
+    const d = new Date(ms);
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function updateEntSing(j) {
+    try {
+      const s = JSON.parse(JP_LS.getItem('jp-ent') || 'null');
+      if (!s) return;
+      let changed = false;
+      if (typeof j.singCredits === 'number') { s.singCredits = j.singCredits; changed = true; }
+      if (typeof j.singUntil === 'number') { s.singUntil = j.singUntil; changed = true; }
+      if (!changed) return;
+      s.features = s.features || {};
+      s.features.sing = (Number(s.singCredits) || 0) > 0 || (Number(s.singUntil) || 0) > Date.now();
+      JP_LS.setItem('jp-ent', JSON.stringify(s));
+    } catch (e) { }
+    updateMeter();
   }
   function setNote(t) { state.note = t || ''; submitNote.textContent = state.note; }
   function relTime(ms) {
@@ -1787,8 +1813,8 @@ const SONG = (() => {
     submitBtn.disabled = state.busy || !c.ok || !g.ok;
     if (!state.note) {
       submitNote.textContent = g.ok
-        ? (g.local ? L('本机试听，按原文断行', 'ローカル試聴・原文どおり改行')
-                   : L('提交后放进「我的消息」', '送信後「マイメッセージ」に入ります'))
+        ? (g.msg || (g.local ? L('本机试听，按原文断行', 'ローカル試聴・原文どおり改行')
+                             : L('提交后放进「我的消息」', '送信後「マイメッセージ」に入ります')))
         : g.msg;
     }
   }
@@ -1949,12 +1975,19 @@ const SONG = (() => {
       if (!res.ok || !j.ok) { setNote(j.error || L('提交失败，稍后再试。', '送信に失敗しました。後でもう一度お試しください。')); return; }
       if (j.job) {
         handedOff = true;
+        updateEntSing(j);
         addHist(payload, hash, j.job, 'pending');
-        setNote(j.dup ? L('这一段做过了，取上次的成品…', 'この段落は作成済みです。前回の作品を取得します…') : '已记下，正在编…');
+        const left = (typeof j.singCredits === 'number')
+          ? L(' · 还剩 ' + j.singCredits + ' 首', '・残り' + j.singCredits + '首') : '';
+        setNote((j.dup ? L('这一段做过了，取上次的成品…', 'この段落は作成済みです。前回の作品を取得します…')
+                       : L('已记下，正在编…', '受け付けました。編曲中…')) + left);
         pollJob(j.job, payload, hash);
         return;
       }
-      setNote(L('已记下。成品会放进「我的消息」。', '受け付けました。作品は「マイメッセージ」に入ります。'));
+      updateEntSing(j);
+      const left = (typeof j.singCredits === 'number')
+        ? L(' · 还剩 ' + j.singCredits + ' 首', '・残り' + j.singCredits + '首') : '';
+      setNote(L('已记下。成品会放进「我的消息」。', '受け付けました。作品は「マイメッセージ」に入ります。') + left);
       addHist(payload, hash, j.id, 'pending');
     } catch (e) {
       setNote(L('网络不通，稍后再试。', 'ネットワークに接続できません。後でもう一度。'));
