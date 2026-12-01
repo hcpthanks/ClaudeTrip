@@ -443,12 +443,6 @@ const TTS = (() => {
   const panel = document.getElementById('ttsPanel');
   const repeatBadge = document.getElementById('ttsRepeatBadge');
   const gapSel = document.getElementById('ttsGap');
-  const playerEl = document.getElementById('jpPlayer');
-  const playerPlay = document.getElementById('jpPlayerPlay');
-  const playerText = document.getElementById('jpPlayerText');
-  const playerFill = document.getElementById('jpPlayerFill');
-  const playerPrev = document.getElementById('jpPlayerPrev');
-  const playerNext = document.getElementById('jpPlayerNext');
   const TRACK_KEY = 'jp-track:' + BOOK_ID;
   const Q_OPEN = '「『（(“';
   const Q_CLOSE = '」』）)”';
@@ -476,7 +470,6 @@ const TTS = (() => {
   let gapRemain = 0;   // 暂停时剩余停顿毫秒
   let gapCb = null;    // 停顿结束后要执行的步骤
   let gapTick = null;  // 停顿倒计时刷新
-  let trackHidden = false; // 收起播放条后不再自动弹出
   let trackLoaded = false; // 已读过持久化的选段，之后才允许写回
   let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免 320ms 后又被当成「从这句开始读」
   let tapTimer = null;     // 单击起读的 320ms 延迟，双击时取消
@@ -669,17 +662,14 @@ const TTS = (() => {
       gapCb = null;
       gapRemain = 0;
       updateBtn();
-      updatePlayer();
-      if (f) f();
+        if (f) f();
     }, ms);
     if (!gapTick) {
       gapTick = setInterval(() => {
         if (state !== 'gap') { clearInterval(gapTick); gapTick = null; return; }
-        updatePlayer();
-      }, 250);
+          }, 250);
     }
     updateBtn();
-    updatePlayer();
   }
 
   function finish() {
@@ -693,7 +683,6 @@ const TTS = (() => {
     clearHL();
     updateBtn();
     updateRepeatBadge();
-    updatePlayer();
   }
 
   function chunkLen() {
@@ -732,7 +721,6 @@ const TTS = (() => {
     curChunk = 0;
     lineStart = Date.now();
     updateRepeatBadge();
-    updatePlayer();
     speakChunk();
     if (aiActive()) {
       const nextIdx = i + 1;
@@ -817,12 +805,12 @@ const TTS = (() => {
         aiFailed = true;
         aiRemain = 0;
         syncVoiceNote();
-        voiceNote.textContent = 'AI 音色用完了，已切回浏览器语音。';
+        voiceNote.textContent = 'AI 音色用完了，已切回浏览器语音。 / AI音色を使い切りました。ブラウザ音声に戻します。';
         voiceNote.classList.add('warn');
       } else if (err && /tts 401/.test(String(err.message))) {
         aiFailed = true;
         syncVoiceNote();
-        voiceNote.textContent = '登录已过期，已切回浏览器语音。';
+        voiceNote.textContent = '登录已过期，已切回浏览器语音。 / ログインの期限が切れました。ブラウザ音声に戻します。';
       } else {
         aiFailed = true;
         syncVoiceNote();
@@ -853,7 +841,7 @@ const TTS = (() => {
   }
 
   function speakChunk() {
-    if (curChunk === 0) { lineStart = Date.now(); updatePlayer(); }
+    if (curChunk === 0) { lineStart = Date.now(); }
     const text = curChunks[curChunk];
     const g = ++gen;
     const onend = () => {
@@ -931,7 +919,6 @@ const TTS = (() => {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
     cancelGap();
-    trackHidden = false;
     idx = Math.max(0, Math.min(i, queue.length - 1));
     if (endIdx != null && idx > endIdx) idx = startIdx == null ? 0 : startIdx;
     repDone = 0;
@@ -976,7 +963,6 @@ const TTS = (() => {
     }
     updateBtn();
     updateRepeatBadge();
-    updatePlayer();
   }
 
   function stop() {
@@ -992,7 +978,6 @@ const TTS = (() => {
     hlIdx = -1;
     updateBtn();
     updateRepeatBadge();
-    updatePlayer();
   }
 
   function jump(delta) {
@@ -1005,7 +990,6 @@ const TTS = (() => {
     repDone = 0;
     if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
     else startFrom(i);
-    updatePlayer();
   }
 
   function replay() { startFrom(idx); }
@@ -1025,45 +1009,11 @@ const TTS = (() => {
   }
 
   function updateRangeInfo() {
-    startInfo.textContent = startIdx == null ? '未设置' : snippet(startIdx);
-    endInfo.textContent = endIdx == null ? '书末' : snippet(endIdx);
+    startInfo.textContent = startIdx == null ? '未设置 / 未設定' : snippet(startIdx);
+    endInfo.textContent = endIdx == null ? '书末 / 巻末' : snippet(endIdx);
     if (queue.length) markRange();
-    trackHidden = false;
     saveTrack();
-    updatePlayer();
     try { window.dispatchEvent(new Event('jp-range-changed')); } catch (e) { }
-  }
-
-  /* ---------- 选段播放条 ---------- */
-  function updatePlayer() {
-    const hasRange = !trackHidden && (startIdx != null || endIdx != null) && queue.length > 0;
-    playerEl.classList.toggle('on', hasRange);
-    document.body.classList.toggle('jp-player-on', hasRange);
-    if (!hasRange) return;
-    const single = startIdx != null && endIdx != null && startIdx === endIdx;
-    playerPrev.disabled = single;
-    playerNext.disabled = single;
-    const s = startIdx == null ? 0 : startIdx;
-    const e = endIdx == null ? queue.length - 1 : endIdx;
-    const total = Math.max(1, e - s + 1);
-    const done = Math.max(0, Math.min(total, idx - s + 1));
-    const live = state !== 'idle';
-    playerFill.style.width = (live ? done / total * 100 : 0) + '%';
-    const n = repeatCount();
-    const passed = (repeatMode() === 'passage' ? loopDone : repDone) + (live ? 1 : 0);
-    let text = live ? '第 ' + done + '/' + total + ' 句' : '选段 ' + total + ' 句';
-    if (n > 1) text += ' · 第 ' + Math.max(1, Math.min(n, passed)) + '/' + n + ' 遍';
-    if (state === 'gap') {
-      const left = Math.max(0, Math.ceil((gapEndAt - Date.now()) / 1000));
-      text = repeatMode() === 'recall' ? '轮到你读 · ' + left + ' 秒' : '停顿 · ' + left + ' 秒';
-    } else if (state === 'paused') {
-      text = '已暂停 · ' + text;
-    }
-    playerText.textContent = text;
-    const playing = state === 'playing' || state === 'gap';
-    playerPlay.classList.toggle('is-playing', playing);
-    playerPlay.setAttribute('aria-pressed', String(playing));
-    playerPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
   }
 
   function saveTrack() {
@@ -1089,12 +1039,6 @@ const TTS = (() => {
     idx = startIdx == null ? 0 : startIdx;
     trackLoaded = true;
     updateRangeInfo();
-  }
-
-  function exitPlayer() {
-    stop();
-    trackHidden = true;
-    updatePlayer();
   }
 
   function clearRange() {
@@ -1326,21 +1270,21 @@ const TTS = (() => {
     const isAi = val.indexOf(AI_PREFIX) === 0;
     auditionBtn.hidden = !isAi;
     if (!isAi) {
-      voiceNote.textContent = '设备自带语音，全部功能可用。';
+      voiceNote.textContent = '设备自带语音，全部功能可用。 / 端末の音声で全機能が使えます。';
       voiceNote.classList.remove('warn');
       return;
     }
     voiceNote.classList.add('warn');
     if (aiFailed) {
-      voiceNote.textContent = 'AI 音色暂时不可用，已切回浏览器语音。';
+      voiceNote.textContent = 'AI 音色暂时不可用，已切回浏览器语音。 / AI音色は一時的に使えません。ブラウザ音声に戻しました。';
     } else if (!hasToken()) {
-      voiceNote.textContent = 'AI 音色需要先登记。';
+      voiceNote.textContent = 'AI 音色需要先登记。 / AI音色は登録が必要です。';
     } else if (aiRemain != null && aiRemain > 0) {
-      voiceNote.textContent = 'AI 音色 · 剩余 ' + aiRemain + ' 分钟';
+      voiceNote.textContent = 'AI 音色 · 剩余 ' + aiRemain + ' 分钟 / AI音色・残り' + aiRemain + '分';
     } else if (aiRemain === 0) {
-      voiceNote.textContent = 'AI 音色还没有开通。';
+      voiceNote.textContent = 'AI 音色还没有开通。 / AI音色はまだ開通していません。';
     } else {
-      voiceNote.textContent = 'AI 音色：按剩余时长计费，从下一句开始生效。';
+      voiceNote.textContent = 'AI 音色：按剩余时长计费，从下一句开始生效。 / AI音色は残り時間で課金、次の文から有効です。';
     }
   }
 
@@ -1348,23 +1292,23 @@ const TTS = (() => {
     const list = synth.getVoices().filter(v => new RegExp('^' + TTS_LANG, 'i').test(v.lang));
     voiceSel.innerHTML = '';
     const browserGroup = document.createElement('optgroup');
-    browserGroup.label = '浏览器语音';
+    browserGroup.label = '浏览器语音 / ブラウザ音声';
     if (list.length) {
       for (const v of list) {
         const o = document.createElement('option');
         o.value = v.voiceURI;
-        o.textContent = v.name + (v.localService ? '' : ' · 在线');
+        o.textContent = v.name + (v.localService ? '' : ' · 在线 / オンライン');
         browserGroup.appendChild(o);
       }
     } else {
       const o = document.createElement('option');
       o.value = '';
-      o.textContent = TTS_LANG === 'zh' ? '没有中文语音' : '没有日语语音';
+      o.textContent = TTS_LANG === 'zh' ? '没有中文语音 / 中国語の音声がありません' : '没有日语语音 / 日本語の音声がありません';
       browserGroup.appendChild(o);
     }
     voiceSel.appendChild(browserGroup);
     const aiGroup = document.createElement('optgroup');
-    aiGroup.label = 'AI 音色 · 更自然';
+    aiGroup.label = 'AI 音色 · 更自然 / AI音色・より自然';
     for (const v of (AI_VOICES[TTS_LANG] || [])) {
       const o = document.createElement('option');
       o.value = AI_PREFIX + v.id;
@@ -1403,7 +1347,6 @@ const TTS = (() => {
   repeatSel.addEventListener('change', () => {
     JP_LS.setItem('jp-tts-repeat', repeatSel.value);
     updateRepeatBadge();
-    updatePlayer();
   });
   modeSel.value = JP_LS.getItem('jp-tts-mode') || 'sentence';
   if (!['sentence', 'passage', 'recall'].includes(modeSel.value)) modeSel.value = 'sentence';
@@ -1411,14 +1354,12 @@ const TTS = (() => {
     JP_LS.setItem('jp-tts-mode', modeSel.value);
     loopDone = 0;
     updateRepeatBadge();
-    updatePlayer();
   });
   gapSel.value = JP_LS.getItem('jp-tts-gap') || '0';
   if (!Array.prototype.some.call(gapSel.options, o => o.value === gapSel.value)) gapSel.value = '0';
   gapSel.addEventListener('change', () => {
     JP_LS.setItem('jp-tts-gap', gapSel.value);
     updateRepeatBadge();
-    updatePlayer();
   });
   voiceSel.addEventListener('change', () => {
     const val = voiceSel.value || '';
@@ -1451,11 +1392,6 @@ const TTS = (() => {
     tapTimer = setTimeout(() => { if (!sheetWasOpen) jumpToPoint(ev.clientX, ev.clientY); }, 320);
   }, true);
   document.addEventListener('mouseup', onDocMouseUp);
-  playerPlay.addEventListener('click', playPause);
-  document.getElementById('jpPlayerPrev').addEventListener('click', () => jump(-1));
-  document.getElementById('jpPlayerNext').addEventListener('click', () => jump(1));
-  document.getElementById('jpPlayerStop').addEventListener('click', stop);
-  document.getElementById('jpPlayerExit').addEventListener('click', exitPlayer);
   synth.onvoiceschanged = loadVoices;
   loadVoices();
   refreshWallet();
@@ -1547,7 +1483,6 @@ const TTS = (() => {
     }
     idx = i;
     startFrom(i);
-    updatePlayer();
     return true;
   }
 

@@ -34,7 +34,7 @@ body.dark {
 .hash-hl { background: var(--hl); box-shadow: 0 0 0 4px var(--hl); border-radius: 2px; }
 /* ---------- 权限：完整体验 / 受限 / 通票 ---------- */
 .trial-chip {
-  position: fixed; left: 14px; top: 60px; z-index: 45;
+  position: fixed; left: 50%; top: 60px; transform: translateX(-50%); z-index: 45;
   display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--line); color: var(--muted);
   font: 12px/1.4 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
@@ -150,7 +150,7 @@ body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); op
 .auth-quiet:hover { background: var(--surface-2); color: var(--fg); }
 
 @media (max-width: 480px) {
-  .trial-chip { left: 10px; top: 58px; }
+  .trial-chip { left: 50%; top: 58px; transform: translateX(-50%); }
   .gate-card { padding: 22px; }
 }
 h1 { font-size: 1.5em; line-height: 1.5; text-align: center; margin: 1.2em 0 .4em; }
@@ -289,19 +289,15 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   font-variant-numeric: tabular-nums;
 }
 .tts-repeat-badge.on { display: block; }
-/* ---------- 选段播放器 ---------- */
+/* ---------- 编曲播放器（停靠在编曲工作台底部） ---------- */
 .jp-player {
-  position: fixed; left: 16px; bottom: 16px; z-index: 25;
-  width: min(340px, calc(100vw - 32px));
-  display: none; flex-direction: column; gap: 6px;
+  position: static; z-index: auto; width: auto;
+  display: flex; flex-direction: column; gap: 6px;
   padding: 8px 10px 9px; border-radius: 14px;
   background: var(--surface); border: 1px solid var(--line-strong);
-  box-shadow: 0 6px 24px rgba(0,0,0,.16);
+  box-shadow: none;
   font-family: system-ui, sans-serif; font-size: 12.5px; color: var(--fg);
 }
-.jp-player.on { display: flex; }
-body.jp-player-on:not(.tools-open) .tts-repeat-badge { display: none; }
-body.tools-open .jp-player { display: none; }
 .jp-player-progress { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .jp-player-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .2s; }
 .jp-player-row { display: flex; align-items: center; gap: 4px; }
@@ -322,11 +318,8 @@ body.tools-open .jp-player { display: none; }
   color: var(--muted); font-variant-numeric: tabular-nums;
 }
 .jp-player-row .jp-exit { width: 26px; height: 26px; font-size: 15px; color: var(--muted); }
-.jp-player-row .jp-song { width: 28px; height: 28px; color: var(--muted); }
-.jp-player-row .jp-song svg { width: 15px; height: 15px; }
 @media (pointer: coarse), (max-width: 820px) {
-  .jp-player { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
-  body.jp-player-on .read-cluster { display: none; }
+  .song-panel .jp-player { margin: 0 10px 8px; }
 }
 @media (pointer: coarse), (max-width: 820px) {
   .toolbar {
@@ -338,6 +331,8 @@ body.tools-open .jp-player { display: none; }
   body.ai-open .toolbar { right: 8px; }
   body.ai-open .read-cluster, body.ai-open .tool-gear { display: none; }
   body.ai-open .trial-chip { display: none; }
+  body.song-open .read-cluster, body.song-open .tool-gear { display: none; }
+  body.song-open .trial-chip { display: none; }
   .ai-panel { width: min(420px, 100vw); }
   .tts-panel { grid-template-columns: 1fr; }
   .tool-gear { width: 46px; height: 46px; right: 22px; bottom: 92px; }
@@ -386,6 +381,16 @@ body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
 .ai-hint b { color: var(--accent); font-weight: 600; }
 
 /* ---------- 编曲工作台 ---------- */
+/* 工作台开在页面左侧，播放条停靠在它底部；右侧只留阅读类控件 */
+.song-panel {
+  left: 0; right: auto; border-left: 0; border-right: 1px solid var(--line);
+  box-shadow: 8px 0 30px rgba(0,0,0,.14);
+  transform: translateX(-104%); visibility: hidden;
+  transition: transform .22s ease, visibility 0s linear .22s;
+}
+.song-panel.open { visibility: visible; transition: transform .22s ease, visibility 0s; }
+body.song-open .jp-btip { display: none; }
+.song-panel .jp-player { margin: 0 12px 10px; }
 .song-panel .song-body {
   flex: 1; overflow: auto; padding: 12px 16px 18px;
   font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
@@ -444,6 +449,15 @@ body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
 }
 .song-tools button:hover { border-color: var(--line-strong); color: var(--fg); }
 .song-hint { margin: 6px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+.song-ai-out {
+  margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line-strong);
+  border-radius: 8px; background: var(--surface);
+}
+.song-ai-text {
+  margin: 0 0 6px; font-size: 12px; line-height: 1.7; color: var(--fg);
+  white-space: pre-wrap; max-height: 12em; overflow: auto;
+}
+.song-ai-text:empty { display: none; }
 .song-hint.warn { color: #b4543a; }
 body.dark .song-hint.warn { color: #e08d74; }
 .song-hist { display: flex; flex-direction: column; gap: 5px; }

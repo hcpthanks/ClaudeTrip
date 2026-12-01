@@ -1446,22 +1446,22 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 </div>
 
 <div class="toolbar" role="group" aria-label="阅读设置">
-  <div class="tool-sheet-head"><b>阅读设置</b><button type="button" class="tool-sheet-x" aria-label="收起设置">×</button></div>
+  <div class="tool-sheet-head"><b>阅读设置 / 読む設定</b><button type="button" class="tool-sheet-x" aria-label="收起设置">×</button></div>
   <div class="tts-panel" id="ttsPanel">
     <div class="tts-field">
-      <label for="ttsVoice">语音</label>
+      <label for="ttsVoice">语音 / 声</label>
       <div class="tts-voice-row">
         <select id="ttsVoice"></select>
-        <button type="button" class="tts-audition" id="ttsAudition" hidden>试听</button>
+        <button type="button" class="tts-audition" id="ttsAudition" hidden>试听 / 試聴</button>
       </div>
       <p class="tts-voice-note" id="ttsVoiceNote"></p>
     </div>
     <div class="tts-field">
-      <label for="ttsRate">语速 <span id="ttsRateVal">1</span> 倍</label>
+      <label for="ttsRate">语速 <span id="ttsRateVal">1</span> 倍 / 速さ</label>
       <input id="ttsRate" type="range" min="0.5" max="2" step="0.05" value="1">
     </div>
     <div class="tts-field">
-      <label for="ttsRepeat">重复次数</label>
+      <label for="ttsRepeat">重复次数 / くり返し</label>
       <select id="ttsRepeat">
         <option value="1">1 次</option>
         <option value="3">3 次</option>
@@ -1471,58 +1471,58 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
       </select>
     </div>
     <div class="tts-field">
-      <label for="ttsMode">重复方式</label>
+      <label for="ttsMode">重复方式 / くり返し方</label>
       <select id="ttsMode">
-        <option value="sentence">每句重复（精听）</option>
-        <option value="passage">整段循环（背诵）</option>
-        <option value="recall">跟读留白（听一遍再留白）</option>
+        <option value="sentence">每句重复（精听） / 文ごと</option>
+        <option value="passage">整段循环（背诵） / 段落くり返し</option>
+        <option value="recall">跟读留白（听一遍再留白） / あと読み</option>
       </select>
     </div>
     <div class="tts-field">
-      <label for="ttsGap">句间停顿</label>
+      <label for="ttsGap">句间停顿 / 文の間</label>
       <select id="ttsGap">
-        <option value="0">不停顿</option>
+        <option value="0">不停顿 / 間隔なし</option>
         <option value="1">1 秒</option>
         <option value="2">2 秒</option>
         <option value="3">3 秒</option>
       </select>
     </div>
     <div class="tts-field tts-wide tts-inline" id="rubyField">
-      <label for="rubyMode">假名标注</label>
+      <label for="rubyMode">假名标注 / ふりがな</label>
       <select id="rubyMode">
-        <option value="on">显示</option>
-        <option value="off">隐藏（自测）</option>
+        <option value="on">显示 / 表示</option>
+        <option value="off">隐藏（自测） / 非表示</option>
       </select>
     </div>
     <div class="tts-field tts-wide tts-inline" id="dictField">
-      <label for="dictMode">双击查词</label>
+      <label for="dictMode">双击查词 / ダブルクリック辞書</label>
       <select id="dictMode">
-        <option value="on">开启</option>
-        <option value="off">关闭</option>
+        <option value="on">开启 / オン</option>
+        <option value="off">关闭 / オフ</option>
       </select>
     </div>
     <div class="tts-field tts-wide">
-      <label>朗读范围</label>
+      <label>朗读范围 / 読む範囲</label>
       <div class="tts-range">
         <div class="tts-range-info">
-          <span>起点：<span id="ttsStartInfo">未设置</span></span>
-          <span>终点：<span id="ttsEndInfo">书末</span></span>
+          <span>起点 / 始め：<span id="ttsStartInfo">未设置 / 未設定</span></span>
+          <span>终点 / 終わり：<span id="ttsEndInfo">书末 / 巻末</span></span>
         </div>
         <div class="tts-pick">
-          <button class="tts-mini" type="button" onclick="TTS.setPick('start')">点句子设起点</button>
-          <button class="tts-mini" type="button" onclick="TTS.setPick('end')">点句子设终点</button>
+          <button class="tts-mini" type="button" onclick="TTS.setPick('start')">设起点 / 始点</button>
+          <button class="tts-mini" type="button" onclick="TTS.setPick('end')">设终点 / 終点</button>
         </div>
-        <button class="tts-mini" type="button" onclick="TTS.clearRange()">清除范围</button>
+        <button class="tts-mini" type="button" onclick="TTS.clearRange()">清除范围 / 範囲を消す</button>
       </div>
     </div>
     <div class="tts-field tts-wide" id="singField">
-      <label>编曲</label>
+      <label>编曲 / 編曲</label>
       <div class="tts-pick">
-        <button class="tts-mini" type="button" id="singBtn">打开编曲工作台</button>
+        <button class="tts-mini" type="button" id="singBtn">打开编曲工作台 / 編曲を開く</button>
       </div>
-      <p class="tts-tip" id="singStatus">选段 2–8 句、8–100 字。先在正文里拖选，或点「设起点 / 设终点」。</p>
+      <p class="tts-tip" id="singStatus">选段 2–8 句、8–100/200/300 字（按篇幅档，2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。</p>
     </div>
-    <p class="tts-tip tts-wide">拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。「整段循环」不设终点 = 读到书末。</p>
+    <p class="tts-tip tts-wide">拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。（範囲は本文をドラッグ、または始点・終点ボタンで）</p>
   </div>
   <button id="aiBtn" onclick="EXPLAIN.toggle()" title="解析句子（选中文字或点击句子后点此）" aria-label="解析句子">解</button>
   <button onclick="jpTop()" title="回到顶部" aria-label="回到顶部">↑</button>
@@ -1543,69 +1543,94 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
   <div class="fs-toast" id="fsToast"></div>
 </div>
 <button type="button" class="tool-gear" id="toolGear" aria-label="打开阅读设置" title="阅读设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
-<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div>
-<div class="jp-player" id="jpPlayer" role="group" aria-label="选段播放器">
-  <div class="jp-player-progress" aria-hidden="true"><i id="jpPlayerFill"></i></div>
-  <div class="jp-player-row">
-    <button type="button" id="jpPlayerPrev" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-    <button type="button" class="jp-main" id="jpPlayerPlay" aria-label="播放" aria-pressed="false" title="播放 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-    <button type="button" id="jpPlayerNext" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-    <button type="button" class="jp-song" id="jpPlayerSong" aria-label="编曲" title="把选段编成歌"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a2.5 2.5 0 1 1-1.6-2.33V5.2l9-1.7v2.1l-7 1.32v9.26A2.5 2.5 0 0 1 9 18.5z"/></svg></button>
-    <span class="jp-player-text" id="jpPlayerText" aria-live="off">选段</span>
-    <button type="button" class="jp-exit" id="jpPlayerStop" aria-label="停止朗读" title="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
-    <button type="button" class="jp-exit" id="jpPlayerExit" aria-label="停止并收起播放器" title="停止并收起">×</button>
-  </div>
-</div><aside class="ai-panel song-panel" id="songPanel" role="dialog" aria-label="编曲工作台" aria-hidden="true">
+<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" aria-label="编曲工作台" aria-hidden="true">
   <div class="ai-head">
-    <b>编曲工作台</b>
-    <span class="ai-status" id="songStatus">选段 2–8 句，8–100 字</span>
+    <b>编曲工作台 / 編曲ワークベンチ</b>
+    <span class="ai-status" id="songStatus">选段 2–8 句，8–100/200/300 字 / 2–8文・8–300字</span>
     <button class="ai-x" type="button" id="songClose" aria-label="关闭">×</button>
   </div>
   <div class="song-body">
     <div class="song-block">
-      <div class="song-label"><span>选段</span><span id="songMeta">—</span></div>
-      <p class="song-source" id="songSource">还没有选段。在正文里拖选 2–8 句，或点「设起点 / 设终点」。</p>
+      <div class="song-label"><span>选段 / 選んだ文</span><span id="songMeta">—</span></div>
+      <p class="song-source" id="songSource">还没有选段。在正文里拖选 2–8 句，或点「设起点 / 设终点」。（本文を2–8文ドラッグ、または始点・終点で選ぶ）</p>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>方式</span><span id="songLang"></span></div>
+      <div class="song-label"><span>方式 / 作り方</span><span id="songLang"></span></div>
       <div class="song-seg" id="songModes" role="group" aria-label="创作方式">
-        <button type="button" data-mode="origin" class="on">原文直唱</button>
-        <button type="button" data-mode="draft">Suno 写词</button>
-        <button type="button" data-mode="bgm">纯音乐</button>
+        <button type="button" data-mode="origin" class="on">原文直唱 / 原文</button>
+        <button type="button" data-mode="draft">Suno 写词 / 作詞</button>
+        <button type="button" data-mode="bgm">纯音乐 / 音楽のみ</button>
       </div>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>风格</span><span>可改</span></div>
+      <div class="song-label"><span>篇幅 / 長さ</span><span id="songTierNote"></span></div>
+      <div class="song-seg" id="songTiers" role="group" aria-label="篇幅">
+        <button type="button" data-tier="100" class="on">100 字 / 約1分</button>
+        <button type="button" data-tier="200">200 字 / 約2分</button>
+        <button type="button" data-tier="300">300 字 / 約3分</button>
+      </div>
+      <p class="song-hint">Suno 单曲最长约 8 分钟，三档都在范围内 / Suno の1曲は最長約8分。</p>
+    </div>
+    <div class="song-block">
+      <div class="song-label"><span>风格 / 曲調</span><span>可改 / 変更可</span></div>
       <div class="song-styles" id="songStyles" role="group" aria-label="曲风"></div>
-      <input id="songStyleFree" type="text" maxlength="80" placeholder="还想更具体？写在这里（可留空）">
+      <input id="songStyleFree" type="text" maxlength="80" placeholder="还想更具体？写在这里（可留空） / もっと詳しく（空欄可）">
       <div class="song-voice" id="songVoice" role="group" aria-label="人声">
-        <button type="button" data-vocal="female" class="on">女声</button>
-        <button type="button" data-vocal="male">男声</button>
+        <button type="button" data-vocal="female" class="on">女声 / 女性</button>
+        <button type="button" data-vocal="male">男声 / 男性</button>
       </div>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>预计</span><span id="songDur"></span></div>
+      <div class="song-label"><span>预计 / 目安</span><span id="songDur"></span></div>
       <p class="song-hint" id="songCheck"></p>
     </div>
     <div class="song-block" id="songLyricsBlock">
-      <div class="song-label"><span>歌词</span><span id="songCount"></span></div>
+      <div class="song-label"><span>歌词 / 歌詞</span><span id="songCount"></span></div>
       <textarea id="songLyrics" rows="8" spellcheck="false" aria-label="歌词" placeholder="选段之后，这里会自动按短语断行。"></textarea>
       <div class="song-tools">
-        <button type="button" id="songBreak">重新断行</button>
-        <button type="button" id="songVerse">加 [Verse]</button>
-        <button type="button" id="songChorus">加 [Chorus]</button>
+        <button type="button" id="songBreak">重新断行 / 改行し直す</button>
+        <button type="button" id="songVerse">加主歌 [Verse]</button>
+        <button type="button" id="songChorus">加副歌 [Chorus]</button>
       </div>
+      <p class="song-hint">主歌＝歌曲前半段（Verse・Aメロ）；副歌＝反复唱的高潮段（Chorus・サビ）。</p>
       <p class="song-hint" id="songLineHint"></p>
     </div>
+    <div class="song-block" id="songAiBlock">
+      <div class="song-label"><span>AI 助手 / AIアシスタント</span><span id="songAiNote"></span></div>
+      <div class="song-tools">
+        <button type="button" id="songAiStyle">推荐曲风 / 曲調提案</button>
+        <button type="button" id="songAiLyrics">帮写歌词 / 歌詞づくり</button>
+        <button type="button" id="songAiStructure">排结构 / 構成</button>
+      </div>
+      <p class="song-hint">只改文字，不消耗编曲积分。 / テキストのみ・編曲ポイントは使いません。</p>
+      <div class="song-ai-out" id="songAiOut" hidden>
+        <p class="song-ai-text" id="songAiText"></p>
+        <div class="song-tools">
+          <button type="button" id="songAiApply" hidden>应用 / 適用</button>
+          <button type="button" id="songAiClose">收起 / 閉じる</button>
+        </div>
+      </div>
+    </div>
     <div class="song-block" id="songHistBlock" hidden>
-      <div class="song-label"><span>这一段做过的</span></div>
+      <div class="song-label"><span>这一段做过的 / この段落の履歴</span></div>
       <div class="song-hist" id="songHist"></div>
     </div>
-    <audio id="songAudio" controls preload="none" hidden></audio>
     <div id="songResult"></div>
   </div>
+  <div class="jp-player" id="jpPlayer" role="group" aria-label="编曲播放器">
+    <div class="jp-player-progress" aria-hidden="true"><i id="jpPlayerFill"></i></div>
+    <div class="jp-player-row">
+      <button type="button" id="jpPlayerPrev" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
+      <button type="button" class="jp-main" id="jpPlayerPlay" aria-label="播放" aria-pressed="false" title="播放 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button type="button" id="jpPlayerNext" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+      <span class="jp-player-text" id="jpPlayerText" aria-live="off">还没有编曲 / 未作成</span>
+      <button type="button" class="jp-exit" id="jpPlayerStop" aria-label="停止" title="停止"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+      <button type="button" class="jp-exit" id="jpPlayerExit" aria-label="收起编曲工作台" title="收起">×</button>
+    </div>
+  </div>
+  <audio id="songAudio" preload="none" hidden></audio>
   <div class="ai-foot">
-    <button type="button" id="songSubmit">提交编曲</button>
+    <button type="button" id="songSubmit">提交编曲 / 編曲する</button>
     <span class="song-foot-note" id="songSubmitNote"></span>
   </div>
 </aside>
