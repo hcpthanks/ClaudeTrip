@@ -7,6 +7,23 @@
 <title>解锁阅读 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
+<style>
+.pay-qr{margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:center}
+.pay-qr img{display:block;width:min(260px,72vw);height:auto;margin:0 auto 10px;border-radius:8px}
+.pay-qr p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.pay-qr .pay-qr-missing{display:none;padding:34px 10px;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:8px}
+.pay-form{margin:18px 0 0}
+.pay-form label{display:block;margin:14px 0 6px;color:var(--muted);font-size:12.5px}
+.pay-form input{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-family:inherit;font-size:15px;box-sizing:border-box}
+.pay-form input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.pay-msg{min-height:1.6em;margin:12px 0 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.pay-msg[data-tone="ok"]{color:#3a8f5c}
+.pay-msg[data-tone="err"]{color:var(--accent)}
+.pay-steps{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--ink-soft)}
+.pay-steps li{padding-left:22px;position:relative}
+.pay-steps li::before{content:attr(data-n);position:absolute;left:0;color:var(--accent);font-weight:700}
+.pay-cta[disabled]{opacity:.55;cursor:not-allowed}
+</style>
 </head>
 <body>
 <header class="nav">
@@ -32,10 +49,82 @@
       <li>读到哪儿，下次就从哪儿开始</li>
       <li>AI 自然音色另购；登记后读满一小时，先送十分钟</li>
     </ul>
-    <button class="pay-cta" type="button" disabled>在线支付即将开放</button>
-    <p class="pay-note">现在还不支持在线支付。要解锁，联系站长拿兑换码。付款后两年有效，换设备时把兑换码留着。通票不含 AI 音色与编曲。</p>
+
+    <div class="pay-qr">
+      <img id="payQr" src="assets/img/pay-qr.png" alt="收款码" loading="lazy">
+      <div class="pay-qr-missing" id="payQrMissing">收款码还在路上。先联系站长，或稍后再来。</div>
+      <p>微信 / 支付宝扫码，付款备注里写上你的登记邮箱。</p>
+    </div>
+
+    <ol class="pay-steps">
+      <li data-n="1">扫码付款 ¥100，备注邮箱。</li>
+      <li data-n="2">在下面提交订单，我们核对付款。</li>
+      <li data-n="3">通常 24 小时内开通，个人中心会收到消息。</li>
+    </ol>
+
+    <form class="pay-form" id="payForm" novalidate>
+      <label for="payEmail">登记邮箱</label>
+      <input id="payEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+      <label for="payNote">付款备注 / 交易单号（可留空）</label>
+      <input id="payNote" type="text" maxlength="120" placeholder="例如：微信尾号 1234，或付款时间">
+      <button class="pay-cta" id="paySubmit" type="submit">我已付款，提交订单</button>
+      <p class="pay-msg" id="payMsg" role="status"></p>
+    </form>
+
+    <p class="pay-note">付款后两年有效。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 <a href="./login.html">登录页</a> 用同一个邮箱登记。</p>
     <a class="pay-back" href="./index.html">← 返回书库</a>
   </div>
 </main>
+<script>
+(function () {
+  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+    ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var form = document.getElementById('payForm');
+  var emailEl = document.getElementById('payEmail');
+  var noteEl = document.getElementById('payNote');
+  var btn = document.getElementById('paySubmit');
+  var msgEl = document.getElementById('payMsg');
+  var qr = document.getElementById('payQr');
+  var qrMissing = document.getElementById('payQrMissing');
+
+  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+
+  if (qr) {
+    qr.addEventListener('error', function () {
+      qr.style.display = 'none';
+      if (qrMissing) qrMissing.style.display = 'block';
+    });
+  }
+  try {
+    var ent = JSON.parse(localStorage.getItem('jp-ent') || 'null');
+    if (ent && ent.email) emailEl.value = ent.email;
+  } catch (e) { }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var email = (emailEl.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg('邮箱格式不对。', 'err'); return; }
+    btn.disabled = true;
+    msg('提交中…');
+    var headers = { 'Content-Type': 'application/json' };
+    var t = tok();
+    if (t) headers['Authorization'] = 'Bearer ' + t;
+    fetch(API + '/pay-order', {
+      method: 'POST', headers: headers,
+      body: JSON.stringify({ sku: 'pass', email: email, note: noteEl.value || '' })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+      btn.disabled = false;
+      if (!j || !j.ok) { msg((j && j.error) || '提交失败，稍后再试。', 'err'); return; }
+      msg('订单 #' + j.id + ' 已收到。站长核对付款后开通，通常 24 小时内；开通后个人中心会收到消息。', 'ok');
+      form.reset();
+      emailEl.value = email;
+    }).catch(function () {
+      btn.disabled = false;
+      msg('网络不通，稍后再试。', 'err');
+    });
+  });
+})();
+</script>
 </body>
 </html>

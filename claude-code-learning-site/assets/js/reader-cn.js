@@ -2748,8 +2748,13 @@ const SONG = (() => {
 
   var gateLogin = document.getElementById('jpGateLogin');
   if (gateLogin) gateLogin.addEventListener('click', function () { close(gate); open(auth); });
+  function payHref() {
+    return /\/books\/|\/cn\//.test(location.pathname) ? '../pay.html' : './pay.html';
+  }
+  var payLink = document.getElementById('jpGatePay');
+  if (payLink) payLink.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
-  if (remindPay) remindPay.addEventListener('click', function () { close(remind); open(gate); });
+  if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
