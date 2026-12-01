@@ -8,6 +8,10 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
+.pay-tabs{display:flex;gap:8px;margin:0 0 12px}
+.pay-tab{flex:1;padding:9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+.pay-tab.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.pay-paypal-amt{font-family:var(--serif);font-size:40px;line-height:1.1;color:var(--ink);margin:6px 0 10px}
 .pay-qr{margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:center}
 .pay-qr img{display:block;width:min(260px,72vw);height:auto;margin:0 auto 10px;border-radius:8px}
 .pay-qr p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.7}
@@ -41,7 +45,7 @@
     <p>今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。</p>
   </div>
   <div class="pay-card">
-    <div class="pay-price"><b>¥100</b><span>2 年 · 全站所有书 · 基础功能不限时</span></div>
+    <div class="pay-price"><b>¥100</b><span>2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
     <ul class="pay-list">
       <li>字的上方是读音，自测时收起来</li>
       <li>一句一句听。可以放慢，也可以重复</li>
@@ -50,10 +54,23 @@
       <li>AI 自然音色另购；登记后读满一小时，先送十分钟</li>
     </ul>
 
-    <div class="pay-qr">
-      <img id="payQr" src="assets/img/pay-qr.png" alt="收款码" loading="lazy">
-      <div class="pay-qr-missing" id="payQrMissing">收款码还在路上。先联系站长，或稍后再来。</div>
-      <p>微信 / 支付宝扫码，付款备注里写上你的登记邮箱。</p>
+    <div class="pay-tabs" role="tablist">
+      <button type="button" class="pay-tab on" data-ch="wechat" role="tab">国内 · 微信</button>
+      <button type="button" class="pay-tab" data-ch="paypal" role="tab">海外 · PayPal</button>
+    </div>
+    <div class="pay-pane" id="paneWechat">
+      <div class="pay-qr">
+        <img id="payQr" src="assets/img/pay-qr.png" alt="微信收款码" loading="lazy">
+        <div class="pay-qr-missing" id="payQrMissing">收款码还在路上。先联系站长，或稍后再来。</div>
+        <p>微信扫码支付 ¥100，付款备注里写上你的登记邮箱。</p>
+      </div>
+    </div>
+    <div class="pay-pane" id="panePaypal" hidden>
+      <div class="pay-qr">
+        <p class="pay-paypal-amt">US$20</p>
+        <p>用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。</p>
+        <p>PayPal 跨境收款手续费约 4.4% + $0.30，已经算在价格里。</p>
+      </div>
     </div>
 
     <ol class="pay-steps">
@@ -65,7 +82,7 @@
     <form class="pay-form" id="payForm" novalidate>
       <label for="payEmail">登记邮箱</label>
       <input id="payEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
-      <label for="payNote">付款备注 / 交易单号（可留空）</label>
+      <label for="payNote" id="payNoteLabel">付款备注 / 交易单号（可留空）</label>
       <input id="payNote" type="text" maxlength="120" placeholder="例如：微信尾号 1234，或付款时间">
       <button class="pay-cta" id="paySubmit" type="submit">我已付款，提交订单</button>
       <p class="pay-msg" id="payMsg" role="status"></p>
@@ -86,9 +103,26 @@
   var msgEl = document.getElementById('payMsg');
   var qr = document.getElementById('payQr');
   var qrMissing = document.getElementById('payQrMissing');
+  var panes = { wechat: document.getElementById('paneWechat'), paypal: document.getElementById('panePaypal') };
+  var channel = 'wechat';
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
   function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+
+  function setChannel(ch) {
+    channel = ch === 'paypal' ? 'paypal' : 'wechat';
+    var tabs = document.querySelectorAll('.pay-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-ch') === channel);
+    }
+    if (panes.wechat) panes.wechat.hidden = channel !== 'wechat';
+    if (panes.paypal) panes.paypal.hidden = channel !== 'paypal';
+    noteEl.placeholder = channel === 'paypal' ? 'PayPal 交易号（推荐填写）' : '例如：微信尾号 1234，或付款时间';
+  }
+  var tabBtns = document.querySelectorAll('.pay-tab');
+  for (var ti = 0; ti < tabBtns.length; ti++) {
+    tabBtns[ti].addEventListener('click', function () { setChannel(this.getAttribute('data-ch')); });
+  }
 
   if (qr) {
     qr.addEventListener('error', function () {
@@ -112,7 +146,7 @@
     if (t) headers['Authorization'] = 'Bearer ' + t;
     fetch(API + '/pay-order', {
       method: 'POST', headers: headers,
-      body: JSON.stringify({ sku: 'pass', email: email, note: noteEl.value || '' })
+      body: JSON.stringify({ sku: 'pass', channel: channel, email: email, note: noteEl.value || '' })
     }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
       btn.disabled = false;
       if (!j || !j.ok) { msg((j && j.error) || '提交失败，稍后再试。', 'err'); return; }
