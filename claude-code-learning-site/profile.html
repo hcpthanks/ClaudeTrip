@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的账户 — 读书</title>
+<title data-zh="我的账户 — 读书" data-ja="マイページ — 読書">我的账户 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -45,45 +45,191 @@
 .pf-btn.danger { color: var(--accent); border-color: var(--accent); }
 .pf-btn.danger:hover { background: var(--accent); color: #fff; }
 </style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./index.html#books">日文书库</a>
-    <a href="./cn.html">中文书库</a>
+    <a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
   </nav>
 </header>
 <main class="pf-main" role="main">
   <section class="pf-head">
-    <p class="eyebrow">账户</p>
-    <h1 id="pfEmail">正在读你的登记…</h1>
-    <p class="pf-id">账户 ID <b id="pfUid">—</b></p>
+    <p class="eyebrow" data-zh="账户" data-ja="アカウント"></p>
+    <h1 id="pfEmail" data-zh="正在读你的登记…" data-ja="登録を読んでいます…"></h1>
+    <p class="pf-id"><span data-zh>账户 ID</span><span data-ja>アカウントID</span> <b id="pfUid">—</b></p>
   </section>
 
   <section class="pf-card">
-    <h2>现在的权限</h2>
-    <ul class="pf-rows" id="pfStatus"><li><span class="k">正在核对…</span><span class="v"></span></li></ul>
+    <h2 data-zh="现在的权限" data-ja="いまの権限"></h2>
+    <ul class="pf-rows" id="pfStatus"><li><span class="k" data-zh="正在核对…" data-ja="確認中…"></span><span class="v"></span></li></ul>
+    <p class="pf-note" style="margin:12px 0 0" data-zh="换设备或验证码过期后，用同一邮箱重新登录，通票和购买记录都还在。" data-ja="機種が変わったときや認証コードの期限が切れたあとは、同じメールで入り直せば、定期券と購入記録はそのまま残っています。"></p>
   </section>
 
   <section class="pf-card">
-    <h2>我的书架</h2>
-    <p class="pf-note">书存在这台设备上。换一台电脑，书架会空着；清理浏览器数据，书也就没了。</p>
+    <h2 data-zh="通票" data-ja="定期券"></h2>
+    <p class="pf-note" data-zh="两年 ¥100，付费期内基础功能不限时。AI 音色与编曲另开通。" data-ja="二年 ¥100。期間中は基本機能が時間制限なし。AI音声と編曲は別途です。"></p>
+    <a class="pf-link" href="./pay.html" data-zh="开通 / 续费 →" data-ja="開通 / 更新 →"></a>
+  </section>
+
+  <section class="pf-card">
+    <h2 data-zh="我的书架" data-ja="マイ本棚"></h2>
+    <p class="pf-note" data-zh="书存在这台设备上。换一台电脑，书架会空着；清理浏览器数据，书也就没了。" data-ja="本はこの端末に保存されます。別のパソコンでは本棚は空です。ブラウザのデータを消すと、本も消えます。"></p>
     <div id="pfShelfJp"></div>
     <div id="pfShelfCn"></div>
-    <p class="pf-empty" id="pfShelfEmpty" hidden>书架还是空的。</p>
-    <a class="pf-link" href="./upload-any.html">放一本书进来 →</a>
+    <p class="pf-empty" id="pfShelfEmpty" hidden data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
+    <a class="pf-link" href="./upload-any.html" data-zh="放一本书进来 →" data-ja="本を一冊入れる →"></a>
   </section>
 
   <section class="pf-card">
-    <h2>我的消息</h2>
-    <p class="pf-empty" id="pfMsgEmpty">还没有消息。</p>
+    <h2 data-zh="我的消息" data-ja="メッセージ"></h2>
+    <p class="pf-empty" id="pfMsgEmpty" data-zh="还没有消息。" data-ja="まだメッセージはありません。"></p>
     <ul class="pf-msg" id="pfMsgs"></ul>
   </section>
 
   <div class="pf-actions">
-    <button class="pf-btn" id="pfHome" type="button">回书库</button>
-    <button class="pf-btn danger" id="pfLogout" type="button">退出登录</button>
+    <button class="pf-btn" id="pfHome" type="button" data-zh="回书库" data-ja="本棚へ"></button>
+    <button class="pf-btn danger" id="pfLogout" type="button" data-zh="退出登录" data-ja="ログアウト"></button>
   </div>
 </main>
 <script src="assets/js/cn-store.js"></script>
@@ -95,6 +241,8 @@
   function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   function lrem(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  var lastSnap = null, lastMsgs = null;
 
   var token = ls('jp-token');
   if (!token) { location.replace('./login.html?next=./profile.html'); return; }
@@ -120,9 +268,9 @@
   function hDur(ms) {
     var m = Math.max(0, Math.round(ms / 60000));
     var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
-    if (d) return d + ' 天 ' + h + ' 小时';
-    if (h) return h + ' 小时 ' + mm + ' 分';
-    return mm + ' 分钟';
+    if (d) return T(d + ' 天 ' + h + ' 小时', d + '日 ' + h + '時間');
+    if (h) return T(h + ' 小时 ' + mm + ' 分', h + '時間 ' + mm + '分');
+    return T(mm + ' 分钟', mm + '分');
   }
   function expOf(t) {
     var p = String(t || '').split('.');
@@ -146,22 +294,23 @@
   }
 
   function renderStatus(s) {
+    lastSnap = s;
     var rows = [];
-    if (s.registeredAt) rows.push(['注册', fmtDay(s.registeredAt)]);
+    if (s.registeredAt) rows.push([T('注册', '登録'), fmtDay(s.registeredAt)]);
     if (s.state === 'paid') {
-      rows.push(['通票', '有效至 ' + fmtDay(s.accessUntil)]);
+      rows.push([T('通票', '定期券'), T('有效至 ', '有効期限 ') + fmtDay(s.accessUntil)]);
     } else if (s.state === 'member') {
-      rows.push(['前 72 小时', '还剩 ' + hDur(s.remaining)]);
-      rows.push(['三天之后', '每天第一次打开，送 15 分钟']);
+      rows.push([T('前 72 小时', '最初の72時間'), T('还剩 ', '残り ') + hDur(s.remaining)]);
+      rows.push([T('三天之后', '三日後'), T('每天第一次打开，送 15 分钟', '毎日最初に開くと15分')]);
     } else if (s.state === 'daily') {
-      rows.push(['今天的 15 分钟', '还剩 ' + hDur(s.remaining)]);
+      rows.push([T('今天的 15 分钟', '今日の15分'), T('还剩 ', '残り ') + hDur(s.remaining)]);
     } else {
-      rows.push(['今天的 15 分钟', '已经用完']);
-      if (s.todaySeconds) rows.push(['今天读了', Math.round(s.todaySeconds / 60) + ' 分钟']);
-      rows.push(['明天', '第一次打开再送 15 分钟']);
+      rows.push([T('今天的 15 分钟', '今日の15分'), T('已经用完', '使い切りました')]);
+      if (s.todaySeconds) rows.push([T('今天读了', '今日読んだ'), T(Math.round(s.todaySeconds / 60) + ' 分钟', Math.round(s.todaySeconds / 60) + '分')]);
+      rows.push([T('明天', '明日'), T('第一次打开再送 15 分钟', '次に開いたとき15分')]);
     }
     var ex = expOf(token);
-    if (ex) rows.push(['登录', '有效至 ' + fmtDay(ex)]);
+    if (ex) rows.push([T('登录', 'ログイン'), T('有效至 ', '有効期限 ') + fmtDay(ex)]);
     statusEl.innerHTML = rows.map(function (r) {
       return '<li><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></li>';
     }).join('');
@@ -169,7 +318,7 @@
 
   function chapterOf(id) {
     var n = Number(ls('jp-chapter:cnp:' + id) || 0);
-    return n > 0 ? '读到第 ' + n + ' 章' : '还没开始读';
+    return n > 0 ? T('读到第 ' + n + ' 章', '第' + n + '章まで') : T('还没开始读', 'まだ読んでいない');
   }
 
   function bookCard(b, lang) {
@@ -177,11 +326,14 @@
     a.className = 'pf-book';
     a.href = (lang === 'ja' ? './reader-ja.html?id=' : './reader-cn.html?id=') + encodeURIComponent(b.id);
     var em = document.createElement('em');
-    em.textContent = lang === 'ja' ? '日文' : '中文';
+    em.textContent = lang === 'ja' ? T('日文', '日本語') : T('中文', '中国語');
     var t = document.createElement('b');
-    t.textContent = b.title || '（无题）';
+    t.textContent = b.title || T('（无题）', '（無題）');
     var s1 = document.createElement('span');
-    s1.textContent = '约 ' + Math.max(1, Math.round((b.chars || 0) / 1000)) + ' 千字 · ' + (b.chapterCount || 0) + ' 章 · ' + String(b.format || '').toUpperCase();
+    var nk = Math.max(1, Math.round((b.chars || 0) / 1000));
+    var fmt = String(b.format || '').toUpperCase();
+    s1.textContent = T('约 ' + nk + ' 千字 · ' + (b.chapterCount || 0) + ' 章 · ' + fmt,
+      '約' + nk + '千字・' + (b.chapterCount || 0) + '章・' + fmt);
     var s2 = document.createElement('span');
     s2.textContent = chapterOf(b.id);
     a.appendChild(em); a.appendChild(t); a.appendChild(s1); a.appendChild(s2);
@@ -208,7 +360,9 @@
         if (!g.list.length) return;
         var h = document.createElement('p');
         h.className = 'pf-group';
-        h.textContent = (g.lang === 'ja' ? '日文 · ' : '中文 · ') + g.list.length + ' 本';
+        h.textContent = g.lang === 'ja'
+          ? T('日文 · ' + g.list.length + ' 本', '日本語・' + g.list.length + '冊')
+          : T('中文 · ' + g.list.length + ' 本', '中国語・' + g.list.length + '冊');
         box.appendChild(h);
         var grid = document.createElement('div');
         grid.className = 'pf-books';
@@ -233,6 +387,7 @@
   }
 
   function renderMessages(list) {
+    lastMsgs = list;
     msgList.innerHTML = '';
     msgEmpty.hidden = list.length > 0;
     list.forEach(function (m) {
@@ -240,7 +395,7 @@
       if (m.read_at) li.className = 'read';
       var h = document.createElement('h3');
       h.appendChild(document.createElement('i'));
-      h.appendChild(document.createTextNode(m.title || '消息'));
+      h.appendChild(document.createTextNode(m.title || T('消息', 'メッセージ')));
       var t = document.createElement('time');
       t.textContent = fmtTime(m.created_at);
       li.appendChild(h);
@@ -265,7 +420,7 @@
       })
       .catch(function () {
         msgEmpty.hidden = false;
-        msgEmpty.textContent = '消息没有拉到，稍后再打开。';
+        msgEmpty.textContent = T('消息没有拉到，稍后再打开。', 'メッセージを取得できませんでした。あとで開き直してください。');
       });
   }
 
@@ -290,10 +445,18 @@
       renderShelf();
     })
     .catch(function () {
-      if (!cached) statusEl.innerHTML = '<li><span class="k">没连上服务</span><span class="v">稍后再打开</span></li>';
+      if (!cached) statusEl.innerHTML = '<li><span class="k">' + T('没连上服务', 'サービスに接続できません')
+        + '</span><span class="v">' + T('稍后再打开', 'あとで開き直してください') + '</span></li>';
     });
 
   loadMessages();
+
+  // 切界面语言只重画状态、书架、消息，已缓存的数据不丢
+  if (window.UI) UI.onChange(function () {
+    if (lastSnap) renderStatus(lastSnap);
+    if (lastMsgs) renderMessages(lastMsgs);
+    renderShelf();
+  });
 
   document.getElementById('pfHome').addEventListener('click', function () {
     location.href = './index.html';

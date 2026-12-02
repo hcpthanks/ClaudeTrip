@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>登录 — 读书</title>
+<title data-zh="登录 — 读书" data-ja="ログイン — 読書">登录 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -31,41 +31,180 @@
 .auth-back { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .auth-back:hover { color: var(--accent); }
 </style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./index.html#books">书库</a>
-    <a href="./index.html#how">读懂之后</a>
+    <a href="./index.html#books"><span data-zh>书库</span><span data-ja>本棚</span></a>
+    <a href="./index.html#how"><span data-zh>读懂之后</span><span data-ja>読み終えたあと</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
   </nav>
 </header>
 <main class="auth-main" role="main">
   <div class="auth-card">
-    <p class="eyebrow">登记</p>
-    <h1>留个邮箱，三天全开。</h1>
-    <p class="auth-lead">验证码十分钟内有效，不用设密码。三天之后，每天第一次打开，还是送十五分钟。</p>
+    <p class="eyebrow" data-zh="登记" data-ja="登録"></p>
+    <h1 data-zh="留个邮箱，三天全开。" data-ja="メールをひとつ。三日間、全部。"></h1>
+    <p class="auth-lead" data-zh="十分钟内验证码可用，无密码之忧。待到三日后，每日初启，即有一刻钟相伴。" data-ja="認証コードは十分間。パスワードの心配はいりません。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。"></p>
 
     <div id="authForm">
-      <label class="auth-label" for="email">邮箱</label>
+      <label class="auth-label" for="email" data-zh="邮箱" data-ja="メール"></label>
       <input class="auth-input" id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
-      <button class="auth-btn" id="send" type="button">发送验证码</button>
+      <button class="auth-btn" id="send" type="button" data-zh="发送验证码" data-ja="認証コードを送る"></button>
       <div id="codeWrap" hidden>
-        <label class="auth-label" for="code" style="margin-top:16px">验证码</label>
-        <input class="auth-input" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="六位数字">
-        <button class="auth-btn" id="login" type="button">登录</button>
+        <label class="auth-label" for="code" style="margin-top:16px" data-zh="验证码" data-ja="認証コード"></label>
+        <input class="auth-input" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-zh-placeholder="六位数字" data-ja-placeholder="六桁の数字">
+        <button class="auth-btn" id="login" type="button" data-zh="登录" data-ja="ログイン"></button>
       </div>
       <p class="auth-msg" id="authMsg" role="status"></p>
-      <p class="auth-tip">收不到的话，先看垃圾邮件；还不行，过几分钟再发一次。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。</p>
-      <a class="auth-back" href="./index.html">← 回书库</a>
+      <p class="auth-tip" data-zh="收不到的话，先看垃圾邮件；还不行，过几分钟再发一次。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。" data-ja="届かないときは迷惑メールも。それでもだめなら数分おいてもう一度。携帯キャリアのメールは海外メールを弾くことがあります。Gmail かパソコンのメールがおすすめです。"></p>
+      <a class="auth-back" href="./index.html">← <span data-zh>回书库</span><span data-ja>本棚へ戻る</span></a>
     </div>
 
     <div id="authDone" hidden>
-      <p class="auth-lead">已经登记：<b id="who"></b></p>
+      <p class="auth-lead"><span data-zh>已经登记：</span><span data-ja>登録済み：</span><b id="who"></b></p>
       <p class="auth-tip" id="authExp"></p>
-      <a class="auth-btn" href="./profile.html">进入个人中心</a>
-      <a class="auth-back" href="./index.html#books">← 先去读书</a>
-      <button class="auth-quiet" id="logout" type="button">换个邮箱</button>
+      <a class="auth-btn" href="./profile.html" data-zh="进入个人中心" data-ja="マイページへ"></a>
+      <a class="auth-back" href="./index.html#books">← <span data-zh>先去读书</span><span data-ja>先に本を読む</span></a>
+      <button class="auth-quiet" id="logout" type="button" data-zh="换个邮箱" data-ja="別のメールにする"></button>
     </div>
   </div>
 </main>
@@ -86,6 +225,20 @@
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
   function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  var ERR = {
+    '邮箱格式不对': 'メールの形式が正しくありません',
+    '这个邮箱请求太频繁，过一会儿再来': 'このメールの要求が多すぎます。しばらくしてから',
+    '这个网络今天请求得太多了，明天再来吧': 'この回線からの要求が今日は多すぎます。明日また',
+    '今天寄出的信够多了，明天再来吧': '本日送信できる数に達しました。明日また',
+    '验证码没发出去，稍后再试': '認証コードを送れませんでした。あとで',
+    '邮箱或验证码不对': 'メールか認証コードが違います',
+    '验证码不正确或已过期': '認証コードが違うか、期限切れです',
+    '账号不存在': 'アカウントがありません',
+    '登录已过期': 'ログインの期限が切れました',
+    '服务还没有配置': 'サービスがまだ設定されていません'
+  };
+  function errText(e) { var k = String(e || ''); return T(k, ERR[k] || k); }
   function storeSnap(s) {
     try { s._at = Date.now(); s.exp = Date.now() + 2 * 60 * 1000; localStorage.setItem('jp-ent', JSON.stringify(s)); } catch (e) { }
   }
@@ -100,7 +253,10 @@
   function showDone(email) {
     formBox.hidden = true; doneBox.hidden = false; whoEl.textContent = email || '';
     var ex = expOf(tok());
-    expEl.textContent = ex ? '登录保留 30 天，这次有效至 ' + fmtDay(ex) + '。换设备或清理浏览器数据后要重新验证。' : '';
+    expEl.textContent = ex
+      ? T('登录保留 30 天，这次有效至 ' + fmtDay(ex) + '。换设备或清理浏览器数据后要重新验证。',
+          'ログインは30日間。今回は ' + fmtDay(ex) + ' まで有効です。端末を変えたときやブラウザデータを消したあとは、もう一度認証が必要です。')
+      : '';
   }
   function showForm() { doneBox.hidden = true; formBox.hidden = false; }
   function next() {
@@ -124,39 +280,41 @@
 
   sendBtn.addEventListener('click', function () {
     var email = (emailEl.value || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg('邮箱格式不对', 'err'); emailEl.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg(T('邮箱格式不对', 'メールの形式が正しくありません'), 'err'); emailEl.focus(); return; }
     sendBtn.disabled = true;
-    msg('正在发送…');
+    msg(T('正在发送…', '送信中…'));
     fetch(API + '/auth/request-code', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email })
     }).then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
       .then(function (res) {
         sendBtn.disabled = false;
-        if (res.s === 429) { msg((res.d && res.d.error) || '请求太频繁，过一会儿再来', 'err'); return; }
-        if (!res.d || !res.d.ok) { msg((res.d && res.d.error) || '验证码没发出去，稍后再试', 'err'); return; }
+        if (res.s === 429) { msg(errText((res.d && res.d.error) || '请求太频繁，过一会儿再来'), 'err'); return; }
+        if (!res.d || !res.d.ok) { msg(errText((res.d && res.d.error) || '验证码没发出去，稍后再试'), 'err'); return; }
         codeWrap.hidden = false;
-        sendBtn.textContent = '重新发送';
-        if (res.d.devCode) { codeEl.value = res.d.devCode; msg('本地模式：验证码 ' + res.d.devCode, 'ok'); }
-        else msg('验证码已发出，十分钟内有效', 'ok');
+        sendBtn.setAttribute('data-zh', '重新发送');
+        sendBtn.setAttribute('data-ja', 'もう一度送る');
+        sendBtn.textContent = T('重新发送', 'もう一度送る');
+        if (res.d.devCode) { codeEl.value = res.d.devCode; msg(T('本地模式：验证码 ', 'ローカルモード：認証コード ') + res.d.devCode, 'ok'); }
+        else msg(T('验证码已发出，十分钟内有效', '認証コードを送りました。十分間有効です'), 'ok');
         codeEl.focus();
       })
-      .catch(function () { sendBtn.disabled = false; msg('网络不通，稍后再试', 'err'); });
+      .catch(function () { sendBtn.disabled = false; msg(T('网络不通，稍后再试', 'ネットワークに接続できません。あとでもう一度'), 'err'); });
   });
 
   loginBtn.addEventListener('click', function () {
     var email = (emailEl.value || '').trim();
     var code = (codeEl.value || '').trim();
-    if (!/^\d{6}$/.test(code)) { msg('请填六位验证码', 'err'); codeEl.focus(); return; }
+    if (!/^\d{6}$/.test(code)) { msg(T('请填六位验证码', '六桁の認証コードを入れてください'), 'err'); codeEl.focus(); return; }
     loginBtn.disabled = true;
-    msg('正在登录…');
+    msg(T('正在登录…', 'ログイン中…'));
     fetch(API + '/auth/verify', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email, code: code })
     }).then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
       .then(function (res) {
         loginBtn.disabled = false;
-        if (!(res.d && res.d.ok && res.d.token)) { msg((res.d && res.d.error) || '验证码不对或已过期', 'err'); return; }
+        if (!(res.d && res.d.ok && res.d.token)) { msg(errText((res.d && res.d.error) || '验证码不对或已过期'), 'err'); return; }
         try { localStorage.setItem('jp-token', res.d.token); } catch (e) { }
         storeSnap(res.d);
         var go = next();
@@ -164,12 +322,12 @@
         showDone(res.d.email);
         msg('');
       })
-      .catch(function () { loginBtn.disabled = false; msg('网络不通，稍后再试', 'err'); });
+      .catch(function () { loginBtn.disabled = false; msg(T('网络不通，稍后再试', 'ネットワークに接続できません。あとでもう一度'), 'err'); });
   });
 
   document.getElementById('logout').addEventListener('click', function () {
     try { localStorage.removeItem('jp-token'); localStorage.removeItem('jp-ent'); } catch (e) { }
-    showForm(); msg('已退出，可以换一个邮箱', 'ok');
+    showForm(); msg(T('已退出，可以换一个邮箱', 'ログアウトしました。別のメールを使えます'), 'ok');
   });
 })();
 </script>

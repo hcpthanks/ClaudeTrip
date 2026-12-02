@@ -167,6 +167,22 @@ html[data-reader-lang="zh"] rt { font-size: .5em; letter-spacing: 0; }
 html[data-reader-lang="zh"] ruby { margin: 0 .06em; }
 html[data-reader-lang="zh"].pinyin-on main p,
 html[data-reader-lang="zh"].pinyin-on main h2 { line-height: 2.35; }
+/* 界面语言：静态文案按属性显隐，首屏前就生效，不会闪两种语言。
+   同时带 data-zh / data-ja 的元素（option、动态按钮）由 UI.apply 换 textContent。 */
+html[data-ui-lang="zh"] [data-ja]:not([data-zh]) { display: none !important; }
+html[data-ui-lang="ja"] [data-zh]:not([data-ja]) { display: none !important; }
+.ui-switch {
+  position: fixed; top: 12px; right: 14px; z-index: 9; display: flex; gap: 2px;
+  padding: 2px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.ui-switch button {
+  border: 0; background: transparent; color: var(--muted); font: inherit;
+  font-family: system-ui, sans-serif; font-size: 12px; line-height: 1;
+  padding: 5px 10px; border-radius: 18px; cursor: pointer;
+}
+.ui-switch button.on { background: var(--accent); color: #fff; }
+html.jp-btip-on .ui-switch { top: calc(var(--jp-btip-h, 56px) + 12px); }
 /* 运行期注音的加载提示（日文上传书首次要下词典） */
 .ruby-chip {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);

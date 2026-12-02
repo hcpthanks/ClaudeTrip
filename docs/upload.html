@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>上传我的书 — 读书</title>
+<title data-zh="上传我的书 — 读书" data-ja="本を入れる — 読書">上传我的书 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -48,47 +48,187 @@
 .up-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .up-back:hover { color: var(--accent); }
 </style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./cn.html">中文书库</a>
-    <a href="./index.html">日文书库</a>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
   </nav>
 </header>
 <main class="up-main" role="main">
   <div class="up-card">
-    <p class="eyebrow">我的书</p>
-    <h1>把书放进来，只放在这台电脑上。</h1>
-    <p class="up-lead">书不会离开你的浏览器。换一台电脑，书不会跟过去；清理浏览器数据，它也就没了。</p>
+    <p class="eyebrow"><span data-zh>我的书</span><span data-ja>マイ本棚</span></p>
+    <h1><span data-zh>把书放进来，只放在这台电脑上。</span><span data-ja>本をここに。この一台のなかだけに。</span></h1>
+    <p class="up-lead"><span data-zh>书不会离开你的浏览器。换一台电脑，书不会跟过去；清理浏览器数据，它也就没了。</span><span data-ja>本はブラウザから出ません。別のパソコンに替えても、本はついてきません。ブラウザのデータを消せば、本も消えます。</span></p>
 
     <div id="upGate" hidden>
-      <p class="up-lead">上传要先登记。留个邮箱，验证码十分钟内有效。</p>
-      <a class="up-btn" style="text-align:center;line-height:42px;text-decoration:none" href="./login.html?next=./upload.html">去登记</a>
+      <p class="up-lead"><span data-zh>上传之前，先留个邮箱。验证码十分钟内可用，无密码之忧。</span><span data-ja>アップロードの前に、メールアドレスをひとつ。認証コードは十分間。パスワードの心配はいりません。</span></p>
+      <a class="up-btn" style="text-align:center;line-height:42px;text-decoration:none" href="./login.html?next=./upload.html"><span data-zh>去登记</span><span data-ja>登録へ</span></a>
     </div>
 
     <div id="upForm" hidden>
       <p class="up-device" id="upDeviceTip"></p>
-      <label class="up-label" for="upTitle">书名（只存一本时用；多选用文件名）</label>
-      <input class="up-input" id="upTitle" type="text" placeholder="不填就用文件名">
-      <label class="up-label" for="upFile">书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</label>
+      <label class="up-label" for="upTitle"><span data-zh>书名（只存一本时用；多选用文件名）</span><span data-ja>書名（一冊だけのとき。複数ならファイル名のまま）</span></label>
+      <input class="up-input" id="upTitle" type="text" data-zh-placeholder="不填就用文件名" data-ja-placeholder="空欄ならファイル名のまま" placeholder="不填就用文件名">
+      <label class="up-label" for="upFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 50 MB まで、複数可）</span></label>
       <label class="up-file" id="upDrop" for="upFile">
         <input type="file" id="upFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
-        <span id="upDropText">点这里选书（可多选），或者把文件拖进来</span>
+        <span id="upDropText"></span>
       </label>
       <ul class="up-list up-queue" id="upQueue"></ul>
       <button class="up-btn" id="upSave" type="button" disabled>存进书架</button>
       <p class="up-msg" id="upMsg" role="status"></p>
-      <p class="up-tip">带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。<br>
-        单本不超过 50 MB。epub / mobi / azw3 / fb2 / pdf 的章节自动读出来；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</p>
+      <p class="up-tip"><span data-zh>带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。<br>
+        单本不超过 50 MB。epub / mobi / azw3 / fb2 / pdf 的章节自动读出来；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</span><span data-ja>文字の入った PDF はそのまま送れます。スキャンしただけの PDF には文字がないので、先に OCR で txt にしてください：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。アルバムの写真はだめです。写真は文字ではないので、先に txt か文字入り PDF にしてください。<br>
+        一冊 50 MB まで。epub / mobi / azw3 / fb2 / pdf は章を自動で読みます。txt は UTF-8、章は「第一章 / 序言 / 楔子」のような行で区切ってください。</span></p>
     </div>
 
-    <h2 style="font-size:17px;margin:28px 0 0">书架</h2>
+    <h2 style="font-size:17px;margin:28px 0 0"><span data-zh>书架</span><span data-ja>本棚</span></h2>
     <ul class="up-list" id="upList"></ul>
-    <p class="up-msg" id="upEmpty">还没有书。</p>
-    <a class="up-back" href="./upload-any.html">分不清是哪国书？让它自己选 →</a><br>
-    <a class="up-back" href="./cn.html">← 回中文书库</a>
+    <p class="up-msg" id="upEmpty"><span data-zh>还没有书。</span><span data-ja>まだ本がありません。</span></p>
+    <a class="up-back" href="./upload-any.html"><span data-zh>分不清是哪国书？让它自己选 →</span><span data-ja>どちらの言語かわからない？ 本に選ばせる →</span></a><br>
+    <a class="up-back" href="./cn.html"><span data-zh>← 回中文书库</span><span data-ja>← 中国語の本棚へ</span></a>
   </div>
 </main>
 <script src="assets/js/foliate.bundle.js"></script>
@@ -113,6 +253,7 @@
   var picked = [];
   var busy = false;
 
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
 
   if (!tok || !owner || !window.CNStore) {
@@ -130,9 +271,12 @@
     var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var android = /Android/i.test(ua);
     var apps = '微信、QQ、LINE、WhatsApp、Telegram、KakaoTalk';
-    if (iOS) return '手机 / iPad：' + apps + ' 里收到的文件，先在聊天里点开 →「用其他应用打开 / 共享」→「存储到文件」，再回到这里选。一次可以选多本。';
-    if (android) return '安卓：在聊天软件（' + apps + '）里点开文件 →「保存到手机」，下载完了从这里选。一次可以选多本。';
-    return '电脑：点这里选书，也可以把文件直接拖进窗口；按住 Ctrl / ⌘ 再点可以一次选多本。';
+    if (iOS) return T('手机 / iPad：' + apps + ' 里收到的文件，先在聊天里点开 →「用其他应用打开 / 共享」→「存储到文件」，再回到这里选。一次可以选多本。',
+      'スマホ / iPad：' + apps + ' で受け取ったファイルは、まずチャットで開く →「他のアプリで開く / 共有」→「ファイルに保存」。それからここへ戻って選んでください。一度に何冊でも。');
+    if (android) return T('安卓：在聊天软件（' + apps + '）里点开文件 →「保存到手机」，下载完了从这里选。一次可以选多本。',
+      'Android：チャット（' + apps + '）でファイルを開く →「スマホに保存」。ダウンロードが終わったら、ここで選んでください。一度に何冊でも。');
+    return T('电脑：点这里选书，也可以把文件直接拖进窗口；按住 Ctrl / ⌘ 再点可以一次选多本。',
+      'パソコン：ここを押して選ぶか、ファイルをそのままウィンドウへ。Ctrl / ⌘ を押しながら選ぶと複数選べます。');
   }
   deviceTip.textContent = deviceHint();
 
@@ -147,9 +291,9 @@
     var raw = (e && e.name && m && m.indexOf(e.name) !== 0) ? e.name + '：' + m : m;
     if (e && (e.name === 'NotReadableError' || e.name === 'SecurityError' ||
         /access|permission|not readable|bounds/i.test(m))) {
-      return '这个文件读不出来：先把文件存到「文件」App 或「下载」里，再回来选一次' + (raw ? '（' + raw + '）' : '');
+      return T('这个文件读不出来：先把文件存到「文件」App 或「下载」里，再回来选一次', 'このファイルは読めません。「ファイル」アプリか「ダウンロード」に保存してから、もう一度選んでください') + (raw ? '（' + raw + '）' : '');
     }
-    return raw || '没存进去，再试一次';
+    return raw || T('没存进去，再试一次', '保存できませんでした。もう一度お試しください');
   }
 
   /* iOS 上读文件要在 change 回调里同步发起 FileReader；晚一拍系统就收回引用。
@@ -190,11 +334,11 @@
       item.status = 'wait';
     }, function (e) {
       item.status = 'bad';
-      item.note = '读入失败：' + errText(e);
+      item.note = T('读入失败：', '読み込みに失敗しました：') + errText(e);
       try { console.error('读入失败', item.raw && item.raw.name, e); } catch (_) { }
     }).then(function () {
       renderQueue();
-      if (!busy && item.status === 'bad') msg(item.note || '这个文件读不出来', 'err');
+      if (!busy && item.status === 'bad') msg(item.note || T('这个文件读不出来', 'このファイルは読めません'), 'err');
     });
   }
 
@@ -203,8 +347,8 @@
     if (!list.length) return;
     var bad = [];
     list.forEach(function (f) {
-      if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + '：只收 txt / pdf / epub / mobi / azw3 / fb2'); return; }
-      if (f.size > MAX_BYTES) { bad.push(f.name + '：超过 50 MB'); return; }
+      if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + T('：只收 txt / pdf / epub / mobi / azw3 / fb2', '：受け取れるのは txt / pdf / epub / mobi / azw3 / fb2 だけです')); return; }
+      if (f.size > MAX_BYTES) { bad.push(f.name + T('：超过 50 MB', '：50 MB を超えています')); return; }
       var dup = picked.some(function (p) {
         return p.raw.name === f.name && p.raw.size === f.size && p.raw.lastModified === f.lastModified;
       });
@@ -218,11 +362,11 @@
   }
 
   function statusText(it) {
-    if (it.status === 'ok') return '存好了';
-    if (it.status === 'bad') return '没存进去：' + (it.note || '');
-    if (it.status === 'working') return '正在解析…';
-    if (it.status === 'loading') return '正在读入…';
-    return '等保存';
+    if (it.status === 'ok') return T('存好了', '保存しました');
+    if (it.status === 'bad') return T('没存进去：', '保存できませんでした：') + (it.note || '');
+    if (it.status === 'working') return T('正在解析…', '解析しています…');
+    if (it.status === 'loading') return T('正在读入…', '読み込んでいます…');
+    return T('等保存', '保存待ち');
   }
 
   function renderQueue() {
@@ -234,7 +378,7 @@
       var s = document.createElement('span');
       s.textContent = sizeText(it.raw.size) + ' · ' + statusText(it);
       t.appendChild(b); t.appendChild(s);
-      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '移除';
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = T('移除', '外す');
       rm.addEventListener('click', function () {
         if (busy) return;
         picked.splice(i, 1);
@@ -244,11 +388,11 @@
       li.appendChild(t); li.appendChild(rm);
       queueEl.appendChild(li);
     });
-    saveBtn.textContent = picked.length > 1 ? '存进书架（' + picked.length + ' 本）' : '存进书架';
+    saveBtn.textContent = picked.length > 1 ? T('存进书架（' + picked.length + ' 本）', '本棚に入れる（' + picked.length + ' 冊）') : T('存进书架', '本棚に入れる');
     saveBtn.disabled = busy || picked.length === 0 || picked.some(function (it) { return it.status === 'loading'; });
     dropText.textContent = picked.length
-      ? '还可以接着选（已选 ' + picked.length + ' 本）'
-      : '点这里选书（可多选），或者把文件拖进来';
+      ? T('还可以接着选（已选 ' + picked.length + ' 本）', '続けて選べます（' + picked.length + ' 冊）')
+      : T('点这里选书（可多选），或者把文件拖进来', 'ここを押して選ぶ（複数可）。ファイルを放り込んでもいい。');
   }
 
   fileEl.addEventListener('change', function () {
@@ -272,13 +416,13 @@
     queue.forEach(function (it) { it.status = 'wait'; it.note = ''; });
     var i = 0, done = 0, failed = 0, firstBook = null;
     busy = true;
-    msg('正在解析并保存…');
+    msg(T('正在解析并保存…', '解析して保存しています…'));
     renderQueue();
     function step() {
       if (i >= queue.length) {
         busy = false;
-        if (queue.length === 1 && failed === 1) msg(queue[0].note || '没存进去，再试一次', 'err');
-        else msg('存好了 ' + done + ' 本' + (failed ? '，' + failed + ' 本没存进去' : '') + '。', failed ? 'err' : 'ok');
+        if (queue.length === 1 && failed === 1) msg(queue[0].note || T('没存进去，再试一次', '保存できませんでした。もう一度お試しください'), 'err');
+        else msg(T('存好了 ' + done + ' 本' + (failed ? '，' + failed + ' 本没存进去' : '') + '。', done + ' 冊をしまいました' + (failed ? '、' + failed + ' 冊は入りませんでした' : '') + '。'), failed ? 'err' : 'ok');
         picked = queue.filter(function (it) { return it.status !== 'ok'; });
         if (!picked.length) fileEl.value = '';
         renderQueue();
@@ -302,7 +446,7 @@
         if (!firstBook) firstBook = book;
       }, function (e) {
         item.status = 'bad';
-        item.note = (item.stage === 'save' ? '入库失败：' : '解析失败：') + errText(e);
+        item.note = (item.stage === 'save' ? T('入库失败：', '保存に失敗しました：') : T('解析失败：', '解析に失敗しました：')) + errText(e);
         failed++;
         try { console.error('上传失败', item.stage, item.file && item.file.name, e); } catch (_) { }
       }).then(function () {
@@ -322,13 +466,13 @@
         var t = document.createElement('div'); t.className = 't';
         var name = document.createElement('b'); name.textContent = b.title;
         var meta = document.createElement('span');
-        meta.textContent = '约 ' + Math.max(1, Math.round(b.chars / 1000)) + ' 千字';
+        meta.textContent = T('约 ' + Math.max(1, Math.round(b.chars / 1000)) + ' 千字', '約' + Math.max(1, Math.round(b.chars / 1000)) + '千字');
         t.appendChild(name); t.appendChild(meta);
-        var go = document.createElement('a'); go.className = 'go'; go.textContent = '读';
+        var go = document.createElement('a'); go.className = 'go'; go.textContent = T('读', '読む');
         go.href = './reader-cn.html?id=' + encodeURIComponent(b.id);
-        var del = document.createElement('button'); del.type = 'button'; del.textContent = '删除';
+        var del = document.createElement('button'); del.type = 'button'; del.textContent = T('删除', '削除');
         del.addEventListener('click', function () {
-          if (!confirm('删掉《' + b.title + '》？书和阅读进度都会没。')) return;
+          if (!confirm(T('删掉《' + b.title + '》？书和阅读进度都会没。', '「' + b.title + '」を削除しますか？本も読んだ位置も消えます。'))) return;
           CNStore.del(b.id).then(function () {
             try {
               localStorage.removeItem('cn-progress:' + b.title);
@@ -344,6 +488,11 @@
   }
   renderQueue();
   render();
+  if (window.UI) UI.onChange(function () {
+    deviceTip.textContent = deviceHint();
+    renderQueue();
+    render();
+  });
 })();
 </script>
 </body>

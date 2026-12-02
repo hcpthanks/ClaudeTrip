@@ -1,181 +1,326 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="日文原版小说在线阅读，汉字附假名，可以一句一句听。文本来自青空文库。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
-<title>读书 — 日文小说精读</title>
+<title data-zh="读书 — 日文小说精读" data-ja="読書 — 日本語小説の精読">读书 — 日文小说精读</title>
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/browser-tip.css">
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="./">読<em>書</em></a>
   <nav>
-    <a href="#books">书库</a>
-    <a href="#mine">我的书</a>
-    <a href="#how">读懂之后</a>
-    <a href="#about">来源说明</a>
-    <a href="./cn.html">中文</a>
-    <a href="./login.html" id="navLogin">登录</a>
+    <a href="#books"><span data-zh>书库</span><span data-ja>本棚</span></a>
+    <a href="#mine"><span data-zh>我的书</span><span data-ja>マイ本棚</span></a>
+    <a href="#how"><span data-zh>读懂之后</span><span data-ja>読み終えたあと</span></a>
+    <a href="#about"><span data-zh>来源说明</span><span data-ja>出典</span></a>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
   </nav>
 </header>
 <main role="main">
   <section class="hero">
     <p class="eyebrow">日本語 × 精読</p>
-    <h1>像听音乐一样，<br>读一本书。</h1>
-    <p class="lede">掀开第一页，单词依旧留不住。故事，已经走到第三章，语言不是靠背诵记下的，是一行一行，慢慢读进心里的风景。</p>
-    <p class="lede lede-ja" lang="ja">最初のページを開いても、単語はまだ覚えられない。物語はもう三章目まで来た。言葉は暗記で覚えるものじゃない。一行ずつ、ゆっくり心に刻まれていく景色だ。</p>
-    <a class="cta" href="#books">翻开第一本</a>
-    <p class="trial-note" id="trialNote">每天十五分钟，基础功能全开；之后照常读书，只是这些设置收起。<a class="trial-pay" href="./pay.html"><b>¥100</b> 解锁两年</a>。</p>
+    <h1><span data-zh>像听音乐一样，<br>读一本书。</span><span data-ja>音楽を聴くように、<br>一冊の本を。</span></h1>
+    <p class="lede"><span data-zh>掀开第一页，单词依旧留不住。故事，已经走到第三章，语言不是靠背诵记下的，是一行一行，慢慢读进心里的风景。</span><span data-ja>最初のページを開いても、単語はまだ覚えられない。物語はもう三章目まで来た。言葉は暗記で覚えるものじゃない。一行ずつ、ゆっくり心に刻まれていく景色だ。</span></p>
+    <a class="cta" href="#books"><span data-zh>翻开第一本</span><span data-ja>最初の一冊を開く</span></a>
+    <p class="trial-note" id="trialNote"><span data-zh>一天十五分钟，基础功能都在。往后的日子照常翻页，只是这些设置先收起来。</span><span data-ja>一日十五分、基本機能はそのまま。それからもページはめくれる。設定だけが、そっとたたまれる。</span><a class="trial-pay" href="./pay.html"><b>¥100</b><span data-zh>，两年</span><span data-ja>で二年</span></a><span data-zh>。</span><span data-ja>。</span></p>
   </section>
   <section class="books" id="books">
-    <h2>书库</h2>
-    <p class="sub">文本来自青空文库。每一页的字上，都带着读音。</p>
+    <h2><span data-zh>书库</span><span data-ja>本棚</span></h2>
+    <p class="sub" data-zh="文本来自青空文库。每一页的字上，都带着读音。" data-ja="テキストは青空文庫から。どのページの字にも、読みがついています。"></p>
     <div class="grid">
       <a class="book-card" href="books/ningen-shikkaku.html" data-book="人間失格" data-chapters="7">
         <span class="book-author">太宰治</span>
         <h3 class="book-title">人間失格</h3>
-        <p class="book-blurb">我这一生，尽是耻。</p>
-        <span class="book-facts"><span>约 72 千字</span><span>7 章</span><span>约 161 分钟</span></span>
+        <p class="book-blurb"><span data-zh>我这一生，尽是耻。</span><span data-ja>この一生、恥ばかりだった。</span></p>
+        <span class="book-facts"><span><span data-zh>约 72 千字</span><span data-ja>約72千字</span></span><span><span data-zh>7 章</span><span data-ja>7章</span></span><span><span data-zh>约 161 分钟</span><span data-ja>約161分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/hashire-merosu.html" data-book="走れメロス" data-chapters="0">
         <span class="book-author">太宰治</span>
         <h3 class="book-title">走れメロス</h3>
-        <p class="book-blurb">为了一个约定，跑了很远的路。</p>
-        <span class="book-facts"><span>约 9 千字</span><span>约 22 分钟</span></span>
+        <p class="book-blurb"><span data-zh>为了一个约定，跑了很远的路。</span><span data-ja>ひとつの約束のために、遠くまで走った。</span></p>
+        <span class="book-facts"><span><span data-zh>约 9 千字</span><span data-ja>約9千字</span></span><span><span data-zh>约 22 分钟</span><span data-ja>約22分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/kokoro.html" data-book="こころ" data-chapters="113">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">こころ</h3>
-        <p class="book-blurb">先生的心，一直停在那件事上。</p>
-        <span class="book-facts"><span>约 160 千字</span><span>113 章</span><span>约 356 分钟</span></span>
+        <p class="book-blurb"><span data-zh>先生的心，一直停在那件事上。</span><span data-ja>先生の心は、あの出来事のところで止まっている。</span></p>
+        <span class="book-facts"><span><span data-zh>约 160 千字</span><span data-ja>約160千字</span></span><span><span data-zh>113 章</span><span data-ja>113章</span></span><span><span data-zh>约 356 分钟</span><span data-ja>約356分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/botchan.html" data-book="坊っちゃん" data-chapters="12">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">坊っちゃん</h3>
-        <p class="book-blurb">一个不肯转弯的年轻人，去乡下教书。</p>
-        <span class="book-facts"><span>约 88 千字</span><span>12 章</span><span>约 196 分钟</span></span>
+        <p class="book-blurb"><span data-zh>一个不肯转弯的年轻人，去乡下教书。</span><span data-ja>曲がることを知らない若者が、田舎へ教えに行く。</span></p>
+        <span class="book-facts"><span><span data-zh>约 88 千字</span><span data-ja>約88千字</span></span><span><span data-zh>12 章</span><span data-ja>12章</span></span><span><span data-zh>约 196 分钟</span><span data-ja>約196分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/sorekara.html" data-book="それから" data-chapters="17">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">それから</h3>
-        <p class="book-blurb">他什么都有，只是不知道自己想要什么。</p>
-        <span class="book-facts"><span>约 172 千字</span><span>17 章</span><span>约 383 分钟</span></span>
+        <p class="book-blurb"><span data-zh>他什么都有，只是不知道自己想要什么。</span><span data-ja>何もかも持っているのに、自分が何を欲しいのか知らない。</span></p>
+        <span class="book-facts"><span><span data-zh>约 172 千字</span><span data-ja>約172千字</span></span><span><span data-zh>17 章</span><span data-ja>17章</span></span><span><span data-zh>约 383 分钟</span><span data-ja>約383分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/wagahai-wa-neko-de-aru.html" data-book="吾輩は猫である" data-chapters="12">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">吾輩は猫である</h3>
-        <p class="book-blurb">一只猫趴在檐下，看着人来人往。</p>
-        <span class="book-facts"><span>约 318 千字</span><span>12 章</span><span>约 708 分钟</span></span>
+        <p class="book-blurb"><span data-zh>一只猫趴在檐下，看着人来人往。</span><span data-ja>一匹の猫が軒下で、行き交う人を眺めている。</span></p>
+        <span class="book-facts"><span><span data-zh>约 318 千字</span><span data-ja>約318千字</span></span><span><span data-zh>12 章</span><span data-ja>12章</span></span><span><span data-zh>约 708 分钟</span><span data-ja>約708分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/kusamakura.html" data-book="草枕" data-chapters="20">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">草枕</h3>
-        <p class="book-blurb">上山路上，他想些与世事无关的事。</p>
-        <span class="book-facts"><span>约 84 千字</span><span>20 章</span><span>约 187 分钟</span></span>
+        <p class="book-blurb"><span data-zh>上山路上，他想些与世事无关的事。</span><span data-ja>山へ上る道で、世間と関係のないことを考える。</span></p>
+        <span class="book-facts"><span><span data-zh>约 84 千字</span><span data-ja>約84千字</span></span><span><span data-zh>20 章</span><span data-ja>20章</span></span><span><span data-zh>约 187 分钟</span><span data-ja>約187分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/sanshiro.html" data-book="三四郎" data-chapters="15">
         <span class="book-author">夏目漱石</span>
         <h3 class="book-title">三四郎</h3>
-        <p class="book-blurb">从乡下到东京，他第一次觉得自己是外人。</p>
-        <span class="book-facts"><span>约 169 千字</span><span>15 章</span><span>约 376 分钟</span></span>
+        <p class="book-blurb"><span data-zh>从乡下到东京，他第一次觉得自己是外人。</span><span data-ja>田舎から東京へ。初めて自分がよそ者だと知る。</span></p>
+        <span class="book-facts"><span><span data-zh>约 169 千字</span><span data-ja>約169千字</span></span><span><span data-zh>15 章</span><span data-ja>15章</span></span><span><span data-zh>约 376 分钟</span><span data-ja>約376分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/rashomon.html" data-book="羅生門" data-chapters="0">
         <span class="book-author">芥川竜之介</span>
         <h3 class="book-title">羅生門</h3>
-        <p class="book-blurb">雨停之前，他做了一个决定。</p>
-        <span class="book-facts"><span>约 5 千字</span><span>约 13 分钟</span></span>
+        <p class="book-blurb"><span data-zh>雨停之前，他做了一个决定。</span><span data-ja>雨がやむ前に、彼はひとつ決めた。</span></p>
+        <span class="book-facts"><span><span data-zh>约 5 千字</span><span data-ja>約5千字</span></span><span><span data-zh>约 13 分钟</span><span data-ja>約13分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/ginga-tetsudo-no-yoru.html" data-book="銀河鉄道の夜" data-chapters="9">
         <span class="book-author">宮沢賢治</span>
         <h3 class="book-title">銀河鉄道の夜</h3>
-        <p class="book-blurb">夜里，一列火车开过星空。</p>
-        <span class="book-facts"><span>约 38 千字</span><span>9 章</span><span>约 85 分钟</span></span>
+        <p class="book-blurb"><span data-zh>夜里，一列火车开过星空。</span><span data-ja>夜、一列の汽車が星空を走っていく。</span></p>
+        <span class="book-facts"><span><span data-zh>约 38 千字</span><span data-ja>約38千字</span></span><span><span data-zh>9 章</span><span data-ja>9章</span></span><span><span data-zh>约 85 分钟</span><span data-ja>約85分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
       <a class="book-card" href="books/kaze-tachinu.html" data-book="風立ちぬ" data-chapters="9">
         <span class="book-author">堀辰雄</span>
         <h3 class="book-title">風立ちぬ</h3>
-        <p class="book-blurb">风起了，还是要试着活下去。</p>
-        <span class="book-facts"><span>约 54 千字</span><span>9 章</span><span>约 121 分钟</span></span>
+        <p class="book-blurb"><span data-zh>风起了，还是要试着活下去。</span><span data-ja>風が立った。それでも、生きてみようとする。</span></p>
+        <span class="book-facts"><span><span data-zh>约 54 千字</span><span data-ja>約54千字</span></span><span><span data-zh>9 章</span><span data-ja>9章</span></span><span><span data-zh>约 121 分钟</span><span data-ja>約121分</span></span></span>
         <span class="bar"><i></i></span>
-        <span class="book-note">未开始</span>
+        <span class="book-note"><span data-zh>未开始</span><span data-ja>まだ読んでいない</span></span>
       </a>
     </div>
   </section>
   <section class="books" id="mine">
-    <h2>我的书</h2>
-    <p class="sub">你自己上传的日文原书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。</p>
-    <p><a class="cta" href="./upload-ja.html">放一本进来</a></p>
+    <h2><span data-zh>我的书</span><span data-ja>マイ本棚</span></h2>
+    <p class="sub" data-zh="你自己上传的日文原书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。" data-ja="自分で入れた日本語の本は、このパソコンのブラウザにだけ。公開もアップロードもしません。機種が変われば、入れ直しです。"></p>
+    <p><a class="cta" href="./upload-ja.html"><span data-zh>放一本进来</span><span data-ja>一冊入れる</span></a></p>
     <div class="grid" id="myGrid"></div>
-    <p class="book-note" id="myEmpty">书架还是空的。</p>
+    <p class="book-note" id="myEmpty" data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
   </section>
   <section class="how" id="how">
-    <h2>读懂之后，日子会多出一点什么</h2>
-    <p class="sub">不是多背几千个单词。是少了一层翻译。</p>
+    <h2 data-zh="读懂之后，日子会多出一点什么" data-ja="読めるようになると、日々に少しだけ何かが増える"></h2>
+    <p class="sub" data-zh="不是多背几千个单词。是少了一层翻译。" data-ja="何千語も覚えることじゃない。翻訳が一枚、減ること。"></p>
     <div class="vision">
-      <p>新书上市那天，我读的是原版。译本还没出。</p>
-      <p>台词落进耳朵。语气和停顿，都还在。</p>
-      <p>菜单、告示、邻桌的闲聊。不再是背景音。</p>
+      <p data-zh="新书上市那天，我读的是原版。译本还没出。" data-ja="新刊の発売日、読んだのは原書だった。訳本はまだ出ていない。"></p>
+      <p data-zh="台词落进耳朵。语气和停顿，都还在。" data-ja="台詞が耳に落ちてくる。語気も間も、そのまま。"></p>
+      <p data-zh="菜单、告示、邻桌的闲聊。不再是背景音。" data-ja="メニュー、貼り紙、隣の席の話し声。もう背景音じゃない。"></p>
     </div>
-    <p class="vision-close">读懂了，故事就自己走进来。</p>
-    <h3 class="how-title">把读过的每一页，变成一次练习</h3>
-    <p class="sub">看清每个字，听见每句话，问懂每个难点，再回到上次停下的地方。</p>
+    <p class="vision-close" data-zh="读懂了，故事就自己走进来。" data-ja="読めたとき、物語はひとりでに入ってくる。"></p>
+    <h3 class="how-title" data-zh="把读过的每一页，变成一次练习" data-ja="読んだページを、一回の練習に。"></h3>
+    <p class="sub" data-zh="看清每个字，听见每句话，问懂每个难点，再回到上次停下的地方。" data-ja="一字ずつ見て、一文ずつ聞いて、わからないところを聞いて、また前回の場所へ。"></p>
     <div class="feats">
-      <div class="feat"><b>假名标注</b><span>字的上方是读音。想自测的时候，把它们收起来。</span></div>
-      <div class="feat"><b>逐句朗读</b><span>点右下的大圆钮，从正在读的这一句开始。语速、音色，都可以换。</span></div>
-      <div class="feat"><b>句子解析</b><span>选中一句，让它讲讲意思和语法。接本地 Ollama，或者自己的 Key。</span></div>
-      <div class="feat feat-bookmark"><span class="feat-mark" aria-hidden="true">栞</span><b>合上，就是书签</b><span>按段落记住位置。换字号、改窗口，回来还是那一句。首页写着读到第几章。</span></div>
+      <div class="feat"><b data-zh="假名标注" data-ja="ふりがな"></b><span data-zh="字的上方是读音。想自测的时候，把它们收起来。" data-ja="字の上に読み。試したいときは、そっと隠せます。"></span></div>
+      <div class="feat"><b data-zh="逐句朗读" data-ja="一文ずつ朗読"></b><span data-zh="点右下的大圆钮，从正在读的这一句开始。语速、音色，都可以换。" data-ja="右下の大きな丸を押すと、いま読んでいる文から。速さも声も変えられます。"></span></div>
+      <div class="feat"><b data-zh="句子解析" data-ja="文の解析"></b><span data-zh="选中一句，让它讲讲意思和语法。接本地 Ollama，或者自己的 Key。" data-ja="一文を選んで、意味と文法を聞く。ローカルの Ollama か、自分の Key で。"></span></div>
+      <div class="feat feat-bookmark"><span class="feat-mark" aria-hidden="true">栞</span><b data-zh="合上，就是书签" data-ja="閉じれば、しおり"></b><span data-zh="按段落记住位置。换字号、改窗口，回来还是那一句。首页写着读到第几章。" data-ja="段落ごとに場所を覚える。文字を変えても、窓を変えても、戻ればあの一文。トップには何章まで読んだか。"></span></div>
     </div>
   </section>
   <section class="about" id="about">
-    <p><b>来源说明：</b>文本来自 <a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文库</a>，每本书页底部标注了底本与录入者信息，转载时请保留。</p>
-    <p><b>关于自己上传的书：</b>日文原书放<a href="./upload-ja.html">日文书库 · 我的书</a>，中文书放<a href="./cn.html">中文书库</a>。支持 txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内。文件只存在你的浏览器里，不公开、不索引，换设备要重传。</p>
+    <p><b data-zh="来源说明：" data-ja="出典："></b><span data-zh="文本来自 "></span><span data-ja="テキストは "></span><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener"><span data-zh>青空文库</span><span data-ja>青空文庫</span></a><span data-zh="，每本书页底部标注了底本与录入者信息，转载时请保留。" data-ja="から。各書籍の末尾に底本と入力者の情報があります。転載時はそのまま残してください。"></span></p>
+    <p><b data-zh="关于自己上传的书：" data-ja="自分で入れた本について："></b><span data-zh="日文原书放" data-ja="日本語の本は"></span><a href="./upload-ja.html"><span data-zh>日文书库 · 我的书</span><span data-ja>日本語の本棚・マイ本棚</span></a><span data-zh="，中文书放" data-ja="へ、中国語の本は"></span><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><span data-zh="。支持 txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内。文件只存在你的浏览器里，不公开、不索引，换设备要重传。" data-ja="へ。txt / pdf / epub / mobi / azw3 / fb2、一冊50MBまで。ファイルはブラウザの中だけ。公開も索引もされず、機種が変われば入れ直しです。"></span></p>
   </section>
 </main>
 <footer>
-  <p>个人阅读项目 · 内容来自青空文库 · 请勿将本站内容用于商业转载</p>
+  <p data-zh="个人阅读项目 · 内容来自青空文库 · 请勿将本站内容用于商业转载" data-ja="個人の読書プロジェクト・テキストは青空文庫から・商業転載はご遠慮ください"></p>
 </footer>
 <script>
 (function () {
-  document.querySelectorAll('.book-card').forEach(card => {
-    const id = card.dataset.book;
-    const p = parseFloat(localStorage.getItem('jp-progress:' + id) || '0');
-    const last = parseInt(localStorage.getItem('jp-last:' + id) || '0', 10);
-    const bar = card.querySelector('.bar > i');
-    const note = card.querySelector('.book-note');
-    if (bar && p > 0) bar.style.width = Math.min(100, Math.round(p * 100)) + '%';
-    if (note && last) {
-      const d = new Date(last);
-      let t = '上次阅读 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
-      if (p > 0.02) t += ' · ' + Math.round(p * 100) + '%';
-      const ch = parseInt(localStorage.getItem('jp-chapter:' + id) || '0', 10);
-      const total = parseInt(card.dataset.chapters || '0', 10);
-      if (ch > 0) t += ' · 第 ' + ch + (total ? '/' + total : '') + ' 章';
-      note.textContent = t;
-    }
-  });
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function paintCards() {
+    document.querySelectorAll('.book-card').forEach(card => {
+      const id = card.dataset.book;
+      const p = parseFloat(localStorage.getItem('jp-progress:' + id) || '0');
+      const last = parseInt(localStorage.getItem('jp-last:' + id) || '0', 10);
+      const bar = card.querySelector('.bar > i');
+      const note = card.querySelector('.book-note');
+      if (bar && p > 0) bar.style.width = Math.min(100, Math.round(p * 100)) + '%';
+      if (note && last) {
+        const d = new Date(last);
+        let t = T('上次阅读 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日',
+          '前回 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日');
+        if (p > 0.02) t += ' · ' + Math.round(p * 100) + '%';
+        const ch = parseInt(localStorage.getItem('jp-chapter:' + id) || '0', 10);
+        const total = parseInt(card.dataset.chapters || '0', 10);
+        if (ch > 0) t += T(' · 第 ' + ch + (total ? '/' + total : '') + ' 章',
+          '・第' + ch + (total ? '/' + total : '') + '章');
+        note.textContent = t;
+      }
+    });
+  }
+  paintCards();
+  if (window.UI) UI.onChange(paintCards);
 })();
 (function () {
   var note = document.getElementById('trialNote');
@@ -183,9 +328,31 @@
   function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   var tok = ls('jp-token');
   var loginLink = document.getElementById('navLogin');
-  if (loginLink && tok) { loginLink.textContent = '已登录'; loginLink.href = './profile.html'; }
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function setLoginLink(logged) {
+    if (!loginLink) return;
+    var zh = logged ? '已登录' : '登录';
+    var ja = logged ? 'ログイン済み' : 'ログイン';
+    loginLink.setAttribute('data-zh', zh);
+    loginLink.setAttribute('data-ja', ja);
+    loginLink.textContent = T(zh, ja);
+  }
+  if (loginLink && tok) { setLoginLink(true); loginLink.href = './profile.html'; }
+  var lastZh = '', lastJa = '', lastPay = false, lastOver = false;
+  function renderNote() {
+    var pay = lastPay
+      ? '<a class="trial-pay" href="./pay.html"><b>¥100</b>' + T('，两年', 'で二年') + '</a>'
+      : '';
+    note.innerHTML = T(lastZh, lastJa) + pay + '。';
+    note.classList.toggle('over', !!lastOver);
+  }
+  function setNote(zh, ja, pay, over) {
+    lastZh = zh; lastJa = ja; lastPay = !!pay; lastOver = !!over;
+    renderNote();
+  }
+  if (window.UI) UI.onChange(renderNote);
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
-    note.innerHTML = '本地预览 · 不计时。';
+    setNote('本地预览 · 不计时。', 'ローカルプレビュー・時間は数えません。', false, false);
     return;
   }
   var API = 'https://api.hcpthanks.ccwu.cc';
@@ -193,28 +360,28 @@
   try { ent = JSON.parse(ls('jp-ent') || 'null'); } catch (e) { }
   function span(ms) {
     var m = Math.ceil(Math.max(0, ms) / 60000);
-    return m >= 60 ? Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分' : m + ' 分钟';
+    return m >= 60 ? T(Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分', Math.floor(m / 60) + '時間 ' + (m % 60) + '分') : T(m + ' 分钟', m + '分');
   }
   function paint(s) {
     if (!s) return;
-    if (s.state === 'paid') { note.innerHTML = '通票 · 还有 ' + span(s.remaining) + '。全站的书都能读。'; return; }
-    if (s.state === 'member') { note.innerHTML = '完整功能还剩 ' + span(s.remaining) + '。'; return; }
-    if (s.state === 'daily') { note.innerHTML = '今天的十五分钟还剩 ' + span(s.remaining) + '。'; return; }
+    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。全站的书都能读。', '定期券・残り' + span(s.remaining) + '。すべての本が読めます。', false, false); return; }
+    if (s.state === 'member') { setNote('完整功能还剩 ' + span(s.remaining) + '。', '全機能の残り ' + span(s.remaining) + '。', false, false); return; }
+    if (s.state === 'daily') { setNote('今天的十五分钟还剩 ' + span(s.remaining) + '。', '今日の十五分、残り ' + span(s.remaining) + '。', false, false); return; }
     if (s.state === 'staying') {
-      note.innerHTML = '今日已读 ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分钟，读满就换十五分钟。';
+      setNote('今日已读 ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分钟，读满就换十五分钟。',
+        '今日は ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分。読み切ると十五分に。', false, false);
       return;
     }
     if (s.state === 'limited') {
-      note.innerHTML = '今天的功能时间用完了。书还可以继续读。';
-      note.classList.add('over');
+      setNote('今天的功能时间用完了。书还可以继续读。', '今日の機能時間は終わりました。本はまだ読めます。', false, true);
     }
   }
   if (!tok) {
     var gs = +(ls('jp-guest-start') || 0);
     var left = gs ? 15 * 60 * 1000 - (Date.now() - gs) : 0;
-    note.innerHTML = left > 0
-      ? '未登记 · 今天还剩 ' + span(left)
-      : '登记后七十二小时，基础功能全开。之后每天第一次打开，送十五分钟。';
+    if (left > 0) setNote('未登记 · 今天还剩 ' + span(left), '未登録・今日は残り ' + span(left), false, false);
+    else setNote('登记之后，三日之内，基础功能全开。三日过后，每日初启，仍有一刻钟相伴。',
+      '登録すると、三日間は基本機能がすべて。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。', true, false);
     return;
   }
   paint(ent);
@@ -224,7 +391,7 @@
       if (d && d.ok) paint(d);
       else {
         try { localStorage.removeItem('jp-token'); localStorage.removeItem('jp-ent'); } catch (e) { }
-        if (loginLink) loginLink.textContent = '登录';
+        if (loginLink) setLoginLink(false);
       }
     })
     .catch(function () { });
@@ -236,28 +403,35 @@
   var grid = document.getElementById('myGrid');
   var empty = document.getElementById('myEmpty');
   if (!window.JPStore || !grid) return;
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function fmt(ts) {
     var d = new Date(ts), now = new Date();
     return (d.getMonth() + 1) + '月' + d.getDate() + '日' + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
   }
-  JPStore.list(JPStore.owner()).then(function (list) {
-    if (!list.length) return;
+  var cache = [];
+  function render(list) {
+    cache = list || [];
+    grid.innerHTML = '';
+    if (!cache.length) { empty.hidden = false; return; }
     empty.hidden = true;
-    list.sort(function (a, b) { return b.createdAt - a.createdAt; }).forEach(function (b) {
+    cache.sort(function (a, b) { return b.createdAt - a.createdAt; }).forEach(function (b) {
       var a = document.createElement('a');
       a.className = 'book-card';
       a.href = './reader-ja.html?id=' + encodeURIComponent(b.id);
-      var who = document.createElement('span'); who.className = 'book-author'; who.textContent = '我的书';
+      var who = document.createElement('span'); who.className = 'book-author'; who.textContent = T('我的书', 'マイ本棚');
       var t = document.createElement('h3'); t.className = 'book-title'; t.textContent = b.title;
       var f = document.createElement('span'); f.className = 'book-facts';
-      var s1 = document.createElement('span'); s1.textContent = '约 ' + Math.max(1, Math.round(b.chars / 1000)) + ' 千字';
-      var s2 = document.createElement('span'); s2.textContent = fmt(b.createdAt) + ' 放进来';
+      var nk = Math.max(1, Math.round(b.chars / 1000));
+      var s1 = document.createElement('span'); s1.textContent = T('约 ' + nk + ' 千字', '約' + nk + '千字');
+      var s2 = document.createElement('span'); s2.textContent = fmt(b.createdAt) + T(' 放进来', ' に入れた');
       f.appendChild(s1); f.appendChild(s2);
-      var n = document.createElement('span'); n.className = 'book-note'; n.textContent = '只在这台电脑上';
+      var n = document.createElement('span'); n.className = 'book-note'; n.textContent = T('只在这台电脑上', 'この端末だけ');
       a.appendChild(who); a.appendChild(t); a.appendChild(f); a.appendChild(n);
       grid.appendChild(a);
     });
-  }).catch(function () { });
+  }
+  JPStore.list(JPStore.owner()).then(render).catch(function () { });
+  if (window.UI) UI.onChange(function () { render(cache); });
 })();
 </script>
 <script src="assets/js/browser-tip.js"></script>

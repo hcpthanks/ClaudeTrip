@@ -9,6 +9,140 @@
 <link rel="stylesheet" href="../assets/css/reader.css">
 <link rel="stylesheet" href="../assets/css/browser-tip.css">
 <script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script><script>
 /* 存储命名空间：日中两套阅读器同源，localStorage 默认是共用的。
    按 <html data-reader-lang> 分开读写，避免字号、朗读位置、选段互相串。
    账号与每日额度属于账号级，故意保持共用。 */
@@ -44,11 +178,15 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 }catch(e){document.documentElement.classList.add('jp-limited');}</script>
 </head>
 <body data-book="風立ちぬ">
-<a class="skip-link" href="#bookStart">跳到正文</a>
-<a class="book-back" href="../index.html">← 书库</a>
+<a class="skip-link" href="#bookStart"><span data-zh>跳到正文</span><span data-ja>本文へ</span></a>
+<a class="book-back" href="../index.html">← <span data-zh>书库</span><span data-ja>本棚</span></a>
+<div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
 <main role="main">
 <h1 id="bookStart" tabindex="-1">風立ちぬ</h1>
-<div class="meta">堀辰雄 · 横排 · 汉字附假名</div>
+<div class="meta">堀辰雄 · <span data-zh>横排 · 汉字附假名</span><span data-ja>横組み・漢字にふりがな</span></div>
 <p id="b0">〔Le vent se le`ve, il faut tenter de vivre.〕</p>
 <p id="b1">〔PAUL VALE&#x27;RY〕</p>
 <h2 id="b2"><ruby>序曲<rt>じょきょく</rt></ruby></h2>
@@ -551,254 +689,271 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 <p class="provenance">底本：「昭和文学全集　第6巻」小学館<br>1988（昭和63）年6月1日初版第1刷発行<br>底本の親本：「堀辰雄全集　第1巻」筑摩書房<br>1977（昭和52）年5月28日初版第1刷発行<br>初出：序曲「改造」1936（昭和11）年12月号に発表された「風立ちぬ」の発端部分を野田書房版（1938（昭和13）年4月10日刊）「風立ちぬ」において「序曲」と改題。<br>春「新女苑」1937（昭和12）年4月号に「婚約」と題して。<br>青空文库 · <a href="https://www.aozora.gr.jp/cards/001030/card4803.html" target="_blank" rel="noopener">作品カード</a></p>
 </main>
 <div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
-<div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel">首次体验</span> <b id="jpChipTime">15:00</b></div>
+<div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel"></span> <b id="jpChipTime">15:00</b></div>
 
-<div class="read-cluster" id="readCluster" role="group" aria-label="朗读控制">
-  <button type="button" class="rc-stop" id="rcStop" onclick="TTS.stop()" aria-label="停止朗读" title="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
-  <button type="button" onclick="TTS.prev()" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-  <button type="button" class="rc-play" id="rcPlay" onclick="TTS.playPause()" aria-label="朗读" aria-pressed="false" title="朗读 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.4v13.2c0 .8.9 1.3 1.6.9l10.1-6.6c.6-.4.6-1.3 0-1.7L9.6 4.5c-.7-.4-1.6.1-1.6.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-  <button type="button" onclick="TTS.next()" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+<div class="read-cluster" id="readCluster" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
+  <button type="button" class="rc-stop" id="rcStop" onclick="TTS.stop()" data-zh-aria-label="停止朗读" data-ja-aria-label="朗読を止める" data-zh-title="停止朗读" data-ja-title="朗読を止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+  <button type="button" onclick="TTS.prev()" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
+  <button type="button" class="rc-play" id="rcPlay" onclick="TTS.playPause()" data-zh-aria-label="朗读" data-ja-aria-label="朗読" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.4v13.2c0 .8.9 1.3 1.6.9l10.1-6.6c.6-.4.6-1.3 0-1.7L9.6 4.5c-.7-.4-1.6.1-1.6.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+  <button type="button" onclick="TTS.next()" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
 </div>
 
 <div class="gate" id="jpGate" hidden>
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpGateTitle">
-    <button class="gate-x" type="button" id="jpGateX" aria-label="关闭">×</button>
-    <p class="gate-kicker">通票 · 两年</p>
-    <h2 id="jpGateTitle">换一张通票，这趟车随便坐。</h2>
-    <p class="gate-lead">慢车会一直开。通票管的不是多出来的功能，是把每天十五分钟，换成两年不限时。</p>
-    <div class="gate-price"><b>¥100</b><span>两年 · 全站所有书</span></div>
+    <button class="gate-x" type="button" id="jpGateX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+    <p class="gate-kicker" data-zh="通票 · 两年" data-ja="定期券・2年"></p>
+    <h2 id="jpGateTitle" data-zh="换一张通票，这趟车随便坐。" data-ja="定期券に替えると、この列車はどこまでも。"></h2>
+    <p class="gate-lead" data-zh="慢车会一直开。通票管的不是多出来的功能，是把每天十五分钟，换成两年不限时。" data-ja="鈍行はこれからも走ります。定期券が変えるのは機能の数ではなく、毎日の十五分を、二年の制限なしにすることです。"></p>
+    <div class="gate-price"><b>¥100</b><span data-zh="两年 · 全站所有书" data-ja="2年・すべての本"></span></div>
     <ul class="gate-list">
-      <li>汉字带假名，随时可以关掉自测</li>
-      <li>逐句重复与整段循环，想听几遍听几遍</li>
-      <li>双击查词，读音、释义和本书例句</li>
-      <li>选中句子，让 AI 讲语法和语气</li>
+      <li data-zh="汉字带假名，随时可以关掉自测" data-ja="漢字にふりがな。いつでも消して試せます"></li>
+      <li data-zh="逐句重复与整段循环，想听几遍听几遍" data-ja="文ごとのくり返しも段落ループも、好きなだけ"></li>
+      <li data-zh="双击查词，读音、释义和本书例句" data-ja="ダブルクリックで辞書。読み・意味・この本の例文"></li>
+      <li data-zh="选中句子，让 AI 讲语法和语气" data-ja="文を選んで、AIに文法と語気を聞く"></li>
     </ul>
-    <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay">去开通通票</a>
-    <button class="gate-alt" type="button" id="jpGateLogin">还没登记？先登记，拿三天</button>
-    <button class="gate-alt" type="button" id="jpGateLater">今天先算了</button>
-    <p class="gate-note">扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色与编曲。</p>
+    <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay" data-zh="去开通通票" data-ja="定期券を開通する"></a>
+    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，拿三天" data-ja="まだ登録していない？まず登録で三日"></button>
+    <button class="gate-alt" type="button" id="jpGateLater" data-zh="今天先算了" data-ja="今日はやめておく"></button>
+    <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色与编曲。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声と編曲は含みません。"></p>
   </div>
 </div>
 
 <div class="gate" id="jpRemind" hidden>
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpRemindTitle">
-    <button class="gate-x" type="button" id="jpRemindX" aria-label="关闭">×</button>
-    <p class="gate-kicker">第三十分钟</p>
-    <h2 id="jpRemindTitle">已经坐了半小时了。</h2>
-    <p class="gate-lead">书还很长，慢车也还开着。只是想问一句：要不要换通票。</p>
-    <button class="gate-cta cta-on" type="button" id="jpRemindPay">看看通票</button>
-    <button class="gate-alt" type="button" id="jpRemindLater">再读一会儿</button>
+    <button class="gate-x" type="button" id="jpRemindX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+    <p class="gate-kicker" data-zh="第三十分钟" data-ja="三十分経過"></p>
+    <h2 id="jpRemindTitle" data-zh="已经坐了半小时了。" data-ja="もう三十分乗っています。"></h2>
+    <p class="gate-lead" data-zh="书还很长，慢车也还开着。只是想问一句：要不要换通票。" data-ja="本はまだ長く、鈍行も走っています。ひとつだけ聞かせてください。定期券に替えますか。"></p>
+    <button class="gate-cta cta-on" type="button" id="jpRemindPay" data-zh="看看通票" data-ja="定期券を見る"></button>
+    <button class="gate-alt" type="button" id="jpRemindLater" data-zh="再读一会儿" data-ja="もう少し読む"></button>
   </div>
 </div>
 
 <div class="gate" id="jpAuth" hidden>
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
-    <button class="gate-x" type="button" id="jpAuthX" aria-label="关闭">×</button>
-    <p class="gate-kicker">登记</p>
-    <h2 id="jpAuthTitle">登记之后，七十二小时随便坐。</h2>
-    <p class="gate-lead">不收费。登记完先给三天完整体验；再往后，每天第一次打开，送十五分钟。</p>
+    <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+    <p class="gate-kicker" data-zh="登记" data-ja="登録"></p>
+    <h2 id="jpAuthTitle" data-zh="登记之后，七十二小时随便坐。" data-ja="登録すると、七十二時間は自由に。"></h2>
+    <p class="gate-lead" data-zh="不收费。先给三天完整体验；三日之后，每日初启，仍有一刻钟相伴。" data-ja="無料です。まず三日間、全機能を。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。"></p>
     <div class="auth-field">
-      <label for="authEmail">邮箱</label>
+      <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>
       <input id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
     </div>
     <div class="auth-field" id="authCodeWrap" hidden>
-      <label for="authCode">验证码</label>
-      <input id="authCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="六位数字">
+      <label for="authCode" data-zh="验证码" data-ja="認証コード"></label>
+      <input id="authCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-zh-placeholder="六位数字" data-ja-placeholder="六桁の数字">
     </div>
     <p class="auth-msg" id="authMsg" role="status"></p>
-    <button class="auth-btn" type="button" id="authSend">发送验证码</button>
-    <button class="auth-btn" type="button" id="authLogin" hidden>登录</button>
-    <p class="gate-note">收不到的话，先看垃圾邮件。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。</p>
-    <button class="auth-quiet" type="button" id="authSkip">先不登记，继续读</button>
+    <button class="auth-btn" type="button" id="authSend" data-zh="发送验证码" data-ja="認証コードを送る"></button>
+    <button class="auth-btn" type="button" id="authLogin" hidden data-zh="登录" data-ja="ログイン"></button>
+    <p class="gate-note" data-zh="收不到的话，先看垃圾邮件。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。" data-ja="届かないときは迷惑メールも見てください。携帯キャリアのメールは海外メールを弾くことがあります。Gmailかパソコンのメールがおすすめです。"></p>
+    <button class="auth-quiet" type="button" id="authSkip" data-zh="先不登记，继续读" data-ja="登録せずに読む"></button>
   </div>
 </div>
 
-<div class="toolbar" role="group" aria-label="阅读设置">
-  <div class="tool-sheet-head"><b>阅读设置 / 読む設定</b><button type="button" class="tool-sheet-x" aria-label="收起设置">×</button></div>
+<div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
+  <div class="tool-sheet-head"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b><button type="button" class="tool-sheet-x" data-zh-aria-label="收起设置" data-ja-aria-label="設定を閉じる">×</button></div>
   <div class="tts-panel" id="ttsPanel">
+    <div class="tts-field tts-wide">
+      <label for="uiLangSel" data-zh="界面语言" data-ja="表示言語"></label>
+      <select id="uiLangSel">
+        <option value="auto" data-zh="自动" data-ja="自動"></option>
+        <option value="zh">中文</option>
+        <option value="ja">日本語</option>
+      </select>
+    </div>
     <div class="tts-field">
-      <label for="ttsVoice">语音 / 声</label>
+      <label for="ttsVoice" data-zh="语音" data-ja="声"></label>
       <div class="tts-voice-row">
         <select id="ttsVoice"></select>
-        <button type="button" class="tts-audition" id="ttsAudition" hidden>试听 / 試聴</button>
+        <button type="button" class="tts-audition" id="ttsAudition" data-zh="试听" data-ja="試聴" hidden></button>
       </div>
       <p class="tts-voice-note" id="ttsVoiceNote"></p>
     </div>
     <div class="tts-field">
-      <label for="ttsRate">语速 <span id="ttsRateVal">1</span> 倍 / 速さ</label>
+      <label for="ttsRate"><span data-zh>语速</span><span data-ja>速さ</span> <span id="ttsRateVal">1</span><span data-zh> 倍</span></label>
       <input id="ttsRate" type="range" min="0.5" max="2" step="0.05" value="1">
     </div>
     <div class="tts-field">
-      <label for="ttsRepeat">重复次数 / くり返し</label>
+      <label for="ttsRepeat" data-zh="重复次数" data-ja="くり返し"></label>
       <select id="ttsRepeat">
-        <option value="1">1 次</option>
-        <option value="3">3 次</option>
-        <option value="5">5 次</option>
-        <option value="10">10 次</option>
-        <option value="20">20 次</option>
+        <option value="1" data-zh="1 次" data-ja="1回"></option>
+        <option value="3" data-zh="3 次" data-ja="3回"></option>
+        <option value="5" data-zh="5 次" data-ja="5回"></option>
+        <option value="10" data-zh="10 次" data-ja="10回"></option>
+        <option value="20" data-zh="20 次" data-ja="20回"></option>
       </select>
     </div>
     <div class="tts-field">
-      <label for="ttsMode">重复方式 / くり返し方</label>
+      <label for="ttsMode" data-zh="重复方式" data-ja="くり返し方"></label>
       <select id="ttsMode">
-        <option value="sentence">每句重复（精听） / 文ごと</option>
-        <option value="passage">整段循环（背诵） / 段落くり返し</option>
-        <option value="recall">跟读留白（听一遍再留白） / あと読み</option>
+        <option value="sentence" data-zh="每句重复（精听）" data-ja="文ごと（精聴）"></option>
+        <option value="passage" data-zh="整段循环（背诵）" data-ja="段落くり返し（暗唱）"></option>
+        <option value="recall" data-zh="跟读留白（听一遍再留白）" data-ja="あと読み（一度聞いて余白）"></option>
       </select>
     </div>
     <div class="tts-field">
-      <label for="ttsGap">句间停顿 / 文の間</label>
+      <label for="ttsGap" data-zh="句间停顿" data-ja="文の間"></label>
       <select id="ttsGap">
-        <option value="0">不停顿 / 間隔なし</option>
+        <option value="0" data-zh="不停顿" data-ja="間隔なし"></option>
         <option value="1">1 秒</option>
         <option value="2">2 秒</option>
         <option value="3">3 秒</option>
       </select>
     </div>
+    <div class="tts-field">
+      <label for="ttsBreak" data-zh="长句自动停顿" data-ja="長文の間"></label>
+      <select id="ttsBreak">
+        <option value="on" data-zh="长句才加" data-ja="長文のみ入れる"></option>
+        <option value="off" data-zh="不加（原句）" data-ja="入れない（原文）"></option>
+      </select>
+    </div>
     <div class="tts-field tts-wide tts-inline" id="rubyField">
-      <label for="rubyMode">假名标注 / ふりがな</label>
+      <label for="rubyMode" data-zh="假名标注" data-ja="ふりがな"></label>
       <select id="rubyMode">
-        <option value="on">显示 / 表示</option>
-        <option value="off">隐藏（自测） / 非表示</option>
+        <option value="on" data-zh="显示" data-ja="表示"></option>
+        <option value="off" data-zh="隐藏（自测）" data-ja="非表示（自己テスト）"></option>
       </select>
     </div>
     <div class="tts-field tts-wide tts-inline" id="dictField">
-      <label for="dictMode">双击查词 / ダブルクリック辞書</label>
+      <label for="dictMode" data-zh="双击查词" data-ja="ダブルクリック辞書"></label>
       <select id="dictMode">
-        <option value="on">开启 / オン</option>
-        <option value="off">关闭 / オフ</option>
+        <option value="on" data-zh="开启" data-ja="オン"></option>
+        <option value="off" data-zh="关闭" data-ja="オフ"></option>
       </select>
     </div>
     <div class="tts-field tts-wide">
-      <label>朗读范围 / 読む範囲</label>
+      <label data-zh="朗读范围" data-ja="読む範囲"></label>
       <div class="tts-range">
         <div class="tts-range-info">
-          <span>起点 / 始め：<span id="ttsStartInfo">未设置 / 未設定</span></span>
-          <span>终点 / 終わり：<span id="ttsEndInfo">书末 / 巻末</span></span>
+          <span><span data-zh>起点</span><span data-ja>始め</span>：<span id="ttsStartInfo"></span></span>
+          <span><span data-zh>终点</span><span data-ja>終わり</span>：<span id="ttsEndInfo"></span></span>
         </div>
         <div class="tts-pick">
-          <button class="tts-mini" type="button" onclick="TTS.setPick('start')">设起点 / 始点</button>
-          <button class="tts-mini" type="button" onclick="TTS.setPick('end')">设终点 / 終点</button>
+          <button class="tts-mini" type="button" onclick="TTS.setPick('start')" data-zh="设起点" data-ja="始点"></button>
+          <button class="tts-mini" type="button" onclick="TTS.setPick('end')" data-zh="设终点" data-ja="終点"></button>
         </div>
-        <button class="tts-mini" type="button" onclick="TTS.clearRange()">清除范围 / 範囲を消す</button>
+        <button class="tts-mini" type="button" onclick="TTS.clearRange()" data-zh="清除范围" data-ja="範囲を消す"></button>
       </div>
     </div>
     <div class="tts-field tts-wide" id="singField">
-      <label>编曲 / 編曲</label>
+      <label data-zh="编曲" data-ja="編曲"></label>
       <div class="tts-pick">
-        <button class="tts-mini" type="button" id="singBtn">打开编曲工作台 / 編曲を開く</button>
+        <button class="tts-mini" type="button" id="singBtn" data-zh="打开编曲工作台" data-ja="編曲を開く"></button>
       </div>
-      <p class="tts-tip" id="singStatus">选段 2–8 句、8–100/200/300 字（按篇幅档，2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。</p>
+      <p class="tts-tip" id="singStatus"></p>
     </div>
-    <p class="tts-tip tts-wide">拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。（範囲は本文をドラッグ、または始点・終点ボタンで）</p>
+    <div class="tts-field tts-wide" id="payField">
+      <label data-zh="通票" data-ja="定期券"></label>
+      <div class="tts-pick">
+        <a class="tts-mini" id="ttsPay" href="./pay.html"><span data-zh>两年 ¥100 · 开通</span><span data-ja>2年 ¥100</span></a>
+      </div>
+      <p class="tts-tip" data-zh="付费期内基础功能不限时。AI 音色与编曲另开通。" data-ja="定期券の期間中は基本機能が時間制限なし。AI音声と編曲は別途です。"></p>
+    </div>
+    <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
   </div>
-  <button id="aiBtn" onclick="EXPLAIN.toggle()" title="解析句子（选中文字或点击句子后点此）" aria-label="解析句子">解</button>
-  <button onclick="jpTop()" title="回到顶部" aria-label="回到顶部">↑</button>
-  <div class="fs-group" role="group" aria-label="字号">
-    <button id="fsBtn0" onclick="setFont(19)" title="标准字号 19px" aria-label="标准字号 19 像素">A</button>
-    <button id="fsBtn1" onclick="setFont(22)" title="大字号 22px" aria-label="大字号 22 像素">A+</button>
-    <button id="fsBtn2" onclick="setFont(25)" title="超大字号 25px" aria-label="超大字号 25 像素">A++</button>
+  <button id="aiBtn" onclick="EXPLAIN.toggle()" data-zh-title="解析句子（选中文字或点击句子后点此）" data-ja-title="文を解析（文字を選ぶか文をクリックしてから）" data-zh-aria-label="解析句子" data-ja-aria-label="文を解析">解</button>
+  <button onclick="jpTop()" data-zh-title="回到顶部" data-ja-title="先頭へ" data-zh-aria-label="回到顶部" data-ja-aria-label="先頭へ">↑</button>
+  <div class="fs-group" role="group" data-zh-aria-label="字号" data-ja-aria-label="文字サイズ">
+    <button id="fsBtn0" onclick="setFont(19)" data-zh-title="标准字号 19px" data-ja-title="標準 19px" data-zh-aria-label="标准字号 19 像素" data-ja-aria-label="標準文字サイズ 19 ピクセル">A</button>
+    <button id="fsBtn1" onclick="setFont(22)" data-zh-title="大字号 22px" data-ja-title="大きめ 22px" data-zh-aria-label="大字号 22 像素" data-ja-aria-label="大きめ文字サイズ 22 ピクセル">A+</button>
+    <button id="fsBtn2" onclick="setFont(25)" data-zh-title="超大字号 25px" data-ja-title="特大 25px" data-zh-aria-label="超大字号 25 像素" data-ja-aria-label="特大文字サイズ 25 ピクセル">A++</button>
   </div>
-  <button id="rubyBtn" class="on" onclick="toggleRuby()" title="显示/隐藏假名" aria-label="显示假名" aria-pressed="true">ふ</button>
-  <button id="themeBtn" onclick="toggleTheme()" title="深色/浅色" aria-label="深色模式" aria-pressed="false">◐</button>
-  <div class="tts-transport" role="group" aria-label="朗读控制">
-    <button onclick="TTS.prev()" title="上一句" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-    <button id="ttsPlayBtn" onclick="TTS.playPause()" title="朗读 / 暂停" aria-label="朗读" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-    <button onclick="TTS.next()" title="下一句" aria-label="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-    <button onclick="TTS.replay()" title="重读本句" aria-label="重读本句"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg></button>
-    <button onclick="TTS.stop()" title="停止朗读" aria-label="停止朗读"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg></button>
+  <button id="rubyBtn" class="on" onclick="toggleRuby()" aria-label="显示假名" aria-pressed="true">ふ</button>
+  <button id="themeBtn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐</button>
+  <div class="tts-transport" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
+    <button onclick="TTS.prev()" data-zh-title="上一句" data-ja-title="前の文" data-zh-aria-label="上一句" data-ja-aria-label="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
+    <button id="ttsPlayBtn" onclick="TTS.playPause()" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" data-zh-aria-label="朗读" data-ja-aria-label="朗読" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <button onclick="TTS.next()" data-zh-title="下一句" data-ja-title="次の文" data-zh-aria-label="下一句" data-ja-aria-label="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+    <button onclick="TTS.replay()" data-zh-title="重读本句" data-ja-title="この文を読み直す" data-zh-aria-label="重读本句" data-ja-aria-label="この文を読み直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg></button>
+    <button onclick="TTS.stop()" data-zh-title="停止朗读" data-ja-title="朗読を止める" data-zh-aria-label="停止朗读" data-ja-aria-label="朗読を止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg></button>
   </div>
   <div class="fs-toast" id="fsToast"></div>
 </div>
-<button type="button" class="tool-gear" id="toolGear" aria-label="打开阅读设置" title="阅读设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
-<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" aria-label="编曲工作台" aria-hidden="true">
+<button type="button" class="tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" data-zh-aria-label="编曲工作台" data-ja-aria-label="編曲ワークベンチ" aria-hidden="true">
   <div class="ai-head">
-    <b>编曲工作台 / 編曲ワークベンチ</b>
-    <span class="ai-status" id="songStatus">选段 2–8 句，8–100/200/300 字 / 2–8文・8–300字</span>
-    <button class="ai-x" type="button" id="songClose" aria-label="关闭">×</button>
+    <b><span data-zh>编曲工作台</span><span data-ja>編曲ワークベンチ</span></b>
+    <span class="ai-status" id="songStatus"></span>
+    <button class="ai-x" type="button" id="songClose" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
   </div>
   <div class="song-body">
     <div class="song-block">
-      <div class="song-label"><span>选段 / 選んだ文</span><span id="songMeta">—</span></div>
-      <p class="song-source" id="songSource">还没有选段。在正文里拖选 2–8 句，或点「设起点 / 设终点」。（本文を2–8文ドラッグ、または始点・終点で選ぶ）</p>
+      <div class="song-label"><span data-zh>选段</span><span data-ja>選んだ文</span><span id="songMeta">—</span></div>
+      <p class="song-source" id="songSource"></p>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>方式 / 作り方</span><span id="songLang"></span></div>
-      <div class="song-seg" id="songModes" role="group" aria-label="创作方式">
-        <button type="button" data-mode="origin" class="on">原文直唱 / 原文</button>
-        <button type="button" data-mode="draft">Suno 写词 / 作詞</button>
-        <button type="button" data-mode="bgm">纯音乐 / 音楽のみ</button>
+      <div class="song-label"><span data-zh>方式</span><span data-ja>作り方</span><span id="songLang"></span></div>
+      <div class="song-seg" id="songModes" role="group" data-zh-aria-label="创作方式" data-ja-aria-label="作り方">
+        <button type="button" data-mode="origin" class="on" data-zh="原文直唱" data-ja="原文のまま歌う"></button>
+        <button type="button" data-mode="draft" data-zh="Suno 写词" data-ja="Suno 作詞"></button>
+        <button type="button" data-mode="bgm" data-zh="纯音乐" data-ja="音楽のみ"></button>
       </div>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>篇幅 / 長さ</span><span id="songTierNote"></span></div>
-      <div class="song-seg" id="songTiers" role="group" aria-label="篇幅">
-        <button type="button" data-tier="100" class="on">100 字 / 約1分</button>
-        <button type="button" data-tier="200">200 字 / 約2分</button>
-        <button type="button" data-tier="300">300 字 / 約3分</button>
-      </div>
-      <p class="song-hint">Suno 单曲最长约 8 分钟，三档都在范围内 / Suno の1曲は最長約8分。</p>
+      <div class="song-label"><span data-zh>篇幅</span><span data-ja>長さ</span><span id="songTierNote"></span></div>
+      <p class="song-hint" data-zh="最长 300 字、约 3 分钟，随 Suno 单曲上限。" data-ja="最長300字・約3分（Sunoの1曲は最長約8分）。"></p>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>风格 / 曲調</span><span>可改 / 変更可</span></div>
-      <div class="song-styles" id="songStyles" role="group" aria-label="曲风"></div>
-      <input id="songStyleFree" type="text" maxlength="80" placeholder="还想更具体？写在这里（可留空） / もっと詳しく（空欄可）">
-      <div class="song-voice" id="songVoice" role="group" aria-label="人声">
-        <button type="button" data-vocal="female" class="on">女声 / 女性</button>
-        <button type="button" data-vocal="male">男声 / 男性</button>
+      <div class="song-label"><span data-zh>风格</span><span data-ja>曲調</span><span data-zh="可改" data-ja="変更可"></span></div>
+      <div class="song-styles" id="songStyles" role="group" data-zh-aria-label="曲风" data-ja-aria-label="曲調"></div>
+      <input id="songStyleFree" type="text" maxlength="80" data-zh-placeholder="还想更具体？写在这里（可留空）" data-ja-placeholder="もっと詳しく（空欄可）">
+      <div class="song-voice" id="songVoice" role="group" data-zh-aria-label="人声" data-ja-aria-label="声">
+        <button type="button" data-vocal="female" class="on" data-zh="女声" data-ja="女性"></button>
+        <button type="button" data-vocal="male" data-zh="男声" data-ja="男性"></button>
       </div>
     </div>
     <div class="song-block">
-      <div class="song-label"><span>预计 / 目安</span><span id="songDur"></span></div>
+      <div class="song-label"><span data-zh>预计</span><span data-ja>目安</span><span id="songDur"></span></div>
       <p class="song-hint" id="songCheck"></p>
     </div>
     <div class="song-block" id="songLyricsBlock">
-      <div class="song-label"><span>歌词 / 歌詞</span><span id="songCount"></span></div>
-      <textarea id="songLyrics" rows="8" spellcheck="false" aria-label="歌词" placeholder="选段之后，这里会自动按短语断行。"></textarea>
+      <div class="song-label"><span data-zh>歌词</span><span data-ja>歌詞</span><span id="songCount"></span></div>
+      <textarea id="songLyrics" rows="8" spellcheck="false" data-zh-aria-label="歌词" data-ja-aria-label="歌詞" data-zh-placeholder="选段之后，这里会自动按短语断行。" data-ja-placeholder="範囲を選ぶと、フレーズごとに自動で改行します。"></textarea>
       <div class="song-tools">
-        <button type="button" id="songBreak">重新断行 / 改行し直す</button>
-        <button type="button" id="songVerse">加主歌 [Verse]</button>
-        <button type="button" id="songChorus">加副歌 [Chorus]</button>
+        <button type="button" id="songBreak" data-zh="重新断行" data-ja="改行し直す"></button>
+        <button type="button" id="songVerse" data-zh="加主歌 [Verse]" data-ja="Aメロを追加 [Verse]"></button>
+        <button type="button" id="songChorus" data-zh="加副歌 [Chorus]" data-ja="サビを追加 [Chorus]"></button>
       </div>
-      <p class="song-hint">主歌＝歌曲前半段（Verse・Aメロ）；副歌＝反复唱的高潮段（Chorus・サビ）。</p>
+      <p class="song-hint" data-zh="主歌＝歌曲前半段（Verse・Aメロ）；副歌＝反复唱的高潮段（Chorus・サビ）。" data-ja="Aメロ＝曲の前半（Verse）。サビ＝くり返し歌う盛り上がり（Chorus）。"></p>
       <p class="song-hint" id="songLineHint"></p>
     </div>
     <div class="song-block" id="songAiBlock">
-      <div class="song-label"><span>AI 助手 / AIアシスタント</span><span id="songAiNote"></span></div>
+      <div class="song-label"><span data-zh>AI 助手</span><span data-ja>AIアシスタント</span><span id="songAiNote"></span></div>
       <div class="song-tools">
-        <button type="button" id="songAiStyle">推荐曲风 / 曲調提案</button>
-        <button type="button" id="songAiLyrics">帮写歌词 / 歌詞づくり</button>
-        <button type="button" id="songAiStructure">排结构 / 構成</button>
+        <button type="button" id="songAiStyle" data-zh="推荐曲风" data-ja="曲調提案"></button>
+        <button type="button" id="songAiLyrics" data-zh="帮写歌词" data-ja="歌詞づくり"></button>
+        <button type="button" id="songAiStructure" data-zh="排结构" data-ja="構成"></button>
       </div>
-      <p class="song-hint">只改文字，不消耗编曲积分。 / テキストのみ・編曲ポイントは使いません。</p>
+      <p class="song-hint" data-zh="只改文字，不消耗编曲积分。" data-ja="テキストのみ・編曲ポイントは使いません。"></p>
       <div class="song-ai-out" id="songAiOut" hidden>
         <p class="song-ai-text" id="songAiText"></p>
         <div class="song-tools">
-          <button type="button" id="songAiApply" hidden>应用 / 適用</button>
-          <button type="button" id="songAiClose">收起 / 閉じる</button>
+          <button type="button" id="songAiApply" hidden data-zh="应用" data-ja="適用"></button>
+          <button type="button" id="songAiClose" data-zh="收起" data-ja="閉じる"></button>
         </div>
       </div>
     </div>
     <div class="song-block" id="songHistBlock" hidden>
-      <div class="song-label"><span>这一段做过的 / この段落の履歴</span></div>
+      <div class="song-label"><span data-zh>这一段做过的</span><span data-ja>この段落の履歴</span></div>
       <div class="song-hist" id="songHist"></div>
     </div>
     <div id="songResult"></div>
   </div>
-  <div class="jp-player" id="jpPlayer" role="group" aria-label="编曲播放器">
+  <div class="jp-player" id="jpPlayer" role="group" data-zh-aria-label="编曲播放器" data-ja-aria-label="編曲プレイヤー">
     <div class="jp-player-progress" aria-hidden="true"><i id="jpPlayerFill"></i></div>
     <div class="jp-player-row">
-      <button type="button" id="jpPlayerPrev" aria-label="上一句" title="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-      <button type="button" class="jp-main" id="jpPlayerPlay" aria-label="播放" aria-pressed="false" title="播放 / 暂停"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-      <button type="button" id="jpPlayerNext" aria-label="下一句" title="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-      <span class="jp-player-text" id="jpPlayerText" aria-live="off">还没有编曲 / 未作成</span>
-      <button type="button" class="jp-exit" id="jpPlayerStop" aria-label="停止" title="停止"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
-      <button type="button" class="jp-exit" id="jpPlayerExit" aria-label="收起编曲工作台" title="收起">×</button>
+      <button type="button" id="jpPlayerPrev" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
+      <button type="button" class="jp-main" id="jpPlayerPlay" data-zh-aria-label="播放" data-ja-aria-label="再生" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button type="button" id="jpPlayerNext" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
+      <span class="jp-player-text" id="jpPlayerText" aria-live="off"></span>
+      <button type="button" class="jp-exit" id="jpPlayerStop" data-zh-aria-label="停止" data-ja-aria-label="停止" data-zh-title="停止" data-ja-title="停止"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+      <button type="button" class="jp-exit" id="jpPlayerExit" data-zh-aria-label="收起编曲工作台" data-ja-aria-label="編曲ワークベンチを閉じる" data-zh-title="收起" data-ja-title="閉じる">×</button>
     </div>
   </div>
   <audio id="songAudio" preload="none" hidden></audio>
   <div class="ai-foot">
-    <button type="button" id="songSubmit">提交编曲 / 編曲する</button>
+    <button type="button" id="songSubmit" data-zh="提交编曲" data-ja="編曲する"></button>
     <span class="song-foot-note" id="songSubmitNote"></span>
   </div>
 </aside>

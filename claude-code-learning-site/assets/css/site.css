@@ -21,6 +21,11 @@ a{color:inherit}
 .nav nav{display:flex;gap:22px;font-size:14px}
 .nav nav a{text-decoration:none;color:var(--muted)}
 .nav nav a:hover{color:var(--accent)}
+.nav .ui-switch{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:#fff;margin-left:2px}
+.nav .ui-switch button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;cursor:pointer}
+.nav .ui-switch button.on{background:var(--accent);color:#fff}
+html[data-ui-lang="zh"] [data-ja]:not([data-zh]){display:none!important}
+html[data-ui-lang="ja"] [data-zh]:not([data-ja]){display:none!important}
 main{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 80px}
 .hero{padding:clamp(52px,9vw,104px) 0 clamp(28px,5vw,56px);max-width:780px}
 .eyebrow{font-size:12.5px;letter-spacing:.3em;color:var(--accent);margin:0 0 20px}

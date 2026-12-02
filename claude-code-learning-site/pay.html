@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>解锁阅读 — 读书</title>
+<title data-zh="解锁阅读 — 读书" data-ja="読む定期券 — 読書">解锁阅读 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -28,68 +28,207 @@
 .pay-steps li::before{content:attr(data-n);position:absolute;left:0;color:var(--accent);font-weight:700}
 .pay-cta[disabled]{opacity:.55;cursor:not-allowed}
 </style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./index.html#books">书库</a>
-    <a href="./index.html#how">阅读页功能</a>
-    <a href="./index.html#about">来源说明</a>
+    <a href="./index.html#books"><span data-zh>书库</span><span data-ja>本棚</span></a>
+    <a href="./index.html#how"><span data-zh>阅读页功能</span><span data-ja>読むページの機能</span></a>
+    <a href="./index.html#about"><span data-zh>来源说明</span><span data-ja>出典</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
   </nav>
 </header>
 <main class="pay-main">
   <div class="pay-head">
-    <p class="eyebrow">阅读通行证</p>
-    <h1>一百块，读两年。</h1>
-    <p>今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。</p>
+    <p class="eyebrow" data-zh="阅读通行证" data-ja="読書の定期券"></p>
+    <h1 data-zh="一百块，读两年。" data-ja="百元で、二年。"></h1>
+    <p data-zh="今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。" data-ja="今日の機能時間が終わりました。本は読めますが、機能はたたんであります。開通すると、二年間、この場所のすべての本をこのまま読めます。"></p>
   </div>
   <div class="pay-card">
-    <div class="pay-price"><b>¥100</b><span>2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
+    <div class="pay-price"><b>¥100</b><span data-zh-html="2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20" data-ja-html="2年・すべての本・基本機能は時間制限なし<br>海外 PayPal：US$20">2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
     <ul class="pay-list">
-      <li>字的上方是读音，自测时收起来</li>
-      <li>一句一句听。可以放慢，也可以重复</li>
-      <li>读不懂的句子，让它讲讲</li>
-      <li>读到哪儿，下次就从哪儿开始</li>
-      <li>AI 自然音色另购；登记后读满一小时，先送十分钟</li>
+      <li data-zh="字的上方是读音，自测时收起来" data-ja="漢字の上に読み。自分で試すときは消せます"></li>
+      <li data-zh="一句一句听。可以放慢，也可以重复" data-ja="一文ずつ聞く。遅くも、くり返しも"></li>
+      <li data-zh="读不懂的句子，让它讲讲" data-ja="わからない文は、説明させる"></li>
+      <li data-zh="读到哪儿，下次就从哪儿开始" data-ja="読んだところから、次も始まる"></li>
+      <li data-zh="AI 自然音色另购；登记后读满一小时，先送十分钟" data-ja="AI音声は別途。登録後一時間読むと、まず十分贈呈"></li>
     </ul>
 
     <div class="pay-tabs" role="tablist">
-      <button type="button" class="pay-tab on" data-ch="wechat" role="tab">国内 · 微信</button>
-      <button type="button" class="pay-tab" data-ch="paypal" role="tab">海外 · PayPal</button>
+      <button type="button" class="pay-tab on" data-ch="wechat" role="tab" data-zh="国内 · 微信" data-ja="中国国内・WeChat"></button>
+      <button type="button" class="pay-tab" data-ch="paypal" role="tab" data-zh="海外 · PayPal" data-ja="海外・PayPal"></button>
     </div>
     <div class="pay-pane" id="paneWechat">
       <div class="pay-qr">
-        <img id="payQr" src="assets/img/pay-qr.png" alt="微信收款码" loading="lazy">
-        <div class="pay-qr-missing" id="payQrMissing">收款码还在路上。先联系站长，或稍后再来。</div>
-        <p>微信扫码支付 ¥100，付款备注里写上你的登记邮箱。</p>
+        <img id="payQr" src="assets/img/pay-qr.png" data-zh-alt="微信收款码" data-ja-alt="WeChat 支払いコード" loading="lazy">
+        <div class="pay-qr-missing" id="payQrMissing" data-zh="收款码还在路上。先联系站长，或稍后再来。" data-ja="支払いコードは準備中です。管理人に連絡するか、あとで来てください。"></div>
+        <p data-zh="微信扫码支付 ¥100，付款备注里写上你的登记邮箱。" data-ja="WeChat で ¥100 を送り、支払いメモに登録メールを書いてください。"></p>
       </div>
     </div>
     <div class="pay-pane" id="panePaypal" hidden>
       <div class="pay-qr">
         <p class="pay-paypal-amt">US$20</p>
-        <p>用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。</p>
-        <p>PayPal 跨境收款手续费约 4.4% + $0.30，已经算在价格里。</p>
+        <p data-zh-html="用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。" data-ja-html="PayPal で <b>hcpthanks@gmail.com</b> に 20 ドルを送り、メモに登録メールを書いてください。"></p>
+        <p data-zh="PayPal 跨境收款手续费约 4.4% + $0.30，已经算在价格里。" data-ja="PayPal の海外受取手数料は約4.4%＋$0.30。価格に含まれています。"></p>
       </div>
     </div>
 
     <ol class="pay-steps">
-      <li data-n="1">扫码付款 ¥100，备注邮箱。</li>
-      <li data-n="2">在下面提交订单，我们核对付款。</li>
-      <li data-n="3">通常 24 小时内开通，个人中心会收到消息。</li>
+      <li data-n="1" data-zh="扫码付款 ¥100，备注邮箱。" data-ja="¥100 を払い、メモにメール。"></li>
+      <li data-n="2" data-zh="在下面提交订单，我们核对付款。" data-ja="下のフォームで注文を送り、こちらで確認します。"></li>
+      <li data-n="3" data-zh="通常 24 小时内开通，个人中心会收到消息。" data-ja="通常24時間以内に開通。マイページにメッセージが届きます。"></li>
     </ol>
 
     <form class="pay-form" id="payForm" novalidate>
-      <label for="payEmail">登记邮箱</label>
+      <label for="payEmail" data-zh="登记邮箱" data-ja="登録メール"></label>
       <input id="payEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
-      <label for="payNote" id="payNoteLabel">付款备注 / 交易单号（可留空）</label>
-      <input id="payNote" type="text" maxlength="120" placeholder="例如：微信尾号 1234，或付款时间">
-      <button class="pay-cta" id="paySubmit" type="submit">我已付款，提交订单</button>
+      <label for="payNote" id="payNoteLabel" data-zh="付款备注 / 交易单号（可留空）" data-ja="支払いメモ / 取引番号（空欄可）"></label>
+      <input id="payNote" type="text" maxlength="120" data-zh-placeholder="例如：微信尾号 1234，或付款时间" data-ja-placeholder="例：WeChat 末尾 1234、支払い時刻など">
+      <button class="pay-cta" id="paySubmit" type="submit" data-zh="我已付款，提交订单" data-ja="支払いました。注文を送る"></button>
       <p class="pay-msg" id="payMsg" role="status"></p>
     </form>
 
-    <p class="pay-note">付款后两年有效。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 <a href="./login.html">登录页</a> 用同一个邮箱登记。</p>
-    <a class="pay-back" href="./index.html">← 返回书库</a>
+    <p class="pay-note"><span data-zh>付款后两年有效。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 </span><span data-ja>支払い後二年有効。定期券にAI音声と編曲は含みません。AI音声は分単位、編曲は曲単位で別途です。まだ登録していない場合は、</span><a href="./login.html" data-zh="登录页" data-ja="ログインページ"></a><span data-zh> 用同一个邮箱登记。</span><span data-ja>から同じメールで登録してください。</span></p>
+    <a class="pay-back" href="./index.html">← <span data-zh>返回书库</span><span data-ja>本棚へ戻る</span></a>
   </div>
 </main>
 <script>
@@ -108,6 +247,15 @@
 
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
   function tok() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  var ERR = {
+    '邮箱格式不对': 'メールの形式が正しくありません',
+    '没有这个商品': 'この商品はありません',
+    '今天的下单次数太多了，明天再来或联系站长': '本日の注文回数が多すぎます。明日か管理人に連絡してください',
+    '服务还没有配置': 'サービスがまだ設定されていません',
+    '没有这个接口': 'この機能はありません'
+  };
+  function errText(e) { var k = String(e || ''); return T(k, ERR[k] || k); }
 
   function setChannel(ch) {
     channel = ch === 'paypal' ? 'paypal' : 'wechat';
@@ -117,8 +265,11 @@
     }
     if (panes.wechat) panes.wechat.hidden = channel !== 'wechat';
     if (panes.paypal) panes.paypal.hidden = channel !== 'paypal';
-    noteEl.placeholder = channel === 'paypal' ? 'PayPal 交易号（推荐填写）' : '例如：微信尾号 1234，或付款时间';
+    noteEl.placeholder = channel === 'paypal'
+      ? T('PayPal 交易号（推荐填写）', 'PayPal 取引番号（記入推奨）')
+      : T('例如：微信尾号 1234，或付款时间', '例：WeChat 末尾 1234、支払い時刻など');
   }
+  if (window.UI) UI.onChange(function () { setChannel(channel); });
   var tabBtns = document.querySelectorAll('.pay-tab');
   for (var ti = 0; ti < tabBtns.length; ti++) {
     tabBtns[ti].addEventListener('click', function () { setChannel(this.getAttribute('data-ch')); });
@@ -138,9 +289,9 @@
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var email = (emailEl.value || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg('邮箱格式不对。', 'err'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg(T('邮箱格式不对。', 'メールの形式が正しくありません。'), 'err'); return; }
     btn.disabled = true;
-    msg('提交中…');
+    msg(T('提交中…', '送信中…'));
     var headers = { 'Content-Type': 'application/json' };
     var t = tok();
     if (t) headers['Authorization'] = 'Bearer ' + t;
@@ -149,13 +300,14 @@
       body: JSON.stringify({ sku: 'pass', channel: channel, email: email, note: noteEl.value || '' })
     }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
       btn.disabled = false;
-      if (!j || !j.ok) { msg((j && j.error) || '提交失败，稍后再试。', 'err'); return; }
-      msg('订单 #' + j.id + ' 已收到。站长核对付款后开通，通常 24 小时内；开通后个人中心会收到消息。', 'ok');
+      if (!j || !j.ok) { msg(errText((j && j.error) || T('提交失败，稍后再试。', '送信に失敗しました。あとでもう一度。')), 'err'); return; }
+      msg(T('订单 #' + j.id + ' 已收到。站长核对付款后开通，通常 24 小时内；开通后个人中心会收到消息。',
+        '注文 #' + j.id + ' を受け付けました。確認後、通常24時間以内に開通します。開通するとマイページにメッセージが届きます。'), 'ok');
       form.reset();
       emailEl.value = email;
     }).catch(function () {
       btn.disabled = false;
-      msg('网络不通，稍后再试。', 'err');
+      msg(T('网络不通，稍后再试。', 'ネットワークに接続できません。あとでもう一度。'), 'err');
     });
   });
 })();
