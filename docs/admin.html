@@ -77,6 +77,7 @@
   var key = '';
   var tab = 'orders';
   var timer = null;
+  var seq = 0;
 
   var form = document.getElementById('admKeyForm');
   var keyEl = document.getElementById('admKey');
@@ -138,6 +139,7 @@
   }
 
   function hide() {
+    seq++;
     panel.hidden = true;
     if (timer) { clearInterval(timer); timer = null; }
   }
@@ -175,17 +177,22 @@
 
   function load(silent) {
     if (!key) return;
+    var my = ++seq;
     if (!silent) msg('正在读…');
     var job = tab === 'orders'
       ? call('/pay-orders?status=pending').then(function (j) {
+          if (my !== seq) return;
           ordersBox.innerHTML = j.items.length ? j.items.map(orderCard).join('') : empty('没有待处理订单。');
         })
       : call('/song-requests?status=pending').then(function (j) {
+          if (my !== seq) return;
           songsBox.innerHTML = j.items.length ? j.items.map(songCard).join('') : empty('没有待处理的编曲请求。');
         });
     job.then(function () {
+      if (my !== seq) return;
       if (!silent) msg('更新于 ' + when(Date.now()));
     }).catch(function (e) {
+      if (my !== seq) return;
       msg(e.message || '读不出来', 'err');
       if (/密钥/.test(e.message || '')) {
         key = '';
