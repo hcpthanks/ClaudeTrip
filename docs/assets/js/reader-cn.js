@@ -401,19 +401,20 @@ const TTS = (() => {
   const synth = speechSynthesis;
   const TTS_LANG = /^zh/i.test(document.documentElement.lang) ? 'zh' : 'ja';
   const VOICE_KEY = 'jp-tts-voice' + (TTS_LANG === 'zh' ? '-zh' : '');
-  // 线上 AI 音色（2026-11-29）：/tts + <audio>，失败或超额回落到浏览器语音
+  // 线上 AI 音色（2026-12-02）：qwen-audio-3.1-tts-flash，短 id 由 Worker 映射
   const AI_VOICES = {
     ja: [
-      { id: 'Chelsie', name: 'Chelsie · 女声' },
-      { id: 'Cherry', name: 'Cherry · 女声' },
-      { id: 'Ethan', name: 'Ethan · 男声' },
-      { id: 'Nofish', name: 'Nofish · 男声' }
+      { id: 'huan', name: '龙安欢 · 女声' },
+      { id: 'lingxin', name: '龙安灵心 · 女声' },
+      { id: 'fengyue', name: '龙安风悦 · 女声' },
+      { id: 'nanchuan', name: '许南川 · 男声' },
+      { id: 'nagi', name: '凪 · 男声' }
     ],
     zh: [
-      { id: 'Chelsie', name: 'Chelsie · 女声' },
-      { id: 'Cherry', name: 'Cherry · 女声' },
-      { id: 'Ethan', name: 'Ethan · 男声' },
-      { id: 'Nofish', name: 'Nofish · 男声' }
+      { id: 'huan', name: '龙安欢 · 女声' },
+      { id: 'lingxin', name: '龙安灵心 · 女声' },
+      { id: 'fengyue', name: '龙安风悦 · 女声' },
+      { id: 'nanchuan', name: '许南川 · 男声' }
     ]
   };
   const AI_PREFIX = 'ai:';
@@ -443,6 +444,7 @@ const TTS = (() => {
   const panel = document.getElementById('ttsPanel');
   const repeatBadge = document.getElementById('ttsRepeatBadge');
   const gapSel = document.getElementById('ttsGap');
+  const breakSel = document.getElementById('ttsBreak');
   const TRACK_KEY = 'jp-track:' + BOOK_ID;
   const Q_OPEN = '「『（(“';
   const Q_CLOSE = '」』）)”';
@@ -739,14 +741,15 @@ const TTS = (() => {
 
   function aiFetch(text) {
     const voice = (voiceSel.value || '').slice(AI_PREFIX.length);
-    const key = TTS_LANG + '|' + voice + '|' + text;
+    const breakOn = breakSel.value !== 'off';
+    const key = TTS_LANG + '|' + voice + '|' + (breakOn ? 'b1' : 'b0') + '|' + text;
     if (aiCache.has(key)) return aiCache.get(key);
     const base = String(window.JP_API || '').replace(/\/+$/, '');
     const token = JP_LS.getItem('jp-token') || '';
     const p = fetch(base + '/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ text: text, voice: voice, lang: TTS_LANG })
+      body: JSON.stringify({ text: text, voice: voice, lang: TTS_LANG, break: breakOn })
     }).then(function (r) {
       if (r.status === 402) {
         const err = new Error('quota');
@@ -1361,6 +1364,11 @@ const TTS = (() => {
     JP_LS.setItem('jp-tts-gap', gapSel.value);
     updateRepeatBadge();
   });
+  breakSel.value = JP_LS.getItem('jp-tts-break') || 'on';
+  if (breakSel.value !== 'off') breakSel.value = 'on';
+  breakSel.addEventListener('change', () => {
+    JP_LS.setItem('jp-tts-break', breakSel.value);
+  });
   voiceSel.addEventListener('change', () => {
     const val = voiceSel.value || '';
     if (val.indexOf(AI_PREFIX) === 0) {
@@ -1540,7 +1548,7 @@ const SONG = (() => {
   const JP_BUDGET = 16;
   const ZH_BUDGET = 12;
   const MIN_CHARS = 8;
-  const TIERS = [100, 200, 300];   // 篇幅档：字数上限 ↔ Suno 约 1/2/3 分钟（Suno 单曲上限约 8 分钟）
+  const TIER = 300;   // 固定上限：300 字约 3 分钟，在 Suno 单曲上限（约 8 分钟）内
   const MAX_SENTENCES = 8;
 
   const STYLES = [
@@ -1562,7 +1570,7 @@ const SONG = (() => {
   const langEl = $('songLang'), lyricsBlock = $('songLyricsBlock');
   const audio = $('songAudio'), resultBox = $('songResult');
   const singStatus = $('singStatus');
-  const tierBox = $('songTiers'), tierNote = $('songTierNote');
+  const tierNote = $('songTierNote');
   const aiOut = $('songAiOut'), aiText = $('songAiText'), aiApply = $('songAiApply'), aiNote = $('songAiNote');
   let aiTask = '', aiStyle = null, aiBusy = false;
   const pPlay = $('jpPlayerPlay'), pFill = $('jpPlayerFill');
@@ -1571,7 +1579,7 @@ const SONG = (() => {
   let curTimings = [];   // 当前成品每一行的起始秒数
 
   const state = {
-    mode: 'origin', style: 'folk', vocal: 'female', lang: '', tier: 100,
+    mode: 'origin', style: 'folk', vocal: 'female', lang: '', tier: TIER,
     detail: null, dirty: false, busy: false, rangeSig: '', note: ''
   };
   let timer = null;
@@ -1736,12 +1744,6 @@ const SONG = (() => {
       b.classList.toggle('on', b.dataset.vocal === state.vocal);
     });
   }
-  function syncTiers() {
-    tierBox.querySelectorAll('button').forEach(b => {
-      b.classList.toggle('on', Number(b.dataset.tier) === state.tier);
-    });
-  }
-
   function fullStyle() {
     const base = STYLES.find(s => s.id === state.style) || STYLES[0];
     const voice = state.mode === 'bgm' ? 'instrumental, no vocals' : (state.vocal === 'male' ? 'male vocal' : 'female vocal');
@@ -1750,7 +1752,7 @@ const SONG = (() => {
   }
 
   function check(d, chars, body) {
-    const max = state.tier;
+    const max = TIER;
     if (!d || !d.set) return { ok: false, msg: L('先在正文里拖选 2–8 句。', '本文で2–8文を選んでください。') };
     if (d.count < 2) return { ok: false, msg: L('至少选两句。', '2文以上選んでください。') };
     if (d.count > MAX_SENTENCES) {
@@ -1759,8 +1761,8 @@ const SONG = (() => {
     if (state.mode === 'bgm') {
       if (d.chars < MIN_CHARS) return { ok: false, msg: L('再选长一点，至少八个字。', '8字以上選んでください。') };
       if (d.chars > max) {
-        return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些，或把篇幅调到更大一档。',
-          max + '字を超えました。減らすか、長さを上げてください。') };
+        return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些。',
+          max + '字を超えました。減らしてください。') };
       }
       return { ok: true, msg: L('纯音乐按选段的语气配曲。', '純音楽は選んだ文の雰囲気で作曲します。') };
     }
@@ -1769,8 +1771,8 @@ const SONG = (() => {
     }
     if (chars < MIN_CHARS) return { ok: false, msg: L('再选长一点，至少八个字。', '8字以上選んでください。') };
     if (chars > max) {
-      return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些，或把篇幅调到更大一档。',
-        max + '字を超えました。減らすか、長さを上げてください。') };
+      return { ok: false, msg: L('超过 ' + max + ' 字了：删掉一些。',
+        max + '字を超えました。減らしてください。') };
     }
     const dur = estimateDuration(body, state.lang);
     return { ok: true, msg: L('可以提交 · 约 ' + dur + ' 秒', '送信できます・約' + dur + '秒') };
@@ -1784,7 +1786,7 @@ const SONG = (() => {
     const chars = bgm ? (d ? d.chars : 0) : charCount(body);
     const dur = estimateDuration(body, state.lang || 'ja');
 
-    countEl.textContent = chars ? chars + ' / ' + state.tier + ' 字' : '';
+    countEl.textContent = chars ? chars + ' / ' + TIER + ' 字' : '';
     durEl.textContent = chars ? L('约 ' + dur + ' 秒', '約' + dur + '秒') : '';
     const lines = (lyricBox.value || '').split('\n').filter(l => l.trim() && !/^\s*\[/.test(l));
     const longest = Math.max(0, ...lines.map(l => unitsOf(l, state.lang)));
@@ -1804,10 +1806,10 @@ const SONG = (() => {
     checkEl.textContent = c.msg;
     checkEl.classList.toggle('warn', !c.ok);
 
-    tierNote.textContent = L('目标约 ' + (state.tier / 100) + ' 分钟', '目標 約' + (state.tier / 100) + '分');
+    tierNote.textContent = L('最长约 3 分钟', '最長 約3分');
     status.textContent = d && d.set
       ? L(d.count + ' 句 · ' + d.chars + ' 字', d.count + '文・' + d.chars + '字')
-      : L('选段 2–8 句，8–' + state.tier + ' 字', '2–8文・8–' + state.tier + '字');
+      : L('选段 2–8 句，8–' + TIER + ' 字', '2–8文・8–' + TIER + '字');
 
     const g = gateState();
     submitBtn.disabled = state.busy || !c.ok || !g.ok;
@@ -1865,7 +1867,7 @@ const SONG = (() => {
     const arr = loadHist().filter(x => x.hash !== hash);
     arr.unshift(Object.assign({
       hash: hash, id: id || '', at: Date.now(), mode: p.mode, style: state.style,
-      vocal: p.vocal, tier: p.tier || state.tier, status: statusText || 'pending',
+      vocal: p.vocal, tier: TIER, status: statusText || 'pending',
       lyrics: p.lyrics || '',
       first: lyricText(p.lyrics || p.text || '').replace(/\s+/g, ' ').slice(0, 42)
     }, extra || {}));
@@ -1885,8 +1887,7 @@ const SONG = (() => {
         state.mode = x.mode || 'origin';
         state.style = x.style || 'folk';
         state.vocal = x.vocal || 'female';
-        state.tier = TIERS.indexOf(x.tier) >= 0 ? x.tier : 100;
-        syncModes(); syncStyles(); syncVoice(); syncTiers();
+        syncModes(); syncStyles(); syncVoice();
         if (x.lyrics) { lyricBox.value = x.lyrics; state.dirty = true; }
         if (x.tracks && x.tracks.length) {
           renderResult({ tracks: x.tracks, lyrics: x.lyrics || '', timings: x.timings || [] });
@@ -1936,7 +1937,7 @@ const SONG = (() => {
       vocal: state.vocal,
       instrumental: bgm,
       lang: state.lang,
-      tier: state.tier
+      tier: TIER
     };
     const hash = await hashOf([
       payload.book, payload.para, payload.text, payload.lyrics,
@@ -2236,7 +2237,7 @@ const SONG = (() => {
       text: d ? d.texts.join('') : '',
       lyrics: lyricBox.value,
       lang: state.lang,
-      tier: state.tier
+      tier: TIER
     };
   }
 
@@ -2424,12 +2425,11 @@ const SONG = (() => {
       state.mode = draft.mode || 'origin';
       state.style = draft.style || 'folk';
       state.vocal = draft.vocal || 'female';
-      state.tier = TIERS.indexOf(draft.tier) >= 0 ? draft.tier : 100;
       state.rangeSig = sig;
       lyricBox.value = draft.lyrics || '';
       freeInput.value = draft.free || '';
       state.dirty = !!draft.lyrics;
-      syncModes(); syncStyles(); syncVoice(); syncTiers();
+      syncModes(); syncStyles(); syncVoice();
       refresh(false);
     } else {
       state.dirty = false;
@@ -2450,7 +2450,7 @@ const SONG = (() => {
   function saveDraft() {
     try {
       JP_LS.setItem(DRAFT_KEY, JSON.stringify({
-        mode: state.mode, style: state.style, vocal: state.vocal, tier: state.tier,
+        mode: state.mode, style: state.style, vocal: state.vocal, tier: TIER,
         lyrics: lyricBox.value, free: freeInput.value, rangeSig: state.rangeSig
       }));
     } catch (e) { }
@@ -2478,15 +2478,6 @@ const SONG = (() => {
       saveDraft();
     });
     styleBox.appendChild(b);
-  });
-
-  panel.querySelectorAll('#songTiers button').forEach(b => {
-    b.addEventListener('click', () => {
-      state.tier = Number(b.dataset.tier) || 100;
-      syncTiers();
-      updateMeter();
-      saveDraft();
-    });
   });
 
   panel.querySelectorAll('#songModes button').forEach(b => {
@@ -2542,12 +2533,12 @@ const SONG = (() => {
     if (singStatus) {
       singStatus.textContent = d && d.set
         ? L('选段 ' + d.count + ' 句 · ' + d.chars + ' 字，可以打开工作台。', d.count + '文・' + d.chars + '字。ワークベンチを開けます。')
-        : '选段 2–8 句、8–100/200/300 字（按篇幅档，2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。';
+        : '选段 2–8 句、8–300 字（2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。';
     }
     if (panel.classList.contains('open')) refresh(false);
   });
 
-  syncModes(); syncStyles(); syncVoice(); syncTiers();
+  syncModes(); syncStyles(); syncVoice();
   window.SONG = { open: open, close: close };
   return window.SONG;
 })();
@@ -2753,6 +2744,8 @@ const SONG = (() => {
   }
   var payLink = document.getElementById('jpGatePay');
   if (payLink) payLink.setAttribute('href', payHref());
+  var panelPay = document.getElementById('ttsPay');
+  if (panelPay) panelPay.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
   if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 

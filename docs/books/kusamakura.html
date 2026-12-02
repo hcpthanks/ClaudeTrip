@@ -1262,6 +1262,13 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
         <option value="3">3 秒</option>
       </select>
     </div>
+    <div class="tts-field">
+      <label for="ttsBreak">长句自动停顿 / 長文の間</label>
+      <select id="ttsBreak">
+        <option value="on">开（长句才加）/ 入</option>
+        <option value="off">关（B1 原句）/ 切</option>
+      </select>
+    </div>
     <div class="tts-field tts-wide tts-inline" id="rubyField">
       <label for="rubyMode">假名标注 / ふりがな</label>
       <select id="rubyMode">
@@ -1295,7 +1302,14 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
       <div class="tts-pick">
         <button class="tts-mini" type="button" id="singBtn">打开编曲工作台 / 編曲を開く</button>
       </div>
-      <p class="tts-tip" id="singStatus">选段 2–8 句、8–100/200/300 字（按篇幅档，2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。</p>
+      <p class="tts-tip" id="singStatus">选段 2–8 句、8–300 字（2–8文・8–300字）。先在正文里拖选，或点「设起点 / 设终点」。</p>
+    </div>
+    <div class="tts-field tts-wide" id="payField">
+      <label>通票 / 通票</label>
+      <div class="tts-pick">
+        <a class="tts-mini" id="ttsPay" href="./pay.html">两年 ¥100 · 开通 / 2年 ¥100</a>
+      </div>
+      <p class="tts-tip">付费期内基础功能不限时。AI 音色与编曲另开通。</p>
     </div>
     <p class="tts-tip tts-wide">拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。（範囲は本文をドラッグ、または始点・終点ボタンで）</p>
   </div>
@@ -1321,7 +1335,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
 <div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" aria-label="编曲工作台" aria-hidden="true">
   <div class="ai-head">
     <b>编曲工作台 / 編曲ワークベンチ</b>
-    <span class="ai-status" id="songStatus">选段 2–8 句，8–100/200/300 字 / 2–8文・8–300字</span>
+    <span class="ai-status" id="songStatus">选段 2–8 句，8–300 字 / 2–8文・8–300字</span>
     <button class="ai-x" type="button" id="songClose" aria-label="关闭">×</button>
   </div>
   <div class="song-body">
@@ -1339,12 +1353,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     </div>
     <div class="song-block">
       <div class="song-label"><span>篇幅 / 長さ</span><span id="songTierNote"></span></div>
-      <div class="song-seg" id="songTiers" role="group" aria-label="篇幅">
-        <button type="button" data-tier="100" class="on">100 字 / 約1分</button>
-        <button type="button" data-tier="200">200 字 / 約2分</button>
-        <button type="button" data-tier="300">300 字 / 約3分</button>
-      </div>
-      <p class="song-hint">Suno 单曲最长约 8 分钟，三档都在范围内 / Suno の1曲は最長約8分。</p>
+      <p class="song-hint">最长 300 字、约 3 分钟，随 Suno 单曲上限 / 最長300字・約3分（Sunoの1曲は最長約8分）。</p>
     </div>
     <div class="song-block">
       <div class="song-label"><span>风格 / 曲調</span><span>可改 / 変更可</span></div>

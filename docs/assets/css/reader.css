@@ -272,6 +272,8 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
   width: 100%; height: auto; margin-top: 8px; padding: 6px 8px; border-radius: 6px;
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: 13px; box-shadow: none;
 }
+.toolbar a.tts-mini { display: block; box-sizing: border-box; text-align: center; text-decoration: none; }
+.toolbar a.tts-mini:hover { border-color: var(--accent); color: var(--accent); }
 p.tts-start-mark, h2.tts-start-mark { box-shadow: inset 3px 0 0 var(--ok); }
 p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
 .fs-toast {

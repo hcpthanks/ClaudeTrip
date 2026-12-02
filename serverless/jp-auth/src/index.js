@@ -1262,7 +1262,20 @@ async function readMessages(env, uid, body) {
 const TTS_TRIAL_CHARS = 3000;     // 送 10 分钟，300 字/分钟
 const TTS_CHARS_PER_MIN = 300;
 const TTS_MAX_CHARS = 800;        // 单句上限，防止一次刷掉整本
-const TTS_VOICES = new Set(['Chelsie', 'Ethan', 'Cherry', 'Nofish']);
+const TTS_MODEL = 'qwen-audio-3.1-tts-flash';
+const TTS_ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer';
+/* 前端用短 id；这里映射到百炼的真实 voice 参数。
+   旧四个音色（Chelsie/Cherry/Ethan/Nofish）属于 qwen3-tts-flash，2026-12-02 起停用。 */
+const TTS_VOICES = new Map([
+  ['huan', 'longanhuan_v3.1'],
+  ['lingxin', 'longanlingxin_v3.1'],
+  ['fengyue', 'longanfengyue_v3.1'],
+  ['nanchuan', 'xunanchuan_v3.1'],
+  ['nagi', 'qwen-audio-3.1-tts-flash-nagi_ja']
+]);
+const TTS_LONG_JA = 60;  // 超过这个长度才在读点后插停顿
+const TTS_LONG_ZH = 40;
+const TTS_BREAK_MS = 200;
 const TTS_CACHE_BASE = 'https://tts-cache.hcpthanks.com/';
 
 async function loadWallet(env, uid) {
@@ -1289,7 +1302,7 @@ async function ensureTtsTrial(env, uid, wallet) {
     await env.DB.prepare(
       'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
     ).bind(uid, 'AI 音色体验已到账',
-      '读满一小时，送你 10 分钟 AI 朗读音色。设置面板里的 Chelsie、Cherry、Ethan、Nofish 可以用了。', now).run();
+      '读满一小时，送你 10 分钟 AI 朗读音色。设置面板里的龙安欢、龙安灵心、龙安风悦、许南川、凪可以用了。', now).run();
   }
   return env.DB.prepare('SELECT * FROM tts_wallet WHERE user_id = ?').bind(uid).first();
 }
@@ -1325,7 +1338,7 @@ function audioResponse(buf, cors, remaining, source) {
   return new Response(buf, {
     status: 200,
     headers: Object.assign({}, cors, {
-      'Content-Type': 'audio/wav',
+      'Content-Type': 'audio/mpeg',
       'Cache-Control': 'private, max-age=3600',
       'X-TTS-Remaining-Chars': String(left),
       'X-TTS-Remaining-Minutes': String(Math.round(left / TTS_CHARS_PER_MIN * 10) / 10),
@@ -1334,15 +1347,29 @@ function audioResponse(buf, cors, remaining, source) {
   });
 }
 
+function escapeXml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* 只在长句里插停顿；短句保持模型自己的韵律（B1 原句那种读法） */
+function buildTtsSsml(text, lang) {
+  const limit = lang === 'zh' ? TTS_LONG_ZH : TTS_LONG_JA;
+  if (text.length <= limit) return null;
+  const withBreaks = escapeXml(text).replace(/[、，；：]/g, m => m + '<break time="' + TTS_BREAK_MS + 'ms"/>');
+  if (withBreaks.indexOf('<break') < 0) return null;
+  return '<speak>' + withBreaks + '</speak>';
+}
+
 async function tts(env, uid, body, cors) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
-  const voice = String((body && body.voice) || '');
+  const voiceId = String((body && body.voice) || '');
+  const voice = TTS_VOICES.get(voiceId);
   const lang = body && body.lang === 'zh' ? 'zh' : 'ja';
   if (!text) return json({ ok: false, error: '没有要朗读的文字' }, 400, cors);
   if (text.length > TTS_MAX_CHARS) return json({ ok: false, error: '这一句太长了' }, 400, cors);
-  if (!TTS_VOICES.has(voice)) return json({ ok: false, error: '没有这个音色' }, 400, cors);
+  if (!voice) return json({ ok: false, error: '没有这个音色' }, 400, cors);
 
-  const cacheKey = await sha256Hex(lang + '|' + voice + '|' + text);
+  const cacheKey = await sha256Hex('tts2|' + lang + '|' + voiceId + '|' + text);
   const cached = await cacheGetTts(cacheKey);
 
   let wallet = await loadWallet(env, uid);
@@ -1366,18 +1393,22 @@ async function tts(env, uid, body, cors) {
   if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
   if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
 
-  const upstream = await fetch(
-    'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-      body: JSON.stringify({
-        model: 'qwen3-tts-flash',
-        input: { text, voice },
-        parameters: { language_type: lang === 'zh' ? 'Chinese' : 'Japanese' }
-      })
-    }
-  );
+  const autoBreak = !(body && body.break === false);
+  const ssml = autoBreak ? buildTtsSsml(text, lang) : null;
+  const input = {
+    text: ssml || text,
+    voice,
+    format: 'mp3',
+    sample_rate: 24000,
+    language_hints: [lang]
+  };
+  if (ssml) input.enable_ssml = true;
+
+  const upstream = await fetch(TTS_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+    body: JSON.stringify({ model: TTS_MODEL, input })
+  });
   if (!upstream.ok) {
     console.error('tts upstream', upstream.status, (await upstream.text()).slice(0, 300));
     return json({ ok: false, error: '合成服务暂时不可用' }, 502, cors);
@@ -1403,7 +1434,7 @@ async function tts(env, uid, body, cors) {
 
   const cacheResp = new Response(buf.slice(0), {
     status: 200,
-    headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=2592000' }
+    headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=2592000' }
   });
   await cachePutTts(cacheKey, cacheResp);
 
