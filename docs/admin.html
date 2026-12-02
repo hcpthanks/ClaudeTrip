@@ -53,7 +53,7 @@
   </section>
 
   <form class="adm-key" id="admKeyForm" autocomplete="off">
-    <input id="admKey" type="password" placeholder="X-Admin-Key" aria-label="管理密钥">
+    <input id="admKey" type="password" autocomplete="new-password" placeholder="X-Admin-Key" aria-label="管理密钥">
     <button type="submit">进入</button>
   </form>
   <p class="adm-msg" id="admMsg" role="status"></p>
@@ -187,7 +187,11 @@
       if (!silent) msg('更新于 ' + when(Date.now()));
     }).catch(function (e) {
       msg(e.message || '读不出来', 'err');
-      if (/密钥/.test(e.message || '')) hide();
+      if (/密钥/.test(e.message || '')) {
+        key = '';
+        lrem(KEY_STORE);
+        hide();
+      }
     });
   }
 
