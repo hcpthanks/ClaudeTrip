@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>订单后台 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.adm-main { max-width: 880px; margin: 0 auto; padding: clamp(28px, 6vw, 60px) clamp(16px, 4vw, 32px) 96px; }
+.adm-head h1 { font-family: var(--serif); font-size: clamp(24px, 4vw, 34px); line-height: 1.35; margin: 0 0 8px; }
+.adm-note { color: var(--muted); font-size: 13px; line-height: 1.75; margin: 0 0 16px; }
+.adm-key { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
+.adm-key input { flex: 1 1 240px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; box-sizing: border-box; }
+.adm-key input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.adm-key button, .adm-btn { height: 42px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
+.adm-key button:hover, .adm-btn:hover { background: var(--accent-strong); }
+.adm-btn.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+.adm-btn.ghost:hover { color: var(--ink); border-color: var(--ink); background: transparent; }
+.adm-btn.danger { background: transparent; color: var(--accent); border-color: var(--accent); }
+.adm-btn.danger:hover { background: var(--accent); color: #fff; }
+.adm-msg { min-height: 1.6em; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.adm-msg.err { color: var(--accent); }
+.adm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 14px; }
+.adm-tab { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-tab.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.adm-spacer { flex: 1; }
+.adm-list { display: grid; gap: 12px; }
+.adm-card { padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
+.adm-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.adm-card-head b { font-size: 15px; }
+.adm-card-head time { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.adm-kv { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+.adm-kv b { color: var(--ink); font-weight: 600; }
+.adm-text { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+.adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.adm-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 13.5px; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./index.html">回书库</a>
+    <a href="#" id="admLogout">退出密钥</a>
+  </nav>
+</header>
+<main class="adm-main" role="main">
+  <section class="adm-head">
+    <h1>订单后台</h1>
+    <p class="adm-note">密钥只存在这台浏览器里，换设备要重新输入。开通后用户会收到站内消息，通票从付款当天起加两年。</p>
+  </section>
+
+  <form class="adm-key" id="admKeyForm" autocomplete="off">
+    <input id="admKey" type="password" placeholder="X-Admin-Key" aria-label="管理密钥">
+    <button type="submit">进入</button>
+  </form>
+  <p class="adm-msg" id="admMsg" role="status"></p>
+
+  <section id="admPanel" hidden>
+    <div class="adm-bar">
+      <button class="adm-tab on" type="button" data-tab="orders">待处理订单</button>
+      <button class="adm-tab" type="button" data-tab="songs">编曲请求</button>
+      <span class="adm-spacer"></span>
+      <button class="adm-btn ghost" type="button" id="admRefresh">刷新</button>
+    </div>
+    <div class="adm-list" id="admOrders"></div>
+    <div class="adm-list" id="admSongs" hidden></div>
+  </section>
+</main>
+<script>
+(function () {
+  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+    ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var KEY_STORE = 'jp-admin-key';
+  var key = '';
+  var tab = 'orders';
+  var timer = null;
+
+  var form = document.getElementById('admKeyForm');
+  var keyEl = document.getElementById('admKey');
+  var msgEl = document.getElementById('admMsg');
+  var panel = document.getElementById('admPanel');
+  var ordersBox = document.getElementById('admOrders');
+  var songsBox = document.getElementById('admSongs');
+  var logout = document.getElementById('admLogout');
+
+  function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function lrem(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[<>&"]/g, function (c) {
+      return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c];
+    });
+  }
+  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.className = 'adm-msg' + (tone === 'err' ? ' err' : ''); }
+  function money(o) { return (o.currency === 'USD' ? '$' : '¥') + o.amount; }
+  function when(ms) {
+    var d = new Date(Number(ms) || 0);
+    var p = function (n) { return ('0' + n).slice(-2); };
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function ago(ms) {
+    var diff = Math.max(0, Date.now() - (Number(ms) || 0));
+    var m = Math.floor(diff / 60000);
+    if (m < 1) return '刚刚';
+    if (m < 60) return m + ' 分钟前';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    return Math.floor(h / 24) + ' 天前';
+  }
+
+  function headers() { return { 'X-Admin-Key': key }; }
+
+  function call(path, body) {
+    var opt = { headers: headers() };
+    if (body) {
+      opt.method = 'POST';
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(API + path, opt).then(function (res) {
+      if (res.status === 403) throw new Error('密钥不对，或已失效');
+      return res.json().catch(function () { return {}; });
+    }).then(function (j) {
+      if (!j.ok) throw new Error(j.error || '请求失败');
+      return j;
+    });
+  }
+
+  function show() {
+    panel.hidden = false;
+    keyEl.value = '';
+    load();
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (!document.hidden) load(true); }, 60000);
+  }
+
+  function hide() {
+    panel.hidden = true;
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function empty(text) { return '<p class="adm-empty">' + esc(text) + '</p>'; }
+
+  function orderCard(o) {
+    var note = o.note ? '<p class="adm-text">' + esc(o.note) + '</p>' : '';
+    return '<article class="adm-card" data-id="' + o.id + '">'
+      + '<div class="adm-card-head"><b>#' + o.id + ' · ' + esc(o.sku === 'pass' ? '通票' : o.sku) + '</b>'
+      + '<time title="' + esc(when(o.created_at)) + '">' + esc(ago(o.created_at)) + '</time></div>'
+      + '<div class="adm-kv"><span>邮箱 <b>' + esc(o.email) + '</b></span>'
+      + '<span>渠道 <b>' + (o.channel === 'paypal' ? 'PayPal' : '微信') + '</b></span>'
+      + '<span>金额 <b>' + money(o) + '</b></span>'
+      + '<span>' + esc(when(o.created_at)) + '</span></div>'
+      + note
+      + '<div class="adm-acts"><button class="adm-btn" type="button" data-act="done" data-id="' + o.id + '">已收到款，开通</button>'
+      + '<button class="adm-btn danger" type="button" data-act="reject" data-id="' + o.id + '">驳回</button></div>'
+      + '</article>';
+  }
+
+  function songCard(s) {
+    var text = s.text ? '<p class="adm-text">' + esc(s.text) + '</p>' : '';
+    return '<article class="adm-card" data-id="' + s.id + '">'
+      + '<div class="adm-card-head"><b>#' + s.id + ' · ' + esc(s.book || '未知书') + '</b>'
+      + '<time title="' + esc(when(s.created_at)) + '">' + esc(ago(s.created_at)) + '</time></div>'
+      + '<div class="adm-kv"><span>段落 <b>' + esc(s.para || '—') + '</b></span>'
+      + '<span>句数 <b>' + esc(s.sentences || 0) + '</b></span>'
+      + '<span>' + esc(when(s.created_at)) + '</span></div>'
+      + text
+      + '<div class="adm-acts"><button class="adm-btn" type="button" data-act="done" data-id="' + s.id + '">完成</button>'
+      + '<button class="adm-btn danger" type="button" data-act="reject" data-id="' + s.id + '">驳回</button></div>'
+      + '</article>';
+  }
+
+  function load(silent) {
+    if (!key) return;
+    if (!silent) msg('正在读…');
+    var job = tab === 'orders'
+      ? call('/pay-orders?status=pending').then(function (j) {
+          ordersBox.innerHTML = j.items.length ? j.items.map(orderCard).join('') : empty('没有待处理订单。');
+        })
+      : call('/song-requests?status=pending').then(function (j) {
+          songsBox.innerHTML = j.items.length ? j.items.map(songCard).join('') : empty('没有待处理的编曲请求。');
+        });
+    job.then(function () {
+      if (!silent) msg('更新于 ' + when(Date.now()));
+    }).catch(function (e) {
+      msg(e.message || '读不出来', 'err');
+      if (/密钥/.test(e.message || '')) hide();
+    });
+  }
+
+  function act(kind, id, action) {
+    var path = kind === 'orders' ? '/pay-order-done' : '/song-request-done';
+    var body = { id: Number(id) };
+    if (action === 'reject') body.status = 'rejected';
+    if (kind === 'orders' && action === 'done' && !confirm('确认已收到 #' + id + ' 的款，并开通通票？')) return;
+    msg('处理中…');
+    call(path, body).then(function (j) {
+      msg(kind === 'orders' && action === 'done'
+        ? '已开通 #' + id + (j.accessUntil ? '，有效至 ' + new Date(j.accessUntil).toLocaleDateString('zh-CN') : '')
+        : (action === 'reject' ? '已驳回 #' + id : '已完成 #' + id));
+      load(true);
+    }).catch(function (e) { msg(e.message || '操作失败', 'err'); });
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var v = (keyEl.value || '').trim();
+    if (!v) { msg('先填密钥。', 'err'); keyEl.focus(); return; }
+    key = v;
+    lset(KEY_STORE, key);
+    show();
+  });
+
+  document.querySelectorAll('.adm-tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      tab = b.getAttribute('data-tab');
+      document.querySelectorAll('.adm-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      ordersBox.hidden = tab !== 'orders';
+      songsBox.hidden = tab !== 'songs';
+      load();
+    });
+  });
+
+  ordersBox.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    act('orders', b.getAttribute('data-id'), b.getAttribute('data-act'));
+  });
+  songsBox.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    act('songs', b.getAttribute('data-id'), b.getAttribute('data-act'));
+  });
+
+  document.getElementById('admRefresh').addEventListener('click', function () { load(); });
+  logout.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    key = '';
+    lrem(KEY_STORE);
+    hide();
+    msg('密钥已清掉。');
+  });
+
+  key = ls(KEY_STORE);
+  if (key) show();
+})();
+</script>
+</body>
+</html>

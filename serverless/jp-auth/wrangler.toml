@@ -18,6 +18,9 @@ MAIL_FROM = "no-reply@mail.hcpthanks.ccwu.cc"
 SES_TEMPLATE_ID = "238263"
 # Resend 发信地址，必须是 Resend 里验证过的域名；Gmail 收件人走这条通道
 RESEND_FROM = "no-reply@hcpthanks.com"
+# 新订单提醒收件人 / 后台链接；不填时用默认值
+OWNER_EMAIL = "hcpthanks@gmail.com"
+SITE_URL = "https://www.hcpthanks.com"
 
 # 编曲（W15b）：off 关闭 / stub 本地假数据 / suno 真服务
 SING_MODE = "off"

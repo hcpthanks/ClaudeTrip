@@ -61,7 +61,7 @@ function corsHeaders(env, request) {
   return {
     'Access-Control-Allow-Origin': ok ? origin || '*' : 'https://hcpthanks.com',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
     'Access-Control-Expose-Headers': 'X-TTS-Remaining-Chars, X-TTS-Remaining-Minutes, X-TTS-Source',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
@@ -295,6 +295,10 @@ async function sendMail(env, email, code) {
 }
 
 async function sendResend(env, email, code) {
+  return sendResendRaw(env, email, '登录验证码 · ' + code, mailText(code), mailHtml(code));
+}
+
+async function sendResendRaw(env, email, subject, text, html) {
   if (!env.RESEND_KEY) return { ok: false, reason: '缺 RESEND_KEY' };
   const from = env.RESEND_FROM || env.MAIL_FROM;
   if (!from) return { ok: false, reason: '缺 RESEND_FROM' };
@@ -307,9 +311,9 @@ async function sendResend(env, email, code) {
     body: JSON.stringify({
       from: from,
       to: [email],
-      subject: '登录验证码 · ' + code,
-      text: mailText(code),
-      html: mailHtml(code)
+      subject: subject,
+      text: text,
+      html: html
     })
   });
   if (res.ok) return { ok: true };
@@ -328,6 +332,44 @@ function mailHtml(code) {
     + '<p style="font-size:28px;letter-spacing:6px;font-weight:600;margin:12px 0">' + code + '</p>'
     + '<p style="color:#6b645b;font-size:13px">十分钟内有效。如果不是你本人操作，忽略这封邮件即可。</p>'
     + '</div>';
+}
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+}
+
+/* 站长订单提醒：只走 Resend（Gmail 收件）；没配 key 就只记日志，不影响下单。 */
+async function notifyOwnerNewOrder(env, order) {
+  const to = env.OWNER_EMAIL || 'hcpthanks@gmail.com';
+  const site = env.SITE_URL || 'https://www.hcpthanks.com';
+  const channel = order.channel === 'paypal' ? 'PayPal' : '微信';
+  const money = (order.currency === 'USD' ? '$' : '¥') + order.amount;
+  const subject = '新订单 #' + order.id + ' · ' + channel + ' ' + money;
+  const text = [
+    '订单 #' + order.id,
+    '商品：' + (order.label || order.sku),
+    '邮箱：' + order.email,
+    '渠道：' + channel,
+    '金额：' + money,
+    '备注：' + (order.note || '（没有填）'),
+    '时间：' + new Date().toISOString(),
+    '',
+    '去后台处理：' + site + '/admin.html'
+  ].join('\n');
+  const html = '<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.9;color:#1c1a17">'
+    + '<p style="font-size:18px;font-weight:600;margin:0 0 12px">新订单 #' + escHtml(order.id) + '</p>'
+    + '<p style="margin:4px 0">商品：' + escHtml(order.label || order.sku) + '</p>'
+    + '<p style="margin:4px 0">邮箱：<b>' + escHtml(order.email) + '</b></p>'
+    + '<p style="margin:4px 0">渠道：' + escHtml(channel) + '</p>'
+    + '<p style="margin:4px 0">金额：<b>' + escHtml(money) + '</b></p>'
+    + '<p style="margin:4px 0">备注：' + escHtml(order.note || '（没有填）') + '</p>'
+    + '<p style="margin:18px 0"><a href="' + escHtml(site + '/admin.html') + '">打开订单后台</a></p>'
+    + '</div>';
+  const r = await sendResendRaw(env, to, subject, text, html);
+  if (!r.ok) console.error('owner notify failed', r.reason || 'unknown');
+  return r;
 }
 
 /* 腾讯云 SES 的 Simple.Text / Simple.Html 要求 Base64（UTF-8） */
@@ -1601,6 +1643,13 @@ async function createPayOrder(env, body, request) {
     ).bind(user.id, '订单已收到',
       '收到你的「' + def.label + '」订单，金额 ' + (currency === 'USD' ? '$' + amount : '¥' + amount) +
       '。站长核对付款后会开通，通常 24 小时内；开通后这里会再收到一条消息。', now).run();
+  }
+  try {
+    await notifyOwnerNewOrder(env, {
+      id, label: def.label, email, sku, channel, currency, amount, note
+    });
+  } catch (e) {
+    console.error('owner notify error', e && (e.message || e));
   }
   return { ok: true, id, sku, channel, currency, amount, email, registered: !!user };
 }
