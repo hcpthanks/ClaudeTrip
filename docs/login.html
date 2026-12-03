@@ -31,6 +31,8 @@
 .auth-back { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .auth-back:hover { color: var(--accent); }
 </style>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
@@ -212,6 +214,7 @@
 (function () {
   var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
     ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var localish = API.indexOf('127.0.0.1') !== -1;
   var emailEl = document.getElementById('email');
   var codeEl = document.getElementById('code');
   var sendBtn = document.getElementById('send');
@@ -295,7 +298,7 @@
         sendBtn.setAttribute('data-zh', '重新发送');
         sendBtn.setAttribute('data-ja', 'もう一度送る');
         sendBtn.textContent = T('重新发送', 'もう一度送る');
-        if (res.d.devCode) { codeEl.value = res.d.devCode; msg(T('本地模式：验证码 ', 'ローカルモード：認証コード ') + res.d.devCode, 'ok'); }
+        if (localish && res.d.devCode) { codeEl.value = res.d.devCode; msg(T('本地模式：验证码 ', 'ローカルモード：認証コード ') + res.d.devCode, 'ok'); }
         else msg(T('验证码已发出，十分钟内有效', '認証コードを送りました。十分間有効です'), 'ok');
         codeEl.focus();
       })

@@ -310,6 +310,156 @@ function toggleTheme() {
 })();
 markFontBtns();
 
+/* ---------- 播放器内核（W28）----------
+   与内容无关的播放引擎：状态、索引、策略、范围、事件。
+   W29 全屏播放器（kind:'book'）与 W30 精听工作台（kind:'segment'）共用。
+   Phase 1：执行者仍是 TTS_SCRIPT（队列推进 / 语音后端），这里持有状态并对外提供
+   transport；TTS 用 bind(adapter) 接上动作，用 _status / _touch 回写结果。
+*/
+const JPPlayer = (() => {
+  const handlers = Object.create(null);
+  let adapter = {};
+  const st = {
+    kind: 'book',
+    source: '',
+    sentences: [],
+    idx: 0,
+    status: 'idle',                 // idle | playing | paused | gap
+    range: { start: null, end: null },
+    policy: { repeat: 1, mode: 'sentence', gapMs: 0, rate: 1 }
+  };
+
+  function on(name, fn) {
+    if (typeof fn !== 'function') return function () { };
+    (handlers[name] || (handlers[name] = [])).push(fn);
+    return function () { off(name, fn); };
+  }
+  function off(name, fn) {
+    const list = handlers[name];
+    if (!list) return;
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+  }
+  function emit(name, detail) {
+    const list = handlers[name];
+    if (!list || !list.length) return;
+    list.slice().forEach(function (fn) {
+      try { fn(detail || {}, snapshot()); } catch (e) { }
+    });
+  }
+  function policyCopy() {
+    return {
+      repeat: st.policy.repeat, mode: st.policy.mode,
+      gapMs: st.policy.gapMs, rate: st.policy.rate
+    };
+  }
+  function snapshot() {
+    const cur = st.sentences[st.idx];
+    return {
+      kind: st.kind,
+      source: st.source,
+      count: st.sentences.length,
+      idx: st.idx,
+      status: st.status,
+      range: { start: st.range.start, end: st.range.end },
+      policy: policyCopy(),
+      current: cur && typeof cur.text === 'string' ? cur.text : null
+    };
+  }
+  function call(name, arg) {
+    const fn = adapter[name];
+    if (typeof fn === 'function') fn(arg);
+  }
+
+  /* 内容描述：kind 只影响 UI 与持久化，不进入播放逻辑 */
+  function load(opts) {
+    opts = opts || {};
+    st.kind = opts.kind === 'segment' ? 'segment' : 'book';
+    st.source = opts.source == null ? '' : String(opts.source);
+    if (Array.isArray(opts.sentences)) st.sentences = opts.sentences.slice();
+    if (opts.policy) setPolicy(opts.policy);
+    const n = st.sentences.length;
+    const at = opts.at == null ? st.idx : opts.at | 0;
+    st.idx = n ? Math.max(0, Math.min(n - 1, at)) : 0;
+    if (opts.start != null) st.range.start = opts.start | 0;
+    if (opts.end != null) st.range.end = opts.end | 0;
+    emit('load', { kind: st.kind, source: st.source });
+  }
+  function setPolicy(patch) {
+    if (!patch) return;
+    const next = policyCopy();
+    if (patch.repeat != null) {
+      next.repeat = patch.repeat === Infinity ? Infinity : (Number(patch.repeat) || 1);
+    }
+    if (patch.mode) next.mode = (patch.mode === 'passage' || patch.mode === 'recall') ? patch.mode : 'sentence';
+    if (patch.gapMs != null) next.gapMs = Math.max(0, Number(patch.gapMs) || 0);
+    if (patch.rate != null) next.rate = Math.max(0.5, Number(patch.rate) || 1);
+    const changed = next.repeat !== st.policy.repeat || next.mode !== st.policy.mode
+      || next.gapMs !== st.policy.gapMs || next.rate !== st.policy.rate;
+    if (!changed) return;
+    st.policy = next;
+    emit('policy', policyCopy());
+  }
+  function setRange(start, end) {
+    st.range.start = start == null ? null : start | 0;
+    st.range.end = end == null ? null : end | 0;
+    emit('range', { start: st.range.start, end: st.range.end });
+  }
+
+  /* transport：由适配器落实（Phase 1 是 TTS，Phase 2 搬进内核） */
+  function play() { call('play'); }
+  function pause() { call('pause'); }
+  function stop() { call('stop'); }
+  function prev() { call('prev'); }
+  function next() { call('next'); }
+  function seek(i) { call('seek', i | 0); }
+
+  /* 内部同步：Phase 1 由 TTS 回写；Phase 2 内核自己推进后删除 */
+  function bind(a) { adapter = a || {}; }
+  function _status(s) {
+    if (s === st.status) return;
+    st.status = s;
+    emit('statechange', { status: s });
+  }
+  function _touch(sentences, idx, range, policy) {
+    if (Array.isArray(sentences)) st.sentences = sentences;
+    if (idx != null && idx !== st.idx) {
+      st.idx = idx;
+      emit('sentence', { idx: idx, text: st.sentences[idx] ? st.sentences[idx].text : null });
+    }
+    if (range) {
+      const s = range.start == null ? null : range.start | 0;
+      const e = range.end == null ? null : range.end | 0;
+      if (s !== st.range.start || e !== st.range.end) {
+        st.range.start = s; st.range.end = e;
+        emit('range', { start: s, end: e });
+      }
+    }
+    if (policy) setPolicy(policy);
+  }
+
+  return {
+    on, off, load, setPolicy, setRange,
+    play, pause, stop, prev, next, seek, snapshot,
+    bind, _status, _touch,
+    status() { return st.status; }
+  };
+})();
+window.JPPlayer = JPPlayer;
+if (/[?&]debug=1(?=&|$)/.test(location.search)) {
+  window.__player = {
+    snap: function () { return JPPlayer.snapshot(); },
+    load: JPPlayer.load,
+    setPolicy: JPPlayer.setPolicy,
+    play: JPPlayer.play,
+    pause: JPPlayer.pause,
+    stop: JPPlayer.stop,
+    prev: JPPlayer.prev,
+    next: JPPlayer.next,
+    seek: JPPlayer.seek
+  };
+}
+
 /* ---------- 朗读（Web Speech API，建议用 Edge 打开以获得日语自然音色） ---------- */
 const TTS = (() => {
   if (!('speechSynthesis' in window)) {
@@ -319,6 +469,26 @@ const TTS = (() => {
     };
   }
   const synth = speechSynthesis;
+  // W28：播放状态由内核（PLAYER_SCRIPT）持有；内核不在时退回本地状态，行为不变
+  const P = window.JPPlayer || (function () {
+    let s = 'idle';
+    const noop = function () { };
+    return {
+      status() { return s; }, _status(v) { s = v; }, _touch: noop, bind: noop,
+      load: noop, setPolicy: noop, setRange: noop, play: noop, pause: noop,
+      stop: noop, prev: noop, next: noop, seek: noop, on: function () { return noop; }
+    };
+  })();
+  function getState() { return P.status(); }
+  function setState(s) { P._status(s); }
+  // W28 Phase 1：把队列 / 索引 / 范围 / 策略回写给内核，让它能对外提供快照与事件。
+  function policyState() {
+    return { repeat: repeatCount(), mode: repeatMode(), gapMs: gapMs(), rate: parseFloat(rateEl.value) || 1 };
+  }
+  function mirror() {
+    if (!P._touch) return;
+    P._touch(queue, idx, { start: startIdx, end: endIdx }, policyState());
+  }
   // 朗读语言只取书籍语言（data-reader-lang），绝不读 uiLang / <html lang>
   const TTS_LANG = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
   const TTS_SFX = TTS_LANG === 'zh' ? '-zh' : '-ja';
@@ -438,7 +608,7 @@ const TTS = (() => {
   let queue = [];
   let idx = 0;
   let hlIdx = -1;      // 已高亮的句子下标，-1 表示无
-  let state = 'idle';  // idle | playing | paused
+  // 播放状态由 P（播放器内核）持有：'idle' | 'playing' | 'paused' | 'gap'
   let gen = 0;         // 每次重新发声自增，用于丢弃 cancel 后迟到的回调
   let repDone = 0;     // 当前句已读完的遍数
   let loopDone = 0;    // 整段循环已完成的遍数
@@ -572,6 +742,7 @@ const TTS = (() => {
       }
       g += text.length;
     });
+    mirror();
   }
 
   // 第一次按播放时，从当前屏幕位置开始读，而不是回到书首
@@ -633,6 +804,7 @@ const TTS = (() => {
         first.scrollIntoView({ block: 'center', behavior: (typeof JP_BEHAVIOR === 'undefined' ? 'smooth' : JP_BEHAVIOR) });
       }
     }
+    mirror();
   }
 
   function currentVoice() {
@@ -674,15 +846,15 @@ const TTS = (() => {
   function startGap(ms, cb) {
     cancelGap();
     if (!(ms > 0)) { cb(); return; }
-    state = 'gap';
+    setState('gap');
     gapCb = cb;
     gapRemain = ms;
     gapEndAt = Date.now() + ms;
     const g = gen;
     gapTimer = setTimeout(() => {
       gapTimer = null;
-      if (state !== 'gap' || g !== gen) return;
-      state = 'playing';
+      if (getState() !== 'gap' || g !== gen) return;
+      setState('playing');
       const f = gapCb;
       gapCb = null;
       gapRemain = 0;
@@ -691,7 +863,7 @@ const TTS = (() => {
     }, ms);
     if (!gapTick) {
       gapTick = setInterval(() => {
-        if (state !== 'gap') { clearInterval(gapTick); gapTick = null; return; }
+        if (getState() !== 'gap') { clearInterval(gapTick); gapTick = null; return; }
           }, 250);
     }
     updateBtn();
@@ -700,7 +872,7 @@ const TTS = (() => {
   function finish() {
     cancelGap();
     pendingResumeTarget = null;
-    state = 'idle';
+    setState('idle');
     gen++;
     idx = startIdx == null ? 0 : startIdx;
     repDone = 0;
@@ -709,6 +881,7 @@ const TTS = (() => {
     clearHL();
     updateBtn();
     updateRepeatBadge();
+    mirror();
   }
 
   function chunkLen() {
@@ -812,7 +985,7 @@ const TTS = (() => {
 
   function aiSpeak(text, g, onend, onerror) {
     aiFetch(text).then(function (blob) {
-      if (g !== gen || (state !== 'playing' && state !== 'paused')) return;
+      if (g !== gen || (getState() !== 'playing' && getState() !== 'paused')) return;
       cleanupAiAudio();
       aiAudioUrl = URL.createObjectURL(blob);
       const a = new Audio(aiAudioUrl);
@@ -823,7 +996,7 @@ const TTS = (() => {
         cleanupAiAudio(); aiFailed = true; syncVoiceNote();
         if (g === gen) onerror({ error: 'synthesis-failed' });
       };
-      if (state !== 'playing') return;
+      if (getState() !== 'playing') return;
       const pr = a.play();
       if (pr && pr.catch) pr.catch(function () {
         cleanupAiAudio(); aiFailed = true; syncVoiceNote();
@@ -875,7 +1048,7 @@ const TTS = (() => {
     const text = curChunks[curChunk];
     const g = ++gen;
     const onend = () => {
-      if (state !== 'playing' || g !== gen) return;
+      if (getState() !== 'playing' || g !== gen) return;
       if (curChunk + 1 < curChunks.length) { curChunk++; speakChunk(); return; }
       const next = () => {
         if (repeatMode() === 'passage') {
@@ -898,7 +1071,7 @@ const TTS = (() => {
       if (wait > 0) startGap(wait, next); else next();
     };
     const onerror = ev => {
-      if (g !== gen || state !== 'playing') return;
+      if (g !== gen || getState() !== 'playing') return;
       if (ev.error === 'interrupted' || ev.error === 'canceled') return;
       if (ev.error === 'synthesis-failed' || ev.error === 'language-unavailable'
         || ev.error === 'voice-unavailable' || ev.error === 'not-allowed') {
@@ -914,14 +1087,14 @@ const TTS = (() => {
   }
 
   function updateBtn() {
-    const playing = state === 'playing' || state === 'gap';
+    const playing = getState() === 'playing' || getState() === 'gap';
     document.body.classList.toggle('jp-playing', playing);
     playBtn.classList.toggle('is-playing', playing);
     playBtn.setAttribute('aria-label', playing ? UI.t('暂停朗读', '朗読を一時停止') : UI.t('朗读', '朗読'));
     playBtn.setAttribute('aria-pressed', String(playing));
     if (rcPlay) {
       const label = playing ? UI.t('暂停朗读', '朗読を一時停止')
-        : (state === 'paused' ? UI.t('继续朗读', '朗読を再開') : UI.t('开始朗读', '朗読を始める'));
+        : (getState() === 'paused' ? UI.t('继续朗读', '朗読を再開') : UI.t('开始朗读', '朗読を始める'));
       rcPlay.setAttribute('aria-label', label);
       rcPlay.setAttribute('title', label);
       rcPlay.setAttribute('aria-pressed', String(playing));
@@ -930,7 +1103,7 @@ const TTS = (() => {
 
   function updateRepeatBadge() {
     if (!repeatBadge) return;
-    if (state === 'idle' || !queue.length) {
+    if (getState() === 'idle' || !queue.length) {
       repeatBadge.classList.remove('on');
       return;
     }
@@ -959,27 +1132,27 @@ const TTS = (() => {
     if (endIdx != null && idx > endIdx) idx = startIdx == null ? 0 : startIdx;
     repDone = 0;
     loopDone = 0;
-    const wasIdle = state === 'idle';
-    state = 'playing';
+    const wasIdle = getState() === 'idle';
+    setState('playing');
     // 空闲时没有待读内容，cancel 紧跟 speak 在 Android Chrome 里会吞掉第一句
     if (!wasIdle || isSpeakingNow()) stopSpeaking();
     gen++;
     const g = gen;
-    setTimeout(() => { if (state === 'playing' && g === gen) speak(idx); }, 60);
+    setTimeout(() => { if (getState() === 'playing' && g === gen) speak(idx); }, 60);
     updateBtn();
   }
 
   function playPause() {
-    if (state === 'playing') {
+    if (getState() === 'playing') {
       pauseSpeaking();
-      state = 'paused';
-    } else if (state === 'gap') {
+      setState('paused');
+    } else if (getState() === 'gap') {
       gapRemain = Math.max(0, gapEndAt - Date.now());
       if (gapTimer) clearTimeout(gapTimer);
       gapTimer = null;
       if (gapTick) { clearInterval(gapTick); gapTick = null; }
-      state = 'paused';
-    } else if (state === 'paused') {
+      setState('paused');
+    } else if (getState() === 'paused') {
       if (pendingResumeTarget != null) {
         const t = pendingResumeTarget;
         pendingResumeTarget = null;
@@ -992,7 +1165,7 @@ const TTS = (() => {
         startGap(gapRemain, cb);
         return;
       }
-      state = 'playing';
+      setState('playing');
       resumeSpeaking();
     } else {
       if (hlIdx < 0 && startIdx == null) idx = indexAtViewport();
@@ -1012,7 +1185,7 @@ const TTS = (() => {
     clearTimeout(tapTimer);   // 停止后不再接受待触发的单击起读
     tapTimer = null;
     pendingResumeTarget = null;
-    state = 'idle';
+    setState('idle');
     gen++;
     repDone = 0;
     loopDone = 0;
@@ -1038,7 +1211,7 @@ const TTS = (() => {
     }
     if (i >= queue.length) i = queue.length - 1;
     repDone = 0;
-    if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
+    if (getState() === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
     else startFrom(i);
   }
 
@@ -1064,6 +1237,7 @@ const TTS = (() => {
     if (queue.length) markRange();
     syncRangeChip();
     saveTrack();
+    mirror();
     try { window.dispatchEvent(new Event('jp-range-changed')); } catch (e) { }
   }
 
@@ -1093,7 +1267,7 @@ const TTS = (() => {
   }
 
   function clearRange() {
-    if (state !== 'idle') stop();
+    if (getState() !== 'idle') stop();
     clearTimeout(tapTimer);
     tapTimer = null;
     startIdx = null;
@@ -1201,13 +1375,13 @@ const TTS = (() => {
       loadingMore = false;
       if (g !== gen) return;
       buildQueue();
-      if (state === 'paused') {
+      if (getState() === 'paused') {
         pendingResumeTarget = target;
         idx = Math.min(target, Math.max(0, queue.length - 1));
         updateRepeatBadge();
         return;
       }
-      if (state !== 'playing') return;
+      if (getState() !== 'playing') return;
       if (target < queue.length) speak(target);
       else if (window.JP_BOOK_LOADER && window.JP_BOOK_LOADER.hasMore()) tryLoadMore(target);
       else finish();
@@ -1377,7 +1551,7 @@ const TTS = (() => {
     endIdx = e;
     idx = s;
     pickConsumed = Date.now();
-    if (state !== 'idle') stop();   // 拖选即改范围，先停再改
+    if (getState() !== 'idle') stop();   // 拖选即改范围，先停再改
     updateRangeInfo();
     return e - s + 1;
   }
@@ -1410,12 +1584,12 @@ const TTS = (() => {
         startIdx = i;
         if (endIdx != null && endIdx < startIdx) endIdx = null;
         // 设范围只设范围，不顺手开始播放
-        if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
+        if (getState() === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
       }
       pickMode = null;
       pickConsumed = Date.now();
       // 范围变了，声音不能还停在旧范围里
-      if (state !== 'idle') stop();
+      if (getState() !== 'idle') stop();
       updateRangeInfo();
       return;
     }
@@ -1423,7 +1597,7 @@ const TTS = (() => {
       if (startIdx != null && i < startIdx) i = startIdx;
       endIdx = i;
       pickConsumed = Date.now();
-      if (state !== 'idle') stop();
+      if (getState() !== 'idle') stop();
       updateRangeInfo();
     }
     // 普通单击：不改范围。单击起读由 TTS 的 320ms 单击处理器统一负责（中日同一套）。
@@ -1687,7 +1861,7 @@ const TTS = (() => {
     if (Date.now() - pickConsumed < 500) return false;
     if (panel.classList.contains('open') || pickMode) return false;
     const hasRange = startIdx != null || endIdx != null;
-    if (!hasRange && state !== 'playing' && state !== 'paused' && state !== 'gap') return false;
+    if (!hasRange && getState() !== 'playing' && getState() !== 'paused' && getState() !== 'gap') return false;
     if (!queue.length) buildQueue();
     if (!queue.length) return false;
     const i = queueIndexAtRange(pointRange(x, y));
@@ -1701,6 +1875,17 @@ const TTS = (() => {
     startFrom(i);
     return true;
   }
+
+  /* W28：transport 交给内核调度，执行仍在这里完成（Phase 2 再搬进内核） */
+  P.bind({
+    play() { if (getState() !== 'playing' && getState() !== 'gap') playPause(); },
+    pause() { if (getState() === 'playing' || getState() === 'gap') playPause(); },
+    stop: stop,
+    prev() { jump(-1); },
+    next() { jump(1); },
+    seek(i) { startFrom(i); }
+  });
+  P.load({ kind: 'book', source: document.body.getAttribute('data-book') || location.pathname });
 
   return {
     playPause,
@@ -1717,7 +1902,7 @@ const TTS = (() => {
     jumpToPoint,
     cancelTap() { clearTimeout(tapTimer); },
     /* 正文后追加了新内容（分批加载的书）时重建句子队列，已读位置不变 */
-    refreshQueue() { queue = []; if (state !== 'idle') buildQueue(); },
+    refreshQueue() { queue = []; if (getState() !== 'idle') buildQueue(); },
     getTarget: explainTarget,
     togglePanel() { panel.classList.toggle('open'); },
     /* 自动化测试用：把光标移到指定句（不播放） */
@@ -1736,7 +1921,7 @@ const TTS = (() => {
         count: queue.length,
         sentences: queue.map(q => q.text),
         blocks: bookBlocks().map(el => ({ id: el.id, text: el.textContent })),
-        state: state,
+        state: getState(),
         idx: idx,
         range: { start: startIdx, end: endIdx },
         current: queue[idx] ? queue[idx].text : null
@@ -3800,7 +3985,7 @@ const EXPLAIN = (() => {
       codeWrap.hidden = false;
       loginBtn.hidden = false;
       sendBtn.hidden = true;
-      if (res.data.devCode) {
+      if (localish && res.data.devCode) {
         codeEl.value = res.data.devCode;
         msg(T('开发模式：验证码 ', '開発モード：認証コード ') + res.data.devCode, 'ok');
       } else {
