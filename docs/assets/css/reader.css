@@ -50,6 +50,49 @@ body.dark {
 .trial-chip[data-tone="off"] b { color: var(--muted); }
 html.jp-btip-on .trial-chip { top: calc(var(--jp-btip-h, 56px) + 60px); }
 
+/* 选段：常驻 chip（受限态也保留，用于清除）、选区操作、段末提示 */
+.range-chip {
+  position: fixed; left: 50%; top: 100px; transform: translateX(-50%); z-index: 46;
+  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px);
+  padding: 6px 11px 6px 13px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg);
+  font: 12px/1.4 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  box-shadow: 0 2px 10px rgba(0,0,0,.08); cursor: pointer;
+}
+.range-chip[hidden] { display: none; }
+.range-chip:hover { border-color: var(--accent); color: var(--accent); }
+.range-chip b { font-weight: 600; }
+.range-chip .range-chip-x { color: var(--muted); font-size: 15px; line-height: 1; }
+html.jp-btip-on .range-chip { top: calc(var(--jp-btip-h, 56px) + 100px); }
+.range-action {
+  position: fixed; z-index: 58; display: none; transform: translate(-50%, -100%);
+  padding: 3px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.16);
+}
+.range-action.on { display: block; }
+.range-action.below { transform: translate(-50%, 0); }
+.range-action button {
+  border: 0; background: transparent; color: var(--fg); cursor: pointer;
+  font: 13px/1.4 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  padding: 7px 12px; border-radius: 8px; white-space: nowrap;
+}
+.range-action button:hover { background: var(--accent-weak); color: var(--accent); }
+.range-toast {
+  position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 55;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  padding: 7px 8px 7px 14px; border-radius: 999px;
+  background: var(--fg); color: var(--bg);
+  font: 13px/1.4 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2);
+}
+.range-toast[hidden] { display: none; }
+.range-toast button {
+  border: 0; border-radius: 999px; cursor: pointer;
+  font: 12.5px/1 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  padding: 7px 11px; background: var(--bg); color: var(--fg);
+}
+.range-toast .range-toast-x { background: transparent; color: var(--bg); font-size: 15px; padding: 5px 8px; }
+
 /* 受限态：只留朗读，齿轮 / 设置 / 假名 / 查词 / 解析全部收起 */
 html.jp-limited #toolGear,
 html.jp-limited #rubyBtn,

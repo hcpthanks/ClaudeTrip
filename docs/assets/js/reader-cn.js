@@ -109,7 +109,8 @@ function bookBlocks() {
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
   + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
-  + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link';
+  + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
+  + ' .range-chip, .range-action, .range-toast';
 function isUiTarget(el) {
   return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
@@ -427,22 +428,64 @@ const TTS = (() => {
       }
     } catch (e) { }
   })();
-  // 线上 AI 音色（2026-12-02）：qwen-audio-3.1-tts-flash，短 id 由 Worker 映射
+  // 线上 AI 音色：短 id 由 Worker 映射；列表由 /tts/voices 下发（W26）。
+  // 这里只是拿不到接口时的兜底，字段与接口一致：labelZh / labelJa / sample / supported
   const AI_VOICES = {
     ja: [
-      { id: 'huan', name: '龙安欢 · 女声' },
-      { id: 'lingxin', name: '龙安灵心 · 女声' },
-      { id: 'fengyue', name: '龙安风悦 · 女声' },
-      { id: 'nanchuan', name: '许南川 · 男声' },
-      { id: 'nagi', name: '凪 · 男声' }
+      { id: 'huan', labelZh: '龙安欢 · 女声', labelJa: '龍安歓・女性' },
+      { id: 'lingxin', labelZh: '龙安灵心 · 女声', labelJa: '龍安霊心・女性' },
+      { id: 'fengyue', labelZh: '龙安风悦 · 女声', labelJa: '龍安風悦・女性' },
+      { id: 'nanchuan', labelZh: '许南川 · 男声', labelJa: '許南川・男性' },
+      { id: 'nagi', labelZh: '凪 · 男声', labelJa: '凪・男性' }
     ],
     zh: [
-      { id: 'huan', name: '龙安欢 · 女声' },
-      { id: 'lingxin', name: '龙安灵心 · 女声' },
-      { id: 'fengyue', name: '龙安风悦 · 女声' },
-      { id: 'nanchuan', name: '许南川 · 男声' }
+      { id: 'huan', labelZh: '龙安欢 · 女声', labelJa: '龍安歓・女性' },
+      { id: 'lingxin', labelZh: '龙安灵心 · 女声', labelJa: '龍安霊心・女性' },
+      { id: 'fengyue', labelZh: '龙安风悦 · 女声', labelJa: '龍安風悦・女性' },
+      { id: 'nanchuan', labelZh: '许南川 · 男声', labelJa: '許南川・男性' }
     ]
   };
+  // 接口返回后按语言分组；没拿到之前 aiList() 用上面的兜底
+  let aiVoices = null;
+  let aiVoicesTried = false;
+  function aiList() {
+    if (aiVoices && aiVoices[TTS_LANG]) return aiVoices[TTS_LANG];
+    return (AI_VOICES[TTS_LANG] || []).map(v => ({
+      id: v.id,
+      labelZh: v.labelZh,
+      labelJa: v.labelJa,
+      sample: 'tts-samples/' + TTS_LANG + '-' + v.id + '.mp3',
+      supported: true
+    }));
+  }
+  function aiName(v) { return UI.t(v.labelZh, v.labelJa); }
+  function loadAiVoices() {
+    if (aiVoicesTried || !window.JP_API) return;
+    aiVoicesTried = true;
+    fetch(String(window.JP_API).replace(/\/+$/, '') + '/tts/voices?lang=' + TTS_LANG)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !Array.isArray(d.voices) || !d.voices.length) return;
+        const byLang = {};
+        for (const v of d.voices) {
+          const langs = v.langs || [v.lang || TTS_LANG];
+          for (const l of langs) {
+            (byLang[l] = byLang[l] || []).push({
+              id: v.id,
+              labelZh: v.labelZh || v.id,
+              labelJa: v.labelJa || v.labelZh || v.id,
+              sample: (v.samples && v.samples[l]) || ('tts-samples/' + l + '-' + v.id + '.mp3'),
+              supported: v.supported !== false
+            });
+          }
+        }
+        if (byLang[TTS_LANG] && byLang[TTS_LANG].length) {
+          aiVoices = byLang;
+          loadVoices();
+        }
+      })
+      .catch(function () { });
+  }
   const AI_PREFIX = 'ai:';
   const auditionAudio = new Audio();
   let browserVoiceURI = '';
@@ -503,6 +546,46 @@ const TTS = (() => {
   let tapTimer = null;     // 单击起读的 320ms 延迟，双击时取消
   let wraps = [];
   let rubyHls = [];
+  let loadingMore = false;     // 大书分批加载时，等待下一批进入队列
+  let pendingResumeTarget = null; // 加载期间被暂停，继续时从这里接着读
+  let rangeEndTarget = null;   // 段末提示里「清除并继续」要跳到的句子
+  let rangeToastTimer = null;
+
+  /* 选段范围 chip：始终在正文外面，受限态也显示，点一下清除 */
+  const rangeChip = document.createElement('button');
+  rangeChip.type = 'button';
+  rangeChip.className = 'range-chip';
+  rangeChip.hidden = true;
+  rangeChip.innerHTML = '<span class="range-chip-label"></span><span class="range-chip-x" aria-hidden="true">×</span>';
+  document.body.appendChild(rangeChip);
+  const rangeChipLabel = rangeChip.querySelector('.range-chip-label');
+
+  /* 选中文字后的操作条：点了才设朗读范围，普通拖选不改范围 */
+  const rangeAction = document.createElement('div');
+  rangeAction.className = 'range-action';
+  const rangeActionBtn = document.createElement('button');
+  rangeActionBtn.type = 'button';
+  rangeAction.appendChild(rangeActionBtn);
+  document.body.appendChild(rangeAction);
+
+  /* 段末 / 清除提示：独立于工具栏，受限态也可见 */
+  const rangeToast = document.createElement('div');
+  rangeToast.className = 'range-toast';
+  rangeToast.hidden = true;
+  const rangeToastLabel = document.createElement('span');
+  const rangeToastGo = document.createElement('button');
+  rangeToastGo.type = 'button';
+  rangeToastGo.className = 'range-toast-go';
+  const rangeToastX = document.createElement('button');
+  rangeToastX.type = 'button';
+  rangeToastX.className = 'range-toast-x';
+  rangeToastX.textContent = '×';
+  rangeToast.appendChild(rangeToastLabel);
+  rangeToast.appendChild(rangeToastGo);
+  rangeToast.appendChild(rangeToastX);
+  document.body.appendChild(rangeToast);
+  rangeActionBtn.textContent = UI.t('设为朗读范围', '朗読範囲にする');
+  rangeToastX.setAttribute('aria-label', UI.t('关闭', '閉じる'));
 
   function inRt(node) {
     for (let p = node.parentNode; p; p = p.parentNode) {
@@ -647,6 +730,7 @@ const TTS = (() => {
 
   function repeatCount() {
     const n = parseInt(repeatSel.value, 10);
+    if (n === -1) return Infinity;
     return n > 0 ? n : 1;
   }
 
@@ -702,6 +786,7 @@ const TTS = (() => {
 
   function finish() {
     cancelGap();
+    pendingResumeTarget = null;
     state = 'idle';
     gen++;
     idx = startIdx == null ? 0 : startIdx;
@@ -739,7 +824,10 @@ const TTS = (() => {
   }
 
   function speak(i) {
-    if (i >= queue.length || (endIdx != null && i > endIdx)) {
+    // 读到选段终点：不静默结束，给出「清除范围并继续」的出口
+    if (endIdx != null && i > endIdx) { showRangeEnd(i); return; }
+    if (i >= queue.length) {
+      if (tryLoadMore(i)) return;
       finish();
       return;
     }
@@ -939,8 +1027,9 @@ const TTS = (() => {
     const parts = [UI.t('第 ' + pos + ' 句', '第' + pos + '文')];
     if (n > 1) {
       const k = (passage ? loopDone : repDone) + 1;
-      parts.push(UI.t((passage ? '全段 ' : '本句 ') + k + '/' + n + ' 遍',
-        (passage ? '段落 ' : 'この文 ') + k + '/' + n + '回'));
+      const total = n === Infinity ? '∞' : String(n);
+      parts.push(UI.t((passage ? '全段 ' : '本句 ') + k + '/' + total + ' 遍',
+        (passage ? '段落 ' : 'この文 ') + k + '/' + total + '回'));
     }
     const rate = parseFloat(rateEl.value) || 1;
     parts.push(rate.toFixed(1) + '×');
@@ -952,6 +1041,7 @@ const TTS = (() => {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
     cancelGap();
+    pendingResumeTarget = null;
     idx = Math.max(0, Math.min(i, queue.length - 1));
     if (endIdx != null && idx > endIdx) idx = startIdx == null ? 0 : startIdx;
     repDone = 0;
@@ -977,6 +1067,12 @@ const TTS = (() => {
       if (gapTick) { clearInterval(gapTick); gapTick = null; }
       state = 'paused';
     } else if (state === 'paused') {
+      if (pendingResumeTarget != null) {
+        const t = pendingResumeTarget;
+        pendingResumeTarget = null;
+        startFrom(t);
+        return;
+      }
       if (gapRemain > 0 && gapCb) {
         const cb = gapCb;
         gapCb = null;
@@ -1002,6 +1098,7 @@ const TTS = (() => {
     cancelGap();
     clearTimeout(tapTimer);   // 停止后不再接受待触发的单击起读
     tapTimer = null;
+    pendingResumeTarget = null;
     state = 'idle';
     gen++;
     repDone = 0;
@@ -1016,10 +1113,17 @@ const TTS = (() => {
   function jump(delta) {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
-    // 只有一句的范围没有上一句 / 下一句
-    if (startIdx != null && endIdx != null && startIdx === endIdx) return;
-    let i = Math.max(0, Math.min(queue.length - 1, idx + delta));
-    if (endIdx != null && i > endIdx) i = endIdx;
+    let i = idx + delta;
+    if (i < 0) i = 0;
+    if (startIdx != null && i < startIdx) {
+      flash(UI.t('已在选段起点', '選択範囲の先頭です'));
+      return;
+    }
+    if (endIdx != null && i > endIdx) {
+      showRangeEnd(i);
+      return;
+    }
+    if (i >= queue.length) i = queue.length - 1;
     repDone = 0;
     if (state === 'idle') { idx = i; highlight(queue[i]); hlIdx = i; }
     else startFrom(i);
@@ -1045,6 +1149,7 @@ const TTS = (() => {
     startInfo.textContent = startIdx == null ? UI.t('未设置', '未設定') : snippet(startIdx);
     endInfo.textContent = endIdx == null ? UI.t('书末', '巻末') : snippet(endIdx);
     if (queue.length) markRange();
+    syncRangeChip();
     saveTrack();
     try { window.dispatchEvent(new Event('jp-range-changed')); } catch (e) { }
   }
@@ -1083,6 +1188,147 @@ const TTS = (() => {
     updateRangeInfo();
     // 清完范围通常是要重新选，面板保持打开
   }
+
+  function syncRangeChip() {
+    const has = startIdx != null || endIdx != null;
+    rangeChip.hidden = !has;
+    if (!has) return;
+    if (!queue.length) buildQueue();
+    const s = startIdx == null ? 0 : startIdx;
+    const e = endIdx == null ? Math.max(s, queue.length - 1) : endIdx;
+    const n = Math.max(1, e - s + 1);
+    rangeChipLabel.textContent = UI.t('已选 ' + n + ' 句', '選択 ' + n + ' 文');
+    rangeChip.title = UI.t('点击清除朗读范围', 'クリックで朗読範囲を消す');
+  }
+
+  function hideRangeAction() {
+    rangeAction.classList.remove('on', 'below');
+    rangeAction.style.left = '';
+    rangeAction.style.top = '';
+  }
+
+  function showRangeAction() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
+    const r = sel.getRangeAt(0);
+    if (!String(sel.toString() || '').trim()) { hideRangeAction(); return; }
+    const anchor = r.commonAncestorContainer;
+    const el = anchor.nodeType === 1 ? anchor : anchor.parentElement;
+    if (isUiTarget(el)) { hideRangeAction(); return; }
+    // 跨段选区常常很长：取视口内的一段来定位，别用整块外接矩形
+    let rect = null;
+    const rects = Array.from(r.getClientRects()).filter(x => x.width > 0 || x.height > 0);
+    for (const x of rects) {
+      if (x.bottom > 70 && x.top < innerHeight - 12) { rect = x; break; }
+    }
+    if (!rect) rect = r.getBoundingClientRect();
+    if (!rect || (!rect.width && !rect.height)) { hideRangeAction(); return; }
+    const below = rect.top < 80 && rect.bottom < innerHeight - 70;
+    const left = Math.max(80, Math.min(innerWidth - 80, rect.left + rect.width / 2));
+    const top = below
+      ? Math.min(innerHeight - 62, rect.bottom + 8)
+      : Math.max(64, rect.top - 8);
+    rangeAction.style.left = left + 'px';
+    rangeAction.style.top = top + 'px';
+    rangeAction.classList.toggle('below', below);
+    rangeAction.classList.add('on');
+  }
+
+  function hideRangeToast() {
+    rangeToast.hidden = true;
+    rangeEndTarget = null;
+    rangeToastGo.onclick = null;
+    clearTimeout(rangeToastTimer);
+    rangeToastTimer = null;
+  }
+
+  function showRangeToast(label, actionLabel, fn, ms) {
+    rangeToastLabel.textContent = label;
+    rangeToastGo.hidden = !actionLabel;
+    rangeToastGo.textContent = actionLabel || '';
+    rangeToastGo.onclick = fn || null;
+    rangeToast.hidden = false;
+    clearTimeout(rangeToastTimer);
+    rangeToastTimer = setTimeout(hideRangeToast, ms || 12000);
+  }
+
+  function renderRangeEnd() {
+    if (rangeToast.hidden) return;
+    rangeToastLabel.textContent = UI.t('已到选段终点', '選択範囲の終わりです');
+    rangeToastGo.textContent = UI.t('清除范围并继续', '範囲を消して続ける');
+  }
+
+  /* 读到选段终点：停下来，给一个「清除范围并继续」的出口。
+     限时态也显示，避免范围卡死无法清除。 */
+  function showRangeEnd(target) {
+    finish();
+    rangeEndTarget = target;
+    rangeToastGo.hidden = false;
+    rangeToast.hidden = false;
+    renderRangeEnd();
+    rangeToastGo.onclick = function () {
+      const t = rangeEndTarget;
+      hideRangeToast();
+      clearRange();
+      if (t != null && t >= 0 && t < queue.length) startFrom(t);
+      else finish();
+    };
+    clearTimeout(rangeToastTimer);
+    rangeToastTimer = setTimeout(hideRangeToast, 12000);
+  }
+
+  /* 上传的大书按批渲染：队列读到底但后面还有章节，先加载再继续 */
+  function tryLoadMore(target) {
+    const L = window.JP_BOOK_LOADER;
+    if (!L || typeof L.hasMore !== 'function' || !L.hasMore()) return false;
+    if (loadingMore) return true;
+    loadingMore = true;
+    const g = gen;
+    Promise.resolve(L.loadMore()).then(function () {
+      loadingMore = false;
+      if (g !== gen) return;
+      buildQueue();
+      if (state === 'paused') {
+        pendingResumeTarget = target;
+        idx = Math.min(target, Math.max(0, queue.length - 1));
+        updateRepeatBadge();
+        return;
+      }
+      if (state !== 'playing') return;
+      if (target < queue.length) speak(target);
+      else if (window.JP_BOOK_LOADER && window.JP_BOOK_LOADER.hasMore()) tryLoadMore(target);
+      else finish();
+    }, function () {
+      loadingMore = false;
+      if (g === gen) finish();
+    });
+    return true;
+  }
+
+  rangeChip.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    clearRange();
+    showRangeToast(UI.t('已清除朗读范围', '朗読範囲を消しました'), '', null, 1800);
+  });
+  rangeToastX.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    hideRangeToast();
+  });
+  // 点操作条时不要抢走选区
+  rangeAction.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+  rangeActionBtn.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const n = applySelectionRange();
+    hideRangeAction();
+    if (n) showRangeToast(UI.t('已选 ' + n + ' 句 · 按 ▶ 开始', '選択 ' + n + ' 文・▶ で開始'), '', null, 2200);
+  });
+  document.addEventListener('mousedown', function (ev) {
+    if (!rangeAction.contains(ev.target)) hideRangeAction();
+  }, true);
+  window.addEventListener('scroll', hideRangeAction, { passive: true });
 
   let flashTimer = null;
   function flash(msg) {
@@ -1220,21 +1466,16 @@ const TTS = (() => {
     pickConsumed = Date.now();
     if (state !== 'idle') stop();   // 拖选即改范围，先停再改
     updateRangeInfo();
-    return true;
+    return e - s + 1;
   }
 
   function onDocMouseUp(ev) {
     if (ev.shiftKey) return;
     // 双击查词的第二次 mouseup 会把选区展开成整词，不能当成拖选
-    if (ev.detail > 1) return;
+    if (ev.detail > 1) { hideRangeAction(); return; }
     if (isUiTarget(ev.target)) return;
-    if (applySelectionRange() && window.closeToolSheet) {
-      window.closeToolSheet();
-      const s0 = startIdx || 0;
-      const e0 = endIdx == null ? queue.length - 1 : endIdx;
-      flash(UI.t('选段 ' + (e0 - s0 + 1) + ' 句 · 按 ▶ 或点句子开始',
-        '範囲 ' + (e0 - s0 + 1) + '文・▶ か文のクリックで開始'));
-    }
+    // 只显示「设为朗读范围」按钮；普通拖选不再直接改范围
+    setTimeout(showRangeAction, 0);
   }
 
   let downX = 0;
@@ -1309,6 +1550,11 @@ const TTS = (() => {
       return;
     }
     voiceNote.classList.add('warn');
+    const cur = aiList().find(x => x.id === val.slice(AI_PREFIX.length));
+    if (cur && !cur.supported) {
+      voiceNote.textContent = UI.t('当前朗读模型暂不支持这个音色。', '現在の読み上げモデルはこの音色に対応していません。');
+      return;
+    }
     if (aiFailed) {
       voiceNote.textContent = UI.t('AI 音色暂时不可用，已切回浏览器语音。', 'AI音色は一時的に使えません。ブラウザ音声に戻しました。');
     } else if (!hasToken()) {
@@ -1345,10 +1591,11 @@ const TTS = (() => {
     voiceSel.appendChild(browserGroup);
     const aiGroup = document.createElement('optgroup');
     aiGroup.label = UI.t('AI 音色 · 更自然', 'AI音色・より自然');
-    for (const v of (AI_VOICES[TTS_LANG] || [])) {
+    for (const v of aiList()) {
       const o = document.createElement('option');
       o.value = AI_PREFIX + v.id;
-      o.textContent = v.name;
+      o.textContent = aiName(v) + (v.supported ? '' : UI.t('（当前模型不支持）', '（現在のモデル非対応）'));
+      if (!v.supported) o.disabled = true;
       aiGroup.appendChild(o);
     }
     voiceSel.appendChild(aiGroup);
@@ -1359,7 +1606,7 @@ const TTS = (() => {
       || list[0];
     browserVoiceURI = chosen ? chosen.voiceURI : '';
     const savedAi = localStorage.getItem(AI_VOICE_KEY);
-    const aiOk = (AI_VOICES[TTS_LANG] || []).some(v => v.id === savedAi);
+    const aiOk = aiList().some(v => v.id === savedAi && v.supported);
     if (localStorage.getItem(SRC_KEY) === 'ai' && aiOk) {
       voiceSel.value = AI_PREFIX + savedAi;
     } else if (chosen) {
@@ -1419,8 +1666,9 @@ const TTS = (() => {
     const val = voiceSel.value || '';
     if (val.indexOf(AI_PREFIX) !== 0) return;
     const id = val.slice(AI_PREFIX.length).toLowerCase();
+    const v = aiList().find(x => x.id === id);
     auditionAudio.pause();
-    auditionAudio.src = assetBase() + 'tts-samples/' + TTS_LANG + '-' + id + '.mp3';
+    auditionAudio.src = assetBase() + ((v && v.sample) || ('tts-samples/' + TTS_LANG + '-' + id + '.mp3'));
     auditionAudio.play().catch(() => {});
   });
   document.addEventListener('click', onDocClick);
@@ -1440,6 +1688,9 @@ const TTS = (() => {
   updateRangeInfo();
   updateBtn();
   setTimeout(restoreTrack, 600);
+  // W26：音色列表由 Worker 下发；AUTH_SCRIPT 在本脚本之后才设 window.JP_API
+  if (window.JP_API) loadAiVoices();
+  else document.addEventListener('DOMContentLoaded', loadAiVoices);
   // 切界面语言只重画文字与音色组标签，不动朗读状态、不改 TTS_LANG
   if (window.UI) UI.onChange(function () {
     loadVoices();
@@ -1447,6 +1698,9 @@ const TTS = (() => {
     updateRepeatBadge();
     updateBtn();
     syncVoiceNote();
+    rangeActionBtn.textContent = UI.t('设为朗读范围', '朗読範囲にする');
+    rangeToastX.setAttribute('aria-label', UI.t('关闭', '閉じる'));
+    renderRangeEnd();
   });
 
   function rangeInfo() {
@@ -1553,6 +1807,14 @@ const TTS = (() => {
     refreshQueue() { queue = []; if (state !== 'idle') buildQueue(); },
     getTarget: explainTarget,
     togglePanel() { panel.classList.toggle('open'); },
+    /* 自动化测试用：把光标移到指定句（不播放） */
+    debugGoTo(i) {
+      if (!queue.length) buildQueue();
+      if (!queue.length) return;
+      idx = Math.max(0, Math.min(queue.length - 1, i | 0));
+      highlight(queue[idx]);
+      hlIdx = idx;
+    },
     /* 只读快照，供 ?debug=1 下的自动化测试断言「句子总数不变」 */
     debugSnapshot() {
       buildQueue();
@@ -1575,7 +1837,8 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
     snap: function () { return TTS.debugSnapshot(); },
     count: function () { return TTS.debugSnapshot().count; },
     lang: function () { return document.documentElement.lang; },
-    ttsLang: function () { return TTS.debugSnapshot().lang; }
+    ttsLang: function () { return TTS.debugSnapshot().lang; },
+    goTo: function (i) { if (TTS.debugGoTo) TTS.debugGoTo(i); }
   };
 }
 
