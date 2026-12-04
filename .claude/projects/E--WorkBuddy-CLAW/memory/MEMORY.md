@@ -10,7 +10,7 @@
 - [Plan Command Guide](plan-command-guide.md) — /plan 命令完全指南 HTML 文档：E:\WorkBuddy\CLAW\claude-code-plan命令完全指南.html
 - [Default User Persona](default-user-persona.md) — 通用产品设计画像：脾气大、智商低、没耐心、小气。管交互/UI/支付流程
 - [Plan-TDD Workflow Rule](plan-tdd-workflow-rule.md) — 核心原则：遇到事情先 /plan，确认再 /tdd，永不跳过确认门槛
-- [Git Push Credential Rule](git-push-credential-rule.md) — Git push 必须用 -c credential.helper=，已通过 PreToolUse Hook 自动化
+- [Git Push Credential Rule](git-push-credential-rule.md) — 远程无 token，用 gh 凭证助手，直接 `git push origin main`
 - [Content Distribution Rule](content-distribution-rule.md) — 对话内容分发：什么进 CLAUDE.md、什么进 session、什么都不存，由 Claude 自动判断
 - [Dev Machine Proxy Setup](dev-machine-proxy-setup.md) — 开发机网络配置：v2rayN SOCKS5 代理，git push 失败时参考
 
@@ -41,6 +41,7 @@
 - [Video Pipeline Recurring Errors](video-pipeline-recurring-errors.md) — AI视频流水线反复出现的三类低级错误：中文编码/帧数不足/Agnes超时
 - [Video Pipeline Evolution](video-pipeline-evolution.md) — 视频管线进化史：v1纯黑底→v2Agnes Video→v2.5风格引擎→v3静态帧+淡入淡出（当前最佳）。核心教训：不要为了"像视频"加无意义运动
 - [C Drive Minimization Policy](c-drive-minimization-policy.md) — C盘128GB最小化策略：所有AI模型/缓存/下载必须落在E盘，环境变量已锁死，TTS模型junction迁移已完成
+- [C Drive Cleanup Log](c-drive-cleanup-log.md) — C盘清理记录在 E:\WorkBuddy\C盘清理记录.md，清理前先读
 - [Learning Card Storage Location](learning-card-storage-location.md) — 学习卡统一存放 E:\WorkBuddy\learning-cards\，不在项目目录或C盘散落
 - [Video Three Track Routing](video-three-track-routing.md) — 视频三轨路由：ai-video-factory 唯一入口 → 极速/品质/解说三轨分流 (2026-06-23)
 - [Skill Audit 2026-06-23](skill-audit-2026-06-23.md) — 14组件诊断：🟢7 🟡5 🔴2，行动项全部完成
