@@ -49,6 +49,25 @@ package-lock.json
 .claude/auto-save/
 .claude.json
 
+# Claude 插件安装产物（随插件升级整体重写，不入库；已跟踪的单个文件不受影响）
+.agents/
+.claude/.agents/
+.claude/agents/
+.claude/commands/
+
+# Claude 运行时状态整体忽略，只保留需要版本管理的几类
+# （已跟踪的文件不受忽略规则影响，仍照常显示改动）
+.claude/*
+!.claude/rules/
+!.claude/tools/
+# 只保留本仓库自己的 skill，市场安装的一律忽略
+.claude/skills/*
+!.claude/skills/karpathy-guidelines/
+!.claude/skills/learned/
+!.claude/skills/qian-system-science/
+!.claude/skills/scenefab/
+!.claude/skills/writing-skills/
+
 # Cloudflare Worker 本地状态与密钥
 .dev.vars
 .wrangler/
