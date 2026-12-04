@@ -75,6 +75,12 @@ function json(body, status, extra) {
   });
 }
 
+/* 429 一律带 Retry-After，告诉客户端多久后可以再试（秒） */
+function rateLimited(message, retryAfter) {
+  const headers = { 'Retry-After': String(retryAfter || 3600) };
+  return json({ ok: false, error: message }, 429, headers);
+}
+
 function dayInShanghai(ms) {
   return new Date(ms + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
 }
@@ -231,7 +237,7 @@ async function requestCode(env, body, request) {
     'SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?'
   ).bind(email, hourAgo).first();
   if (recent && recent.n >= CODE_MAX_PER_HOUR) {
-    return json({ ok: false, error: '这个邮箱请求太频繁，过一会儿再来' }, 429);
+    return rateLimited('这个邮箱请求太频繁，过一会儿再来', 600);
   }
 
   const ip = clientIp(request);
@@ -239,7 +245,7 @@ async function requestCode(env, body, request) {
     'SELECT COUNT(*) AS n FROM send_log WHERE ip = ? AND created_at >= ?'
   ).bind(ip, dayStart).first();
   if (ipToday && ipToday.n >= IP_MAX_PER_DAY) {
-    return json({ ok: false, error: '这个网络今天请求得太多了，明天再来吧' }, 429);
+    return rateLimited('这个网络今天请求得太多了，明天再来吧', 86400);
   }
 
   const dayCount = await env.DB.prepare(
@@ -247,7 +253,7 @@ async function requestCode(env, body, request) {
   ).bind(dayStart).first();
   if (dayCount && dayCount.n >= SEND_MAX_PER_DAY) {
     console.error('daily send cap reached', dayCount.n);
-    return json({ ok: false, error: '今天寄出的信够多了，明天再来吧' }, 429);
+    return rateLimited('今天寄出的信够多了，明天再来吧', 86400);
   }
 
   const rand = new Uint32Array(1);
@@ -1969,7 +1975,7 @@ async function songAssist(env, uid, body, cors) {
     'SELECT n FROM assist_usage WHERE user_id = ? AND day = ?'
   ).bind(uid, day).first();
   const used = (row && row.n) || 0;
-  if (used >= max) return json({ ok: false, error: '今天的 AI 助手次数用完了' }, 429, cors);
+  if (used >= max) return withCors(rateLimited('今天的 AI 助手次数用完了', 3600), cors);
 
   const p = assistPrompt(task, body);
   const model = env.ASSIST_MODEL || 'qwen-turbo';
@@ -2032,14 +2038,23 @@ async function createPayOrder(env, body, request) {
   if (((cnt && cnt.n) || 0) >= PAY_ORDER_DAILY) {
     return { ok: false, error: '今天的下单次数太多了，明天再来或联系站长' };
   }
-  const tokenUser = await readToken(env, request.headers.get('Authorization'));
-  const user = tokenUser
-    ? await loadUser(env, tokenUser)
-    : await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   const note = String((body && body.note) || '').slice(0, 300);
   const channel = (body && body.channel) === 'paypal' ? 'paypal' : 'wechat';
   const currency = channel === 'paypal' ? 'USD' : 'CNY';
   const amount = channel === 'paypal' ? def.usd : def.amount;
+
+  /* 10 分钟内同邮箱 + 同 SKU + 同渠道 + 同备注视为重放：返回原单，不重复建单。
+     前端重复点击、网络重试都走这里，避免人工对账队列被同一笔订单刷满。 */
+  const dup = await env.DB.prepare(
+    'SELECT id FROM pay_orders WHERE email = ? AND sku = ? AND channel = ? AND note = ? '
+    + 'AND status = ? AND created_at >= ? ORDER BY id DESC LIMIT 1'
+  ).bind(email, sku, channel, note, 'pending', now - 10 * 60 * 1000).first();
+  if (dup) return { ok: true, id: dup.id, sku, channel, currency, amount, duplicate: true };
+
+  const tokenUser = await readToken(env, request.headers.get('Authorization'));
+  const user = tokenUser
+    ? await loadUser(env, tokenUser)
+    : await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   const ins = await env.DB.prepare(
     'INSERT INTO pay_orders (user_id, email, sku, channel, currency, amount, note, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)'
   ).bind(user ? user.id : null, email, sku, channel, currency, amount, note, 'pending', now, now).run();
@@ -2058,7 +2073,7 @@ async function createPayOrder(env, body, request) {
   } catch (e) {
     console.error('owner notify error', e && (e.message || e));
   }
-  return { ok: true, id, sku, channel, currency, amount, email, registered: !!user };
+  return { ok: true, id, sku, channel, currency, amount, email };
 }
 
 async function listPayOrders(env, status) {
