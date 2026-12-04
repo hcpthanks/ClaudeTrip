@@ -609,7 +609,10 @@ export default {
   async fetch(request, env) {
     const cors = corsHeaders(env, request);
     if (request.method === 'OPTIONS') {
-      return new Response('', { status: 204, headers: cors });
+      return new Response('', {
+        status: 204,
+        headers: Object.assign({ Allow: 'GET, POST, OPTIONS' }, cors)
+      });
     }
 
     const url = new URL(request.url);
@@ -619,9 +622,16 @@ export default {
       return json({ ok: true, mode: env.MAIL_MODE }, 200, cors);
     }
 
+    /* 媒体上传：必须在下面的 request.json() 之前处理，否则请求体会被读走 */
+    if (request.method === 'POST' && path === '/ingest') {
+      const uid = await readToken(env, request.headers.get('Authorization'));
+      if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+      return await ingestUpload(env, uid, request, cors);
+    }
+
 
     let body = {};
-    if (request.method === 'POST') {
+    if (request.method === 'POST' || request.method === 'PUT') {
       try { body = await request.json(); } catch { body = {}; }
     }
 
@@ -644,6 +654,16 @@ export default {
         const snap = await snapshot(env, uid);
         if (!snap) return json({ ok: false, error: '账号不存在' }, 401, cors);
         return json(Object.assign({ ok: true }, snap), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/ingest-sign') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestSign(env, uid, body, cors);
+      }
+      if (request.method === 'POST' && path === '/ingest-done') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestDone(env, uid, body, cors);
       }
       if (request.method === 'GET' && path === '/tts/voices') {
         return json(await ttsVoices(env, url, cors), 200, cors);
@@ -1098,6 +1118,138 @@ async function getSongFile(env, key) {
   const res = await caches.default.match(new Request('https://song-cache.local/' + key));
   if (!res) return null;
   return { body: res.body, contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
+}
+
+/* ---------- W34 音视频导入：上传与回收 ----------
+   上传走 Worker 流式写入 R2，不把文件读进内存。
+   Key 规则 ingest/<uid>/<uuid>.<ext>，可被 /song-audio/ 公开路由读取。 */
+
+const MEDIA_EXT = {
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
+  'video/x-matroska': 'mkv',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/aac': 'aac',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg'
+};
+
+async function ingestUpload(env, uid, request, cors) {
+  if (!env.SONG_R2) return json({ ok: false, error: '存储未配置' }, 503, cors);
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  const ext = MEDIA_EXT[type];
+  if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
+  const maxMb = Number(env.MAX_UPLOAD_MB) || 100;
+  const len = Number(request.headers.get('Content-Length') || 0);
+  if (!len) return json({ ok: false, error: '缺少文件大小' }, 411, cors);
+  if (len > maxMb * 1024 * 1024) {
+    return json({ ok: false, error: '文件超过 ' + maxMb + 'MB' }, 413, cors);
+  }
+  const id = crypto.randomUUID();
+  const key = 'ingest/free/' + uid + '/' + id + '.' + ext;
+  await env.SONG_R2.put(key, request.body, { httpMetadata: { contentType: type } });
+  const now = Date.now();
+  await env.DB.prepare(
+    'INSERT INTO ingest_jobs (id, user_id, object_key, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, 'uploaded', now, now).run();
+  return json({ ok: true, id: id, key: key, size: len }, 200, cors);
+}
+
+async function ingestReclaim(env, key) {
+  if (!env.SONG_R2 || !key) return;
+  try { await env.SONG_R2.delete(key); } catch (e) { }
+  const now = Date.now();
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, deleted_at = ?, updated_at = ? WHERE object_key = ?'
+  ).bind('deleted', now, now, key).run();
+}
+
+/* ---------- R2 预签名（S3 SigV4，region=auto） ---------- */
+
+function hexOf(buf) {
+  const b = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i++) s += b[i].toString(16).padStart(2, '0');
+  return s;
+}
+
+async function hmacBin(keyBytes, msg) {
+  const k = await crypto.subtle.importKey(
+    'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  return crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg));
+}
+
+function rfc3986(s) {
+  return encodeURIComponent(s).replace(/[!'()*]/g,
+    (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+async function r2Presign(env, method, key, expires) {
+  const ak = env.R2_ACCESS_KEY_ID;
+  const sk = env.R2_SECRET_ACCESS_KEY;
+  const account = env.R2_ACCOUNT_ID;
+  if (!ak || !sk || !account) return null;
+  const host = account + '.r2.cloudflarestorage.com';
+  const bucket = env.R2_BUCKET || 'jp-songs';
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const date = stamp.slice(0, 8);
+  const scope = date + '/auto/s3/aws4_request';
+  const path = '/' + bucket + '/' + key.split('/').map(rfc3986).join('/');
+  const query = [
+    'X-Amz-Algorithm=AWS4-HMAC-SHA256',
+    'X-Amz-Credential=' + rfc3986(ak + '/' + scope),
+    'X-Amz-Date=' + stamp,
+    'X-Amz-Expires=' + expires,
+    'X-Amz-SignedHeaders=host'
+  ].join('&');
+  const canonical = [method, path, query, 'host:' + host, '', 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const sts = ['AWS4-HMAC-SHA256', stamp, scope, await sha256Hex(canonical)].join('\n');
+  let k = await hmacBin(new TextEncoder().encode('AWS4' + sk), date);
+  k = await hmacBin(k, 'auto');
+  k = await hmacBin(k, 's3');
+  k = await hmacBin(k, 'aws4_request');
+  const sig = hexOf(await hmacBin(k, sts));
+  return 'https://' + host + path + '?' + query + '&X-Amz-Signature=' + sig;
+}
+
+async function ingestSign(env, uid, body, cors) {
+  const type = String(body.contentType || '').split(';')[0].trim().toLowerCase();
+  const ext = MEDIA_EXT[type];
+  if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
+  const maxMb = Number(env.MAX_UPLOAD_MB) || 2048;
+  const size = Number(body.size) || 0;
+  if (size > maxMb * 1024 * 1024) {
+    return json({ ok: false, error: '文件超过 ' + maxMb + 'MB' }, 413, cors);
+  }
+  const id = crypto.randomUUID();
+  const tier = body.retention === 'paid' ? 'paid' : 'free';
+  const key = 'ingest/' + tier + '/' + uid + '/' + id + '.' + ext;
+  const putUrl = await r2Presign(env, 'PUT', key, 900);
+  if (!putUrl) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
+  const now = Date.now();
+  await env.DB.prepare(
+    'INSERT INTO ingest_jobs (id, user_id, object_key, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, 'pending_upload', now, now).run();
+  return json({ ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type }, 200, cors);
+}
+
+async function ingestDone(env, uid, body, cors) {
+  const id = String(body.id || '');
+  if (!id) return json({ ok: false, error: '缺少任务 id' }, 400, cors);
+  const row = await env.DB.prepare(
+    'SELECT * FROM ingest_jobs WHERE id = ? AND user_id = ?'
+  ).bind(id, uid).first();
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  const head = env.SONG_R2 ? await env.SONG_R2.head(row.object_key) : null;
+  if (!head) return json({ ok: false, error: '文件还没上传成功' }, 409, cors);
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, updated_at = ? WHERE id = ?'
+  ).bind('uploaded', Date.now(), id).run();
+  return json({ ok: true, key: row.object_key, size: head.size }, 200, cors);
 }
 
 async function fetchSongBytes(url) {
