@@ -39,6 +39,10 @@ SUNO_MODEL = "suno_v6"
 ASSIST_MODEL = "qwen-turbo"
 ASSIST_DAILY = "30"
 
+# TTS 默认模型已移到 D1 model_config（W25，key = tts.default），改表即热切换。
+# 这里只作迁移前的兜底；没有表时才读它。
+# TTS_MODEL = "qwen-audio-3.1-tts-flash"
+
 # 成品音频 / 封面（Suno CDN 链接会过期，必须落到自己的存储）
 [[r2_buckets]]
 binding = "SONG_R2"

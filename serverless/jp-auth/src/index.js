@@ -62,7 +62,7 @@ function corsHeaders(env, request) {
     'Access-Control-Allow-Origin': ok ? origin || '*' : 'https://hcpthanks.com',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
-    'Access-Control-Expose-Headers': 'X-TTS-Remaining-Chars, X-TTS-Remaining-Minutes, X-TTS-Source',
+    'Access-Control-Expose-Headers': 'X-TTS-Remaining-Chars, X-TTS-Remaining-Minutes, X-TTS-Source, X-TTS-Model',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -639,6 +639,9 @@ export default {
         if (!snap) return json({ ok: false, error: '账号不存在' }, 401, cors);
         return json(Object.assign({ ok: true }, snap), 200, cors);
       }
+      if (request.method === 'GET' && path === '/tts/voices') {
+        return json(await ttsVoices(env, url, cors), 200, cors);
+      }
       if (request.method === 'GET' && path === '/tts/wallet') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
@@ -710,6 +713,25 @@ export default {
           return json({ ok: false, error: '没有权限' }, 403, cors);
         }
         return json(await completePayOrder(env, body), 200, cors);
+      }
+      if (path === '/admin/models' && request.method === 'GET') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const out = await listModels(env);
+        return json(out, out.code || 200, cors);
+      }
+      if (path.indexOf('/admin/models/') === 0) {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const parts = path.slice('/admin/models/'.length).split('/');
+        const key = decodeURIComponent(parts[0] || '');
+        const action = parts[1] || '';
+        let out;
+        if (!action && request.method === 'PUT') out = await setModel(env, key, body, 'admin');
+        else if (!action && request.method === 'GET') out = await listModels(env);
+        else if (action === 'test' && request.method === 'POST') out = await testModel(env, key, body, 'admin');
+        else if (action === 'promote' && request.method === 'POST') out = await promoteModel(env, key, body, 'admin');
+        else if (action === 'rollback' && request.method === 'POST') out = await rollbackModel(env, key, body, 'admin');
+        else out = { ok: false, code: 404, error: '没有这个接口' };
+        return json(out, out.code || 200, cors);
       }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
@@ -1304,7 +1326,7 @@ async function readMessages(env, uid, body) {
 const TTS_TRIAL_CHARS = 3000;     // 送 10 分钟，300 字/分钟
 const TTS_CHARS_PER_MIN = 300;
 const TTS_MAX_CHARS = 800;        // 单句上限，防止一次刷掉整本
-const TTS_MODEL = 'qwen-audio-3.1-tts-flash';
+const TTS_DEFAULT_MODEL = 'qwen-audio-3.1-tts-flash';
 const TTS_ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer';
 /* 前端用短 id；这里映射到百炼的真实 voice 参数。
    旧四个音色（Chelsie/Cherry/Ethan/Nofish）属于 qwen3-tts-flash，2026-12-02 起停用。 */
@@ -1319,6 +1341,350 @@ const TTS_LONG_JA = 60;  // 超过这个长度才在读点后插停顿
 const TTS_LONG_ZH = 40;
 const TTS_BREAK_MS = 200;
 const TTS_CACHE_BASE = 'https://tts-cache.hcpthanks.com/';
+
+/* ---------- 模型角色（W25） ----------
+   tts.default 等 key 只表示用途，具体模型放 D1；改表即热切换，60 秒内生效。
+   读取顺序：D1 active → 环境变量 → 调用方给的常量。 */
+const MODEL_CFG_TTL_MS = 60 * 1000;
+const MODEL_CFG_CACHE = new Map();
+
+async function modelFor(env, key, envModel) {
+  const now = Date.now();
+  const hit = MODEL_CFG_CACHE.get(key);
+  if (hit && now - hit.at < MODEL_CFG_TTL_MS) return hit;
+  let row = null;
+  try {
+    row = await env.DB.prepare(
+      "SELECT model, fallback FROM model_config WHERE key = ? AND status = 'active'"
+    ).bind(key).first();
+  } catch (e) {
+    // 迁移还没执行的环境：走环境变量 / 常量
+  }
+  const out = {
+    at: now,
+    model: (row && row.model) || envModel || '',
+    fallback: (row && row.fallback) || ''
+  };
+  MODEL_CFG_CACHE.set(key, out);
+  return out;
+}
+
+function resetModelCache() { MODEL_CFG_CACHE.clear(); }
+
+/* ---------- 音色注册表（W26） ----------
+   voice_config + voice_model 决定「当前模型下有哪些音色、映射到哪个百炼音色」。
+   表还没建的库回退到 TTS_VOICES / FALLBACK_VOICES，行为与 W25 一致。 */
+const VOICE_CFG_TTL_MS = 60 * 1000;
+const VOICE_CFG_CACHE = new Map();
+
+// 表不存在时的兜底文案：[中文, 日文, 支持语言]
+const FALLBACK_VOICES = {
+  huan: ['龙安欢 · 女声', '龍安歓・女性', ['ja', 'zh']],
+  lingxin: ['龙安灵心 · 女声', '龍安霊心・女性', ['ja', 'zh']],
+  fengyue: ['龙安风悦 · 女声', '龍安風悦・女性', ['ja', 'zh']],
+  nanchuan: ['许南川 · 男声', '許南川・男性', ['ja', 'zh']],
+  nagi: ['凪 · 男声', '凪・男性', ['ja']]
+};
+
+async function voiceRegistry(env, model) {
+  const key = 'm:' + model;
+  const hit = VOICE_CFG_CACHE.get(key);
+  if (hit && Date.now() - hit.at < VOICE_CFG_TTL_MS) return hit.rows;
+  let rows = null;
+  try {
+    const rs = await env.DB.prepare(
+      'SELECT v.id, v.label_zh, v.label_ja, v.lang, v.tier, v.enabled, v.sort, '
+      + 'm.provider_voice, m.sample_url '
+      + 'FROM voice_config v LEFT JOIN voice_model m '
+      + 'ON m.voice_id = v.id AND m.model = ? '
+      + 'WHERE v.enabled = 1 ORDER BY v.sort'
+    ).bind(model).all();
+    rows = (rs && rs.results) || [];
+  } catch (e) {
+    rows = null; // 迁移还没执行
+  }
+  VOICE_CFG_CACHE.set(key, { at: Date.now(), rows });
+  return rows;
+}
+
+function resetVoiceCache() { VOICE_CFG_CACHE.clear(); }
+
+async function providerVoiceFor(env, model, voiceId, lang) {
+  const rows = await voiceRegistry(env, model);
+  if (rows) {
+    const row = rows.find(r => r.id === voiceId);
+    if (!row || !row.provider_voice) return '';
+    if (lang) {
+      const langs = String(row.lang || 'ja').split(',').map(s => s.trim());
+      if (langs.indexOf(lang) < 0) return '';
+    }
+    return row.provider_voice;
+  }
+  return TTS_VOICES.get(voiceId) || '';
+}
+
+/* 样本地址带一个模型短哈希做缓存版本：换模型不吃旧缓存，又不把上游模型名
+   明文放在公开接口里（W31 之后仍可从 X-TTS-Model 看到，那里需要登录）。 */
+function sampleUrlFor(id, lang, version) {
+  return 'tts-samples/' + lang + '-' + id + '.mp3?v=' + encodeURIComponent(version);
+}
+
+async function ttsVoices(env, url, cors) {
+  const cfg = await modelFor(env, 'tts.default', env.TTS_MODEL);
+  const model = cfg.model || TTS_DEFAULT_MODEL;
+  const sampleVer = (await sha256Hex('tts-voices|' + model)).slice(0, 8);
+  const want = String(url.searchParams.get('lang') || '').toLowerCase();
+  const rows = await voiceRegistry(env, model);
+  let list;
+  if (rows) {
+    list = rows.map(r => {
+      const langs = String(r.lang || 'ja').split(',').map(s => s.trim()).filter(Boolean);
+      const samples = {};
+      for (const l of langs) samples[l] = r.sample_url || sampleUrlFor(r.id, l, sampleVer);
+      return {
+        id: r.id,
+        labelZh: r.label_zh,
+        labelJa: r.label_ja,
+        lang: langs[0] || 'ja',
+        langs,
+        tier: r.tier || 'standard',
+        samples,
+        supported: !!r.provider_voice
+      };
+    });
+  } else {
+    list = Object.keys(FALLBACK_VOICES).map(id => {
+      const meta = FALLBACK_VOICES[id];
+      const samples = {};
+      for (const l of meta[2]) samples[l] = sampleUrlFor(id, l, sampleVer);
+      return {
+        id, labelZh: meta[0], labelJa: meta[1], lang: meta[2][0], langs: meta[2],
+        tier: 'standard', samples, supported: TTS_VOICES.has(id)
+      };
+    });
+  }
+  if (want) list = list.filter(v => v.langs.indexOf(want) >= 0);
+  return { ok: true, voices: list };
+}
+
+/* ---------- 模型管理（W27）：候选 → 测试 → 晋升 → 回滚 ---------- */
+
+const MODEL_KEY_RE = /^[a-z][a-z0-9._-]{1,39}$/;
+
+// 固定样本：日文/中文、长短句、有无标点各占几条，用来横向比较候选模型
+const TTS_TEST_TEXTS = [
+  '山はまだ冬の山で、この小さな駅はもう春でした。',
+  '台詞が耳に落ちてくる。語気も間も、そのまま。',
+  'メニュー、貼り紙、隣の席の話し声。もう背景音じゃない。',
+  '新刊の発売日、読んだのは原書だった。訳本はまだ出ていない。',
+  '彼はしばらく黙って、それから窓の外を見た。',
+  '雨が降りそうな午後で、町の音が少し遠かった。',
+  '「行くの？」と聞くと、彼女は答えずに笑った。',
+  '本を閉じて、しおりを挟んで、また開いた。',
+  '秋天到了，屋外下着小雨。',
+  '我这一生，尽是耻。',
+  '风起了，还是要试着活下去。',
+  '路走到一半，前面没有人，后面也没有。',
+  '故乡的院子还在那里，只是门锁换了。',
+  '他说完这句话，屋子里安静了很久。',
+  '字都认得，声音却要重新学一遍。',
+  '回头看，童年的院子还站在那儿。',
+  '这是一个没有标点的长句用来观察模型自己如何断句和换气看看它会不会一口气读到底不给自己留一点停顿的地方',
+  'この文には句読点がありませんモデルが自分でどこで息継ぎをするか見てみましょう',
+  '第一句。第二句？第三句！第四句——第五句……',
+  '一、二、三、四、五、六、七、八、九、十。'
+];
+
+function isAdmin(env, request) {
+  const key = request.headers.get('X-Admin-Key') || '';
+  return !!env.ADMIN_KEY && key === env.ADMIN_KEY;
+}
+
+async function logModelEvent(env, key, fromModel, toModel, action, actor, detail) {
+  try {
+    await env.DB.prepare(
+      'INSERT INTO model_events (key, from_model, to_model, action, actor, detail, created_at) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(key, fromModel || null, toModel || null, action, actor || 'admin',
+      typeof detail === 'string' ? detail : JSON.stringify(detail || {}), Date.now()).run();
+  } catch (e) { /* 审计写失败不影响主操作 */ }
+}
+
+function modelRowOut(r) {
+  return {
+    key: r.key, model: r.model, fallback: r.fallback || '',
+    candidate: r.candidate || '', candidateAt: r.candidate_at || 0,
+    status: r.status, note: r.note || '',
+    updatedAt: r.updated_at || 0, updatedBy: r.updated_by || ''
+  };
+}
+
+async function listModels(env) {
+  let models = [], events = [];
+  try {
+    models = ((await env.DB.prepare('SELECT * FROM model_config ORDER BY key').all()).results || []).map(modelRowOut);
+    events = ((await env.DB.prepare(
+      'SELECT id, key, from_model, to_model, action, actor, detail, created_at '
+      + 'FROM model_events ORDER BY created_at DESC LIMIT 20'
+    ).all()).results || []);
+  } catch (e) {
+    return { ok: false, code: 503, error: '模型表还没有建（先跑 migrate-w27.sql）' };
+  }
+  return { ok: true, models, events };
+}
+
+async function setModel(env, key, body, actor) {
+  if (!MODEL_KEY_RE.test(key)) return { ok: false, code: 400, error: '角色 key 不合法' };
+  const model = String((body && body.model) || '').trim();
+  if (!model) return { ok: false, code: 400, error: '缺少 model' };
+  const now = Date.now();
+  let row = null;
+  try {
+    row = await env.DB.prepare('SELECT * FROM model_config WHERE key = ?').bind(key).first();
+  } catch (e) {
+    return { ok: false, code: 503, error: '模型表还没有建（先跑 migrate-w27.sql）' };
+  }
+  if (!row) {
+    await env.DB.prepare(
+      'INSERT INTO model_config (key, model, fallback, candidate, candidate_at, params, status, note, updated_at, updated_by) '
+      + 'VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)'
+    ).bind(key, model, String(body.fallback || ''), body.params ? JSON.stringify(body.params) : null,
+      body.status || 'active', String(body.note || ''), now, actor).run();
+    await logModelEvent(env, key, null, model, 'add', actor, { note: body.note || '' });
+    resetModelCache(); resetVoiceCache();
+    return { ok: true, key, model, mode: 'add' };
+  }
+  const mode = body.mode === 'replace' ? 'replace' : 'candidate';
+  if (mode === 'replace') {
+    const old = row.model;
+    await env.DB.prepare(
+      'UPDATE model_config SET model = ?, fallback = ?, note = ?, updated_at = ?, updated_by = ? WHERE key = ?'
+    ).bind(model, body.fallback !== undefined ? String(body.fallback) : (row.fallback || ''),
+      body.note !== undefined ? String(body.note) : (row.note || ''), now, actor, key).run();
+    await logModelEvent(env, key, old, model, 'update', actor, { fallback: row.fallback || '', note: body.note || '' });
+    resetModelCache(); resetVoiceCache();
+    return { ok: true, key, model, mode: 'replace' };
+  }
+  await env.DB.prepare(
+    'UPDATE model_config SET candidate = ?, candidate_at = ?, note = ?, updated_at = ?, updated_by = ? WHERE key = ?'
+  ).bind(model, now, body.note !== undefined ? String(body.note) : (row.note || ''), now, actor, key).run();
+  await logModelEvent(env, key, row.model, model, 'test', actor, { note: body.note || '' });
+  return { ok: true, key, model, candidate: model, active: row.model, mode: 'candidate' };
+}
+
+async function promoteModel(env, key, body, actor) {
+  const row = await env.DB.prepare('SELECT * FROM model_config WHERE key = ?').bind(key).first();
+  if (!row) return { ok: false, code: 404, error: '没有这个角色' };
+  const next = String((body && body.model) || row.candidate || '').trim();
+  if (!next) return { ok: false, code: 400, error: '没有候选模型' };
+  if (next === row.model) return { ok: false, code: 400, error: '候选与当前模型相同' };
+  const old = row.model;
+  const prevFallback = row.fallback || '';
+  await env.DB.prepare(
+    'UPDATE model_config SET model = ?, fallback = ?, candidate = NULL, candidate_at = NULL, '
+    + 'status = ?, updated_at = ?, updated_by = ? WHERE key = ?'
+  ).bind(next, old, 'active', Date.now(), actor, key).run();
+  await logModelEvent(env, key, old, next, 'promote', actor,
+    { fallback: prevFallback, note: (body && body.note) || '' });
+  resetModelCache(); resetVoiceCache();
+  return { ok: true, key, model: next, fallback: old };
+}
+
+async function rollbackModel(env, key, body, actor) {
+  const ev = await env.DB.prepare(
+    'SELECT * FROM model_events WHERE key = ? AND action IN (\'promote\', \'update\') '
+    + 'ORDER BY created_at DESC LIMIT 1'
+  ).bind(key).first();
+  if (!ev || !ev.from_model) return { ok: false, code: 400, error: '没有可回滚的记录' };
+  const row = await env.DB.prepare('SELECT * FROM model_config WHERE key = ?').bind(key).first();
+  let prevFallback = '';
+  try { prevFallback = JSON.parse(ev.detail || '{}').fallback || ''; } catch (e) { }
+  await env.DB.prepare(
+    'UPDATE model_config SET model = ?, fallback = ?, candidate = NULL, candidate_at = NULL, '
+    + 'updated_at = ?, updated_by = ? WHERE key = ?'
+  ).bind(ev.from_model, prevFallback, Date.now(), actor, key).run();
+  await logModelEvent(env, key, row ? row.model : '', ev.from_model, 'rollback', actor,
+    { restoredFromEvent: ev.id, note: (body && body.note) || '' });
+  resetModelCache(); resetVoiceCache();
+  return { ok: true, key, model: ev.from_model, fallback: prevFallback };
+}
+
+async function testModel(env, key, body, actor) {
+  if (!key.startsWith('tts.')) {
+    return { ok: false, code: 501, error: '文本模型的测试接口留到 W31' };
+  }
+  const apiKey = env.DASHSCOPE_API_KEY;
+  if (!apiKey) return { ok: false, code: 503, error: '服务还没有配置' };
+  const row = await env.DB.prepare('SELECT * FROM model_config WHERE key = ?').bind(key).first();
+  const model = String((body && body.model) || (row && (row.candidate || row.model)) || '').trim();
+  if (!model) return { ok: false, code: 400, error: '没有要测试的模型' };
+  const limitRaw = parseInt((body && body.limit), 10);
+  const limit = Math.max(1, Math.min(TTS_TEST_TEXTS.length, limitRaw > 0 ? limitRaw : TTS_TEST_TEXTS.length));
+  const voiceId = String((body && body.voice) || 'huan');
+  const voice = (await providerVoiceFor(env, model, voiceId, 'ja')) || TTS_VOICES.get(voiceId);
+  if (!voice) return { ok: false, code: 400, error: '没有这个音色' };
+
+  const items = [];
+  const t0 = Date.now();
+  for (const text of TTS_TEST_TEXTS.slice(0, limit)) {
+    const started = Date.now();
+    const lang = /[぀-ヿ]/.test(text) ? 'ja' : 'zh';
+    try {
+      const up = await synthTts(apiKey, model,
+        { text, voice, format: 'mp3', sample_rate: 24000, language_hints: [lang] });
+      if (!up.ok) {
+        items.push({ text: text.slice(0, 24), lang, ms: Date.now() - started, ok: false, error: String(up.status) + ' ' + String(up.text).slice(0, 100) });
+        continue;
+      }
+      const audio = await fetch(up.url);
+      if (!audio.ok) {
+        items.push({ text: text.slice(0, 24), lang, ms: Date.now() - started, ok: false, error: '音频下载 ' + audio.status });
+        continue;
+      }
+      const buf = await audio.arrayBuffer();
+      items.push({ text: text.slice(0, 24), lang, ms: Date.now() - started, ok: true, bytes: buf.byteLength });
+    } catch (e) {
+      items.push({ text: text.slice(0, 24), lang, ms: Date.now() - started, ok: false, error: String(e && e.message || e).slice(0, 100) });
+    }
+  }
+  const okCount = items.filter(x => x.ok).length;
+  const result = { ok: true, key, model, voice, totalMs: Date.now() - t0, okCount, failCount: items.length - okCount, items };
+  await logModelEvent(env, key, row && row.model, model, 'test', actor,
+    { ok: okCount, fail: items.length - okCount, totalMs: result.totalMs, limit });
+  return result;
+}
+
+/* 上游请求统一加超时：百炼偶发 3–4 秒才回，卡住时不要一直占着 Worker */
+const UPSTREAM_TIMEOUT_MS = 20000;
+async function fetchWithTimeout(url, opts, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms || UPSTREAM_TIMEOUT_MS);
+  try {
+    return await fetch(url, Object.assign({}, opts || {}, { signal: ctl.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function synthTts(apiKey, model, input) {
+  let upstream;
+  try {
+    upstream = await fetchWithTimeout(TTS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({ model, input })
+    });
+  } catch (e) {
+    return { ok: false, status: 504, text: 'upstream timeout' };
+  }
+  if (!upstream.ok) {
+    return { ok: false, status: upstream.status, text: (await upstream.text()).slice(0, 300) };
+  }
+  const data = await upstream.json();
+  const url = data && data.output && data.output.audio && data.output.audio.url;
+  if (!url) return { ok: false, status: 502, text: JSON.stringify(data).slice(0, 300) };
+  return { ok: true, url };
+}
 
 async function loadWallet(env, uid) {
   let row = await env.DB.prepare('SELECT * FROM tts_wallet WHERE user_id = ?').bind(uid).first();
@@ -1375,7 +1741,7 @@ async function cachePutTts(key, resp) {
   } catch (e) { /* 缓存不可用不影响主流程 */ }
 }
 
-function audioResponse(buf, cors, remaining, source) {
+function audioResponse(buf, cors, remaining, source, model) {
   const left = Math.max(0, remaining);
   return new Response(buf, {
     status: 200,
@@ -1384,7 +1750,8 @@ function audioResponse(buf, cors, remaining, source) {
       'Cache-Control': 'private, max-age=3600',
       'X-TTS-Remaining-Chars': String(left),
       'X-TTS-Remaining-Minutes': String(Math.round(left / TTS_CHARS_PER_MIN * 10) / 10),
-      'X-TTS-Source': source
+      'X-TTS-Source': source,
+      'X-TTS-Model': model || ''
     })
   });
 }
@@ -1405,14 +1772,33 @@ function buildTtsSsml(text, lang) {
 async function tts(env, uid, body, cors) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
   const voiceId = String((body && body.voice) || '');
-  const voice = TTS_VOICES.get(voiceId);
   const lang = body && body.lang === 'zh' ? 'zh' : 'ja';
   if (!text) return json({ ok: false, error: '没有要朗读的文字' }, 400, cors);
   if (text.length > TTS_MAX_CHARS) return json({ ok: false, error: '这一句太长了' }, 400, cors);
-  if (!voice) return json({ ok: false, error: '没有这个音色' }, 400, cors);
 
-  const cacheKey = await sha256Hex('tts2|' + lang + '|' + voiceId + '|' + text);
-  const cached = await cacheGetTts(cacheKey);
+  const cfg = await modelFor(env, 'tts.default', env.TTS_MODEL);
+  const primaryModel = cfg.model || TTS_DEFAULT_MODEL;
+  // 音色 → 百炼 voice 由注册表按模型查；主模型没有这个音色时用回退模型的映射
+  let usedModel = primaryModel;
+  let voice = await providerVoiceFor(env, primaryModel, voiceId, lang);
+  if (!voice && cfg.fallback && cfg.fallback !== primaryModel) {
+    const fv = await providerVoiceFor(env, cfg.fallback, voiceId, lang);
+    if (fv) { voice = fv; usedModel = cfg.fallback; }
+  }
+  if (!voice) {
+    return json({ ok: false, error: '这个音色当前的朗读模型不支持', code: 'voice_unsupported' }, 400, cors);
+  }
+
+  const keysFor = m => sha256Hex('tts3|' + m + '|' + voice + '|' + lang + '|' + text);
+  let cacheKey = await keysFor(usedModel);
+  let cached = await cacheGetTts(cacheKey);
+
+  // 之前用回退模型生成过的音频也复用，避免每次都重试主模型
+  if (!cached && cfg.fallback && cfg.fallback !== usedModel) {
+    const fk = await keysFor(cfg.fallback);
+    const fc = await cacheGetTts(fk);
+    if (fc) { cached = fc; cacheKey = fk; usedModel = cfg.fallback; }
+  }
 
   let wallet = await loadWallet(env, uid);
   wallet = await ensureTtsTrial(env, uid, wallet);
@@ -1422,7 +1808,7 @@ async function tts(env, uid, body, cors) {
 
   /* 缓存命中不扣费：重听、跟读重复不产生成本 */
   if (cached) {
-    return audioResponse(await cached.arrayBuffer(), cors, balance, 'cache');
+    return audioResponse(await cached.arrayBuffer(), cors, balance, 'cache', usedModel);
   }
   if (expired || balance <= 0) {
     return json({ ok: false, error: 'AI 音色需要先开通', remaining: 0 }, 402, cors);
@@ -1432,7 +1818,6 @@ async function tts(env, uid, body, cors) {
   }
 
   const apiKey = env.DASHSCOPE_API_KEY;
-  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
   if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
 
   const autoBreak = !(body && body.break === false);
@@ -1446,22 +1831,29 @@ async function tts(env, uid, body, cors) {
   };
   if (ssml) input.enable_ssml = true;
 
-  const upstream = await fetch(TTS_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({ model: TTS_MODEL, input })
-  });
-  if (!upstream.ok) {
-    console.error('tts upstream', upstream.status, (await upstream.text()).slice(0, 300));
+  let up = await synthTts(apiKey, usedModel, input);
+  // 模型下线、名称变更、或 Key 没有该模型权限（403）时自动回退；
+  // 不重试 5xx，避免把临时故障放大
+  if (!up.ok && (up.status === 400 || up.status === 403 || up.status === 404)
+      && cfg.fallback && cfg.fallback !== usedModel) {
+    console.error('tts fallback', usedModel, up.status, up.text);
+    const fm = cfg.fallback;
+    const fk = await keysFor(fm);
+    const fhit = await cacheGetTts(fk);
+    if (fhit) return audioResponse(await fhit.arrayBuffer(), cors, balance, 'cache', fm);
+    up = await synthTts(apiKey, fm, input);
+    if (up.ok) { usedModel = fm; cacheKey = fk; }
+  }
+  if (!up.ok) {
+    console.error('tts upstream', up.status, up.text);
     return json({ ok: false, error: '合成服务暂时不可用' }, 502, cors);
   }
-  const data = await upstream.json();
-  const audioUrl = data && data.output && data.output.audio && data.output.audio.url;
-  if (!audioUrl) {
-    console.error('tts upstream shape', JSON.stringify(data).slice(0, 300));
-    return json({ ok: false, error: '合成服务返回异常' }, 502, cors);
+  let audioRes;
+  try {
+    audioRes = await fetchWithTimeout(up.url);
+  } catch (e) {
+    return json({ ok: false, error: '音频下载失败' }, 502, cors);
   }
-  const audioRes = await fetch(audioUrl);
   if (!audioRes.ok) return json({ ok: false, error: '音频下载失败' }, 502, cors);
   const buf = await audioRes.arrayBuffer();
 
@@ -1469,10 +1861,25 @@ async function tts(env, uid, body, cors) {
   await env.DB.prepare(
     'UPDATE tts_wallet SET chars_balance = ?, updated_at = ? WHERE user_id = ?'
   ).bind(remaining, now, uid).run();
-  await env.DB.prepare(
-    'INSERT INTO tts_usage (user_id, day, chars) VALUES (?, ?, ?) '
-    + 'ON CONFLICT(user_id, day) DO UPDATE SET chars = chars + excluded.chars'
-  ).bind(uid, dayInShanghai(now), text.length).run();
+  // 迁移前的库没有 model 列 / 新表：退回旧写法，不能因为记账失败让合成白做
+  try {
+    const day = dayInShanghai(now);
+    await env.DB.prepare(
+      'INSERT INTO tts_usage (user_id, day, chars, model) VALUES (?, ?, ?, ?) '
+      + 'ON CONFLICT(user_id, day) DO UPDATE SET chars = chars + excluded.chars, model = excluded.model'
+    ).bind(uid, day, text.length, usedModel).run();
+    await env.DB.prepare(
+      'INSERT INTO tts_model_usage (user_id, day, model, chars) VALUES (?, ?, ?, ?) '
+      + 'ON CONFLICT(user_id, day, model) DO UPDATE SET chars = chars + excluded.chars'
+    ).bind(uid, day, usedModel, text.length).run();
+  } catch (e) {
+    try {
+      await env.DB.prepare(
+        'INSERT INTO tts_usage (user_id, day, chars) VALUES (?, ?, ?) '
+        + 'ON CONFLICT(user_id, day) DO UPDATE SET chars = chars + excluded.chars'
+      ).bind(uid, dayInShanghai(now), text.length).run();
+    } catch (e2) { /* 记账失败不影响播放 */ }
+  }
 
   const cacheResp = new Response(buf.slice(0), {
     status: 200,
@@ -1480,7 +1887,7 @@ async function tts(env, uid, body, cors) {
   });
   await cachePutTts(cacheKey, cacheResp);
 
-  return audioResponse(buf, cors, remaining, 'api');
+  return audioResponse(buf, cors, remaining, 'api', usedModel);
 }
 
 /* ---------- 编曲 AI 助手（W16-1）：纯文本，不调用 Suno ---------- */
@@ -1709,3 +2116,10 @@ async function completePayOrder(env, body) {
     '付款已核对，通票开通到 ' + dayLabel(until) + '。两年内站内所有书的基础功能不限时。', now).run();
   return { ok: true, status: 'done', id: id, userId: user.id, accessUntil: until };
 }
+
+// 供本地测试 / 管理端热更新后清缓存（W25）
+export {
+  modelFor, resetModelCache, ttsVoices, providerVoiceFor, resetVoiceCache,
+  listModels, setModel, testModel, promoteModel, rollbackModel,
+  createPayOrder
+};

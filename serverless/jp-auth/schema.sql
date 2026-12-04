@@ -90,10 +90,88 @@ CREATE TABLE IF NOT EXISTS tts_usage (
   user_id TEXT NOT NULL,
   day     TEXT NOT NULL,                       -- YYYY-MM-DD（Asia/Shanghai）
   chars   INTEGER NOT NULL DEFAULT 0,
+  model   TEXT,                                -- 最后一次合成用的模型
   PRIMARY KEY (user_id, day)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tts_usage_day ON tts_usage (day);
+
+-- 按模型拆分的用量（W25）：tts_usage 沿用总量，这里记每个模型的实际字符
+CREATE TABLE IF NOT EXISTS tts_model_usage (
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  model   TEXT NOT NULL,
+  chars   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, model)
+);
+
+-- 模型角色 → 百炼模型 ID（W25）
+-- 代码只认 key；升级模型时改这张表，60 秒内生效，不需要重新部署
+CREATE TABLE IF NOT EXISTS model_config (
+  key        TEXT PRIMARY KEY,                 -- tts.default / tts.premium / text.clean ...
+  model      TEXT NOT NULL,
+  fallback   TEXT,
+  candidate  TEXT,                             -- 待晋升的模型（W27），NULL = 没有
+  candidate_at INTEGER,                        -- 候选写入时刻
+  params     TEXT,                             -- JSON：sample_rate / max_chars 等
+  status     TEXT NOT NULL DEFAULT 'active',   -- active | candidate | disabled
+  note       TEXT,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS model_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  key        TEXT NOT NULL,
+  from_model TEXT,
+  to_model   TEXT,
+  action     TEXT NOT NULL,                    -- add / promote / disable / rollback / test
+  actor      TEXT,
+  detail     TEXT,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_model_events_key ON model_events (key, created_at DESC);
+
+-- 音色注册表（W26）：前端不再写死音色，GET /tts/voices 按当前模型返回可用音色
+-- lang 存逗号分隔的支持语言（'ja,zh' / 'ja'）；model 目前只有一行默认模型
+CREATE TABLE IF NOT EXISTS voice_config (
+  id       TEXT PRIMARY KEY,                    -- huan / lingxin / fengyue / nanchuan / nagi
+  label_zh TEXT NOT NULL,
+  label_ja TEXT NOT NULL,
+  lang     TEXT NOT NULL DEFAULT 'ja,zh',       -- 支持的语言，逗号分隔
+  tier     TEXT NOT NULL DEFAULT 'standard',    -- standard | premium
+  enabled  INTEGER NOT NULL DEFAULT 1,
+  sort     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS voice_model (
+  voice_id       TEXT NOT NULL,
+  model          TEXT NOT NULL,
+  provider_voice TEXT NOT NULL,                 -- longanhuan_v3.1 / qwen-audio-3.1-tts-flash-nagi_ja
+  sample_url     TEXT,                          -- 空 = tts-samples/{lang}-{id}.mp3
+  PRIMARY KEY (voice_id, model)
+);
+
+INSERT OR IGNORE INTO voice_config (id, label_zh, label_ja, lang, tier, enabled, sort) VALUES
+  ('huan',      '龙安欢 · 女声',   '龍安歓・女性', 'ja,zh', 'standard', 1, 10),
+  ('lingxin',   '龙安灵心 · 女声', '龍安霊心・女性', 'ja,zh', 'standard', 1, 20),
+  ('fengyue',   '龙安风悦 · 女声', '龍安風悦・女性', 'ja,zh', 'standard', 1, 30),
+  ('nanchuan',  '许南川 · 男声',   '許南川・男性',  'ja,zh', 'standard', 1, 40),
+  ('nagi',      '凪 · 男声',       '凪・男性',     'ja',    'standard', 1, 50);
+
+INSERT OR IGNORE INTO voice_model (voice_id, model, provider_voice, sample_url) VALUES
+  ('huan',     'qwen-audio-3.1-tts-flash', 'longanhuan_v3.1',                  NULL),
+  ('lingxin',  'qwen-audio-3.1-tts-flash', 'longanlingxin_v3.1',               NULL),
+  ('fengyue',  'qwen-audio-3.1-tts-flash', 'longanfengyue_v3.1',               NULL),
+  ('nanchuan', 'qwen-audio-3.1-tts-flash', 'xunanchuan_v3.1',                  NULL),
+  ('nagi',     'qwen-audio-3.1-tts-flash', 'qwen-audio-3.1-tts-flash-nagi_ja', NULL);
+
+INSERT OR IGNORE INTO model_config
+  (key, model, fallback, params, status, note, updated_at, updated_by)
+VALUES
+  ('tts.default', 'qwen-audio-3.1-tts-flash', '', NULL, 'active',
+   '默认朗读；换模型改这一行，60 秒内生效', 0, 'schema');
 
 -- 编曲任务（W15b）：一条 song_requests 对应一条任务。
 -- 音频不存 D1，存 R2；result 里只放自己的地址（/song-audio/<key>）。
