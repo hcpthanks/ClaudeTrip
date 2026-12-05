@@ -8,9 +8,15 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
-.im-main { max-width: 720px; margin: 0 auto; padding: clamp(36px, 7vw, 80px) clamp(16px, 4vw, 32px) 80px; }
+.im-main { max-width: 1080px; margin: 0 auto; padding: clamp(36px, 7vw, 80px) clamp(16px, 4vw, 32px) 80px; }
+.im-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 28px); align-items: start; }
+@media (max-width: 900px) { .im-grid { grid-template-columns: minmax(0, 1fr); } }
 .im-card { padding: clamp(22px, 4vw, 34px); background: var(--paper-2); border: 1px solid var(--line);
   border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
+.im-side .im-jobs-wrap { max-height: calc(100vh - 330px); overflow: auto; margin-top: 10px; }
+.im-side .im-jobs { margin-top: 0; }
+.im-side .im-jobs li:first-child { border-top: 0; }
 .im-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 3.4vw, 30px);
   line-height: 1.45; margin: 0 0 12px; }
 .im-lead { color: var(--ink-soft); font-size: 14.5px; line-height: 1.9; margin: 0 0 22px; }
@@ -32,11 +38,6 @@
 .im-msg[data-tone="err"] { color: var(--accent); }
 .im-msg[data-tone="ok"] { color: #3a8f5c; }
 .im-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
-.im-steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: im; }
-.im-steps li { position: relative; padding: 0 0 14px 30px; font-size: 13px; color: var(--ink-soft); line-height: 1.8; }
-.im-steps li::before { counter-increment: im; content: counter(im); position: absolute; left: 0; top: 1px;
-  width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-  font-size: 11.5px; text-align: center; line-height: 20px; }
 .im-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .im-back:hover { color: var(--accent); }
 .im-ready { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px;
@@ -198,7 +199,6 @@
   <nav>
     <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
     <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
-    <a href="./find.html"><span data-zh>找素材</span><span data-ja>素材探し</span></a>
     <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
@@ -206,56 +206,48 @@
   </nav>
 </header>
 <main class="im-main" role="main">
-  <div class="im-card">
-    <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
-    <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
-    <p class="im-lead"><span data-zh>本服务不提供资源下载、不搜寻外部素材，请使用合规自有文件。上传后生成逐句字幕，便于跟读练习。</span><span data-ja>本サービスは素材のダウンロードも外部検索も行いません。権利上問題のない、ご自身のファイルをお使いください。アップロード後、一文ずつの字幕を作り、聞き取り練習に使えます。</span></p>
-
-    <div id="imReady" class="im-ready" hidden>
-      <b id="imReadyTitle">上次的文件转写好了</b>
-      <span id="imReadyMeta"></span>
-      <a class="im-btn is-link" id="imReadyGo" href="./listen.html">去听 →</a>
-    </div>
-
-    <div id="imGate" hidden>
-      <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
-      <a class="im-btn is-link" id="imGateLink" href="./login.html?next=./import.html"><span data-zh>去登记</span><span data-ja>登録へ</span></a>
-    </div>
-
-    <div id="imForm" hidden>
-      <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span></label>
-      <label class="im-file" id="imDrop" for="imFile">
-        <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg">
-        <span id="imDropText"></span>
-      </label>
-      <p class="im-picked" id="imPicked" hidden></p>
-      <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
-      <button class="im-btn" id="imSend" type="button" disabled>开始上传</button>
-      <p class="im-msg" id="imMsg" role="status"></p>
-      <p class="im-tip"><span data-zh>单次不超过 2 GB，建议 5 分钟以内的片段先试。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
-        上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>一度に 2 GB まで。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
-        自動再送はしません。失敗したら自分でもう一度押してください。同じファイルを二重に送らないためです。</span></p>
-    </div>
-
-    <h2 style="font-size:17px;margin:30px 0 0"><span data-zh>网盘迁移至本地，三步即可</span><span data-ja>クラウドから手元へ、三つ</span></h2>
-    <ol class="im-steps">
-      <li><span data-zh>在分享页点击下载，保存至你的网盘或设备，由你自行操作。</span><span data-ja>共有ページでダウンロードし、ご自身のクラウドか端末に保存します。ここはご自身で行ってください。</span></li>
-      <li><span data-zh>保存文件，电脑、手机均可，能选取文件就行。</span><span data-ja>ファイルはパソコンでもスマホでも構いません。選べれば大丈夫です。</span></li>
-      <li><span data-zh>返回本页上传文件，转写完毕后页面会给出提示。</span><span data-ja>このページに戻ってファイルを送信します。転写が終わるとページでお知らせします。</span></li>
-    </ol>
-
-    <a class="im-btn is-link" style="margin-top:16px;background:var(--paper);color:var(--accent)" href="./find.html"><span data-zh>不知道去哪找素材？去这一页看看 →</span><span data-ja>素材の探し方はこちら →</span></a>
-    <p class="im-tip"><span data-zh>那一页只给入口，不存文件、不转存、不提供下载。</span><span data-ja>あちらは入口だけで、ファイルの保存も転送もしません。</span></p>
-
-    <a class="im-back" href="./index.html"><span data-zh>← 回日文书库</span><span data-ja>← 日本語の本棚へ</span></a>
+  <div id="imReady" class="im-ready" hidden>
+    <b id="imReadyTitle">上次的文件转写好了</b>
+    <span id="imReadyMeta"></span>
+    <a class="im-btn is-link" id="imReadyGo" href="./listen.html">去听 →</a>
   </div>
 
-  <div class="im-card" style="margin-top:22px">
-    <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
-    <p class="im-tip" style="margin-top:4px"><span data-zh>免费档保留 30 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は 30 日保存。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
-    <ul class="im-jobs" id="imJobs"></ul>
-    <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
+  <div class="im-grid">
+    <section class="im-card im-side">
+      <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
+      <p class="im-tip" style="margin-top:4px"><span data-zh>免费档保留 30 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は 30 日保存。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
+      <div class="im-jobs-wrap"><ul class="im-jobs" id="imJobs"></ul></div>
+      <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
+    </section>
+
+    <section class="im-card im-maincard">
+      <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
+      <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
+      <p class="im-lead"><span data-zh>本服务不提供资源下载、不搜寻外部素材，请使用合规自有文件。上传后生成逐句字幕，便于跟读练习。</span><span data-ja>本サービスは素材のダウンロードも外部検索も行いません。権利上問題のない、ご自身のファイルをお使いください。アップロード後、一文ずつの字幕を作り、聞き取り練習に使えます。</span></p>
+
+      <div id="imGate" hidden>
+        <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
+        <a class="im-btn is-link" id="imGateLink" href="./login.html?next=./import.html"><span data-zh>去登记</span><span data-ja>登録へ</span></a>
+      </div>
+
+      <div id="imForm" hidden>
+        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span></label>
+        <label class="im-file" id="imDrop" for="imFile">
+          <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg">
+          <span id="imDropText"></span>
+        </label>
+        <p class="im-picked" id="imPicked" hidden></p>
+        <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
+        <button class="im-btn" id="imSend" type="button" disabled>开始上传</button>
+        <p class="im-msg" id="imMsg" role="status"></p>
+        <p class="im-tip"><span data-zh>单次不超过 2 GB，建议 5 分钟以内的片段先试。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
+          上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>一度に 2 GB まで。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
+          自動再送はしません。失敗したら自分でもう一度押してください。同じファイルを二重に送らないためです。</span></p>
+      </div>
+    </section>
   </div>
+
+  <a class="im-back" href="./index.html"><span data-zh>← 回日文书库</span><span data-ja>← 日本語の本棚へ</span></a>
 </main>
 <script>
 (function () {
@@ -303,6 +295,8 @@
 
   if (!tok) {
     gate.hidden = false;
+    jobsEmpty.hidden = false;
+    jobsEmpty.textContent = T('登录后，这里会显示传过的文件。', 'ログインすると、ここに入れたファイルが並びます。');
     return;
   }
   form.hidden = false;
