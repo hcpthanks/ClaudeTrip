@@ -423,7 +423,13 @@ async function notifyOwnerNewOrder(env, order) {
     + '<p style="margin:18px 0"><a href="' + escHtml(site + '/admin.html') + '">打开订单后台</a></p>'
     + '</div>';
   const jobs = [sendResendRaw(env, to, subject, text, html)];
-  if (cn && cn !== to) jobs.push(sendTencentRaw(env, cn, subject, text, html));
+  if (cn && cn !== to) jobs.push((async () => {
+    const r = await sendTencentRaw(env, cn, subject, text, html);
+    if (r.ok) return r;
+    /* 腾讯云账号只有模板发送权限时 Simple 会被拒，先用 Resend 兜底，不丢提醒 */
+    console.error('owner ses fallback to resend', r.reason || '');
+    return sendResendRaw(env, cn, subject, text, html);
+  })());
   const results = await Promise.all(jobs.map(p => p.catch(e => ({ ok: false, reason: String(e) }))));
   results.forEach((r, i) => {
     if (!r.ok) console.error('owner notify failed', i ? 'ses' : 'resend', r.reason || 'unknown');
