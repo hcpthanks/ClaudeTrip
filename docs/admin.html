@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
 .adm-main { max-width: 880px; margin: 0 auto; padding: clamp(28px, 6vw, 60px) clamp(16px, 4vw, 32px) 96px; }
+[hidden] { display: none !important; }
 .adm-head h1 { font-family: var(--serif); font-size: clamp(24px, 4vw, 34px); line-height: 1.35; margin: 0 0 8px; }
 .adm-note { color: var(--muted); font-size: 13px; line-height: 1.75; margin: 0 0 16px; }
 .adm-key { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
@@ -36,6 +37,21 @@
 .adm-text { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
 .adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .adm-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.adm-range { display: flex; gap: 6px; margin: 0 0 14px; }
+.adm-range button { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.adm-range button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.adm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 10px; }
+.adm-stat { padding: 13px 15px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
+.adm-stat span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.adm-stat b { font-family: var(--serif); font-size: 22px; font-weight: 600; }
+.adm-stat em { font-style: normal; font-size: 11.5px; color: var(--muted); margin-left: 5px; }
+.adm-sub { margin: 24px 0 8px; font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adm-table th, .adm-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.adm-table th { font-weight: 500; color: var(--muted); font-size: 11.5px; }
+.adm-table td.n, .adm-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.adm-table tr:last-child td { border-bottom: 0; }
+.adm-st { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
@@ -63,11 +79,13 @@
   <section id="admPanel" hidden>
     <div class="adm-bar">
       <button class="adm-tab on" type="button" data-tab="orders">待处理订单</button>
+      <button class="adm-tab" type="button" data-tab="stats">统计</button>
       <button class="adm-tab" type="button" data-tab="songs">编曲请求</button>
       <span class="adm-spacer"></span>
       <button class="adm-btn ghost" type="button" id="admRefresh">刷新</button>
     </div>
     <div class="adm-list" id="admOrders"></div>
+    <div class="adm-list" id="admStats" hidden></div>
     <div class="adm-list" id="admSongs" hidden></div>
   </section>
 </main>
@@ -78,6 +96,7 @@
   var KEY_STORE = 'jp-admin-key';
   var key = '';
   var tab = 'orders';
+  var statDays = 7;
   var timer = null;
   var seq = 0;
 
@@ -86,6 +105,7 @@
   var msgEl = document.getElementById('admMsg');
   var panel = document.getElementById('admPanel');
   var ordersBox = document.getElementById('admOrders');
+  var statsBox = document.getElementById('admStats');
   var songsBox = document.getElementById('admSongs');
   var logout = document.getElementById('admLogout');
 
@@ -177,8 +197,126 @@
       + '</article>';
   }
 
+  function n0(v) { return Number(v) || 0; }
+  function fmt(n) { return n0(n).toLocaleString('zh-CN'); }
+  function mins(sec) { return String(Math.round(n0(sec) / 6) / 10); }
+  function gb(bytes) { return (n0(bytes) / 1073741824).toFixed(2) + ' GB'; }
+  function skuLabel(s) { return s === 'pass' ? '通票（两年）' : (s === 'ingest' ? '精听包（一年）' : String(s || '—')); }
+  function chLabel(c) { return c === 'paypal' ? 'PayPal' : (c === 'wechat' ? '微信' : String(c || '—')); }
+  function stLabel(s) { return s === 'done' ? '已开通' : (s === 'rejected' ? '已驳回' : (s === 'pending' ? '待处理' : String(s || '—'))); }
+  function stat(label, val, unit) {
+    return '<div class="adm-stat"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>'
+      + (unit ? '<em>' + esc(unit) + '</em>' : '') + '</div>';
+  }
+
+  function statsHtml(j) {
+    var o = j.orders, u = j.users, ig = j.ingest, t = j.tts, r = j.reading, c = j.cost, l = j.limits;
+    var h = '<div class="adm-range">' + [7, 30, 90].map(function (d) {
+      return '<button type="button" data-range="' + d + '"' + (d === j.days ? ' class="on"' : '') + '>' + d + ' 天</button>';
+    }).join('') + '</div>';
+
+    h += '<div class="adm-cards">'
+      + stat('收款（已开通）', '¥' + fmt(o.cny) + (o.usd ? ' + $' + fmt(o.usd) : ''))
+      + stat('待处理订单', fmt(o.pending))
+      + stat('新注册', fmt(u.newUsers))
+      + stat('通票有效', fmt(u.paidActive))
+      + stat('精听包有效', fmt(u.ingestPaid))
+      + stat('领过免费额度', fmt(u.freeUsers))
+      + '</div>';
+
+    h += '<p class="adm-sub">用量（' + j.days + ' 天内）</p><table class="adm-table"><thead><tr><th>项目</th><th class="n">本期</th><th class="n">备注</th></tr></thead><tbody>'
+      + '<tr><td>上传文件</td><td class="n">' + fmt(ig.jobs) + '</td><td class="n">' + (ig.failed ? '失败 ' + fmt(ig.failed) : '—') + '</td></tr>'
+      + '<tr><td>转写时长</td><td class="n">' + mins(ig.seconds) + ' 分钟</td><td class="n">成本约 ¥' + c.asrRangeCny + '</td></tr>'
+      + '<tr><td>存储占用</td><td class="n">' + gb(ig.storedBytes) + '</td><td class="n">' + fmt(ig.storedFiles) + ' 个文件</td></tr>'
+      + '<tr><td>朗读合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人</td></tr>'
+      + '<tr><td>阅读时长（基础功能）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人</td></tr>'
+      + '<tr><td>AI 讲解</td><td class="n">' + fmt(j.assist.n) + ' 次</td><td class="n">—</td></tr>'
+      + '</tbody></table>';
+
+    h += '<p class="adm-sub">免费额度与成本</p><div class="adm-cards">'
+      + stat('免费额度已消耗', mins(u.freeSeconds) + ' 分钟', '累计，含通票赠送')
+      + stat('免费额度累计成本', '¥' + c.freeLifetimeCny, '按 ¥' + c.ratePerHour + ' / 小时')
+      + stat('单人满额成本', '¥' + c.freeFullCny, l.freeMin + ' 分钟')
+      + '</div>'
+      + '<p class="adm-st">规则：免费档一次性 ' + l.freeMin + ' 分钟（同网络 / 同设备只领一次）；通票另送 '
+      + l.giftMin + ' 分钟；精听包 ' + l.paidMin + ' 分钟 / 年。转写成本按 ¥' + c.ratePerHour + ' / 小时估算，只有转写过的时长计入。</p>';
+
+    var skus = Object.keys(o.bySku);
+    if (skus.length) {
+      h += '<p class="adm-sub">已开通订单构成</p><table class="adm-table"><thead><tr><th>商品</th><th class="n">单数</th><th class="n">收款</th></tr></thead><tbody>';
+      skus.forEach(function (k) {
+        var v = o.bySku[k];
+        h += '<tr><td>' + esc(skuLabel(k)) + '</td><td class="n">' + fmt(v.n) + '</td><td class="n">'
+          + (v.cny ? '¥' + fmt(v.cny) : '') + (v.usd ? ' $' + fmt(v.usd) : '') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    var chs = Object.keys(o.byChannel);
+    if (chs.length) {
+      h += '<p class="adm-sub">付款渠道</p><table class="adm-table"><thead><tr><th>渠道</th><th class="n">单数</th><th class="n">收款</th></tr></thead><tbody>';
+      chs.forEach(function (k) {
+        var v = o.byChannel[k];
+        h += '<tr><td>' + esc(chLabel(k)) + '</td><td class="n">' + fmt(v.n) + '</td><td class="n">'
+          + (v.cny ? '¥' + fmt(v.cny) : '') + (v.usd ? ' $' + fmt(v.usd) : '') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    if (t.byModel && t.byModel.length) {
+      h += '<p class="adm-sub">朗读按模型</p><table class="adm-table"><thead><tr><th>模型</th><th class="n">字符</th></tr></thead><tbody>';
+      t.byModel.forEach(function (m) {
+        h += '<tr><td>' + esc(m.model || '—') + '</td><td class="n">' + fmt(m.chars) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    if (j.daily.length) {
+      h += '<p class="adm-sub">按日</p><table class="adm-table"><thead><tr><th>日期</th><th class="n">订单</th><th class="n">已付</th><th class="n">收款</th><th class="n">注册</th><th class="n">转写分钟</th></tr></thead><tbody>';
+      j.daily.forEach(function (d) {
+        var money = (d.cny ? '¥' + fmt(d.cny) : '') + (d.usd ? (d.cny ? ' ' : '') + '$' + fmt(d.usd) : '');
+        h += '<tr><td>' + esc(d.day) + '</td><td class="n">' + fmt(d.orders) + '</td><td class="n">' + fmt(d.done)
+          + '</td><td class="n">' + (money || '—') + '</td><td class="n">' + fmt(d.signups) + '</td><td class="n">'
+          + mins(d.asrSeconds) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    if (o.recent && o.recent.length) {
+      h += '<p class="adm-sub">最近订单</p><table class="adm-table"><thead><tr><th>#</th><th>邮箱</th><th>商品</th><th class="n">金额</th><th>状态</th><th>时间</th></tr></thead><tbody>';
+      o.recent.forEach(function (x) {
+        h += '<tr><td>' + x.id + '</td><td>' + esc(x.email) + '</td><td>' + esc(skuLabel(x.sku))
+          + '</td><td class="n">' + esc(money(x)) + '</td><td>' + esc(stLabel(x.status))
+          + '</td><td>' + esc(when(x.created_at)) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    return h;
+  }
+
+  function loadStats() {
+    if (!key) return;
+    var my = ++seq;
+    msg('正在统计…');
+    call('/admin/stats?days=' + statDays).then(function (j) {
+      if (my !== seq) return;
+      statsBox.innerHTML = statsHtml(j);
+      msg('更新于 ' + when(Date.now()));
+    }).catch(function (e) {
+      if (my !== seq) return;
+      msg(e.message || '读不出来', 'err');
+      if (/密钥/.test(e.message || '')) {
+        key = '';
+        lrem(KEY_STORE);
+        hide();
+      }
+    });
+  }
+
   function load(silent) {
     if (!key) return;
+    if (tab === 'stats') { if (!silent) loadStats(); return; }
     var my = ++seq;
     if (!silent) msg('正在读…');
     var job = tab === 'orders'
@@ -232,9 +370,17 @@
       tab = b.getAttribute('data-tab');
       document.querySelectorAll('.adm-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
       ordersBox.hidden = tab !== 'orders';
+      statsBox.hidden = tab !== 'stats';
       songsBox.hidden = tab !== 'songs';
       load();
     });
+  });
+
+  statsBox.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-range]');
+    if (!b) return;
+    statDays = Number(b.getAttribute('data-range')) || 7;
+    loadStats();
   });
 
   ordersBox.addEventListener('click', function (ev) {

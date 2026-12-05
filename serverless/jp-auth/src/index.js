@@ -804,6 +804,10 @@ export default {
         }
         return json(await completePayOrder(env, body), 200, cors);
       }
+      if (request.method === 'GET' && path === '/admin/stats') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(await adminStats(env, Number(url.searchParams.get('days')) || 30), 200, cors);
+      }
       if (path === '/admin/models' && request.method === 'GET') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
         const out = await listModels(env);
@@ -2863,6 +2867,151 @@ async function completePayOrder(env, body) {
     'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
   ).bind(user.id, mailTitle, mailBody, now).run();
   return { ok: true, status: 'done', id: id, userId: user.id, sku: row.sku, until: until };
+}
+
+/* 后台统计：订单、注册、付费档位、转写与朗读用量、免费额度成本。
+   按 Asia/Shanghai 的日界聚合；只读，不写任何表。 */
+function bjDay(ms) {
+  return new Date((Number(ms) || Date.now()) + 8 * 3600000).toISOString().slice(0, 10);
+}
+
+async function adminStats(env, days) {
+  const span = [7, 30, 90].indexOf(Number(days)) >= 0 ? Number(days) : 30;
+  const now = Date.now();
+  const since = now - span * 86400000;
+  const daySince = bjDay(since);
+  const db = env.DB;
+  const all = (sql, ...args) => {
+    const st = db.prepare(sql);
+    return (args.length ? st.bind(...args) : st).all().then(r => r.results || []).catch(() => []);
+  };
+  const first = (sql, ...args) => {
+    const st = db.prepare(sql);
+    return (args.length ? st.bind(...args) : st).first().catch(() => null);
+  };
+
+  const [orderAgg, orderDaily, recent, userAgg, userDaily, ingestAgg, ingestDaily,
+    stored, ttsAgg, ttsByModel, readAgg, assistAgg] = await Promise.all([
+    all('SELECT status, channel, currency, sku, COUNT(*) AS n, COALESCE(SUM(amount),0) AS amt ' +
+      'FROM pay_orders WHERE created_at >= ? GROUP BY status, channel, currency, sku', since),
+    all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, status, " +
+      'COUNT(*) AS n, COALESCE(SUM(amount),0) AS amt FROM pay_orders WHERE created_at >= ? GROUP BY d, status', since),
+    all('SELECT id, email, sku, channel, currency, amount, status, created_at, granted_at ' +
+      'FROM pay_orders ORDER BY id DESC LIMIT 20'),
+    first('SELECT COUNT(*) AS n, ' +
+      'COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END),0) AS newn, ' +
+      'COALESCE(SUM(CASE WHEN access_until > ? THEN 1 ELSE 0 END),0) AS paid, ' +
+      'COALESCE(SUM(CASE WHEN ingest_until > ? THEN 1 ELSE 0 END),0) AS ingpaid, ' +
+      'COALESCE(SUM(CASE WHEN ingest_gift_sec > 0 THEN 1 ELSE 0 END),0) AS gift, ' +
+      'COALESCE(SUM(CASE WHEN ingest_free_sec > 0 THEN 1 ELSE 0 END),0) AS freeusers, ' +
+      'COALESCE(SUM(ingest_free_sec),0) AS freesec FROM users', since, now, now),
+    all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, " +
+      'COUNT(*) AS n FROM users WHERE created_at >= ? GROUP BY d', since),
+    first('SELECT COUNT(*) AS n, COALESCE(SUM(audio_seconds),0) AS secs, ' +
+      'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END),0) AS failed ' +
+      'FROM ingest_jobs WHERE created_at >= ?', 'failed', since),
+    all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, " +
+      'COUNT(*) AS n, COALESCE(SUM(audio_seconds),0) AS secs FROM ingest_jobs WHERE created_at >= ? GROUP BY d', since),
+    first('SELECT COUNT(*) AS n, COALESCE(SUM(bytes),0) AS bytes FROM ingest_jobs WHERE deleted_at IS NULL'),
+    first('SELECT COALESCE(SUM(chars),0) AS chars, COUNT(DISTINCT user_id) AS users FROM tts_usage WHERE day >= ?', daySince),
+    all('SELECT model, COALESCE(SUM(chars),0) AS chars FROM tts_model_usage WHERE day >= ? ' +
+      'GROUP BY model ORDER BY chars DESC LIMIT 8', daySince),
+    first('SELECT COALESCE(SUM(seconds),0) AS secs, COUNT(DISTINCT user_id) AS users FROM daily WHERE day >= ?', daySince),
+    first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince)
+  ]);
+
+  const orders = { pending: 0, done: 0, rejected: 0, cny: 0, usd: 0, bySku: {}, byChannel: {} };
+  for (const r of orderAgg) {
+    const n = Number(r.n) || 0;
+    if (orders[r.status] !== undefined) orders[r.status] += n;
+    if (r.status !== 'done') continue;
+    const amt = Number(r.amt) || 0;
+    if (r.currency === 'USD') orders.usd += amt; else orders.cny += amt;
+    const sku = orders.bySku[r.sku] || (orders.bySku[r.sku] = { n: 0, cny: 0, usd: 0 });
+    sku.n += n;
+    if (r.currency === 'USD') sku.usd += amt; else sku.cny += amt;
+    const ch = orders.byChannel[r.channel] || (orders.byChannel[r.channel] = { n: 0, cny: 0, usd: 0 });
+    ch.n += n;
+    if (r.currency === 'USD') ch.usd += amt; else ch.cny += amt;
+  }
+
+  const daily = {};
+  const dayRow = d => daily[d] || (daily[d] = {
+    day: d, orders: 0, done: 0, cny: 0, usd: 0, signups: 0, jobs: 0, asrSeconds: 0
+  });
+  for (const r of orderDaily) {
+    const o = dayRow(r.d);
+    o.orders += Number(r.n) || 0;
+    if (r.status === 'done') {
+      o.done += Number(r.n) || 0;
+      if (r.currency === 'USD') o.usd += Number(r.amt) || 0; else o.cny += Number(r.amt) || 0;
+    }
+  }
+  for (const r of userDaily) dayRow(r.d).signups += Number(r.n) || 0;
+  for (const r of ingestDaily) {
+    const o = dayRow(r.d);
+    o.jobs += Number(r.n) || 0;
+    o.asrSeconds += Number(r.secs) || 0;
+  }
+
+  const rate = Number(env.INGEST_ASR_CNY_PER_HOUR || 0.792);
+  const cny = sec => Math.round((Number(sec) || 0) * rate / 3600 * 100) / 100;
+  const freeSec = Number(userAgg && userAgg.freesec) || 0;
+  const rangeSec = Number(ingestAgg && ingestAgg.secs) || 0;
+  const freeMin = Number(env.INGEST_FREE_ASR_MIN || 60);
+  const paidMin = Number(env.INGEST_PAID_ASR_MIN || 600);
+  const giftMin = Number(env.INGEST_PASS_GIFT_MIN || 60);
+
+  return {
+    ok: true,
+    days: span,
+    since: since,
+    now: now,
+    orders: {
+      pending: orders.pending,
+      done: orders.done,
+      rejected: orders.rejected,
+      cny: orders.cny,
+      usd: orders.usd,
+      bySku: orders.bySku,
+      byChannel: orders.byChannel,
+      recent: recent
+    },
+    users: {
+      total: Number(userAgg && userAgg.n) || 0,
+      newUsers: Number(userAgg && userAgg.newn) || 0,
+      paidActive: Number(userAgg && userAgg.paid) || 0,
+      ingestPaid: Number(userAgg && userAgg.ingpaid) || 0,
+      giftUsers: Number(userAgg && userAgg.gift) || 0,
+      freeUsers: Number(userAgg && userAgg.freeusers) || 0,
+      freeSeconds: freeSec
+    },
+    ingest: {
+      jobs: Number(ingestAgg && ingestAgg.n) || 0,
+      seconds: rangeSec,
+      failed: Number(ingestAgg && ingestAgg.failed) || 0,
+      storedBytes: Number(stored && stored.bytes) || 0,
+      storedFiles: Number(stored && stored.n) || 0
+    },
+    tts: {
+      chars: Number(ttsAgg && ttsAgg.chars) || 0,
+      users: Number(ttsAgg && ttsAgg.users) || 0,
+      byModel: ttsByModel
+    },
+    reading: {
+      seconds: Number(readAgg && readAgg.secs) || 0,
+      users: Number(readAgg && readAgg.users) || 0
+    },
+    assist: { n: Number(assistAgg && assistAgg.n) || 0 },
+    daily: Object.keys(daily).sort().reverse().map(k => daily[k]),
+    cost: {
+      ratePerHour: rate,
+      asrRangeCny: cny(rangeSec),
+      freeLifetimeCny: cny(freeSec),
+      freeFullCny: cny(freeMin * 60)
+    },
+    limits: { freeMin: freeMin, paidMin: paidMin, giftMin: giftMin }
+  };
 }
 
 // 供本地测试 / 管理端热更新后清缓存（W25）
