@@ -690,6 +690,11 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestDel(env, uid, body, cors);
       }
+      if (request.method === 'POST' && path === '/ingest-rename') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestRename(env, uid, body, cors);
+      }
       if (request.method === 'GET' && path === '/tts/voices') {
         return json(await ttsVoices(env, url, cors), 200, cors);
       }
@@ -1481,7 +1486,7 @@ async function ingestList(env, uid, url, cors) {
   ).bind(uid, 'deleted', limit).all();
   const items = (rows.results || []).map((r) => ({
     id: r.id,
-    name: r.name || String(r.object_key || '').split('/').pop(),
+    name: r.name || '',
     status: r.status,
     cues: r.cue_count || 0,
     seconds: r.audio_seconds || 0,
@@ -1498,6 +1503,19 @@ async function ingestDel(env, uid, body, cors) {
     await ingestReclaim(env, row.object_key);
   }
   return json({ ok: true, id, status: 'deleted' }, 200, cors);
+}
+
+async function ingestRename(env, uid, body, cors) {
+  const id = String(body.id || '');
+  const name = cleanName(body.name).slice(0, 120);
+  if (!id) return json({ ok: false, error: '缺少任务编号' }, 400, cors);
+  if (!name) return json({ ok: false, error: '名字不能为空' }, 400, cors);
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+  ).bind(name, Date.now(), id, uid).run();
+  return json({ ok: true, id, name }, 200, cors);
 }
 
 

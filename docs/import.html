@@ -52,6 +52,7 @@
 .im-jobs .n b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .im-jobs .n span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .im-jobs a.go, .im-jobs button { border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 4px 6px; }
+.im-jobs button.ren { color: var(--ink-soft); }
 .im-jobs button.del { color: var(--muted); }
 .im-jobs button:disabled { color: var(--muted); cursor: default; }
 </style>
@@ -528,7 +529,8 @@
       var n = document.createElement('div');
       n.className = 'n';
       var b = document.createElement('b');
-      b.textContent = it.name || String(it.id).slice(0, 8);
+      b.textContent = it.name || T('未命名', '名称なし');
+      b.title = it.name || it.id;
       var s = document.createElement('span');
       s.textContent = statusText(it) + (it.seconds ? ' · ' + fmtTime(it.seconds) : '') + ' · ' + fmtDate(it.createdAt);
       n.appendChild(b); n.appendChild(s); li.appendChild(n);
@@ -550,6 +552,20 @@
         });
         li.appendChild(retry);
       }
+
+      var ren = document.createElement('button');
+      ren.type = 'button';
+      ren.className = 'ren';
+      ren.textContent = T('改名', '名前');
+      ren.addEventListener('click', function () {
+        var nn = window.prompt(T('给这个文件起个名字', 'このファイルの名前'), it.name || '');
+        if (nn === null) return;
+        nn = nn.replace(/^\s+|\s+$/g, '');
+        if (!nn) return;
+        api('/ingest-rename', { id: it.id, name: nn }).then(function () { loadJobs(); })
+          .catch(function (e) { msg((e && e.error) || T('改名没成功', '名前を変えられませんでした'), 'err'); });
+      });
+      li.appendChild(ren);
 
       var del = document.createElement('button');
       del.type = 'button';

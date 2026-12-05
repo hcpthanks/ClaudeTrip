@@ -170,7 +170,7 @@
     <p class="trial-note"><span data-zh>一天十五分钟，基础功能都在。往后的日子照常翻页，只是这些设置先收起来。</span><span data-ja>一日十五分、基本機能はそのまま。それからもページはめくれる。設定だけが、そっとたたまれる。</span></p>
   </section>
   <section class="books" id="cnbooks">
-    <h2><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>中文书</span><span data-ja>中国語の本</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="都是很久以前的书。作者不在了，句子还在。" data-ja="どれもずっと前の本。作者はいない。文だけが残っている。"></p>
     <div class="grid">
       <a class="book-card" href="cn/nahan.html" data-book="呐喊">
@@ -208,7 +208,7 @@
     </div>
   </section>
   <section class="books" id="mine">
-    <h2><span data-zh>我的书</span><span data-ja>マイ本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>我的书</span><span data-ja>マイ本棚</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="你自己上传的中文书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。" data-ja="自分で入れた中国語の本は、このパソコンのブラウザにだけ。公開もアップロードもしません。機種が変われば、入れ直しです。"></p>
     <p><a class="cta" href="./upload.html"><span data-zh>放一本进来</span><span data-ja>一冊入れる</span></a></p>
     <div class="grid" id="myGrid"></div>
@@ -220,6 +220,22 @@
 </footer>
 <script src="assets/js/cn-store.js"></script>
 <script>
+(function () {
+  document.querySelectorAll('section.books h2.books-h2').forEach(function (h) {
+    var sec = h.closest('section.books');
+    var grid = sec && sec.querySelector('.grid');
+    if (!grid) return;
+    function toggle() {
+      var open = h.getAttribute('aria-expanded') !== 'false';
+      h.setAttribute('aria-expanded', String(!open));
+      grid.hidden = open;
+    }
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  });
+})();
 (function () {
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   var tok = '';
