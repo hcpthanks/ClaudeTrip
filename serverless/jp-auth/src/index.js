@@ -665,6 +665,21 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestDone(env, uid, body, cors);
       }
+      if (request.method === 'POST' && path === '/ingest-asr') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestAsr(env, uid, body, request, cors);
+      }
+      if (request.method === 'GET' && path === '/ingest-status') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestPoll(env, uid, url, cors);
+      }
+      if (request.method === 'GET' && path === '/ingest-cues') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestCues(env, uid, url, cors);
+      }
       if (request.method === 'GET' && path === '/tts/voices') {
         return json(await ttsVoices(env, url, cors), 200, cors);
       }
@@ -686,11 +701,20 @@ export default {
       }
       if (request.method === 'GET' && path.indexOf('/song-audio/') === 0) {
         const key = decodeURIComponent(path.slice('/song-audio/'.length));
-        const file = await getSongFile(env, key);
+        const file = await getSongFile(env, key, request);
         if (!file) return json({ ok: false, error: '没有这个音频' }, 404, cors);
         const headers = new Headers(cors);
         headers.set('Content-Type', file.contentType);
+        headers.set('Accept-Ranges', 'bytes');
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        if (file.range) {
+          const start = file.range.start;
+          const length = file.range.length;
+          headers.set('Content-Range', 'bytes ' + start + '-' + (start + length - 1) + '/' + file.range.total);
+          headers.set('Content-Length', String(length));
+          return new Response(file.body, { status: 206, headers });
+        }
+        if (file.total) headers.set('Content-Length', String(file.total));
         return new Response(file.body, { status: 200, headers });
       }
       if (request.method === 'GET' && path === '/song-requests') {
@@ -1105,19 +1129,44 @@ async function putSongFile(env, key, bytes, contentType) {
   }));
 }
 
-async function getSongFile(env, key) {
+async function getSongFile(env, key, request) {
   if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.indexOf('..') >= 0) return null;
+  const want = request ? parseRange(request.headers.get('Range')) : null;
   if (env.SONG_R2) {
-    const obj = await env.SONG_R2.get(key);
+    const obj = await env.SONG_R2.get(key, want ? { range: want } : undefined);
     if (!obj) return null;
+    const total = obj.size;
+    const info = obj.range && typeof obj.range.offset === 'number'
+      ? { start: obj.range.offset, length: obj.range.length, total }
+      : null;
     return {
       body: obj.body,
-      contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream'
+      contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream',
+      total,
+      range: info
     };
   }
   const res = await caches.default.match(new Request('https://song-cache.local/' + key));
   if (!res) return null;
-  return { body: res.body, contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
+  return {
+    body: res.body,
+    contentType: res.headers.get('Content-Type') || 'application/octet-stream',
+    total: Number(res.headers.get('Content-Length') || 0),
+    range: null
+  };
+}
+
+/* 只认单段 bytes=start-end / bytes=start-；多段与后缀式不处理，交给浏览器整段取 */
+function parseRange(header) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!m) return null;
+  const hasStart = m[1] !== '';
+  const hasEnd = m[2] !== '';
+  if (!hasStart) return null;
+  const offset = Number(m[1]);
+  if (!hasEnd) return { offset };
+  const length = Number(m[2]) - offset + 1;
+  return length > 0 ? { offset, length } : null;
 }
 
 /* ---------- W34 音视频导入：上传与回收 ----------
@@ -1259,6 +1308,155 @@ async function fetchSongBytes(url) {
   if (len > SUNO_AUDIO_MAX) throw new Error('音频太大');
   return { bytes: await res.arrayBuffer(), contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
 }
+
+/* ---------- 媒体转写（fun-asr filetrans，异步任务轮询） ---------- */
+
+const ASR_SUBMIT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription';
+const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
+const ASR_MODEL = 'fun-asr';
+const ASR_MAX_CUES = 20000;
+
+async function ingestRow(env, uid, id) {
+  if (!id) return null;
+  return await env.DB.prepare(
+    'SELECT * FROM ingest_jobs WHERE id = ? AND user_id = ?'
+  ).bind(id, uid).first();
+}
+
+async function markIngest(env, id, status, error) {
+  const now = Date.now();
+  if (error === undefined) {
+    await env.DB.prepare('UPDATE ingest_jobs SET status = ?, updated_at = ? WHERE id = ?')
+      .bind(status, now, id).run();
+  } else {
+    await env.DB.prepare('UPDATE ingest_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?')
+      .bind(status, String(error || '').slice(0, 300), now, id).run();
+  }
+}
+
+async function ingestAsr(env, uid, body, request, cors) {
+  const id = String(body.id || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  if (row.status === 'ready') return json({ ok: true, id, status: 'ready', cues: row.cue_count || 0 }, 200, cors);
+  if (row.status === 'asr' && row.asr_task_id) {
+    return json({ ok: true, id, status: 'asr' }, 200, cors);
+  }
+  if (!env.DASHSCOPE_API_KEY) return json({ ok: false, error: '转写服务未配置' }, 503, cors);
+
+  const base = new URL(request.url).origin;
+  const fileUrl = base + '/song-audio/' + row.object_key;
+  const res = await fetch(ASR_SUBMIT, {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + env.DASHSCOPE_API_KEY,
+      'Content-Type': 'application/json',
+      'X-DashScope-Async': 'enable'
+    },
+    body: JSON.stringify({ model: ASR_MODEL, input: { file_urls: [fileUrl] } })
+  });
+  const d = await res.json().catch(() => ({}));
+  const taskId = d && d.output && d.output.task_id;
+  if (!res.ok || !taskId) {
+    const err = (d && (d.message || (d.output && d.output.message))) || ('提交失败 ' + res.status);
+    await markIngest(env, id, 'failed', err);
+    return json({ ok: false, error: String(err) }, 502, cors);
+  }
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+  ).bind('asr', taskId, ASR_MODEL, Date.now(), id).run();
+  return json({ ok: true, id, status: 'asr' }, 200, cors);
+}
+
+async function saveCues(env, id, cues) {
+  await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
+  /* D1 每条语句的绑定参数上限是 100：一行 5 个参数，所以每批 20 行 */
+  for (let i = 0; i < cues.length; i += 20) {
+    const chunk = cues.slice(i, i + 20);
+    const ph = chunk.map(() => '(?,?,?,?,?)').join(',');
+    const vals = [];
+    for (const c of chunk) vals.push(id, c.idx, c.start_ms, c.end_ms, c.text);
+    await env.DB.prepare(
+      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text) VALUES ' + ph
+    ).bind(...vals).run();
+  }
+}
+
+async function ingestPoll(env, uid, url, cors) {
+  const id = String(url.searchParams.get('id') || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  if (row.status !== 'asr') {
+    return json({ ok: true, id, status: row.status, cues: row.cue_count || 0, error: row.error || '' }, 200, cors);
+  }
+  if (!env.DASHSCOPE_API_KEY || !row.asr_task_id) {
+    return json({ ok: true, id, status: 'asr' }, 200, cors);
+  }
+
+  const res = await fetch(ASR_TASK + row.asr_task_id, {
+    headers: { 'Authorization': 'Bearer ' + env.DASHSCOPE_API_KEY }
+  });
+  const d = await res.json().catch(() => ({}));
+  const st = d && d.output && d.output.task_status;
+  if (st === 'PENDING' || st === 'RUNNING') {
+    return json({ ok: true, id, status: 'asr' }, 200, cors);
+  }
+  if (st !== 'SUCCEEDED') {
+    const err = (d && (d.output && (d.output.message || d.output.task_status))) || '转写失败';
+    await markIngest(env, id, 'failed', err);
+    return json({ ok: false, id, status: 'failed', error: String(err) }, 200, cors);
+  }
+
+  const results = (d.output && d.output.results) || [];
+  const tu = results[0] && results[0].transcription_url;
+  if (!tu) {
+    await markIngest(env, id, 'failed', '没有拿到转写结果');
+    return json({ ok: false, id, status: 'failed', error: '没有拿到转写结果' }, 200, cors);
+  }
+  const tr = await (await fetch(tu)).json().catch(() => ({}));
+  const t0 = ((tr.transcripts || [])[0]) || {};
+  const sentences = t0.sentences || [];
+  const cues = [];
+  for (const s of sentences) {
+    const text = String(s.text || '').trim();
+    const start = Number(s.begin_time);
+    const end = Number(s.end_time);
+    if (!text || !isFinite(start) || !isFinite(end) || end <= start) continue;
+    cues.push({ idx: cues.length, start_ms: start, end_ms: end, text: text.slice(0, 800) });
+    if (cues.length >= ASR_MAX_CUES) break;
+  }
+  if (!cues.length) {
+    await markIngest(env, id, 'failed', '转写结果里没有句子');
+    return json({ ok: false, id, status: 'failed', error: '转写结果里没有句子' }, 200, cors);
+  }
+
+  try {
+    await saveCues(env, id, cues);
+  } catch (e) {
+    const err = '写入字幕失败：' + String((e && e.message) || e).slice(0, 200);
+    await markIngest(env, id, 'failed', err);
+    return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
+  }
+  const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000);
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, error = NULL, updated_at = ? WHERE id = ?'
+  ).bind('ready', cues.length, seconds, Date.now(), id).run();
+  return json({ ok: true, id, status: 'ready', cues: cues.length, seconds }, 200, cors);
+}
+
+async function ingestCues(env, uid, url, cors) {
+  const id = String(url.searchParams.get('id') || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  const rows = await env.DB.prepare(
+    'SELECT idx, start_ms, end_ms, text FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+  ).bind(id).all();
+  return json({
+    ok: true, id, status: row.status,
+    key: row.object_key, cues: (rows.results || [])
+  }, 200, cors);
+}
+
 
 async function stopJob(env, job, now, error, keepRequest) {
   await env.DB.prepare(
