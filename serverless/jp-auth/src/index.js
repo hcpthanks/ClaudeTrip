@@ -606,7 +606,7 @@ async function heartbeat(env, userId) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(env, request);
     if (request.method === 'OPTIONS') {
       return new Response('', {
@@ -620,6 +620,26 @@ export default {
 
     if (request.method === 'GET' && path === '/health') {
       return json({ ok: true, mode: env.MAIL_MODE }, 200, cors);
+    }
+
+    /* 假名词典：静态资源，浏览器长期缓存；走 R2 比 GitHub Pages 快得多 */
+    if (request.method === 'GET' && path.indexOf('/dict/') === 0) {
+      const name = path.slice('/dict/'.length);
+      if (!/^[A-Za-z0-9_.-]+\.dat\.gz$/.test(name)) return new Response('not found', { status: 404 });
+      const cacheKey = new Request(url.origin + '/dict/' + name);
+      const hit = await caches.default.match(cacheKey);
+      if (hit) return hit;
+      const obj = await env.SONG_R2.get('dict/' + name);
+      if (!obj) return new Response('not found', { status: 404 });
+      const resp = new Response(obj.body, {
+        headers: {
+          'Content-Type': 'application/gzip',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
+      if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, resp.clone()));
+      return resp;
     }
 
     /* 媒体上传：必须在下面的 request.json() 之前处理，否则请求体会被读走 */

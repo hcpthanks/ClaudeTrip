@@ -34,6 +34,7 @@
   display: none; flex-direction: column; background: rgba(16,16,16,.86); color: #eee;
   transform: translateX(100%); transition: transform .2s ease; }
 .ls-stage.fs .ls-drawer { display: flex; }
+.ls-stage.fs.drawer-on .ls-fsbar { opacity: 0 !important; pointer-events: none !important; }
 .ls-drawer.on { transform: none; }
 .ls-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.14); font-size: 13px; }
@@ -50,6 +51,11 @@
   align-items: center; justify-content: center; background: #000; }
 .ls-stage:fullscreen .ls-media { width: 100%; height: 100%; object-fit: contain; }
 .ls-stage:fullscreen .ls-cap { bottom: 124px; font-size: clamp(20px, 3.4vh, 38px); }
+.ls-stage.pseudo-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
+  border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+.ls-stage.pseudo-fs .ls-media { width: 100%; height: 100%; object-fit: contain; }
+.ls-stage.pseudo-fs .ls-cap { bottom: 124px; font-size: clamp(20px, 3.4vh, 38px); }
+body.ls-lock { overflow: hidden; }
 .ls-bar { position: sticky; top: 64px; z-index: 9; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   margin: 16px 0 0; padding: 10px 0; background: var(--paper-2); border-bottom: 1px solid transparent;
   transition: box-shadow .15s ease, border-color .15s ease; }
@@ -264,7 +270,7 @@
         <option value="20">20 次</option>
         <option value="-1">无限</option>
       </select>
-      <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false">かな</button>
+      <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
       <button class="ls-btn" id="lsFs" type="button" data-zh="全屏" data-ja="全画面">全屏</button>
       <span class="ls-pos" id="lsPos">– / –</span>
       <select class="ls-speed" id="lsSpeed" aria-label="速度">
@@ -317,10 +323,11 @@
 
   var media = null, cues = [], cur = -1, loops = 0, stick = true;
   var loopScope = 'cue', loopTimes = 0;
-  var rubyOn = true, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
+  var pseudoFs = false;
+  var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
   var bufTimer = null, bufferNote = false;
 
-  try { rubyOn = localStorage.getItem('jp-ls-ruby') !== '0'; } catch (e) { }
+  try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
   try {
     var sc = localStorage.getItem('jp-ls-loop-scope');
     if (sc === 'track' || sc === 'cue') loopScope = sc;
@@ -340,6 +347,19 @@
   function mmss(ms) {
     var s = Math.floor((ms || 0) / 1000);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  rubyBtn.textContent = T('假名', 'かな');
+
+  function playMedia() {
+    var p = media.play();
+    if (p && p.catch) p.catch(function () {
+      msg(T('播放没有开始。再点一下播放键；iPhone / iPad 还要看侧边静音开关和音量。', '再生が始まりませんでした。もう一度再生を押してください。iPhone / iPad はマナースイッチと音量も確認してください。'), 'err');
+    });
+  }
+  function isIOS() {
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
 
   if (!tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
@@ -377,9 +397,9 @@
     bind();
     syncBarTop();
     msg('');
-    if (isJa && rubyOn) { rubyOn = true; enableRuby(); }
     rubyBtn.disabled = !isJa;
-    rubyBtn.setAttribute('aria-pressed', String(isJa && rubyOn));
+    rubyBtn.setAttribute('aria-pressed', 'false');
+    rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
     rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
   }).catch(function () { });
 
@@ -434,7 +454,7 @@
       if (loopTimes !== 0 && loopScope === 'track' && (loopTimes === -1 || loops + 1 < loopTimes)) {
         loops++;
         media.currentTime = 0;
-        media.play();
+        playMedia();
         return;
       }
       loops = 0;
@@ -583,18 +603,18 @@
         var i = listIndex(e);
         if (i < 0) return;
         seek(i);
-        media.play();
+        playMedia();
       });
     });
     playBtn.addEventListener('click', function () {
-      if (media.paused) media.play(); else media.pause();
+      if (media.paused) playMedia(); else media.pause();
     });
     prevBtn.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
     nextBtn.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
     fsPrev.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
     fsNext.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
     fsPlay.addEventListener('click', function () {
-      if (media.paused) media.play(); else media.pause();
+      if (media.paused) playMedia(); else media.pause();
     });
     scopeSel.addEventListener('change', function () {
       loopScope = scopeSel.value === 'track' ? 'track' : 'cue';
@@ -616,9 +636,15 @@
       else { renderList(); }
     });
     fsBtn.addEventListener('click', toggleFullscreen);
-    fsExit.addEventListener('click', function () { exitFullscreen(); });
-    fsList.addEventListener('click', function () { drawer.classList.toggle('on'); });
-    drawerClose.addEventListener('click', function () { drawer.classList.remove('on'); });
+    fsExit.addEventListener('click', function () { if (pseudoFs) exitPseudo(); else exitFullscreen(); });
+    fsList.addEventListener('click', function () {
+      drawer.classList.toggle('on');
+      stageEl.classList.toggle('drawer-on', drawer.classList.contains('on'));
+    });
+    drawerClose.addEventListener('click', function () {
+      drawer.classList.remove('on');
+      stageEl.classList.remove('drawer-on');
+    });
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
     stageEl.addEventListener('mousemove', showFsUi);
@@ -647,16 +673,29 @@
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
   function toggleFullscreen() {
+    if (pseudoFs) { exitPseudo(); return; }
     if (fsElement()) { exitFullscreen(); return; }
+    var can = !!(stageEl.requestFullscreen || stageEl.webkitRequestFullscreen);
+    if (isIOS() || !can) { enterPseudo(); return; }
     var p = null;
-    if (stageEl.requestFullscreen) p = stageEl.requestFullscreen();
-    else if (stageEl.webkitRequestFullscreen) p = stageEl.webkitRequestFullscreen();
-    if (p && p.catch) p.catch(function () {
-      msg(T('这个浏览器不让页面全屏。用 Edge 或 Chrome 打开，字幕就能浮在画面上。', 'このブラウザは全画面にできません。Edge か Chrome で開くと、字幕が映像の上に出ます。'), 'err');
-    });
-    if (!p && !stageEl.webkitRequestFullscreen) {
-      msg(T('这个浏览器不让页面全屏。用 Edge 或 Chrome 打开，字幕就能浮在画面上。', 'このブラウザは全画面にできません。Edge か Chrome で開くと、字幕が映像の上に出ます。'), 'err');
-    }
+    try {
+      p = stageEl.requestFullscreen ? stageEl.requestFullscreen() : stageEl.webkitRequestFullscreen();
+    } catch (e) { enterPseudo(); return; }
+    if (p && p.catch) p.catch(function () { enterPseudo(); });
+  }
+  function enterPseudo() {
+    pseudoFs = true;
+    stageEl.classList.add('pseudo-fs', 'fs');
+    document.body.classList.add('ls-lock');
+    showFsUi();
+    setPlayLabel(media && !media.paused);
+  }
+  function exitPseudo() {
+    pseudoFs = false;
+    stageEl.classList.remove('pseudo-fs', 'fs', 'show-ui');
+    document.body.classList.remove('ls-lock');
+    drawer.classList.remove('on');
+    stageEl.classList.remove('drawer-on');
   }
   function exitFullscreen() {
     if (document.exitFullscreen) document.exitFullscreen();
@@ -666,7 +705,7 @@
     var on = !!fsElement();
     stageEl.classList.toggle('fs', on);
     if (on) { showFsUi(); setPlayLabel(media && !media.paused); }
-    else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); }
+    else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
   }
 
   function enableRuby() {
@@ -674,12 +713,12 @@
     if (tokenizer) { renderList(); return; }
     if (tkLoading) { tkQueue.push(renderList); return; }
     tkLoading = true;
-    msg(T('假名准备中……第一次要下载词典，约十几秒。', 'ふりがなを準備しています……初回は辞書のダウンロードで十数秒かかります。'));
+    msg(T('假名准备中……第一次要下载约 17 MB 词典，慢网络可能要半分钟到一分钟；下过一次，所有视频共用。', 'ふりがなを準備しています……初回は約 17 MB の辞書をダウンロードします。遅い回線では 30 秒から 1 分ほど。一度落とせば、どの動画でも使えます。'));
     var s = document.createElement('script');
     s.src = 'assets/js/kuromoji.js';
     s.onload = function () {
       if (typeof kuromoji === 'undefined') { tkLoading = false; msg(T('假名加载失败：词典没读到。', 'ふりがなを読み込めませんでした。'), 'err'); return; }
-      kuromoji.builder({ dicPath: 'assets/dict/' }).build(function (err, tk) {
+      kuromoji.builder({ dicPath: API + '/dict/' }).build(function (err, tk) {
         tkLoading = false;
         if (err) { msg(T('假名加载失败：词典没读到。', 'ふりがなを読み込めませんでした。'), 'err'); return; }
         tokenizer = tk;
@@ -695,7 +734,11 @@
     document.head.appendChild(s);
   }
 
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && pseudoFs) exitPseudo();
+  });
   if (window.UI) UI.onChange(function () {
+    rubyBtn.textContent = T('假名', 'かな');
     setPlayLabel(media ? !media.paused : false);
   });
 })();
