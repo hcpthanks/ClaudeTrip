@@ -14,23 +14,27 @@
 .ls-title { font-family: var(--serif); font-weight: 600; font-size: clamp(19px, 2.6vw, 24px);
   line-height: 1.5; margin: 0 0 4px; word-break: break-all; }
 .ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
-.ls-stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
+.ls-stage { --ls-cap-scale: 1; --ls-drawer-w: min(380px, 46%);
+  position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .ls-media { width: 100%; background: #000; display: block; }
 .ls-media.is-audio { background: transparent; height: 44px; }
 .ls-cap { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: 88%;
   padding: 7px 14px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center;
-  font-size: clamp(16px, 2.4vh, 30px); line-height: 1.7; pointer-events: none; }
+  font-size: calc(clamp(16px, 2.4vh, 30px) * var(--ls-cap-scale)); line-height: 1.7; pointer-events: none; }
 .ls-cap:empty { display: none; }
 .ls-cap rt { font-size: .5em; color: #ffd9a0; }
+.ls-stage.drawer-on .ls-cap { left: calc((100% - var(--ls-drawer-w)) / 2);
+  max-width: calc(100% - var(--ls-drawer-w) - 28px); }
 .ls-fsbar { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 3;
-  display: none; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
+  display: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
   background: rgba(20,20,20,.72); opacity: 0; transition: opacity .2s ease; }
 .ls-stage.fs .ls-fsbar { display: flex; }
 .ls-stage.fs.show-ui .ls-fsbar { opacity: 1; }
 .ls-fsbar button { height: 34px; padding: 0 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
   background: transparent; color: #fff; font-family: inherit; font-size: 13px; cursor: pointer; }
 .ls-fsbar button:hover { background: rgba(255,255,255,.16); }
-.ls-drawer { position: absolute; top: 0; right: 0; z-index: 4; width: min(380px, 46%); height: 100%;
+.ls-fsbar button:disabled { opacity: .35; cursor: default; }
+.ls-drawer { position: absolute; top: 0; right: 0; z-index: 4; width: var(--ls-drawer-w); height: 100%;
   display: none; flex-direction: column; background: rgba(16,16,16,.86); color: #eee;
   transform: translateX(100%); transition: transform .2s ease; }
 .ls-stage.fs .ls-drawer { display: flex; }
@@ -50,11 +54,11 @@
 .ls-stage:fullscreen { width: 100vw; height: 100vh; border-radius: 0; display: flex;
   align-items: center; justify-content: center; background: #000; }
 .ls-stage:fullscreen .ls-media { width: 100%; height: 100%; object-fit: contain; }
-.ls-stage:fullscreen .ls-cap { bottom: 124px; font-size: clamp(20px, 3.4vh, 38px); }
+.ls-stage:fullscreen .ls-cap { bottom: 124px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 .ls-stage.pseudo-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
   border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
 .ls-stage.pseudo-fs .ls-media { width: 100%; height: 100%; object-fit: contain; }
-.ls-stage.pseudo-fs .ls-cap { bottom: 124px; font-size: clamp(20px, 3.4vh, 38px); }
+.ls-stage.pseudo-fs .ls-cap { bottom: 124px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 body.ls-lock { overflow: hidden; }
 .ls-bar { position: sticky; top: 64px; z-index: 9; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   margin: 16px 0 0; padding: 10px 0; background: var(--paper-2); border-bottom: 1px solid transparent;
@@ -245,6 +249,8 @@ body.ls-lock { overflow: hidden; }
         <button type="button" id="fsPrev" data-zh="上一句" data-ja="前の文">上一句</button>
         <button type="button" id="fsPlay" data-zh="播放" data-ja="再生">播放</button>
         <button type="button" id="fsNext" data-zh="下一句" data-ja="次の文">下一句</button>
+        <button type="button" id="fsCapDown" data-zh="字幕缩小" data-ja="字幕を小さく" aria-label="字幕缩小">A−</button>
+        <button type="button" id="fsCapUp" data-zh="字幕放大" data-ja="字幕を大きく" aria-label="字幕放大">A+</button>
         <button type="button" id="fsList" data-zh="字幕表" data-ja="字幕一覧">字幕表</button>
         <button type="button" id="fsExit" data-zh="退出全屏" data-ja="全画面を終了">退出全屏</button>
       </div>
@@ -315,6 +321,8 @@ body.ls-lock { overflow: hidden; }
   var fsPrev = document.getElementById('fsPrev');
   var fsPlay = document.getElementById('fsPlay');
   var fsNext = document.getElementById('fsNext');
+  var fsCapDown = document.getElementById('fsCapDown');
+  var fsCapUp = document.getElementById('fsCapUp');
   var fsList = document.getElementById('fsList');
   var fsExit = document.getElementById('fsExit');
   var drawer = document.getElementById('lsDrawer');
@@ -336,6 +344,24 @@ body.ls-lock { overflow: hidden; }
   } catch (e) { }
   scopeSel.value = loopScope;
   loopSel.value = String(loopTimes);
+
+  var capScales = [0.8, 1, 1.25, 1.5, 1.8];
+  var capScaleIdx = 1;
+  try {
+    var cs = parseInt(localStorage.getItem('jp-ls-cap-scale'), 10);
+    if (!isNaN(cs) && cs >= 0 && cs < capScales.length) capScaleIdx = cs;
+  } catch (e) { }
+  function applyCapScale() {
+    stageEl.style.setProperty('--ls-cap-scale', String(capScales[capScaleIdx]));
+    fsCapDown.disabled = capScaleIdx <= 0;
+    fsCapUp.disabled = capScaleIdx >= capScales.length - 1;
+  }
+  function setCapScale(i) {
+    capScaleIdx = Math.max(0, Math.min(capScales.length - 1, i));
+    applyCapScale();
+    try { localStorage.setItem('jp-ls-cap-scale', String(capScaleIdx)); } catch (e) { }
+  }
+  applyCapScale();
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
@@ -429,7 +455,15 @@ body.ls-lock { overflow: hidden; }
     if (!isVideo) { fsBtn.hidden = true; capEl.hidden = true; }
     try {
       var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
-      if (saved > 0) media.addEventListener('loadedmetadata', function () { media.currentTime = saved / 1000; }, { once: true });
+      if (saved > 0) media.addEventListener('loadedmetadata', function () {
+        var si = findCue(saved);
+        /* 续播落在句子中间时回到该句开头，避免第一句只听到后半截。 */
+        var at = si >= 0 ? cues[si].start : saved;
+        media.currentTime = at / 1000;
+        if (si >= 0 && at !== saved) {
+          msg(T('已从第 ' + (si + 1) + ' 句开始', '第 ' + (si + 1) + ' 文から再生します'));
+        }
+      }, { once: true });
     } catch (e) { }
     media.src = API + '/song-audio/' + key;
     var saveAt = 0;
@@ -444,11 +478,15 @@ body.ls-lock { overflow: hidden; }
         loops = 0;
       }
       var i = findCue(t);
-      if (i !== cur) setCur(i);
+      if (!media.seeking && i !== cur) setCur(i);
       if (media.currentTime - saveAt > 5) {
         saveAt = media.currentTime;
         try { localStorage.setItem('jp-listen:' + id, String(Math.round(media.currentTime * 1000))); } catch (e) { }
       }
+    });
+    media.addEventListener('seeked', function () {
+      var i = findCue(media.currentTime * 1000);
+      if (i !== cur) setCur(i);
     });
     media.addEventListener('ended', function () {
       if (loopTimes !== 0 && loopScope === 'track' && (loopTimes === -1 || loops + 1 < loopTimes)) {
@@ -482,16 +520,16 @@ body.ls-lock { overflow: hidden; }
     fsPlay.textContent = t;
   }
 
+  /* 字幕从本句开始，一直显示到下一句开始；句间的空白（ASR 时间戳通常短于
+     实际语音段）不再清空字幕。首句之前仍然返回 -1。 */
   function findCue(t) {
     var lo = 0, hi = cues.length - 1, hit = -1;
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
-      if (t < cues[mid].start) hi = mid - 1;
-      else if (t >= cues[mid].end) lo = mid + 1;
-      else { hit = mid; break; }
+      if (cues[mid].start <= t) { hit = mid; lo = mid + 1; }
+      else hi = mid - 1;
     }
-    if (hit >= 0) return hit;
-    return t >= cues[cues.length - 1].end ? cues.length - 1 : -1;
+    return hit;
   }
 
   function setCur(i) {
@@ -585,6 +623,17 @@ body.ls-lock { overflow: hidden; }
     media.currentTime = cues[i].start / 1000;
   }
 
+  /* 上一句 / 下一句按媒体真实时间算，不依赖可能被 seek 过程中的旧
+     timeupdate 改写的 cur；否则在句间空白里按「上一句」会跳回第一句。 */
+  function currentCueIndex() {
+    return findCue((media ? media.currentTime : 0) * 1000);
+  }
+  function stepCue(delta) {
+    var i = currentCueIndex();
+    if (i < 0) i = delta > 0 ? -1 : 0;
+    seek(Math.max(0, Math.min(cues.length - 1, i + delta)));
+  }
+
   function syncBarTop() {
     var nav = document.querySelector('header.nav');
     if (nav && barEl) barEl.style.top = (nav.offsetHeight || 0) + 'px';
@@ -609,10 +658,12 @@ body.ls-lock { overflow: hidden; }
     playBtn.addEventListener('click', function () {
       if (media.paused) playMedia(); else media.pause();
     });
-    prevBtn.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
-    nextBtn.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
-    fsPrev.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
-    fsNext.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
+    prevBtn.addEventListener('click', function () { stepCue(-1); });
+    nextBtn.addEventListener('click', function () { stepCue(1); });
+    fsPrev.addEventListener('click', function () { stepCue(-1); });
+    fsNext.addEventListener('click', function () { stepCue(1); });
+    fsCapDown.addEventListener('click', function () { setCapScale(capScaleIdx - 1); });
+    fsCapUp.addEventListener('click', function () { setCapScale(capScaleIdx + 1); });
     fsPlay.addEventListener('click', function () {
       if (media.paused) playMedia(); else media.pause();
     });
