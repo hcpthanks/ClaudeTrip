@@ -457,10 +457,20 @@ body.ls-lock { overflow: hidden; }
       var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
       if (saved > 0) media.addEventListener('loadedmetadata', function () {
         var si = findCue(saved);
-        /* 续播落在句子中间时回到该句开头，避免第一句只听到后半截。 */
-        var at = si >= 0 ? cues[si].start : saved;
+        var finished = saved >= cues[cues.length - 1].end;
+        var at;
+        if (finished) {
+          /* 已经看到最后一句之后：下次进来从头开始，不要停在片尾缓冲。 */
+          at = 0;
+          try { localStorage.removeItem('jp-listen:' + id); } catch (e) { }
+        } else if (si >= 0) {
+          /* 续播落在句子中间时回到该句开头，避免第一句只听到后半截。 */
+          at = cues[si].start;
+        } else {
+          at = saved;
+        }
         media.currentTime = at / 1000;
-        if (si >= 0 && at !== saved) {
+        if (!finished && si >= 0 && at !== saved) {
           msg(T('已从第 ' + (si + 1) + ' 句开始', '第 ' + (si + 1) + ' 文から再生します'));
         }
       }, { once: true });
@@ -496,6 +506,7 @@ body.ls-lock { overflow: hidden; }
         return;
       }
       loops = 0;
+      try { localStorage.removeItem('jp-listen:' + id); } catch (e) { }
     });
     media.addEventListener('play', function () { setPlayLabel(true); });
     media.addEventListener('pause', function () { setPlayLabel(false); });
