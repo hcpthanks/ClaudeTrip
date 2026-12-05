@@ -35,6 +35,9 @@
 .im-btn:disabled { opacity: .5; cursor: not-allowed; }
 .im-btn.is-link { text-align: center; line-height: 42px; text-decoration: none; }
 .im-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+.im-quota { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.8;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.im-pay { display: block; margin: 0 0 12px; font-size: 13px; color: var(--accent); line-height: 1.7; }
 .im-msg[data-tone="err"] { color: var(--accent); }
 .im-msg[data-tone="ok"] { color: #3a8f5c; }
 .im-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
@@ -232,6 +235,8 @@
       </div>
 
       <div id="imForm" hidden>
+        <p class="im-quota" id="imQuota" hidden></p>
+        <a class="im-pay" id="imPay" href="./pay.html" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
         <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span></label>
         <label class="im-file" id="imDrop" for="imFile">
           <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg">
@@ -241,8 +246,8 @@
         <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
         <button class="im-btn" id="imSend" type="button" disabled>开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
-        <p class="im-tip"><span data-zh>单次不超过 2 GB，建议 5 分钟以内的片段先试。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
-          上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>一度に 2 GB まで。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
+        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准，建议先用 5 分钟以内的片段。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
+          上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
           自動再送はしません。失敗したら自分でもう一度押してください。同じファイルを二重に送らないためです。</span></p>
       </div>
     </section>
@@ -260,11 +265,14 @@
     mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg'
   };
   var MAX_BYTES = 2 * 1024 * 1024 * 1024;
+  var quota = null, fileSeconds = 0;
 
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
   var gate = document.getElementById('imGate');
   var form = document.getElementById('imForm');
+  var quotaEl = document.getElementById('imQuota');
+  var payEl = document.getElementById('imPay');
   var fileEl = document.getElementById('imFile');
   var dropEl = document.getElementById('imDrop');
   var dropText = document.getElementById('imDropText');
@@ -281,6 +289,33 @@
   var jobsEmpty = document.getElementById('imJobsEmpty');
   var file = null;
   var busy = false;
+  var deviceId = '';
+
+  /* 同一台设备只生成一次指纹；服务端再加盐哈希，库里不留原文。 */
+  function deviceFp() {
+    if (deviceId) return deviceId;
+    try { deviceId = localStorage.getItem('jp-device-fp') || ''; } catch (e) { }
+    if (deviceId) return deviceId;
+    try {
+      var c = document.createElement('canvas');
+      var g = c.getContext('2d');
+      g.textBaseline = 'top';
+      g.font = '14px Arial';
+      g.fillStyle = '#f60'; g.fillRect(0, 0, 100, 30);
+      g.fillStyle = '#069'; g.fillText('jp-ingest-fp', 2, 2);
+      var raw = [
+        navigator.userAgent, navigator.language, navigator.platform || '',
+        screen.width, screen.height, screen.colorDepth,
+        new Date().getTimezoneOffset(),
+        navigator.hardwareConcurrency || 0,
+        navigator.deviceMemory || 0,
+        c.toDataURL().slice(-96)
+      ].join('|');
+      deviceId = raw.slice(0, 400);
+      try { localStorage.setItem('jp-device-fp', deviceId); } catch (e) { }
+    } catch (e) { deviceId = ''; }
+    return deviceId;
+  }
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
@@ -320,6 +355,7 @@
     }).catch(function () { });
   })();
   loadJobs();
+  loadQuota();
 
   function extOf(name) {
     var m = /\.([A-Za-z0-9]+)$/.exec(name || '');
@@ -334,6 +370,67 @@
     if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
     var mb = n / 1024 / 1024;
     return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function loadQuota() {
+    if (!tok) return;
+    fetch(API + '/ingest-quota?fp=' + encodeURIComponent(deviceFp()), { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        quota = d;
+        renderQuota();
+      }).catch(function () { });
+  }
+  function renderQuota() {
+    if (!quotaEl) return;
+    if (!quota) { quotaEl.hidden = true; return; }
+    if (quota.freeBlocked) {
+      quotaEl.hidden = false;
+      quotaEl.textContent = T(
+        '免费体验每个网络和设备只能领取一次 · 新的上传需要开通精听包',
+        '無料体験は 1 つのネットワーク・端末につき 1 回まで・新しいアップロードには精聴パスが必要です');
+      if (payEl) payEl.hidden = false;
+      return;
+    }
+    var mb = 1024 * 1024;
+    var usedMb = (Number(quota.usedBytes) || 0) / mb;
+    var totalMb = (Number(quota.totalBytes) || 0) / mb;
+    var fileMb = Math.round((Number(quota.fileBytes) || 0) / mb);
+    var usedMin = Math.round((Number(quota.asrUsedSeconds) || 0) / 60);
+    var limMin = Math.round((Number(quota.asrLimitSeconds) || 0) / 60);
+    var head = quota.tier === 'paid'
+      ? T('付费档', '有料枠')
+      : (quota.freeOn === false ? T('免费档未开放', '無料枠は未開放')
+        : (quota.giftSeconds ? T('通票赠送', '定期券特典') : T('免费档', '無料枠')));
+    quotaEl.hidden = false;
+    quotaEl.textContent = head + ' · ' +
+      T('空间 ' + usedMb.toFixed(1) + ' / ' + totalMb + ' MB', '容量 ' + usedMb.toFixed(1) + ' / ' + totalMb + ' MB') +
+      ' · ' + T('转写 ' + usedMin + ' / ' + limMin + ' 分钟', '転写 ' + usedMin + ' / ' + limMin + ' 分') +
+      ' · ' + T('单文件 ≤ ' + fileMb + ' MB', '1 ファイル ≤ ' + fileMb + ' MB') +
+      ' · ' + T('保留 ' + quota.days + ' 天', quota.days + ' 日保存');
+    if (payEl) {
+      payEl.hidden = !(quota.tier !== 'paid' && (
+        quota.freeOn === false ||
+        usedMb >= totalMb ||
+        usedMin >= limMin
+      ));
+    }
+  }
+  function showPay() { if (payEl) payEl.hidden = false; }
+  function probeSeconds(f) {
+    fileSeconds = 0;
+    try {
+      var el = document.createElement((f.type || '').indexOf('video') === 0 ? 'video' : 'audio');
+      el.preload = 'metadata';
+      el.onloadedmetadata = function () {
+        fileSeconds = Math.round(Number(el.duration) || 0);
+        try { URL.revokeObjectURL(el.src); } catch (e) { }
+      };
+      el.onerror = function () { fileSeconds = 0; };
+      el.src = URL.createObjectURL(f);
+      if (el.load) el.load();
+    } catch (e) { fileSeconds = 0; }
   }
 
   function pick(f) {
@@ -354,11 +451,31 @@
       msg(T('这个文件是空的，换一个。', 'ファイルが空です。別のものを選んでください。'), 'err');
       return;
     }
-    if (f.size > MAX_BYTES) {
+    if (quota && quota.freeBlocked) {
+      msg(T('免费体验每个网络和设备只能领取一次。新的上传需要开通精听包。',
+        '無料体験は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
+      showPay();
+      return;
+    }
+    if (quota) {
+      if (f.size > quota.fileBytes) {
+        msg(T('超过本档单文件上限（' + Math.round(quota.fileBytes / 1048576) + ' MB），先切一段短的。',
+          'この枠の 1 ファイル上限（' + Math.round(quota.fileBytes / 1048576) + ' MB）を超えています。短く切ってください。'), 'err');
+        showPay();
+        return;
+      }
+      if (quota.usedBytes + f.size > quota.totalBytes) {
+        msg(T('空间不够：已用 ' + (quota.usedBytes / 1048576).toFixed(1) + ' MB，上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。删掉旧文件或升级。',
+          '容量が足りません：' + (quota.usedBytes / 1048576).toFixed(1) + ' MB 使用済み、上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。古いものを消すか枠を広げてください。'), 'err');
+        showPay();
+        return;
+      }
+    } else if (f.size > MAX_BYTES) {
       msg(T('超过 2 GB 了，先切一段短的。', '2 GB を超えています。短く切ってから送ってください。'), 'err');
       return;
     }
     file = f;
+    probeSeconds(f);
     pickedEl.hidden = false;
     pickedEl.innerHTML = '';
     var b = document.createElement('b');
@@ -415,7 +532,8 @@
   function streamUpload(f, type, onProgress) {
     return new Promise(function (res, rej) {
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', API + '/ingest?name=' + encodeURIComponent(f.name || ''));
+      xhr.open('POST', API + '/ingest?name=' + encodeURIComponent(f.name || '') +
+        '&fp=' + encodeURIComponent(deviceFp()));
       xhr.setRequestHeader('Content-Type', type);
       xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
       xhr.upload.onprogress = function (e) {
@@ -439,13 +557,15 @@
     sendBtn.disabled = true;
     try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
     if (typeof loadJobs === 'function') loadJobs();
+    loadQuota();
     if (LOCAL) {
       msg(T('已上传到本地。本地不提交转写，线上才会。', 'ローカルに保存しました。ローカルでは転写を送りません。'), 'ok');
       return;
     }
     msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
-    api('/ingest-asr', { id: id }).then(function () { pollAsr(id); }).catch(function (e) {
+    api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function () { pollAsr(id); }).catch(function (e) {
       msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
+      if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
     });
   }
 
@@ -468,6 +588,7 @@
           msg(T('转写好了，' + d.cues + ' 句。', '転写が終わりました。' + d.cues + ' 文です。'), 'ok');
           showReady(id, d.cues, file && file.name);
           loadJobs();
+          loadQuota();
           return;
         }
         if (d.status === 'failed') {
@@ -489,11 +610,12 @@
   function fail(e) {
     if (e && e.status === 401) return;
     var text = T('没传成功，再点一次。', '送信できませんでした。もう一度押してください。');
-    if (e && e.status === 413) text = T('文件太大，服务端没收。先切一段短的。', 'ファイルが大きすぎます。短く切ってから送ってください。');
+    if (e && e.error) text = e.error;
+    else if (e && e.status === 413) text = T('文件太大，服务端没收。先切一段短的。', 'ファイルが大きすぎます。短く切ってから送ってください。');
     else if (e && e.status === 415) text = T('服务端不认这个格式，换 mp4 或 mp3 再试。', 'この形式は受け付けられません。mp4 か mp3 で試してください。');
     else if (e && e.status === 403) text = T('上传地址过期了（15 分钟有效），再点一次。', '送信先の期限が切れました（15 分）。もう一度押してください。');
     else if (e && e.status === 0) text = T('网络断了，检查一下再点一次。', '通信が切れました。確認してもう一度押してください。');
-    else if (e && e.error) text = e.error;
+    if (e && e.error && /额度|空间|付费|升级|上限|开放|领取/.test(e.error)) showPay();
     msg(text, 'err');
     sendBtn.disabled = !file;
   }
@@ -547,8 +669,8 @@
         retry.textContent = T('重试', '再試行');
         retry.addEventListener('click', function () {
           retry.disabled = true;
-          api('/ingest-asr', { id: it.id }).then(function () { pollAsr(it.id); loadJobs(); })
-            .catch(function (e) { retry.disabled = false; msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err'); });
+          api('/ingest-asr', { id: it.id, seconds: it.seconds || 0 }).then(function () { pollAsr(it.id); loadJobs(); loadQuota(); })
+            .catch(function (e) { retry.disabled = false; msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err'); if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay(); });
         });
         li.appendChild(retry);
       }
@@ -573,7 +695,7 @@
       del.textContent = T('删除', '削除');
       del.addEventListener('click', function () {
         if (!confirm(T('删掉这份？文件会从存储里清掉。', 'これを削除しますか？保存からも消えます。'))) return;
-        api('/ingest-del', { id: it.id }).then(function () { loadJobs(); })
+        api('/ingest-del', { id: it.id }).then(function () { loadJobs(); loadQuota(); })
           .catch(function (e) { msg((e && e.error) || T('删不掉', '削除できません'), 'err'); });
       });
       li.appendChild(del);
@@ -612,7 +734,7 @@
        本地一律走 Worker 流式直传，线上仍走预签名。 */
     var chain = LOCAL
       ? streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); })
-      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free', name: file.name })
+      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free', name: file.name, fp: deviceFp() })
           .then(function (sign) {
             signed = sign;
             msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));

@@ -182,11 +182,18 @@
 <main class="pay-main">
   <div class="pay-head">
     <p class="eyebrow" data-zh="阅读通行证" data-ja="読書の定期券"></p>
-    <h1 data-zh="一百块，读两年。" data-ja="百元で、二年。"></h1>
-    <p data-zh="今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。" data-ja="今日の機能時間が終わりました。本は読めますが、機能はたたんであります。開通すると、二年間、この場所のすべての本をこのまま読めます。"></p>
+    <h1 id="payHeadline" data-zh="一百块，读两年。" data-ja="百元で、二年。"></h1>
+    <p id="payLead" data-zh="今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。" data-ja="今日の機能時間が終わりました。本は読めますが、機能はたたんであります。開通すると、二年間、この場所のすべての本をこのまま読めます。"></p>
   </div>
   <div class="pay-card">
-    <div class="pay-price"><b>¥100</b><span data-zh-html="2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20" data-ja-html="2年・すべての本・基本機能は時間制限なし<br>海外 PayPal：US$20">2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
+    <div class="pay-sku-wrap">
+      <label for="paySku" data-zh="购买项目" data-ja="購入するもの"></label>
+      <select class="pay-sku" id="paySku">
+        <option value="pass">阅读通票 · ¥100 / 2 年 · 読書定期券</option>
+        <option value="ingest">精听包 · ¥50 / 1 年 · 精聴パック</option>
+      </select>
+    </div>
+    <div class="pay-price"><b id="payPriceMain">¥100</b><span id="payPriceSub" data-zh-html="2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20" data-ja-html="2年・すべての本・基本機能は時間制限なし<br>海外 PayPal：US$20">2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
     <ul class="pay-list">
       <li data-zh="字的上方是读音，自测时收起来" data-ja="漢字の上に読み。自分で試すときは消せます"></li>
       <li data-zh="一句一句听。可以放慢，也可以重复" data-ja="一文ずつ聞く。遅くも、くり返しも"></li>
@@ -203,19 +210,19 @@
       <div class="pay-qr">
         <img id="payQr" src="assets/img/pay-qr.png" data-zh-alt="微信收款码" data-ja-alt="WeChat 支払いコード" loading="lazy">
         <div class="pay-qr-missing" id="payQrMissing" data-zh="收款码还在路上。先联系站长，或稍后再来。" data-ja="支払いコードは準備中です。管理人に連絡するか、あとで来てください。"></div>
-        <p data-zh="微信扫码支付 ¥100，付款备注里写上你的登记邮箱。" data-ja="WeChat で ¥100 を送り、支払いメモに登録メールを書いてください。"></p>
+        <p id="payWechatNote" data-zh="微信扫码支付 ¥100，付款备注里写上你的登记邮箱。" data-ja="WeChat で ¥100 を送り、支払いメモに登録メールを書いてください。"></p>
       </div>
     </div>
     <div class="pay-pane" id="panePaypal" hidden>
       <div class="pay-qr">
-        <p class="pay-paypal-amt">US$20</p>
-        <p data-zh-html="用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。" data-ja-html="PayPal で <b>hcpthanks@gmail.com</b> に 20 ドルを送り、メモに登録メールを書いてください。"></p>
+        <p class="pay-paypal-amt" id="payPaypalAmt">US$20</p>
+        <p id="payPaypalNote" data-zh-html="用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。" data-ja-html="PayPal で <b>hcpthanks@gmail.com</b> に 20 ドルを送り、メモに登録メールを書いてください。"></p>
         <p data-zh="PayPal 跨境收款手续费约 4.4% + $0.30，已经算在价格里。" data-ja="PayPal の海外受取手数料は約4.4%＋$0.30。価格に含まれています。"></p>
       </div>
     </div>
 
     <ol class="pay-steps">
-      <li data-n="1" data-zh="扫码付款 ¥100，备注邮箱。" data-ja="¥100 を払い、メモにメール。"></li>
+      <li id="payStep1" data-n="1" data-zh="扫码付款 ¥100，备注邮箱。" data-ja="¥100 を払い、メモにメール。"></li>
       <li data-n="2" data-zh="在下面提交订单，我们核对付款。" data-ja="下のフォームで注文を送り、こちらで確認します。"></li>
       <li data-n="3" data-zh="通常 24 小时内开通，个人中心会收到消息。" data-ja="通常24時間以内に開通。マイページにメッセージが届きます。"></li>
     </ol>
@@ -229,7 +236,8 @@
       <p class="pay-msg" id="payMsg" role="status"></p>
     </form>
 
-    <p class="pay-note"><span data-zh>付款后两年有效。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 </span><span data-ja>支払い後二年有効。定期券にAI音声と編曲は含みません。AI音声は分単位、編曲は曲単位で別途です。まだ登録していない場合は、</span><a href="./login.html" data-zh="登录页" data-ja="ログインページ"></a><span data-zh> 用同一个邮箱登记。</span><span data-ja>から同じメールで登録してください。</span></p>
+    <p class="pay-note" id="payPassNote"><span data-zh>付款后两年有效，另送 60 分钟精听转写（每个账号一次）。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 </span><span data-ja>支払い後二年有効で、精聴転写 60 分を一度だけお付けします。定期券にAI音声と編曲は含みません。AI音声は分単位、編曲は曲単位で別途です。まだ登録していない場合は、</span><a href="./login.html" data-zh="登录页" data-ja="ログインページ"></a><span data-zh> 用同一个邮箱登记。</span><span data-ja>から同じメールで登録してください。</span></p>
+    <p class="pay-note" id="payIngestNote" hidden><span data-zh>精听包一年有效：10GB 空间、600 分钟转写，文件保留 365 天。它和阅读通票分开，互不包含。</span><span data-ja>精聴パックは一年有効：10GB 容量、600 分転写、365 日保存。読書定期券とは別で、互いに含みません。</span></p>
     <a class="pay-back" href="./index.html">← <span data-zh>返回书库</span><span data-ja>本棚へ戻る</span></a>
   </div>
 </main>
@@ -242,6 +250,17 @@
   var noteEl = document.getElementById('payNote');
   var btn = document.getElementById('paySubmit');
   var msgEl = document.getElementById('payMsg');
+  var skuEl = document.getElementById('paySku');
+  var priceMain = document.getElementById('payPriceMain');
+  var priceSub = document.getElementById('payPriceSub');
+  var headlineEl = document.getElementById('payHeadline');
+  var leadEl = document.getElementById('payLead');
+  var wxNote = document.getElementById('payWechatNote');
+  var ppAmt = document.getElementById('payPaypalAmt');
+  var ppNote = document.getElementById('payPaypalNote');
+  var step1 = document.getElementById('payStep1');
+  var passNote = document.getElementById('payPassNote');
+  var ingestNote = document.getElementById('payIngestNote');
   var qr = document.getElementById('payQr');
   var qrMissing = document.getElementById('payQrMissing');
   var panes = { wechat: document.getElementById('paneWechat'), paypal: document.getElementById('panePaypal') };
@@ -259,6 +278,53 @@
   };
   function errText(e) { var k = String(e || ''); return T(k, ERR[k] || k); }
 
+  var SKUS = {
+    pass: {
+      main: '¥100',
+      subZh: '2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20',
+      subJa: '2年・すべての本・基本機能は時間制限なし<br>海外 PayPal：US$20',
+      wxZh: '微信扫码支付 ¥100，付款备注里写上你的登记邮箱。',
+      wxJa: 'WeChat で ¥100 を送り、支払いメモに登録メールを書いてください。',
+      pp: 'US$20',
+      ppZh: '用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。',
+      ppJa: 'PayPal で <b>hcpthanks@gmail.com</b> に 20 ドルを送り、メモに登録メールを書いてください。',
+      headZh: '一百块，读两年。', headJa: '百元で、二年。',
+      leadZh: '今天的功能时间用完了。书还可以读，只是功能先收起来。解锁之后，两年里站内所有的书都能这样读。',
+      leadJa: '今日の機能時間が終わりました。本は読めますが、機能はたたんであります。開通すると、二年間、この場所のすべての本をこのまま読めます。',
+      stepZh: '扫码付款 ¥100，备注邮箱。', stepJa: '¥100 を払い、メモにメール。'
+    },
+    ingest: {
+      main: '¥50',
+      subZh: '1 年 · 10GB 空间 · 600 分钟转写 · 保留 365 天<br>海外 PayPal：US$8',
+      subJa: '1年・10GB 容量・600 分転写・365 日保存<br>海外 PayPal：US$8',
+      wxZh: '微信扫码支付 ¥50，备注写「精听」和登记邮箱。',
+      wxJa: 'WeChat で ¥50 を送り、メモに「精聴」と登録メールを書いてください。',
+      pp: 'US$8',
+      ppZh: '用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 8 美元，备注写「精听」和登记邮箱。',
+      ppJa: 'PayPal で <b>hcpthanks@gmail.com</b> に 8 ドルを送り、メモに「精聴」と登録メールを書いてください。',
+      headZh: '五十块，听一年。', headJa: '五十元で、一年。',
+      leadZh: '免费档给 1GB 空间和 60 分钟转写，一个网络、一台设备只送一次；精听包是 10GB、600 分钟，文件保留 365 天。它和 ¥100 阅读通票分开，按需开通。',
+      leadJa: '無料枠は 1GB 容量・60 分転写で、1 つのネットワーク・端末につき 1 回だけ。精聴パックは 10GB・600 分、365 日保存です。¥100 の読書定期券とは別の商品です。',
+      stepZh: '扫码付款 ¥50，备注「精听」和邮箱。', stepJa: '¥50 を払い、メモに「精聴」とメール。'
+    }
+  };
+  function setSku() {
+    var k = skuEl && skuEl.value === 'ingest' ? 'ingest' : 'pass';
+    var d = SKUS[k];
+    if (priceMain) priceMain.textContent = d.main;
+    if (priceSub) priceSub.innerHTML = T(d.subZh, d.subJa);
+    if (headlineEl) headlineEl.textContent = T(d.headZh, d.headJa);
+    if (leadEl) leadEl.textContent = T(d.leadZh, d.leadJa);
+    if (wxNote) wxNote.textContent = T(d.wxZh, d.wxJa);
+    if (ppAmt) ppAmt.textContent = d.pp;
+    if (ppNote) ppNote.innerHTML = T(d.ppZh, d.ppJa);
+    if (step1) step1.textContent = T(d.stepZh, d.stepJa);
+    if (passNote) passNote.hidden = k === 'ingest';
+    if (ingestNote) ingestNote.hidden = k !== 'ingest';
+  }
+  if (skuEl) skuEl.addEventListener('change', setSku);
+  setSku();
+
   function setChannel(ch) {
     channel = ch === 'paypal' ? 'paypal' : 'wechat';
     var tabs = document.querySelectorAll('.pay-tab');
@@ -271,7 +337,7 @@
       ? T('PayPal 交易号（推荐填写）', 'PayPal 取引番号（記入推奨）')
       : T('例如：微信尾号 1234，或付款时间', '例：WeChat 末尾 1234、支払い時刻など');
   }
-  if (window.UI) UI.onChange(function () { setChannel(channel); });
+  if (window.UI) UI.onChange(function () { setChannel(channel); setSku(); });
   var tabBtns = document.querySelectorAll('.pay-tab');
   for (var ti = 0; ti < tabBtns.length; ti++) {
     tabBtns[ti].addEventListener('click', function () { setChannel(this.getAttribute('data-ch')); });
@@ -299,7 +365,7 @@
     if (t) headers['Authorization'] = 'Bearer ' + t;
     fetch(API + '/pay-order', {
       method: 'POST', headers: headers,
-      body: JSON.stringify({ sku: 'pass', channel: channel, email: email, note: noteEl.value || '' })
+      body: JSON.stringify({ sku: (skuEl ? skuEl.value : 'pass'), channel: channel, email: email, note: noteEl.value || '' })
     }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
       btn.disabled = false;
       if (!j || !j.ok) { msg(errText((j && j.error) || T('提交失败，稍后再试。', '送信に失敗しました。あとでもう一度。')), 'err'); return; }
@@ -307,6 +373,7 @@
         '注文 #' + j.id + ' を受け付けました。確認後、通常24時間以内に開通します。開通するとマイページにメッセージが届きます。'), 'ok');
       form.reset();
       emailEl.value = email;
+      setSku();
     }).catch(function () {
       btn.disabled = false;
       msg(T('网络不通，稍后再试。', 'ネットワークに接続できません。あとでもう一度。'), 'err');

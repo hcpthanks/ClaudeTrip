@@ -62,6 +62,8 @@ main{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 80px}
   border:1px solid var(--line);border-radius:12px;margin:0 0 18px}
 .pay-price b{font-family:var(--serif);font-size:44px;line-height:1}
 .pay-price span{color:var(--muted);font-size:14px}
+.pay-sku-wrap{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:13px;color:var(--muted)}
+.pay-sku{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-family:inherit;font-size:13px}
 .pay-list{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:8px;font-size:14px;color:var(--ink-soft)}
 .pay-list li{padding-left:22px;position:relative}
 .pay-list li::before{content:"✓";position:absolute;left:0;color:var(--accent);font-weight:700}
