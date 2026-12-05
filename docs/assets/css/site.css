@@ -41,6 +41,31 @@ main{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 80px}
 .hero-alt{margin:18px 0 0;font-size:18px;line-height:1.6}
 .hero-alt a{display:inline-block;color:var(--ink);font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:12px 20px;background:var(--paper-2);transition:border-color .15s,color .15s}
 .hero-alt a:hover{color:var(--accent);border-color:var(--accent)}
+.listen-promo{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(22px,4vw,52px);align-items:center;
+  padding:clamp(30px,5vw,58px) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.listen-promo + .hero{padding-top:clamp(24px,3.4vw,44px)}
+.lp-kicker{margin:0 0 10px;color:var(--accent);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.lp-copy h2{margin:0 0 12px;font-family:var(--serif);font-weight:600;font-size:clamp(24px,3.4vw,38px);
+  line-height:1.35;letter-spacing:.01em}
+.lp-lead{margin:0 0 16px;color:var(--muted);font-size:14.5px;line-height:1.85;max-width:34em}
+.lp-points{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:7px;font-size:13.5px;color:var(--ink)}
+.lp-points li{position:relative;padding-left:18px}
+.lp-points li::before{content:"—";position:absolute;left:0;color:var(--accent);font-weight:700}
+.lp-note{margin:14px 0 0;font-size:12px;color:var(--muted)}
+.lp-media{margin:0}
+.lp-frame{display:block;width:100%;height:clamp(540px,66vh,620px);border:1px solid var(--line);
+  border-radius:16px;background:var(--paper-2);box-shadow:0 18px 40px rgba(60,45,25,.16)}
+.lp-tabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.lp-tab{border:1px solid var(--line);background:var(--paper-2);color:var(--muted);border-radius:999px;
+  padding:7px 14px;font:inherit;font-size:13px;line-height:1.4;cursor:pointer;transition:border-color .15s,color .15s}
+.lp-tab:hover{border-color:var(--accent);color:var(--accent)}
+.lp-tab.is-on{border-color:var(--accent);color:var(--accent);background:transparent;font-weight:600}
+.lp-media figcaption{margin:10px 0 0;font-size:12px;color:var(--muted);text-align:center}
+@media (max-width:760px){
+  .listen-promo{grid-template-columns:1fr;gap:20px}
+  .lp-copy h2{font-size:24px}
+  .lp-frame{height:560px}
+}
 @media (max-height:700px){
   .hero{padding-top:44px;padding-bottom:18px}
   .eyebrow{margin-bottom:14px}

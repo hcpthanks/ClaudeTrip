@@ -86,6 +86,19 @@ body.ls-lock { overflow: hidden; }
 .ls-list li time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .ls-list rt { font-size: .55em; color: var(--accent); }
 .ls-empty { margin: 16px 0 0; font-size: 13.5px; color: var(--muted); }
+/* 首页嵌入的演示：去掉导航和外层留白，只留播放器、控制条和字幕表 */
+body.is-embed header.nav { display: none; }
+body.is-embed .ls-main { max-width: none; padding: 0; }
+body.is-embed .ls-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
+body.is-embed .eyebrow, body.is-embed .ls-sub { display: none; }
+body.is-embed { overflow: hidden; }
+body.is-embed .ls-title { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 8px; }
+body.is-embed .ls-bar { top: 0; margin-top: 10px; gap: 5px; }
+body.is-embed .ls-btn { padding: 0 10px; font-size: 13px; }
+body.is-embed .ls-speed { padding: 0 5px; font-size: 13px; }
+body.is-embed .ls-pos { display: none; }
+body.is-embed .ls-list { max-height: 140px; overflow: auto; margin-top: 8px; }
+body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -223,7 +236,7 @@ body.ls-lock { overflow: hidden; }
 })();
 </script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>try{if(top!==self&&new URLSearchParams(location.search).get('embed')!=='1'){top.location=self.location}}catch(e){}</script>
 </head>
 <body>
 <header class="nav">
@@ -295,7 +308,29 @@ body.ls-lock { overflow: hidden; }
 (function () {
   var LOCAL = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
-  var id = new URLSearchParams(location.search).get('id') || '';
+  var qs = new URLSearchParams(location.search);
+  var id = qs.get('id') || '';
+  /* 公开演示：不登录，字幕直接读同站的 vtt，媒体放 R2 */
+  var DEMOS = {
+    host: {
+      video: true,
+      src: 'https://api.hcpthanks.ccwu.cc/song-audio/demo/host-v1.mp4',
+      poster: './assets/demo/demo-host.jpg',
+      vtt: './assets/demo/host-3min.vtt',
+      titleZh: '演示 · 主播三分钟', titleJa: 'デモ・配信三分',
+      subZh: '点一句听一句；全屏、字幕表、假名都能试。', subJa: '文を押せば再生。全画面・字幕一覧・ふりがなも試せます。'
+    },
+    song: {
+      video: true,
+      src: 'https://api.hcpthanks.ccwu.cc/song-audio/demo/song-v1.mp4',
+      poster: './assets/demo/demo-song.jpg',
+      vtt: './assets/demo/song-3min.vtt',
+      titleZh: '演示 · 歌曲三分钟', titleJa: 'デモ・歌三分',
+      subZh: '歌词逐句跟唱，一句一句循环。', subJa: '歌詞を一文ずつ、くり返し歌う。'
+    }
+  };
+  var DEMO = DEMOS[qs.get('demo') || ''] || null;
+  if (qs.get('embed') === '1') document.body.classList.add('is-embed');
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
 
@@ -365,6 +400,12 @@ body.ls-lock { overflow: hidden; }
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  /* 首页用 iframe 嵌入时，把真实高度告诉父页面，避免出现内层滚动条 */
+  function postHeight() {
+    if (!qs.get('embed')) return;
+    try { parent.postMessage({ jpListenHeight: document.documentElement.scrollHeight }, location.origin); } catch (e) { }
+  }
+  window.addEventListener('resize', function () { setTimeout(postHeight, 80); });
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -388,24 +429,24 @@ body.ls-lock { overflow: hidden; }
     return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
 
-  if (!tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
-  if (!id) {
+  if (!DEMO && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
+  if (!DEMO && !id) {
     titleEl.textContent = T('没有指定要听的文件', 'ファイルが指定されていません');
     emptyEl.hidden = false;
     emptyEl.textContent = T('回到导入页传一个文件。', '取り込みページからファイルを入れてください。');
     return;
   }
 
-  fetch(API + '/ingest-cues?id=' + encodeURIComponent(id), {
-    headers: { 'Authorization': 'Bearer ' + tok }
-  }).then(function (r) {
-    if (r.status === 401) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); throw new Error('401'); }
-    return r.json();
-  }).then(function (d) {
+  function start(d) {
     if (!d || !d.ok) { msg((d && d.error) || T('读不到这个文件', 'ファイルを読めません'), 'err'); return; }
-    var name = String(d.key || '').split('/').pop() || '';
-    titleEl.textContent = name || T('未命名', '名称なし');
-    subEl.textContent = (d.status === 'ready' ? T('逐句听', '一文ずつ聴く') : d.status) + ' · ' + mmss(cuesLen(d));
+    if (DEMO) {
+      titleEl.textContent = T(DEMO.titleZh, DEMO.titleJa);
+      subEl.textContent = T(DEMO.subZh, DEMO.subJa);
+    } else {
+      var name = String(d.key || '').split('/').pop() || '';
+      titleEl.textContent = name || T('未命名', '名称なし');
+      subEl.textContent = (d.status === 'ready' ? T('逐句听', '一文ずつ聴く') : d.status) + ' · ' + mmss(cuesLen(d));
+    }
     if (d.status !== 'ready') {
       msg(T('这个文件还没转写完成，等一下再来。', 'まだ転写が終わっていません。少し待ってから来てください。'), 'err');
     }
@@ -418,7 +459,7 @@ body.ls-lock { overflow: hidden; }
       return;
     }
     isJa = jaRatio(cues) >= 0.3;
-    buildMedia(d.key);
+    buildMedia(DEMO ? '' : d.key);
     renderList();
     bind();
     syncBarTop();
@@ -426,8 +467,43 @@ body.ls-lock { overflow: hidden; }
     rubyBtn.disabled = !isJa;
     rubyBtn.setAttribute('aria-pressed', 'false');
     rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
-    rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
-  }).catch(function () { });
+    setTimeout(postHeight, 120);
+    setTimeout(postHeight, 800);
+  }
+
+  function parseVtt(text) {
+    var out = [];
+    String(text || '').replace(/\r/g, '').split(/\n\n+/).forEach(function (block) {
+      var lines = block.split('\n'), ti = -1, k;
+      for (k = 0; k < lines.length; k++) {
+        if (lines[k].indexOf('-->') >= 0) { ti = k; break; }
+      }
+      if (ti < 0) return;
+      var m = lines[ti].match(/(\d+):(\d+):(\d+)\.(\d+)\s*-->\s*(\d+):(\d+):(\d+)\.(\d+)/);
+      if (!m) return;
+      var a = ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000 + (+m[4]);
+      var b = ((+m[5]) * 3600 + (+m[6]) * 60 + (+m[7])) * 1000 + (+m[8]);
+      var txt = lines.slice(ti + 1).join(' ').trim();
+      if (txt && b > a) out.push({ start_ms: a, end_ms: b, text: txt });
+    });
+    return out;
+  }
+
+  if (DEMO) {
+    fetch(DEMO.vtt).then(function (r) { return r.text(); }).then(function (txt) {
+      start({ ok: true, key: DEMO.src, status: 'ready', cues: parseVtt(txt) });
+    }).catch(function () {
+      msg(T('演示字幕没读到。', 'デモ字幕を読めませんでした。'), 'err');
+    });
+    return;
+  }
+
+  fetch(API + '/ingest-cues?id=' + encodeURIComponent(id), {
+    headers: { 'Authorization': 'Bearer ' + tok }
+  }).then(function (r) {
+    if (r.status === 401) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); throw new Error('401'); }
+    return r.json();
+  }).then(start).catch(function () { });
 
   function cuesLen(d) {
     var c = d.cues || [];
@@ -443,17 +519,21 @@ body.ls-lock { overflow: hidden; }
   }
 
   function buildMedia(key) {
-    var k = String(key || '').toLowerCase();
+    var k = DEMO ? (DEMO.video ? '.mp4' : '.mp3') : String(key || '').toLowerCase();
     var isVideo = /\.(mp4|mov|webm|mkv)$/.test(k);
     media = document.createElement(isVideo ? 'video' : 'audio');
     media.className = 'ls-media' + (isVideo ? '' : ' is-audio');
     media.controls = true;
-    media.preload = 'auto';
+    /* 原生全屏只放大 <video>，会把页面自绘的字幕和字幕表挡在外面；全屏统一走外面的「全屏」键 */
+    media.setAttribute('controlslist', 'nofullscreen nodownload noremoteplayback');
+    media.disablePictureInPicture = true;
+    media.preload = DEMO ? 'metadata' : 'auto';
     media.setAttribute('playsinline', '');
     mediaBox.appendChild(media);
     barEl.hidden = false;
     if (!isVideo) { fsBtn.hidden = true; capEl.hidden = true; }
-    try {
+    if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
+    if (!DEMO) try {
       var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
       if (saved > 0) media.addEventListener('loadedmetadata', function () {
         var si = findCue(saved);
@@ -475,7 +555,7 @@ body.ls-lock { overflow: hidden; }
         }
       }, { once: true });
     } catch (e) { }
-    media.src = API + '/song-audio/' + key;
+    if (!DEMO) media.src = API + '/song-audio/' + key;
     var saveAt = 0;
     media.addEventListener('timeupdate', function () {
       var t = media.currentTime * 1000;
@@ -489,7 +569,7 @@ body.ls-lock { overflow: hidden; }
       }
       var i = findCue(t);
       if (!media.seeking && i !== cur) setCur(i);
-      if (media.currentTime - saveAt > 5) {
+      if (!DEMO && media.currentTime - saveAt > 5) {
         saveAt = media.currentTime;
         try { localStorage.setItem('jp-listen:' + id, String(Math.round(media.currentTime * 1000))); } catch (e) { }
       }
@@ -625,6 +705,7 @@ body.ls-lock { overflow: hidden; }
     listEl.appendChild(frag);
     drawerList.appendChild(dfrag);
     updateCaption();
+    setTimeout(postHeight, 60);
   }
 
   function seek(i) {

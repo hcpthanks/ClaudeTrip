@@ -3165,7 +3165,11 @@ const SONG = (() => {
   }
   function label(a, b, t) {
     chip.hidden = false;
-    chipLabel.textContent = a;
+    var longText = (a || '').length > 12;
+    chip.classList.toggle('is-long', longText);
+    /* 长句在第一个逗号处换行，免得在词中间断开；文案都是常量，安全。 */
+    if (longText) chipLabel.innerHTML = String(a).replace(/[，、]/, function (m) { return m + '<br>'; });
+    else chipLabel.textContent = a;
     chipTime.textContent = b || '';
     chipTime.hidden = !b;
     chip.setAttribute('data-tone', t || 'ok');
@@ -3182,12 +3186,12 @@ const SONG = (() => {
       if (snap.state === 'paid') { label(T('通票', '定期券'), dateOf(snap.accessUntil), 'ok'); return; }
       if (snap.state === 'member') { label(T('完整功能', '全機能'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label(T('今日', '本日'), fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
-      if (snap.state === 'limited') { label(T('今天先到这儿', '今日はここまで'), '', 'off'); return; }
+      if (snap.state === 'limited') { label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off'); return; }
       return;
     }
     var left = GUEST_MS - guestUsed();
     if (left > 0) label(T('今日体验', '本日の体験'), fmt(left), left < 60000 ? 'warn' : 'ok');
-    else label(T('登记后接着读', '登録すると続きが読めます'), '', 'off');
+    else label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off');
   }
   if (window.UI) UI.onChange(renderChip);
   function applySnap(s) {
@@ -3240,13 +3244,21 @@ const SONG = (() => {
     });
   }
 
-  chip.addEventListener('click', function () { if (tok()) return; open(auth); });
+  function hideExpiredNote() {
+    var ex = document.getElementById('jpAuthExpired');
+    if (ex) ex.hidden = true;
+  }
+  chip.addEventListener('click', function () {
+    if (tok()) return;
+    hideExpiredNote();
+    open(auth);
+  });
   bind('jpGateX,jpGateLater', function () { close(gate); });
   bind('jpRemindX,jpRemindLater', function () { close(remind); });
   bind('jpAuthX,authSkip', function () { close(auth); });
 
   var gateLogin = document.getElementById('jpGateLogin');
-  if (gateLogin) gateLogin.addEventListener('click', function () { close(gate); open(auth); });
+  if (gateLogin) gateLogin.addEventListener('click', function () { hideExpiredNote(); close(gate); open(auth); });
   function payHref() {
     return /\/books\/|\/cn\//.test(location.pathname) ? '../pay.html' : './pay.html';
   }
@@ -3336,6 +3348,8 @@ const SONG = (() => {
       if (used >= GUEST_MS && !guestExpired) {
         guestExpired = true;
         setFull(false);
+        var expiredNote = document.getElementById('jpAuthExpired');
+        if (expiredNote) expiredNote.hidden = false;
         open(auth);
       }
     } else if (snap && snap.full && remainOf(snap) <= 0) {

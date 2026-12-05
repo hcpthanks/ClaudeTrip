@@ -48,6 +48,10 @@ body.dark {
 .trial-chip[data-tone="warn"] b { color: var(--accent); }
 .trial-chip[data-tone="off"] { color: var(--muted); }
 .trial-chip[data-tone="off"] b { color: var(--muted); }
+.trial-chip.is-long {
+  max-width: 86vw; border-radius: 14px; padding: 7px 14px;
+  text-align: center; line-height: 1.55; white-space: normal; text-wrap: balance;
+}
 html.jp-btip-on .trial-chip { top: calc(var(--jp-btip-h, 56px) + 60px); }
 
 /* 选段：常驻 chip（受限态也保留，用于清除）、选区操作、段末提示 */
@@ -145,6 +149,7 @@ body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); op
 .gate-kicker { margin: 0 0 10px; color: var(--accent); font-size: 12px; letter-spacing: .18em; font-weight: 600; }
 .gate-card h2 { margin: 0 0 12px; font-family: inherit; font-size: clamp(22px, 3.2vw, 27px); line-height: 1.35; text-align: left; }
 .gate-lead { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+.gate-expired { color: var(--accent); }
 .gate-price {
   display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; padding: 14px 16px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
