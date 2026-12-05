@@ -347,7 +347,7 @@ function escHtml(s) {
 }
 
 /* 通用正文走腾讯云 SES（国内邮箱）；验证码还有模板路径，这里只发 Simple 正文。 */
-async function sendTencentRaw(env, email, subject, text, html) {
+async function sendTencentApi(env, body) {
   if (!env.TENCENT_SECRET_ID || !env.TENCENT_SECRET_KEY) {
     return { ok: false, reason: '缺腾讯云密钥' };
   }
@@ -357,13 +357,7 @@ async function sendTencentRaw(env, email, subject, text, html) {
   const host = 'ses.tencentcloudapi.com';
   const region = env.SES_REGION || 'ap-guangzhou';
   const action = 'SendEmail';
-  const body = {
-    FromEmailAddress: env.MAIL_FROM,
-    Destination: [email],
-    Subject: subject,
-    Simple: { Text: toBase64(text), Html: toBase64(html) }
-  };
-  const payload = JSON.stringify(body);
+  const payload = JSON.stringify(Object.assign({ FromEmailAddress: env.MAIL_FROM }, body));
   const { timestamp, authorization } = await tc3Authorization(
     secretId, secretKey, host, action, region, payload
   );
@@ -392,6 +386,22 @@ async function sendTencentRaw(env, email, subject, text, html) {
     return { ok: false, reason: 'HTTP ' + res.status };
   }
   return { ok: true };
+}
+
+async function sendTencentRaw(env, email, subject, text, html) {
+  return sendTencentApi(env, {
+    Destination: [email],
+    Subject: subject,
+    Simple: { Text: toBase64(text), Html: toBase64(html) }
+  });
+}
+
+async function sendTencentTemplate(env, email, templateId, subject, data) {
+  return sendTencentApi(env, {
+    Destination: [email],
+    Subject: subject,
+    Template: { TemplateID: Number(templateId), TemplateData: JSON.stringify(data) }
+  });
 }
 
 /* 站长订单提醒：Gmail 走 Resend；配了 OWNER_EMAIL_CN 时再用腾讯云 SES 发一份到国内邮箱。 */
@@ -424,10 +434,24 @@ async function notifyOwnerNewOrder(env, order) {
     + '</div>';
   const jobs = [sendResendRaw(env, to, subject, text, html)];
   if (cn && cn !== to) jobs.push((async () => {
-    const r = await sendTencentRaw(env, cn, subject, text, html);
-    if (r.ok) return r;
-    /* 腾讯云账号只有模板发送权限时 Simple 会被拒，先用 Resend 兜底，不丢提醒 */
-    console.error('owner ses fallback to resend', r.reason || '');
+    const tid = env.OWNER_TEMPLATE_ID || '';
+    let r = { ok: false, reason: '缺 OWNER_TEMPLATE_ID' };
+    if (tid) {
+      r = await sendTencentTemplate(env, cn, tid, subject, {
+        order_id: String(order.id),
+        label: String(order.label || order.sku),
+        email: String(order.email),
+        channel: channel,
+        amount: money,
+        note: String(order.note || '（没有填）')
+      });
+      if (r.ok) return r;
+      console.error('owner template failed', r.reason || '');
+    }
+    /* 模板没配或审核挂了：先试 Simple，再退 Resend，不丢提醒 */
+    const s = await sendTencentRaw(env, cn, subject, text, html);
+    if (s.ok) return s;
+    console.error('owner ses fallback to resend', s.reason || '');
     return sendResendRaw(env, cn, subject, text, html);
   })());
   const results = await Promise.all(jobs.map(p => p.catch(e => ({ ok: false, reason: String(e) }))));
