@@ -43,6 +43,19 @@ ASSIST_DAILY = "30"
 # 这里只作迁移前的兜底；没有表时才读它。
 # TTS_MODEL = "qwen-audio-3.1-tts-flash"
 
+# 精听额度：不填用代码默认值
+#   免费档 1GB 总量 / 500MB 单文件 / 60 分钟转写 / 30 天
+#   精听包 10GB 总量 / 1GB 单文件 / 600 分钟转写 / 365 天
+# INGEST_FREE = "0"            # 关掉免费档，只留精听包
+# INGEST_FREE_TOTAL_MB = "1024"
+# INGEST_FREE_FILE_MB = "500"
+# INGEST_FREE_ASR_MIN = "60"
+# INGEST_FREE_DAYS = "30"
+# INGEST_PAID_TOTAL_MB = "10240"
+# INGEST_PAID_FILE_MB = "1024"
+# INGEST_PAID_ASR_MIN = "600"
+# INGEST_PAID_DAYS = "365"
+
 # 成品音频 / 封面（Suno CDN 链接会过期，必须落到自己的存储）
 [[r2_buckets]]
 binding = "SONG_R2"

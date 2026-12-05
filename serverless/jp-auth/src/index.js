@@ -678,7 +678,7 @@ export default {
       if (request.method === 'POST' && path === '/ingest-sign') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await ingestSign(env, uid, body, cors);
+        return await ingestSign(env, uid, body, request, cors);
       }
       if (request.method === 'POST' && path === '/ingest-done') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -704,6 +704,11 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestList(env, uid, url, cors);
+      }
+      if (request.method === 'GET' && path === '/ingest-quota') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestQuota(env, uid, request, cors);
       }
       if (request.method === 'POST' && path === '/ingest-del') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -1231,20 +1236,42 @@ async function ingestUpload(env, uid, request, cors) {
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   const ext = MEDIA_EXT[type];
   if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
-  const maxMb = Number(env.MAX_UPLOAD_MB) || 100;
+  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  if (!paid && !ingestFreeOn(env)) {
+    return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
   const len = Number(request.headers.get('Content-Length') || 0);
   if (!len) return json({ ok: false, error: '缺少文件大小' }, 411, cors);
-  if (len > maxMb * 1024 * 1024) {
-    return json({ ok: false, error: '文件超过 ' + maxMb + 'MB' }, 413, cors);
+  if (len > limits.fileMb * INGEST_MB) {
+    return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
+  }
+  const used = await ingestUsed(env, uid, limits.days);
+  const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
+  const cap = paid ? limits.asrMin * 60 : freeCap;
+  if (asrUsed >= cap) {
+    return json({ ok: false, error: '转写额度已用完，新的上传需要开通精听包' }, 413, cors);
+  }
+  if (used.bytes + len > limits.totalMb * INGEST_MB) {
+    return json({
+      ok: false,
+      error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
+    }, 413, cors);
+  }
+  if (!paid && !gift && !(await ingestClaimFree(env, uid, request,
+    new URL(request.url).searchParams.get('fp') || ''))) {
+    return json({
+      ok: false,
+      error: '免费体验每个网络和设备只能领取一次；新的上传需要开通精听包'
+    }, 403, cors);
   }
   const id = crypto.randomUUID();
-  const key = 'ingest/free/' + uid + '/' + id + '.' + ext;
+  const key = 'ingest/' + (paid ? 'paid' : 'free') + '/' + uid + '/' + id + '.' + ext;
   const name = cleanName(new URL(request.url).searchParams.get('name'));
   await env.SONG_R2.put(key, request.body, { httpMetadata: { contentType: type } });
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, uid, key, name, 'uploaded', now, now).run();
+    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, name, 'uploaded', len, now, now).run();
   return json({ ok: true, id: id, key: key, size: len }, 200, cors);
 }
 
@@ -1306,17 +1333,211 @@ async function r2Presign(env, method, key, expires) {
   return 'https://' + host + path + '?' + query + '&X-Amz-Signature=' + sig;
 }
 
-async function ingestSign(env, uid, body, cors) {
+/* 精听额度：按身份分档。免费档可用 INGEST_FREE=0 整体关掉；
+   数值都能用环境变量覆盖，改档不用改代码。 */
+const INGEST_MB = 1024 * 1024;
+const INGEST_DEFAULTS = {
+  free: { totalMb: 1024, fileMb: 500, asrMin: 60, days: 30 },
+  paid: { totalMb: 10240, fileMb: 1024, asrMin: 600, days: 365 },
+};
+
+function ingestLimits(env, paid) {
+  const tag = paid ? 'PAID' : 'FREE';
+  const d = paid ? INGEST_DEFAULTS.paid : INGEST_DEFAULTS.free;
+  const pick = (key, fallback) => {
+    const v = Number(env['INGEST_' + tag + '_' + key]);
+    return v > 0 ? v : fallback;
+  };
+  return {
+    totalMb: pick('TOTAL_MB', d.totalMb),
+    fileMb: pick('FILE_MB', d.fileMb),
+    asrMin: pick('ASR_MIN', d.asrMin),
+    days: pick('DAYS', d.days),
+  };
+}
+
+async function ingestAccount(env, uid) {
+  const user = await loadUser(env, uid);
+  /* 精听包与阅读通票分开：只看 ingest_until。 */
+  const paid = !!(user && user.ingest_until > Date.now());
+  const limits = ingestLimits(env, paid);
+  /* 通票赠送的转写分钟，只送给阅读通票用户一次，不跟 IP / 设备绑定。 */
+  const gift = Math.max(0, Number(user && user.ingest_gift_sec) || 0);
+  return { user, paid, limits, gift, freeCap: limits.asrMin * 60 + gift };
+}
+
+/* bytes 只算还在的文件（删了就释放空间）；秒数要算所有转写过的任务，
+   包括后来删掉的——转写成本已经花了，删文件不能把分钟退回来。 */
+async function ingestUsed(env, uid, days, skipId) {
+  const since = Date.now() - days * 86400000;
+  const row = await env.DB.prepare(
+    'SELECT COALESCE(SUM(CASE WHEN deleted_at IS NULL THEN bytes ELSE 0 END),0) AS bytes, ' +
+    'COALESCE(SUM(audio_seconds),0) AS secs ' +
+    'FROM ingest_jobs WHERE user_id = ? AND created_at >= ? AND id != ?'
+  ).bind(uid, since, skipId || '').first();
+  return { bytes: Number(row && row.bytes) || 0, seconds: Number(row && row.secs) || 0 };
+}
+
+function ingestFreeOn(env) {
+  return String(env.INGEST_FREE === undefined ? '1' : env.INGEST_FREE) !== '0';
+}
+
+/* 免费转写是一次性的：累计在 users.ingest_free_sec，只增不减。 */
+function ingestFreeUsed(user) {
+  return Math.max(0, Number(user && user.ingest_free_sec) || 0);
+}
+
+async function ingestSha256(s) {
+  return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+}
+
+/* 线上由 Cloudflare 填 CF-Connecting-IP，不可伪造；本地 dev 它是回环地址，
+   这时才用 X-Real-IP 模拟不同来源，方便测试。 */
+function ingestClientIp(request) {
+  const cf = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  const real = String(request.headers.get('X-Real-IP') || '').trim();
+  const loop = !cf || cf === '127.0.0.1' || cf === '::1' || cf === '::ffff:127.0.0.1';
+  if (real && loop) return real;
+  return cf || real;
+}
+
+/* IP 和设备指纹都先加盐哈希再落库，库里不留明文。 */
+async function ingestGrantPairs(env, request, fp) {
+  const salt = String(env.AUTH_SECRET || 'jp-ingest');
+  const pairs = [];
+  const ip = ingestClientIp(request);
+  if (ip) pairs.push(['ip', 'ip:' + await ingestSha256(salt + '|ip|' + ip)]);
+  const f = String(fp || '').replace(/\s+/g, '').slice(0, 300);
+  if (f) pairs.push(['fp', 'fp:' + await ingestSha256(salt + '|fp|' + f)]);
+  return pairs;
+}
+
+async function ingestGrantRows(env, pairs) {
+  if (!pairs.length) return [];
+  const ph = pairs.map(() => '?').join(',');
+  const rows = await env.DB.prepare(
+    'SELECT key, user_id FROM ingest_free_grants WHERE key IN (' + ph + ')'
+  ).bind(...pairs.map(p => p[1])).all();
+  return rows.results || [];
+}
+
+async function ingestHasGrant(env, uid) {
+  const own = await env.DB.prepare(
+    'SELECT 1 AS x FROM ingest_free_grants WHERE user_id = ? LIMIT 1'
+  ).bind(uid).first();
+  return !!own;
+}
+
+/* 只读判断：这个 IP / 设备是不是已经被别的账号领过。 */
+async function ingestFreeTaken(env, uid, request, fp) {
+  if (await ingestHasGrant(env, uid)) return false;
+  const rows = await ingestGrantRows(env, await ingestGrantPairs(env, request, fp));
+  return rows.some(r => r.user_id !== uid);
+}
+
+/* 首次使用免费档时把 IP / 设备登记下来；已被别人占用则拒绝。 */
+async function ingestClaimFree(env, uid, request, fp) {
+  if (await ingestHasGrant(env, uid)) return true;
+  const pairs = await ingestGrantPairs(env, request, fp);
+  if (!pairs.length) return true;   /* 拿不到 IP 和设备信息时不拦 */
+  const now = Date.now();
+  for (const p of pairs) {
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO ingest_free_grants (key, kind, user_id, created_at) VALUES (?, ?, ?, ?)'
+    ).bind(p[1], p[0], uid, now).run();
+  }
+  const rows = await ingestGrantRows(env, pairs);
+  if (rows.some(r => r.user_id !== uid)) {
+    /* 只回滚本次写进去、属于自己、且被冲突挡住的那几行 */
+    for (const p of pairs) {
+      await env.DB.prepare('DELETE FROM ingest_free_grants WHERE key = ? AND user_id = ?')
+        .bind(p[1], uid).run();
+    }
+    return false;
+  }
+  return true;
+}
+
+/* 提交转写时先占用时长，防止并发提交绕过额度。 */
+async function ingestReserveFree(env, uid, add, cap) {
+  const n = Math.max(0, Math.round(Number(add) || 0));
+  if (!n) return true;
+  const r = await env.DB.prepare(
+    'UPDATE users SET ingest_free_sec = ingest_free_sec + ? ' +
+    'WHERE id = ? AND ingest_free_sec + ? <= ?'
+  ).bind(n, uid, n, cap).run();
+  return !!(r && r.meta && Number(r.meta.changes) > 0);
+}
+
+async function ingestAdjustFree(env, uid, delta) {
+  const d = Math.round(Number(delta) || 0);
+  if (!d) return;
+  await env.DB.prepare(
+    'UPDATE users SET ingest_free_sec = CASE WHEN ingest_free_sec + ? < 0 THEN 0 ' +
+    'ELSE ingest_free_sec + ? END WHERE id = ?'
+  ).bind(d, d, uid).run();
+}
+
+function ingestMb(bytes) {
+  return Math.round(bytes / INGEST_MB * 10) / 10;
+}
+
+async function ingestQuota(env, uid, request, cors) {
+  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  const used = await ingestUsed(env, uid, limits.days);
+  const fp = new URL(request.url).searchParams.get('fp') || '';
+  const freeUsed = ingestFreeUsed(user);
+  /* 通票赠送的额度跟账号走，不受 IP / 设备限制。 */
+  const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp);
+  return json({
+    ok: true,
+    tier: paid ? 'paid' : 'free',
+    freeOn: ingestFreeOn(env),
+    freeBlocked: taken,
+    freeUsedSeconds: freeUsed,
+    giftSeconds: paid ? 0 : gift,
+    fileBytes: limits.fileMb * INGEST_MB,
+    totalBytes: limits.totalMb * INGEST_MB,
+    usedBytes: used.bytes,
+    asrLimitSeconds: paid ? limits.asrMin * 60 : freeCap,
+    asrUsedSeconds: paid ? used.seconds : freeUsed,
+    days: limits.days
+  }, 200, cors);
+}
+
+async function ingestSign(env, uid, body, request, cors) {
   const type = String(body.contentType || '').split(';')[0].trim().toLowerCase();
   const ext = MEDIA_EXT[type];
   if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
-  const maxMb = Number(env.MAX_UPLOAD_MB) || 2048;
+  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  if (!paid && !ingestFreeOn(env)) {
+    return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
   const size = Number(body.size) || 0;
-  if (size > maxMb * 1024 * 1024) {
-    return json({ ok: false, error: '文件超过 ' + maxMb + 'MB' }, 413, cors);
+  if (!size) return json({ ok: false, error: '缺少文件大小' }, 411, cors);
+  if (size > limits.fileMb * INGEST_MB) {
+    return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
+  }
+  const used = await ingestUsed(env, uid, limits.days);
+  const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
+  const cap = paid ? limits.asrMin * 60 : freeCap;
+  if (asrUsed >= cap) {
+    return json({ ok: false, error: '转写额度已用完，新的上传需要开通精听包' }, 413, cors);
+  }
+  if (used.bytes + size > limits.totalMb * INGEST_MB) {
+    return json({
+      ok: false,
+      error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
+    }, 413, cors);
+  }
+  if (!paid && !gift && !(await ingestClaimFree(env, uid, request, body.fp))) {
+    return json({
+      ok: false,
+      error: '免费体验每个网络和设备只能领取一次；新的上传需要开通精听包'
+    }, 403, cors);
   }
   const id = crypto.randomUUID();
-  const tier = body.retention === 'paid' ? 'paid' : 'free';
+  const tier = paid ? 'paid' : 'free';
   const key = 'ingest/' + tier + '/' + uid + '/' + id + '.' + ext;
   const putUrl = await r2Presign(env, 'PUT', key, 900);
   if (!putUrl) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
@@ -1336,9 +1557,27 @@ async function ingestDone(env, uid, body, cors) {
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const head = env.SONG_R2 ? await env.SONG_R2.head(row.object_key) : null;
   if (!head) return json({ ok: false, error: '文件还没上传成功' }, 409, cors);
+  const { paid, limits } = await ingestAccount(env, uid);
+  if (!paid && !ingestFreeOn(env)) {
+    await ingestReclaim(env, row.object_key);
+    return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
+  /* 预签名不校验 Content-Length，body.size 可能是假的；以 R2 里的实际大小为准。 */
+  if (head.size > limits.fileMb * INGEST_MB) {
+    await ingestReclaim(env, row.object_key);
+    return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
+  }
+  const used = await ingestUsed(env, uid, limits.days, id);
+  if (used.bytes + head.size > limits.totalMb * INGEST_MB) {
+    await ingestReclaim(env, row.object_key);
+    return json({
+      ok: false,
+      error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
+    }, 413, cors);
+  }
   await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, updated_at = ? WHERE id = ?'
-  ).bind('uploaded', Date.now(), id).run();
+    'UPDATE ingest_jobs SET status = ?, bytes = ?, updated_at = ? WHERE id = ?'
+  ).bind('uploaded', head.size, Date.now(), id).run();
   return json({ ok: true, key: row.object_key, size: head.size }, 200, cors);
 }
 
@@ -1385,6 +1624,30 @@ async function ingestAsr(env, uid, body, request, cors) {
   }
   if (!env.DASHSCOPE_API_KEY) return json({ ok: false, error: '转写服务未配置' }, 503, cors);
 
+  const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
+  const used = await ingestUsed(env, uid, limits.days);
+  const cap = paid ? limits.asrMin * 60 : freeCap;
+  const remain = cap - (paid ? used.seconds : ingestFreeUsed(user));
+  if (remain <= 0) {
+    return json({ ok: false, error: '转写额度已用完（' + limits.asrMin + ' 分钟）' }, 403, cors);
+  }
+  /* 客户端报的时长不可全信：免费档先占位、出结果后按实际时长校正；付费档超了才作废。 */
+  const est = Number(body.seconds) || Number(row.audio_seconds) || 0;
+  if (est > remain) {
+    return json({
+      ok: false,
+      error: '剩余转写额度 ' + Math.ceil(remain / 60) + ' 分钟，不够这个文件'
+    }, 403, cors);
+  }
+  if (!paid) {
+    /* 免费档先占住时长，防止同时提交多个任务绕过一次性额度 */
+    if (!(await ingestReserveFree(env, uid, est, cap))) {
+      return json({ ok: false, error: '剩余转写额度不够这个文件' }, 403, cors);
+    }
+    await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
+      .bind(Math.max(0, Math.round(Number(est) || 0)), id).run();
+  }
+
   const base = new URL(request.url).origin;
   const fileUrl = base + '/song-audio/' + row.object_key;
   const res = await fetch(ASR_SUBMIT, {
@@ -1399,6 +1662,11 @@ async function ingestAsr(env, uid, body, request, cors) {
   const d = await res.json().catch(() => ({}));
   const taskId = d && d.output && d.output.task_id;
   if (!res.ok || !taskId) {
+    if (!paid) {
+      /* 没提交成功就退回占用的时长 */
+      await ingestAdjustFree(env, uid, -Math.max(0, Math.round(Number(est) || 0)));
+      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?').bind(id).run();
+    }
     const err = (d && (d.message || (d.output && d.output.message))) || ('提交失败 ' + res.status);
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, error: String(err) }, 502, cors);
@@ -1471,6 +1739,24 @@ async function ingestPoll(env, uid, url, cors) {
     return json({ ok: false, id, status: 'failed', error: '转写结果里没有句子' }, 200, cors);
   }
 
+  const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000) ||
+    Math.round((Number(cues[cues.length - 1].end_ms) || 0) / 1000);
+  const { paid, limits } = await ingestAccount(env, uid);
+  if (paid) {
+    const used = await ingestUsed(env, uid, limits.days, id);
+    if (used.seconds + seconds > limits.asrMin * 60) {
+      /* 钱已经花了，但结果不交付；把时长记下来，后续再提交会被额度拦住。 */
+      await env.DB.prepare(
+        'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
+      ).bind('failed', seconds, '转写超出额度', Date.now(), id).run();
+      return json({ ok: false, id, status: 'failed', error: '这个文件超出剩余转写额度' }, 200, cors);
+    }
+  } else {
+    /* 免费档按实际时长校正：提交时占的是估算值，这里换成真实值。 */
+    await ingestAdjustFree(env, uid, seconds - (Number(row.reserved_seconds) || 0));
+    await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
+      .bind(seconds, id).run();
+  }
   try {
     await saveCues(env, id, cues);
   } catch (e) {
@@ -1478,7 +1764,6 @@ async function ingestPoll(env, uid, url, cors) {
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
   }
-  const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000);
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('ready', cues.length, seconds, Date.now(), id).run();
@@ -2446,7 +2731,8 @@ async function songAssist(env, uid, body, cors) {
 /* ---------- 支付订单（W16a）：扫码付款 + 人工核对开通 ---------- */
 
 const PAY_SKUS = {
-  pass: { amount: 100, usd: 20, days: 730, label: '通票 · 两年' }
+  pass: { amount: 100, usd: 20, days: 730, label: '通票 · 两年' },
+  ingest: { amount: 50, usd: 8, days: 365, label: '精听包 · 一年' }
 };
 const PAY_ORDER_DAILY = 5;
 
@@ -2547,10 +2833,27 @@ async function completePayOrder(env, body) {
   if (!def) return { ok: false, error: '订单商品不认识' };
 
   let until = 0;
+  let mailTitle = '通票已开通';
+  let mailBody = '';
   if (row.sku === 'pass') {
     const base = Math.max(now, user.access_until || 0);
     until = base + def.days * 86400000;
-    await env.DB.prepare('UPDATE users SET access_until = ? WHERE id = ?').bind(until, user.id).run();
+    /* 通票赠送一次精听转写，续费不叠加；额度跟账号走，不受 IP / 设备限制。 */
+    const giftMin = Math.max(0, Number(env.INGEST_PASS_GIFT_MIN || 60));
+    const giftSec = giftMin * 60;
+    await env.DB.prepare(
+      'UPDATE users SET access_until = ?, ingest_gift_sec = MAX(ingest_gift_sec, ?) WHERE id = ?'
+    ).bind(until, giftSec, user.id).run();
+    mailBody = '付款已核对，通票开通到 ' + dayLabel(until) + '。两年内站内所有书的基础功能不限时。' +
+      (giftSec ? '另送 ' + giftMin + ' 分钟精听转写，已记到账号里。' : '');
+  } else if (row.sku === 'ingest') {
+    const base = Math.max(now, user.ingest_until || 0);
+    until = base + def.days * 86400000;
+    await env.DB.prepare('UPDATE users SET ingest_until = ? WHERE id = ?').bind(until, user.id).run();
+    mailTitle = '精听包已开通';
+    mailBody = '付款已核对，精听包开通到 ' + dayLabel(until) + '。10GB 空间、600 分钟转写，文件保留 365 天。';
+  } else {
+    return { ok: false, error: '订单商品不认识' };
   }
 
   await env.DB.prepare(
@@ -2558,9 +2861,8 @@ async function completePayOrder(env, body) {
   ).bind('done', now, now, user.id, id).run();
   await env.DB.prepare(
     'INSERT INTO messages (user_id, title, body, created_at) VALUES (?, ?, ?, ?)'
-  ).bind(user.id, '通票已开通',
-    '付款已核对，通票开通到 ' + dayLabel(until) + '。两年内站内所有书的基础功能不限时。', now).run();
-  return { ok: true, status: 'done', id: id, userId: user.id, accessUntil: until };
+  ).bind(user.id, mailTitle, mailBody, now).run();
+  return { ok: true, status: 'done', id: id, userId: user.id, sku: row.sku, until: until };
 }
 
 // 供本地测试 / 管理端热更新后清缓存（W25）
