@@ -141,7 +141,7 @@ const BROWSER_TIP = (() => {
   }
 
   function warnNoVoice(onProceed, engineFailed) {
-    if (stored(SILENT_KEY)) { if (onProceed) onProceed(); return; }
+    if (stored(SILENT_KEY) && jaVoices().length > 0) { if (onProceed) onProceed(); return; }
     const plat = platform();
     let head = '这台浏览器没有日语语音，读不出声';
     let ps = '<p>Edge 自带七海、圭太，不用另装语音包。</p>'
