@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title data-zh="导入视频或音频 — 读书" data-ja="動画・音声を入れる — 読書">导入视频或音频 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.im-main { max-width: 720px; margin: 0 auto; padding: clamp(36px, 7vw, 80px) clamp(16px, 4vw, 32px) 80px; }
+.im-card { padding: clamp(22px, 4vw, 34px); background: var(--paper-2); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
+.im-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 3.4vw, 30px);
+  line-height: 1.45; margin: 0 0 12px; }
+.im-lead { color: var(--ink-soft); font-size: 14.5px; line-height: 1.9; margin: 0 0 22px; }
+.im-label { display: block; font-size: 12.5px; color: var(--muted); margin: 18px 0 6px; }
+.im-file { display: block; width: 100%; padding: 22px 12px; border: 1px dashed var(--line-strong, #d3c3a8);
+  border-radius: 12px; background: var(--paper); color: var(--muted); font-size: 13.5px; text-align: center; cursor: pointer; }
+.im-file.drag { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.im-file input { display: none; }
+.im-picked { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.8; word-break: break-all; }
+.im-picked b { font-family: var(--serif); font-weight: 600; }
+.im-bar { height: 8px; margin: 14px 0 0; border-radius: 999px; background: var(--line); overflow: hidden; }
+.im-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+.im-btn { display: block; width: 100%; height: 44px; margin-top: 18px; border: 1px solid var(--accent);
+  border-radius: 10px; background: var(--accent); color: #fff; font-family: inherit; font-size: 15px;
+  font-weight: 600; cursor: pointer; }
+.im-btn:disabled { opacity: .5; cursor: not-allowed; }
+.im-btn.is-link { text-align: center; line-height: 42px; text-decoration: none; }
+.im-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+.im-msg[data-tone="err"] { color: var(--accent); }
+.im-msg[data-tone="ok"] { color: #3a8f5c; }
+.im-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.im-steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: im; }
+.im-steps li { position: relative; padding: 0 0 14px 30px; font-size: 13px; color: var(--ink-soft); line-height: 1.8; }
+.im-steps li::before { counter-increment: im; content: counter(im); position: absolute; left: 0; top: 1px;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+  font-size: 11.5px; text-align: center; line-height: 20px; }
+.im-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.im-back:hover { color: var(--accent); }
+</style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
+  </nav>
+</header>
+<main class="im-main" role="main">
+  <div class="im-card">
+    <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
+    <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
+    <p class="im-lead"><span data-zh>本服务不提供资源下载、不搜寻外部素材，请使用合规自有文件。上传后生成逐句字幕，便于跟读练习。</span><span data-ja>本サービスは素材のダウンロードも外部検索も行いません。権利上問題のない、ご自身のファイルをお使いください。アップロード後、一文ずつの字幕を作り、聞き取り練習に使えます。</span></p>
+
+    <div id="imGate" hidden>
+      <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
+      <a class="im-btn is-link" id="imGateLink" href="./login.html?next=./import.html"><span data-zh>去登记</span><span data-ja>登録へ</span></a>
+    </div>
+
+    <div id="imForm" hidden>
+      <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span></label>
+      <label class="im-file" id="imDrop" for="imFile">
+        <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg">
+        <span id="imDropText"></span>
+      </label>
+      <p class="im-picked" id="imPicked" hidden></p>
+      <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
+      <button class="im-btn" id="imSend" type="button" disabled>开始上传</button>
+      <p class="im-msg" id="imMsg" role="status"></p>
+      <p class="im-tip"><span data-zh>单次不超过 2 GB，建议 5 分钟以内的片段先试。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
+        上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>一度に 2 GB まで。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
+        自動再送はしません。失敗したら自分でもう一度押してください。同じファイルを二重に送らないためです。</span></p>
+    </div>
+
+    <h2 style="font-size:17px;margin:30px 0 0"><span data-zh>网盘迁移至本地，三步即可</span><span data-ja>クラウドから手元へ、三つ</span></h2>
+    <ol class="im-steps">
+      <li><span data-zh>在分享页点击下载，保存至你的网盘或设备，由你自行操作。</span><span data-ja>共有ページでダウンロードし、ご自身のクラウドか端末に保存します。ここはご自身で行ってください。</span></li>
+      <li><span data-zh>保存文件，电脑、手机均可，能选取文件就行。</span><span data-ja>ファイルはパソコンでもスマホでも構いません。選べれば大丈夫です。</span></li>
+      <li><span data-zh>返回本页上传文件，转写完毕后页面会给出提示。</span><span data-ja>このページに戻ってファイルを送信します。転写が終わるとページでお知らせします。</span></li>
+    </ol>
+
+    <a class="im-back" href="./index.html"><span data-zh>← 回日文书库</span><span data-ja>← 日本語の本棚へ</span></a>
+  </div>
+</main>
+<script>
+(function () {
+  var forceProd = /[?&]api=prod(?:&|$)/.test(location.search);
+  var LOCAL = !forceProd && (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost');
+  var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var MEDIA = {
+    mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg'
+  };
+  var MAX_BYTES = 2 * 1024 * 1024 * 1024;
+
+  var tok = '';
+  try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
+  var gate = document.getElementById('imGate');
+  var form = document.getElementById('imForm');
+  var fileEl = document.getElementById('imFile');
+  var dropEl = document.getElementById('imDrop');
+  var dropText = document.getElementById('imDropText');
+  var pickedEl = document.getElementById('imPicked');
+  var barEl = document.getElementById('imBar');
+  var barFill = document.getElementById('imBarFill');
+  var sendBtn = document.getElementById('imSend');
+  var msgEl = document.getElementById('imMsg');
+  var file = null;
+  var busy = false;
+
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  function loginUrl() {
+    var to = './import.html' + (forceProd ? '?api=prod' : '');
+    return './login.html?next=' + encodeURIComponent(to) + (forceProd ? '&api=prod' : '');
+  }
+  function goLogin() { location.href = loginUrl(); }
+
+  dropText.textContent = T('点这里选文件，也可以把文件拖进窗口', 'ここを押して選ぶか、ファイルをウィンドウへドラッグ');
+  var gateLink = document.getElementById('imGateLink');
+  if (gateLink) gateLink.href = loginUrl();
+
+  if (!tok) {
+    gate.hidden = false;
+    return;
+  }
+  form.hidden = false;
+
+  /* 上次没看完的任务：回到这一页时接着看状态；也支持 ?job=<id> 直接查某个任务 */
+  (function resumeLast() {
+    var ask = new URLSearchParams(location.search).get('job') || '';
+    var last = ask;
+    if (!last) {
+      try { last = localStorage.getItem('jp-ingest-last') || ''; } catch (e) { return; }
+    }
+    if (!last || LOCAL) return;
+    fetch(API + '/ingest-status?id=' + encodeURIComponent(last), {
+      headers: { 'Authorization': 'Bearer ' + tok }
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      if (d.status === 'ready') { msg(T('上次的文件转写好了，' + d.cues + ' 句。', '前回のファイルの転写が終わりました。' + d.cues + ' 文です。'), 'ok'); listenLink(last); }
+      else if (d.status === 'failed') msg(d.error || T('上次的转写失败了。', '前回の転写は失敗しました。'), 'err');
+      else if (d.status === 'asr') pollAsr(last);
+    }).catch(function () { });
+  })();
+
+  function extOf(name) {
+    var m = /\.([A-Za-z0-9]+)$/.exec(name || '');
+    return m ? m[1].toLowerCase() : '';
+  }
+  function mimeOf(f) {
+    var t = (f.type || '').split(';')[0].trim().toLowerCase();
+    if (MEDIA[extOf(f.name)] && (!t || t === 'application/octet-stream')) return MEDIA[extOf(f.name)];
+    return t || MEDIA[extOf(f.name)] || '';
+  }
+  function sizeText(n) {
+    if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    var mb = n / 1024 / 1024;
+    return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function pick(f) {
+    if (busy) return;
+    file = null;
+    sendBtn.disabled = true;
+    pickedEl.hidden = true;
+    barEl.hidden = true;
+    barFill.style.width = '0';
+    msg('');
+    if (!f) return;
+    var type = mimeOf(f);
+    if (!type || !MEDIA[extOf(f.name)]) {
+      msg(T('这个格式还不行。支持 mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg。', 'この形式にはまだ対応していません。mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg に対応しています。'), 'err');
+      return;
+    }
+    if (!f.size) {
+      msg(T('这个文件是空的，换一个。', 'ファイルが空です。別のものを選んでください。'), 'err');
+      return;
+    }
+    if (f.size > MAX_BYTES) {
+      msg(T('超过 2 GB 了，先切一段短的。', '2 GB を超えています。短く切ってから送ってください。'), 'err');
+      return;
+    }
+    file = f;
+    pickedEl.hidden = false;
+    pickedEl.innerHTML = '';
+    var b = document.createElement('b');
+    b.textContent = f.name;
+    pickedEl.appendChild(b);
+    pickedEl.appendChild(document.createTextNode(' · ' + sizeText(f.size) + ' · ' + type));
+    sendBtn.disabled = false;
+  }
+
+  fileEl.addEventListener('change', function () { pick(fileEl.files && fileEl.files[0]); });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('drag'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove('drag'); });
+  });
+  dropEl.addEventListener('drop', function (e) {
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) pick(f);
+  });
+
+  function api(path, body) {
+    return fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401) { goLogin(); throw { status: 401 }; }
+        if (!r.ok || j.ok === false) throw { status: r.status, error: j.error || ('HTTP ' + r.status) };
+        return j;
+      });
+    });
+  }
+
+  function putFile(url, f, type, onProgress) {
+    return new Promise(function (res, rej) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', url);
+      xhr.setRequestHeader('Content-Type', type);
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) res();
+        else rej({ status: xhr.status });
+      };
+      xhr.onerror = function () { rej({ status: 0 }); };
+      xhr.ontimeout = function () { rej({ status: 0 }); };
+      xhr.send(f);
+    });
+  }
+
+  function streamUpload(f, type, onProgress) {
+    return new Promise(function (res, rej) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', API + '/ingest');
+      xhr.setRequestHeader('Content-Type', type);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = function () {
+        var d = {};
+        try { d = JSON.parse(xhr.responseText || '{}'); } catch (e) { }
+        if (xhr.status >= 200 && xhr.status < 300 && d.ok !== false) { res(d); return; }
+        if (xhr.status === 401) { goLogin(); rej({ status: 401 }); return; }
+        rej({ status: xhr.status, error: d.error });
+      };
+      xhr.onerror = function () { rej({ status: 0 }); };
+      xhr.send(f);
+    });
+  }
+
+  function finish(size, id) {
+    barFill.style.width = '100%';
+    pickedEl.appendChild(document.createTextNode(' · ' + sizeText(size || file.size)));
+    sendBtn.disabled = true;
+    try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
+    if (LOCAL) {
+      msg(T('已上传到本地。本地不提交转写，线上才会。', 'ローカルに保存しました。ローカルでは転写を送りません。'), 'ok');
+      return;
+    }
+    msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
+    api('/ingest-asr', { id: id }).then(function () { pollAsr(id); }).catch(function (e) {
+      msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
+    });
+  }
+
+  function listenLink(jobId) {
+    var a = document.createElement('a');
+    a.href = './listen.html?id=' + encodeURIComponent(jobId);
+    a.textContent = T(' 去听 →', ' 聴く →');
+    a.style.color = 'var(--accent)';
+    msgEl.appendChild(a);
+  }
+
+  function pollAsr(id) {
+    var t0 = Date.now();
+    function tick() {
+      fetch(API + '/ingest-status?id=' + encodeURIComponent(id), {
+        headers: { 'Authorization': 'Bearer ' + tok }
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'ready') {
+          msg(T('转写好了，' + d.cues + ' 句。', '転写が終わりました。' + d.cues + ' 文です。'), 'ok');
+          listenLink(id);
+          return;
+        }
+        if (d.status === 'failed') {
+          msg(d.error ? T('转写失败：' + d.error, '転写に失敗しました：' + d.error) : T('转写失败，稍后再试一次。', '転写に失敗しました。あとでもう一度。'), 'err');
+          return;
+        }
+        var s = Math.round((Date.now() - t0) / 1000);
+        if (s > 1800) {
+          msg(T('转写还在跑，过一会儿刷新这一页看看。', '転写はまだ続いています。しばらくしてから更新してください。'), 'ok');
+          return;
+        }
+        msg(T('转写中，已等 ' + s + ' 秒……', '転写中、' + s + ' 秒経過……'));
+        setTimeout(tick, 5000);
+      }).catch(function () { setTimeout(tick, 8000); });
+    }
+    tick();
+  }
+
+  function fail(e) {
+    if (e && e.status === 401) return;
+    var text = T('没传成功，再点一次。', '送信できませんでした。もう一度押してください。');
+    if (e && e.status === 413) text = T('文件太大，服务端没收。先切一段短的。', 'ファイルが大きすぎます。短く切ってから送ってください。');
+    else if (e && e.status === 415) text = T('服务端不认这个格式，换 mp4 或 mp3 再试。', 'この形式は受け付けられません。mp4 か mp3 で試してください。');
+    else if (e && e.status === 403) text = T('上传地址过期了（15 分钟有效），再点一次。', '送信先の期限が切れました（15 分）。もう一度押してください。');
+    else if (e && e.status === 0) text = T('网络断了，检查一下再点一次。', '通信が切れました。確認してもう一度押してください。');
+    else if (e && e.error) text = e.error;
+    msg(text, 'err');
+    sendBtn.disabled = !file;
+  }
+
+  function progress(p) {
+    barFill.style.width = Math.round(p * 100) + '%';
+    msg(T('上传中 ' + Math.round(p * 100) + '%', '送信中 ' + Math.round(p * 100) + '%'));
+  }
+
+  sendBtn.addEventListener('click', function () {
+    if (!file || busy) return;
+    busy = true;
+    sendBtn.disabled = true;
+    barEl.hidden = false;
+    barFill.style.width = '0%';
+    msg(T('正在要一个上传地址……', '送信先を用意しています……'));
+
+    var type = mimeOf(file);
+    var signed = null;
+    /* 本地 8787 的 R2 绑定是本地模拟，预签名却指向真实桶，两者对不上；
+       本地一律走 Worker 流式直传，线上仍走预签名。 */
+    var chain = LOCAL
+      ? streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); })
+      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free' })
+          .then(function (sign) {
+            signed = sign;
+            msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
+            return putFile(sign.url, file, type, progress);
+          })
+          .then(function () { return api('/ingest-done', { id: signed.id }); })
+          .then(function (done) { finish(done.size, signed.id); });
+
+    chain.catch(function (e) {
+        /* 预签名不可用（线上没配 S3 密钥走这里）：退回 Worker 流式直传，只适合小文件 */
+        if (!signed && !LOCAL && e && (e.status >= 500 || e.status === 0)) {
+          return streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); });
+        }
+        throw e;
+      })
+      .catch(fail)
+      .then(function () { busy = false; });
+  });
+
+  if (window.UI) UI.onChange(function () {
+    dropText.textContent = T('点这里选文件，也可以把文件拖进窗口', 'ここを押して選ぶか、ファイルをウィンドウへドラッグ');
+  });
+})();
+</script>
+</body>
+</html>

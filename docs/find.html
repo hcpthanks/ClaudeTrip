@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title data-zh="找素材 — 读书" data-ja="素材を探す — 読書">找素材 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.fd-main { max-width: 720px; margin: 0 auto; padding: clamp(36px, 7vw, 80px) clamp(16px, 4vw, 32px) 80px; }
+.fd-card { padding: clamp(22px, 4vw, 34px); background: var(--paper-2); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
+.fd-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 3.4vw, 30px);
+  line-height: 1.45; margin: 0 0 12px; }
+.fd-lead { color: var(--ink-soft); font-size: 14.5px; line-height: 1.9; margin: 0 0 22px; }
+.fd-row { display: flex; gap: 10px; }
+.fd-input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
+  background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
+.fd-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fd-btn { flex: 0 0 auto; height: 44px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--accent); color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.fd-btn:hover { filter: brightness(.96); }
+.fd-msg { min-height: 1.6em; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+.fd-msg[data-tone="ok"] { color: #3a8f5c; }
+.fd-msg[data-tone="err"] { color: var(--accent); }
+.fd-tip { margin: 12px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.fd-steps { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: fd; }
+.fd-steps li { position: relative; padding: 0 0 14px 30px; font-size: 13px; color: var(--ink-soft); line-height: 1.8; }
+.fd-steps li::before { counter-increment: fd; content: counter(fd); position: absolute; left: 0; top: 1px;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+  font-size: 11.5px; text-align: center; line-height: 20px; }
+.fd-src { margin: 26px 0 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.fd-src h2 { font-size: 15px; margin: 0 0 8px; font-family: var(--serif); font-weight: 600; }
+.fd-src p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.8; }
+.fd-src a { color: var(--accent); }
+.fd-note { margin: 22px 0 0; font-size: 12px; color: var(--muted); line-height: 1.9; }
+.fd-note a { color: var(--accent); }
+.fd-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.fd-back:hover { color: var(--accent); }
+</style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <a href="./import.html"><span data-zh>导入视频</span><span data-ja>動画を入れる</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
+  </nav>
+</header>
+<main class="fd-main" role="main">
+  <div class="fd-card">
+    <p class="eyebrow"><span data-zh>找素材</span><span data-ja>素材を探す</span></p>
+    <h1><span data-zh>先找到素材，再回到这里听。</span><span data-ja>まず素材を探し、それからここで聴く。</span></h1>
+    <p class="fd-lead"><span data-zh>这一页只做入口。不存文件、不转存、不提供下载。搜索在第三方站点完成，结果由它给出；能不能用、是否合规，由你自己判断。</span><span data-ja>このページは入口だけです。ファイルの保存も転送も、ダウンロードも提供しません。検索は外部サイトで行われ、結果はそのサイトが出します。使えるかどうか、権利上問題ないかはご自身で判断してください。</span></p>
+
+    <div class="fd-row">
+      <input class="fd-input" id="fdQ" type="text" data-zh-placeholder="输入关键词，比如：夏目漱石" data-ja-placeholder="キーワードを入力（例：夏目漱石）" placeholder="输入关键词，比如：夏目漱石">
+      <button class="fd-btn" id="fdGo" type="button"><span data-zh>复制并打开</span><span data-ja>コピーして開く</span></button>
+    </div>
+    <p class="fd-msg" id="fdMsg" role="status"></p>
+    <p class="fd-tip"><span data-zh>对方不接受直接带关键词的网址，所以先复制，再粘贴到它的搜索框里。</span><span data-ja>相手側はキーワード付きの URL を受け付けないため、コピーして検索欄に貼り付けてください。</span></p>
+
+    <ol class="fd-steps">
+      <li><span data-zh>在第三方站点搜索，找到你要的那一段。</span><span data-ja>外部サイトで検索し、目当てのものを探します。</span></li>
+      <li><span data-zh>保存到自己的网盘或电脑，由你自己操作。</span><span data-ja>自分のクラウドかパソコンに保存します。ここはご自身で行ってください。</span></li>
+      <li><span data-zh>回到本站的导入页，上传文件，生成逐句字幕。</span><span data-ja>本站の取り込みページに戻り、ファイルを送ると一文ずつの字幕が作られます。</span></li>
+    </ol>
+
+    <div class="fd-src">
+      <h2><span data-zh>入口</span><span data-ja>入口</span></h2>
+      <p><a href="https://panyq.com/" target="_blank" rel="noopener noreferrer">盘友圈 panyq.com</a> — <span data-zh>第三方资源搜索。它收录什么、链接是否有效，都不由我们决定。</span><span data-ja>外部のリソース検索サイトです。何を収録するか、リンクが有効かは当方では決められません。</span></p>
+    </div>
+
+    <p class="fd-note"><span data-zh>这一页不建索引、不做推荐榜、不编辑结果。如果你认为这里指向的站点有问题，或你的内容被它收录，写信到 <a href="mailto:hcpthanks@gmail.com">hcpthanks@gmail.com</a>，我们会移除这一页上的链接。第三方站点上的内容，我们无法删除。</span><span data-ja>このページは索引もランキングも作らず、結果の編集もしません。リンク先に問題がある場合や、ご自身の内容が収録されている場合は <a href="mailto:hcpthanks@gmail.com">hcpthanks@gmail.com</a> までご連絡ください。このページ上のリンクを外します。外部サイト上の内容を削除することはできません。</span></p>
+
+    <a class="fd-back" href="./import.html"><span data-zh>去导入 →</span><span data-ja>取り込みへ →</span></a>
+  </div>
+</main>
+<script>
+(function () {
+  var SITE = 'https://panyq.com/';
+  var q = document.getElementById('fdQ');
+  var go = document.getElementById('fdGo');
+  var msgEl = document.getElementById('fdMsg');
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+
+  function openSite() {
+    var w = window.open(SITE, '_blank', 'noopener');
+    if (w) w.opener = null;
+  }
+
+  go.addEventListener('click', function () {
+    var kw = (q.value || '').trim();
+    if (!kw) {
+      msg(T('先写一个关键词。', 'キーワードを入れてください。'), 'err');
+      q.focus();
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(kw).then(function () {
+        msg(T('已复制「' + kw + '」，粘贴到它的搜索框。', '「' + kw + '」をコピーしました。検索欄に貼り付けてください。'), 'ok');
+        openSite();
+      }, function () {
+        msg(T('浏览器不让复制，打开之后手动输入一次。', 'ブラウザがコピーを許可しませんでした。開いた先で入力してください。'), 'ok');
+        openSite();
+      });
+    } else {
+      msg(T('这个浏览器不支持自动复制，打开之后手动输入一次。', 'このブラウザは自動コピーに対応していません。開いた先で入力してください。'), 'ok');
+      openSite();
+    }
+  });
+
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
+})();
+</script>
+</body>
+</html>

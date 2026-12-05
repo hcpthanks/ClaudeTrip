@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title data-zh="精听 — 读书" data-ja="精聴 — 読書">精听 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.ls-main { max-width: 860px; margin: 0 auto; padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 32px) 120px; }
+.ls-card { background: var(--paper-2); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(36,31,24,.08); padding: clamp(18px, 3vw, 28px); }
+.ls-title { font-family: var(--serif); font-weight: 600; font-size: clamp(19px, 2.6vw, 24px);
+  line-height: 1.5; margin: 0 0 4px; word-break: break-all; }
+.ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
+.ls-media { width: 100%; background: #000; border-radius: 12px; display: block; }
+.ls-media.is-audio { background: transparent; height: 44px; }
+.ls-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 0; }
+.ls-btn { height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
+.ls-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ls-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.ls-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ls-speed { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; }
+.ls-msg { margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.8; }
+.ls-msg[data-tone="err"] { color: var(--accent); }
+.ls-list { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: ls; }
+.ls-list li { padding: 10px 12px 10px 44px; border-radius: 10px; cursor: pointer; position: relative;
+  font-size: 16px; line-height: 1.85; color: var(--ink-soft); transition: background .12s ease, color .12s ease; }
+.ls-list li:hover { background: var(--paper); }
+.ls-list li::before { counter-increment: ls; content: counter(ls); position: absolute; left: 12px; top: 13px;
+  font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-list li.on { background: var(--accent-soft); color: var(--ink); }
+.ls-list li.on::before { color: var(--accent); }
+.ls-list li time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ls-empty { margin: 16px 0 0; font-size: 13.5px; color: var(--muted); }
+</style>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function defaultLang() {
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./import.html"><span data-zh>导入</span><span data-ja>取り込み</span></a>
+    <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
+  </nav>
+</header>
+<main class="ls-main" role="main">
+  <div class="ls-card">
+    <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
+    <h1 class="ls-title" id="lsTitle">…</h1>
+    <p class="ls-sub" id="lsSub"></p>
+    <div id="lsMediaBox"></div>
+    <div class="ls-bar" id="lsBar" hidden>
+      <button class="ls-btn primary" id="lsPlay" type="button" data-zh="播放" data-ja="再生">播放</button>
+      <button class="ls-btn" id="lsPrev" type="button" data-zh="上一句" data-ja="前の文">上一句</button>
+      <button class="ls-btn" id="lsNext" type="button" data-zh="下一句" data-ja="次の文">下一句</button>
+      <button class="ls-btn" id="lsLoop" type="button" aria-pressed="false" data-zh="循环这一句" data-ja="この文を繰り返す">循环这一句</button>
+      <select class="ls-speed" id="lsSpeed" aria-label="速度">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+      </select>
+    </div>
+    <p class="ls-msg" id="lsMsg" role="status"></p>
+    <p class="ls-empty" id="lsEmpty" hidden></p>
+    <ol class="ls-list" id="lsList"></ol>
+  </div>
+</main>
+<script>
+(function () {
+  var LOCAL = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var id = new URLSearchParams(location.search).get('id') || '';
+  var tok = '';
+  try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
+
+  var titleEl = document.getElementById('lsTitle');
+  var subEl = document.getElementById('lsSub');
+  var mediaBox = document.getElementById('lsMediaBox');
+  var barEl = document.getElementById('lsBar');
+  var playBtn = document.getElementById('lsPlay');
+  var prevBtn = document.getElementById('lsPrev');
+  var nextBtn = document.getElementById('lsNext');
+  var loopBtn = document.getElementById('lsLoop');
+  var speedEl = document.getElementById('lsSpeed');
+  var msgEl = document.getElementById('lsMsg');
+  var emptyEl = document.getElementById('lsEmpty');
+  var listEl = document.getElementById('lsList');
+
+  var media = null, cues = [], cur = -1, looping = false, stick = true;
+
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  function mmss(ms) {
+    var s = Math.floor((ms || 0) / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  if (!tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
+  if (!id) {
+    titleEl.textContent = T('没有指定要听的文件', 'ファイルが指定されていません');
+    emptyEl.hidden = false;
+    emptyEl.textContent = T('回到导入页传一个文件。', '取り込みページからファイルを入れてください。');
+    return;
+  }
+
+  fetch(API + '/ingest-cues?id=' + encodeURIComponent(id), {
+    headers: { 'Authorization': 'Bearer ' + tok }
+  }).then(function (r) {
+    if (r.status === 401) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); throw new Error('401'); }
+    return r.json();
+  }).then(function (d) {
+    if (!d || !d.ok) { msg((d && d.error) || T('读不到这个文件', 'ファイルを読めません'), 'err'); return; }
+    var name = String(d.key || '').split('/').pop() || '';
+    titleEl.textContent = name || T('未命名', '名称なし');
+    subEl.textContent = (d.status === 'ready' ? T('逐句听', '一文ずつ聴く') : d.status) + ' · ' + mmss(cuesLen(d));
+    if (d.status !== 'ready') {
+      msg(T('这个文件还没转写完成，等一下再来。', 'まだ転写が終わっていません。少し待ってから来てください。'), 'err');
+    }
+    cues = (d.cues || []).map(function (c, i) {
+      return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0, text: String(c.text || '') };
+    });
+    if (!cues.length) {
+      emptyEl.hidden = false;
+      emptyEl.textContent = T('还没有逐句字幕。', 'まだ一文ずつの字幕がありません。');
+      return;
+    }
+    buildMedia(d.key);
+    renderList();
+    bind();
+    msg('');
+  }).catch(function () { });
+
+  function cuesLen(d) {
+    var c = d.cues || [];
+    return c.length ? Number(c[c.length - 1].end_ms) || 0 : 0;
+  }
+
+  function buildMedia(key) {
+    var k = String(key || '').toLowerCase();
+    var isVideo = /\.(mp4|mov|webm|mkv)$/.test(k);
+    media = document.createElement(isVideo ? 'video' : 'audio');
+    media.className = 'ls-media' + (isVideo ? '' : ' is-audio');
+    media.controls = true;
+    media.preload = 'metadata';
+    mediaBox.appendChild(media);
+    barEl.hidden = false;
+    try {
+      var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
+      if (saved > 0) media.addEventListener('loadedmetadata', function () { media.currentTime = saved / 1000; }, { once: true });
+    } catch (e) { }
+    media.src = API + '/song-audio/' + key;
+    var saveAt = 0;
+    media.addEventListener('timeupdate', function () {
+      var t = media.currentTime * 1000;
+      if (looping && cur >= 0 && t >= cues[cur].end) { media.currentTime = cues[cur].start / 1000; return; }
+      var i = findCue(t);
+      if (i !== cur) setCur(i);
+      if (media.currentTime - saveAt > 5) {
+        saveAt = media.currentTime;
+        try { localStorage.setItem('jp-listen:' + id, String(Math.round(media.currentTime * 1000))); } catch (e) { }
+      }
+    });
+    media.addEventListener('play', function () { playBtn.textContent = T('暂停', '一時停止'); });
+    media.addEventListener('pause', function () { playBtn.textContent = T('播放', '再生'); });
+  }
+
+  function findCue(t) {
+    var lo = 0, hi = cues.length - 1, hit = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (t < cues[mid].start) hi = mid - 1;
+      else if (t >= cues[mid].end) lo = mid + 1;
+      else { hit = mid; break; }
+    }
+    if (hit >= 0) return hit;
+    return t >= cues[cues.length - 1].end ? cues.length - 1 : -1;
+  }
+
+  function setCur(i) {
+    var items = listEl.children;
+    if (cur >= 0 && items[cur]) items[cur].classList.remove('on');
+    cur = i;
+    if (i >= 0 && items[i]) {
+      items[i].classList.add('on');
+      if (stick) {
+        var top = items[i].offsetTop, box = window.innerHeight;
+        var rect = items[i].getBoundingClientRect();
+        if (rect.top < 80 || rect.bottom > box - 80) {
+          items[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+    }
+  }
+
+  function renderList() {
+    var frag = document.createDocumentFragment();
+    cues.forEach(function (c, i) {
+      var li = document.createElement('li');
+      li.dataset.start = String(c.start);
+      li.textContent = c.text;
+      var tm = document.createElement('time');
+      tm.textContent = mmss(c.start);
+      li.appendChild(tm);
+      frag.appendChild(li);
+    });
+    listEl.appendChild(frag);
+  }
+
+  function seek(i) {
+    if (i < 0 || i >= cues.length) return;
+    setCur(i);
+    media.currentTime = cues[i].start / 1000;
+  }
+
+  function bind() {
+    listEl.addEventListener('click', function (e) {
+      var li = e.target.closest('li');
+      if (!li) return;
+      var i = Array.prototype.indexOf.call(listEl.children, li);
+      seek(i);
+      media.play();
+    });
+    playBtn.addEventListener('click', function () {
+      if (media.paused) media.play(); else media.pause();
+    });
+    prevBtn.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
+    nextBtn.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
+    loopBtn.addEventListener('click', function () {
+      looping = !looping;
+      loopBtn.setAttribute('aria-pressed', looping ? 'true' : 'false');
+      if (looping && cur >= 0) media.currentTime = cues[cur].start / 1000;
+    });
+    speedEl.addEventListener('change', function () { media.playbackRate = Number(speedEl.value) || 1; });
+    window.addEventListener('scroll', function () { stick = false; }, { passive: true });
+  }
+})();
+</script>
+</body>
+</html>
