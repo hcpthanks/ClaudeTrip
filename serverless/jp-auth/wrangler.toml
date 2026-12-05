@@ -20,6 +20,8 @@ SES_TEMPLATE_ID = "238263"
 RESEND_FROM = "no-reply@hcpthanks.com"
 # 新订单提醒收件人 / 后台链接；不填时用默认值
 OWNER_EMAIL = "hcpthanks@gmail.com"
+# 国内备用收件人（腾讯云 SES）；留空只发 Gmail
+OWNER_EMAIL_CN = ""
 SITE_URL = "https://www.hcpthanks.com"
 
 # 编曲（W15b）：off 关闭 / stub 本地假数据 / suno 真服务

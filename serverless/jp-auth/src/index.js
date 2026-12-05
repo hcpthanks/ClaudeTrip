@@ -346,9 +346,58 @@ function escHtml(s) {
   ));
 }
 
-/* 站长订单提醒：只走 Resend（Gmail 收件）；没配 key 就只记日志，不影响下单。 */
+/* 通用正文走腾讯云 SES（国内邮箱）；验证码还有模板路径，这里只发 Simple 正文。 */
+async function sendTencentRaw(env, email, subject, text, html) {
+  if (!env.TENCENT_SECRET_ID || !env.TENCENT_SECRET_KEY) {
+    return { ok: false, reason: '缺腾讯云密钥' };
+  }
+  if (!env.MAIL_FROM) return { ok: false, reason: '缺 MAIL_FROM' };
+  const secretId = cleanSecret(env.TENCENT_SECRET_ID, 'SecretId');
+  const secretKey = cleanSecret(env.TENCENT_SECRET_KEY, 'SecretKey');
+  const host = 'ses.tencentcloudapi.com';
+  const region = env.SES_REGION || 'ap-guangzhou';
+  const action = 'SendEmail';
+  const body = {
+    FromEmailAddress: env.MAIL_FROM,
+    Destination: [email],
+    Subject: subject,
+    Simple: { Text: toBase64(text), Html: toBase64(html) }
+  };
+  const payload = JSON.stringify(body);
+  const { timestamp, authorization } = await tc3Authorization(
+    secretId, secretKey, host, action, region, payload
+  );
+  const res = await fetch('https://' + host + '/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      Authorization: authorization,
+      'X-TC-Action': action,
+      'X-TC-Version': '2020-10-02',
+      'X-TC-Region': region,
+      'X-TC-Timestamp': String(timestamp)
+    },
+    body: payload
+  });
+  const raw = await res.text();
+  let data = {};
+  try { data = JSON.parse(raw); } catch (e) { }
+  const err = data && data.Response && data.Response.Error;
+  if (err) {
+    console.error('SES owner error', err.Code, err.Message);
+    return { ok: false, reason: err.Code + ': ' + err.Message };
+  }
+  if (!res.ok) {
+    console.error('SES owner http', res.status, raw.slice(0, 200));
+    return { ok: false, reason: 'HTTP ' + res.status };
+  }
+  return { ok: true };
+}
+
+/* 站长订单提醒：Gmail 走 Resend；配了 OWNER_EMAIL_CN 时再用腾讯云 SES 发一份到国内邮箱。 */
 async function notifyOwnerNewOrder(env, order) {
   const to = env.OWNER_EMAIL || 'hcpthanks@gmail.com';
+  const cn = env.OWNER_EMAIL_CN || '';
   const site = env.SITE_URL || 'https://www.hcpthanks.com';
   const channel = order.channel === 'paypal' ? 'PayPal' : '微信';
   const money = (order.currency === 'USD' ? '$' : '¥') + order.amount;
@@ -373,9 +422,13 @@ async function notifyOwnerNewOrder(env, order) {
     + '<p style="margin:4px 0">备注：' + escHtml(order.note || '（没有填）') + '</p>'
     + '<p style="margin:18px 0"><a href="' + escHtml(site + '/admin.html') + '">打开订单后台</a></p>'
     + '</div>';
-  const r = await sendResendRaw(env, to, subject, text, html);
-  if (!r.ok) console.error('owner notify failed', r.reason || 'unknown');
-  return r;
+  const jobs = [sendResendRaw(env, to, subject, text, html)];
+  if (cn && cn !== to) jobs.push(sendTencentRaw(env, cn, subject, text, html));
+  const results = await Promise.all(jobs.map(p => p.catch(e => ({ ok: false, reason: String(e) }))));
+  results.forEach((r, i) => {
+    if (!r.ok) console.error('owner notify failed', i ? 'ses' : 'resend', r.reason || 'unknown');
+  });
+  return results[0];
 }
 
 /* 腾讯云 SES 的 Simple.Text / Simple.Html 要求 Base64（UTF-8） */
