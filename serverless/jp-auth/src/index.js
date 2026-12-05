@@ -680,6 +680,16 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestCues(env, uid, url, cors);
       }
+      if (request.method === 'GET' && path === '/ingest-list') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestList(env, uid, url, cors);
+      }
+      if (request.method === 'POST' && path === '/ingest-del') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestDel(env, uid, body, cors);
+      }
       if (request.method === 'GET' && path === '/tts/voices') {
         return json(await ttsVoices(env, url, cors), 200, cors);
       }
@@ -1186,6 +1196,11 @@ const MEDIA_EXT = {
   'audio/ogg': 'ogg'
 };
 
+/* 文件名去掉控制字符、限长，列表里显示用 */
+function cleanName(v) {
+  return String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120);
+}
+
 async function ingestUpload(env, uid, request, cors) {
   if (!env.SONG_R2) return json({ ok: false, error: '存储未配置' }, 503, cors);
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
@@ -1199,11 +1214,12 @@ async function ingestUpload(env, uid, request, cors) {
   }
   const id = crypto.randomUUID();
   const key = 'ingest/free/' + uid + '/' + id + '.' + ext;
+  const name = cleanName(new URL(request.url).searchParams.get('name'));
   await env.SONG_R2.put(key, request.body, { httpMetadata: { contentType: type } });
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO ingest_jobs (id, user_id, object_key, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).bind(id, uid, key, 'uploaded', now, now).run();
+    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, name, 'uploaded', now, now).run();
   return json({ ok: true, id: id, key: key, size: len }, 200, cors);
 }
 
@@ -1281,8 +1297,8 @@ async function ingestSign(env, uid, body, cors) {
   if (!putUrl) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO ingest_jobs (id, user_id, object_key, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).bind(id, uid, key, 'pending_upload', now, now).run();
+    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, cleanName(body.name), 'pending_upload', now, now).run();
   return json({ ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type }, 200, cors);
 }
 
@@ -1455,6 +1471,33 @@ async function ingestCues(env, uid, url, cors) {
     ok: true, id, status: row.status,
     key: row.object_key, cues: (rows.results || [])
   }, 200, cors);
+}
+
+async function ingestList(env, uid, url, cors) {
+  const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 100);
+  const rows = await env.DB.prepare(
+    'SELECT id, object_key, name, status, cue_count, audio_seconds, created_at FROM ingest_jobs ' +
+    'WHERE user_id = ? AND status != ? ORDER BY created_at DESC LIMIT ?'
+  ).bind(uid, 'deleted', limit).all();
+  const items = (rows.results || []).map((r) => ({
+    id: r.id,
+    name: r.name || String(r.object_key || '').split('/').pop(),
+    status: r.status,
+    cues: r.cue_count || 0,
+    seconds: r.audio_seconds || 0,
+    createdAt: r.created_at
+  }));
+  return json({ ok: true, items }, 200, cors);
+}
+
+async function ingestDel(env, uid, body, cors) {
+  const id = String(body.id || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  if (row.status !== 'deleted') {
+    await ingestReclaim(env, row.object_key);
+  }
+  return json({ ok: true, id, status: 'deleted' }, 200, cors);
 }
 
 

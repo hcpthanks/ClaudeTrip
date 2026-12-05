@@ -212,7 +212,8 @@
 </main>
 <script>
 (function () {
-  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+  var forceProd = /[?&]api=prod(?:&|$)/.test(location.search);
+  var API = (!forceProd && (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
     ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
   var localish = API.indexOf('127.0.0.1') !== -1;
   var emailEl = document.getElementById('email');

@@ -39,6 +39,20 @@
   font-size: 11.5px; text-align: center; line-height: 20px; }
 .im-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .im-back:hover { color: var(--accent); }
+.im-ready { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px;
+  background: var(--accent-soft); }
+.im-ready b { display: block; font-family: var(--serif); font-size: 16px; margin-bottom: 4px; }
+.im-ready span { display: block; font-size: 13px; color: var(--ink-soft); line-height: 1.7; }
+.im-ready .im-btn { margin-top: 12px; }
+.im-h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+.im-jobs { list-style: none; margin: 8px 0 0; padding: 0; }
+.im-jobs li { display: flex; gap: 10px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); }
+.im-jobs .n { flex: 1; min-width: 0; }
+.im-jobs .n b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.im-jobs .n span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.im-jobs a.go, .im-jobs button { border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 4px 6px; }
+.im-jobs button.del { color: var(--muted); }
+.im-jobs button:disabled { color: var(--muted); cursor: default; }
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -197,6 +211,12 @@
     <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
     <p class="im-lead"><span data-zh>本服务不提供资源下载、不搜寻外部素材，请使用合规自有文件。上传后生成逐句字幕，便于跟读练习。</span><span data-ja>本サービスは素材のダウンロードも外部検索も行いません。権利上問題のない、ご自身のファイルをお使いください。アップロード後、一文ずつの字幕を作り、聞き取り練習に使えます。</span></p>
 
+    <div id="imReady" class="im-ready" hidden>
+      <b id="imReadyTitle">上次的文件转写好了</b>
+      <span id="imReadyMeta"></span>
+      <a class="im-btn is-link" id="imReadyGo" href="./listen.html">去听 →</a>
+    </div>
+
     <div id="imGate" hidden>
       <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
       <a class="im-btn is-link" id="imGateLink" href="./login.html?next=./import.html"><span data-zh>去登记</span><span data-ja>登録へ</span></a>
@@ -229,6 +249,13 @@
 
     <a class="im-back" href="./index.html"><span data-zh>← 回日文书库</span><span data-ja>← 日本語の本棚へ</span></a>
   </div>
+
+  <div class="im-card" style="margin-top:22px">
+    <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
+    <p class="im-tip" style="margin-top:4px"><span data-zh>免费档保留 30 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は 30 日保存。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
+    <ul class="im-jobs" id="imJobs"></ul>
+    <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
+  </div>
 </main>
 <script>
 (function () {
@@ -253,6 +280,12 @@
   var barFill = document.getElementById('imBarFill');
   var sendBtn = document.getElementById('imSend');
   var msgEl = document.getElementById('imMsg');
+  var readyEl = document.getElementById('imReady');
+  var readyTitle = document.getElementById('imReadyTitle');
+  var readyMeta = document.getElementById('imReadyMeta');
+  var readyGo = document.getElementById('imReadyGo');
+  var jobsEl = document.getElementById('imJobs');
+  var jobsEmpty = document.getElementById('imJobsEmpty');
   var file = null;
   var busy = false;
 
@@ -286,11 +319,12 @@
       headers: { 'Authorization': 'Bearer ' + tok }
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
-      if (d.status === 'ready') { msg(T('上次的文件转写好了，' + d.cues + ' 句。', '前回のファイルの転写が終わりました。' + d.cues + ' 文です。'), 'ok'); listenLink(last); }
+      if (d.status === 'ready') { showReady(last, d.cues); loadJobs(); }
       else if (d.status === 'failed') msg(d.error || T('上次的转写失败了。', '前回の転写は失敗しました。'), 'err');
       else if (d.status === 'asr') pollAsr(last);
     }).catch(function () { });
   })();
+  loadJobs();
 
   function extOf(name) {
     var m = /\.([A-Za-z0-9]+)$/.exec(name || '');
@@ -386,7 +420,7 @@
   function streamUpload(f, type, onProgress) {
     return new Promise(function (res, rej) {
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', API + '/ingest');
+      xhr.open('POST', API + '/ingest?name=' + encodeURIComponent(f.name || ''));
       xhr.setRequestHeader('Content-Type', type);
       xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
       xhr.upload.onprogress = function (e) {
@@ -409,6 +443,7 @@
     pickedEl.appendChild(document.createTextNode(' · ' + sizeText(size || file.size)));
     sendBtn.disabled = true;
     try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
+    if (typeof loadJobs === 'function') loadJobs();
     if (LOCAL) {
       msg(T('已上传到本地。本地不提交转写，线上才会。', 'ローカルに保存しました。ローカルでは転写を送りません。'), 'ok');
       return;
@@ -419,12 +454,13 @@
     });
   }
 
-  function listenLink(jobId) {
-    var a = document.createElement('a');
-    a.href = './listen.html?id=' + encodeURIComponent(jobId);
-    a.textContent = T(' 去听 →', ' 聴く →');
-    a.style.color = 'var(--accent)';
-    msgEl.appendChild(a);
+  function showReady(jobId, cues, name) {
+    if (!readyEl) return;
+    readyTitle.textContent = T('转写好了，' + cues + ' 句。', '転写が終わりました。' + cues + ' 文です。');
+    readyMeta.textContent = name || T('可以点进去，一句一句听。', '開いて、一文ずつ聴けます。');
+    readyGo.href = './listen.html?id=' + encodeURIComponent(jobId);
+    readyEl.hidden = false;
+    try { localStorage.setItem('jp-ingest-last', jobId); } catch (e) { }
   }
 
   function pollAsr(id) {
@@ -435,7 +471,8 @@
       }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.status === 'ready') {
           msg(T('转写好了，' + d.cues + ' 句。', '転写が終わりました。' + d.cues + ' 文です。'), 'ok');
-          listenLink(id);
+          showReady(id, d.cues, file && file.name);
+          loadJobs();
           return;
         }
         if (d.status === 'failed') {
@@ -471,6 +508,86 @@
     msg(T('上传中 ' + Math.round(p * 100) + '%', '送信中 ' + Math.round(p * 100) + '%'));
   }
 
+  function fmtTime(sec) {
+    sec = Number(sec) || 0;
+    if (!sec) return '';
+    var m = Math.floor(sec / 60);
+    return m + ':' + String(sec % 60).padStart(2, '0');
+  }
+  function fmtDate(ts) {
+    var d = new Date(Number(ts) || 0);
+    if (!d.getTime()) return '';
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function statusText(it) {
+    if (it.status === 'ready') return T('已转写 · ' + it.cues + ' 句', '転写済み・' + it.cues + ' 文');
+    if (it.status === 'asr') return T('转写中', '転写中');
+    if (it.status === 'failed') return T('转写失败', '転写に失敗');
+    if (it.status === 'pending_upload') return T('还没传完', '未完了');
+    return it.status;
+  }
+  function renderJobs(items) {
+    jobsEl.textContent = '';
+    jobsEmpty.hidden = items.length > 0;
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      var n = document.createElement('div');
+      n.className = 'n';
+      var b = document.createElement('b');
+      b.textContent = it.name || String(it.id).slice(0, 8);
+      var s = document.createElement('span');
+      s.textContent = statusText(it) + (it.seconds ? ' · ' + fmtTime(it.seconds) : '') + ' · ' + fmtDate(it.createdAt);
+      n.appendChild(b); n.appendChild(s); li.appendChild(n);
+
+      if (it.status === 'ready') {
+        var go = document.createElement('a');
+        go.className = 'go';
+        go.href = './listen.html?id=' + encodeURIComponent(it.id);
+        go.textContent = T('去听', '聴く');
+        li.appendChild(go);
+      } else if (it.status === 'failed') {
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = T('重试', '再試行');
+        retry.addEventListener('click', function () {
+          retry.disabled = true;
+          api('/ingest-asr', { id: it.id }).then(function () { pollAsr(it.id); loadJobs(); })
+            .catch(function (e) { retry.disabled = false; msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err'); });
+        });
+        li.appendChild(retry);
+      }
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = T('删除', '削除');
+      del.addEventListener('click', function () {
+        if (!confirm(T('删掉这份？文件会从存储里清掉。', 'これを削除しますか？保存からも消えます。'))) return;
+        api('/ingest-del', { id: it.id }).then(function () { loadJobs(); })
+          .catch(function (e) { msg((e && e.error) || T('删不掉', '削除できません'), 'err'); });
+      });
+      li.appendChild(del);
+      jobsEl.appendChild(li);
+    });
+  }
+  function loadJobs() {
+    if (!tok) return;
+    fetch(API + '/ingest-list', { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        var items = d.items || [];
+        renderJobs(items);
+        items.filter(function (x) { return x.status === 'asr'; }).slice(0, 3).forEach(function (x) { pollStatusOnce(x.id); });
+      }).catch(function () { });
+  }
+  function pollStatusOnce(id) {
+    fetch(API + '/ingest-status?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.ok && (d.status === 'ready' || d.status === 'failed')) loadJobs(); })
+      .catch(function () { });
+  }
+
   sendBtn.addEventListener('click', function () {
     if (!file || busy) return;
     busy = true;
@@ -485,7 +602,7 @@
        本地一律走 Worker 流式直传，线上仍走预签名。 */
     var chain = LOCAL
       ? streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); })
-      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free' })
+      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free', name: file.name })
           .then(function (sign) {
             signed = sign;
             msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));

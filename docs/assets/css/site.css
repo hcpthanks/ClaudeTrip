@@ -38,6 +38,9 @@ main{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 80px}
   text-decoration:none;padding:12px 28px;border-radius:999px;font-size:15px;
   box-shadow:0 6px 18px rgba(168,68,58,.22)}
 .cta:hover{filter:brightness(1.06)}
+.hero-alt{margin:14px 0 0;font-size:13.5px;line-height:1.8}
+.hero-alt a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:1px}
+.hero-alt a:hover{color:var(--accent);border-color:var(--accent)}
 @media (max-height:700px){
   .hero{padding-top:44px;padding-bottom:18px}
   .eyebrow{margin-bottom:14px}
