@@ -588,6 +588,12 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       loops = 0;
       try { localStorage.removeItem('jp-listen:' + id); } catch (e) { }
     });
+    /* iPad / iPhone 上原生控件里的全屏只放大 <video>，字幕和字幕表会消失；
+       截住它，改用页面内全屏。 */
+    media.addEventListener('webkitbeginfullscreen', function () {
+      try { media.webkitExitFullscreen(); } catch (e) { }
+      if (!pseudoFs) enterPseudo();
+    });
     media.addEventListener('play', function () { setPlayLabel(true); });
     media.addEventListener('pause', function () { setPlayLabel(false); });
     media.addEventListener('waiting', function () {
@@ -826,10 +832,17 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     } catch (e) { enterPseudo(); return; }
     if (p && p.catch) p.catch(function () { enterPseudo(); });
   }
+  /* 嵌在首页里时，iPad 没有元素级全屏 API，页面内全屏只能填满 iframe；
+     让父页面把 iframe 自己撑到整屏，看起来才是真的全屏。 */
+  function notifyFs(on) {
+    if (!qs.get('embed')) return;
+    try { parent.postMessage({ jpDemoFullscreen: !!on }, location.origin); } catch (e) { }
+  }
   function enterPseudo() {
     pseudoFs = true;
     stageEl.classList.add('pseudo-fs', 'fs');
     document.body.classList.add('ls-lock');
+    notifyFs(true);
     showFsUi();
     setPlayLabel(media && !media.paused);
   }
@@ -839,6 +852,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     document.body.classList.remove('ls-lock');
     drawer.classList.remove('on');
     stageEl.classList.remove('drawer-on');
+    notifyFs(false);
+    setTimeout(postHeight, 120);
   }
   function exitFullscreen() {
     if (document.exitFullscreen) document.exitFullscreen();

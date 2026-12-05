@@ -198,11 +198,20 @@
   var cap = document.getElementById('jpDemoCap');
   if (!tabs.length || !frame) return;
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
-  /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动 */
+  /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动；
+     iPad 全屏时反过来，由这里把 iframe 撑到整屏。 */
+  var demoFs = false;
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin) return;
-    var h = e.data && Number(e.data.jpListenHeight);
-    if (!h) return;
+    var d = e.data || {};
+    if (typeof d.jpDemoFullscreen === 'boolean') {
+      demoFs = d.jpDemoFullscreen;
+      document.body.classList.toggle('demo-fs', demoFs);
+      frame.classList.toggle('is-fs', demoFs);
+      return;
+    }
+    var h = Number(d.jpListenHeight);
+    if (!h || demoFs) return;
     frame.style.height = Math.max(480, Math.min(860, h + 2)) + 'px';
   });
   tabs.forEach(function (b) {
