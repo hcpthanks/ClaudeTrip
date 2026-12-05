@@ -16,7 +16,11 @@
 .ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
 .ls-media { width: 100%; background: #000; border-radius: 12px; display: block; }
 .ls-media.is-audio { background: transparent; height: 44px; }
-.ls-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 0; }
+.ls-bar { position: sticky; top: 64px; z-index: 9; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  margin: 16px 0 0; padding: 10px 0; background: var(--paper-2); border-bottom: 1px solid transparent;
+  transition: box-shadow .15s ease, border-color .15s ease; }
+.ls-bar.stuck { border-bottom-color: var(--line); box-shadow: 0 8px 18px rgba(36,31,24,.07); }
+.ls-pos { margin-left: auto; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ls-btn { height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
 .ls-btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -205,6 +209,7 @@
         <option value="20">循环 20 次</option>
         <option value="-1">无限循环</option>
       </select>
+      <span class="ls-pos" id="lsPos">– / –</span>
       <select class="ls-speed" id="lsSpeed" aria-label="速度">
         <option value="0.75">0.75×</option>
         <option value="1" selected>1×</option>
@@ -237,6 +242,7 @@
   var msgEl = document.getElementById('lsMsg');
   var emptyEl = document.getElementById('lsEmpty');
   var listEl = document.getElementById('lsList');
+  var posEl = document.getElementById('lsPos');
 
   var media = null, cues = [], cur = -1, loopTimes = 0, loops = 0, stick = true;
 
@@ -279,6 +285,7 @@
     buildMedia(d.key);
     renderList();
     bind();
+    syncBarTop();
     msg('');
   }).catch(function () { });
 
@@ -342,6 +349,7 @@
     var items = listEl.children;
     if (cur >= 0 && items[cur]) items[cur].classList.remove('on');
     cur = i;
+    if (posEl) posEl.textContent = i >= 0 ? (i + 1) + ' / ' + cues.length : '– / –';
     if (i >= 0 && items[i]) {
       items[i].classList.add('on');
       if (stick) {
@@ -375,6 +383,12 @@
     media.currentTime = cues[i].start / 1000;
   }
 
+  function syncBarTop() {
+    var nav = document.querySelector('header.nav');
+    if (nav && barEl) barEl.style.top = (nav.offsetHeight || 0) + 'px';
+  }
+  window.addEventListener('resize', syncBarTop);
+
   function bind() {
     listEl.addEventListener('click', function (e) {
       var li = e.target.closest('li');
@@ -394,7 +408,10 @@
       if (loopTimes !== 0 && cur >= 0) media.currentTime = cues[cur].start / 1000;
     });
     speedEl.addEventListener('change', function () { media.playbackRate = Number(speedEl.value) || 1; });
-    window.addEventListener('scroll', function () { stick = false; }, { passive: true });
+    window.addEventListener('scroll', function () {
+      stick = false;
+      if (barEl) barEl.classList.toggle('stuck', barEl.getBoundingClientRect().top <= 1);
+    }, { passive: true });
   }
 })();
 </script>
