@@ -197,7 +197,14 @@
       <button class="ls-btn primary" id="lsPlay" type="button" data-zh="播放" data-ja="再生">播放</button>
       <button class="ls-btn" id="lsPrev" type="button" data-zh="上一句" data-ja="前の文">上一句</button>
       <button class="ls-btn" id="lsNext" type="button" data-zh="下一句" data-ja="次の文">下一句</button>
-      <button class="ls-btn" id="lsLoop" type="button" aria-pressed="false" data-zh="循环这一句" data-ja="この文を繰り返す">循环这一句</button>
+      <select class="ls-speed" id="lsLoopSel" aria-label="循环次数">
+        <option value="0" selected>不循环</option>
+        <option value="3">循环 3 次</option>
+        <option value="5">循环 5 次</option>
+        <option value="10">循环 10 次</option>
+        <option value="20">循环 20 次</option>
+        <option value="-1">无限循环</option>
+      </select>
       <select class="ls-speed" id="lsSpeed" aria-label="速度">
         <option value="0.75">0.75×</option>
         <option value="1" selected>1×</option>
@@ -225,13 +232,13 @@
   var playBtn = document.getElementById('lsPlay');
   var prevBtn = document.getElementById('lsPrev');
   var nextBtn = document.getElementById('lsNext');
-  var loopBtn = document.getElementById('lsLoop');
+  var loopSel = document.getElementById('lsLoopSel');
   var speedEl = document.getElementById('lsSpeed');
   var msgEl = document.getElementById('lsMsg');
   var emptyEl = document.getElementById('lsEmpty');
   var listEl = document.getElementById('lsList');
 
-  var media = null, cues = [], cur = -1, looping = false, stick = true;
+  var media = null, cues = [], cur = -1, loopTimes = 0, loops = 0, stick = true;
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
@@ -297,7 +304,17 @@
     var saveAt = 0;
     media.addEventListener('timeupdate', function () {
       var t = media.currentTime * 1000;
-      if (looping && cur >= 0 && t >= cues[cur].end) { media.currentTime = cues[cur].start / 1000; return; }
+      if (loopTimes !== 0 && cur >= 0 && t >= cues[cur].end) {
+        if (loopTimes > 0 && loops + 1 >= loopTimes) {
+          loopTimes = 0;
+          loops = 0;
+          loopSel.value = '0';
+        } else {
+          loops++;
+          media.currentTime = cues[cur].start / 1000;
+          return;
+        }
+      }
       var i = findCue(t);
       if (i !== cur) setCur(i);
       if (media.currentTime - saveAt > 5) {
@@ -353,6 +370,7 @@
 
   function seek(i) {
     if (i < 0 || i >= cues.length) return;
+    loops = 0;
     setCur(i);
     media.currentTime = cues[i].start / 1000;
   }
@@ -370,10 +388,10 @@
     });
     prevBtn.addEventListener('click', function () { seek(Math.max(0, cur - 1)); });
     nextBtn.addEventListener('click', function () { seek(Math.min(cues.length - 1, cur + 1)); });
-    loopBtn.addEventListener('click', function () {
-      looping = !looping;
-      loopBtn.setAttribute('aria-pressed', looping ? 'true' : 'false');
-      if (looping && cur >= 0) media.currentTime = cues[cur].start / 1000;
+    loopSel.addEventListener('change', function () {
+      loopTimes = Number(loopSel.value) || 0;
+      loops = 0;
+      if (loopTimes !== 0 && cur >= 0) media.currentTime = cues[cur].start / 1000;
     });
     speedEl.addEventListener('change', function () { media.playbackRate = Number(speedEl.value) || 1; });
     window.addEventListener('scroll', function () { stick = false; }, { passive: true });
