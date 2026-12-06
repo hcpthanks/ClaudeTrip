@@ -43,6 +43,19 @@ SUNO_MODEL = "suno_v6"
 ASSIST_MODEL = "qwen-turbo"
 ASSIST_DAILY = "30"
 
+# AI 讲解 / 翻译（2026-12）
+# 熔断线按用户规模分档：<2000 用 20 / 2000–5000 用 50 / 5000–1万 用 100 / ≥1万 用 200
+# 后台统计页会对照当前注册人数给出建议值
+AI_DAILY_CNY = "20"
+# 调用次数兜底上限，正常用量碰不到
+AI_DAILY_BUDGET = "30000"
+# 单价，单位 ¥/百万 token；改价只改这两行
+AI_PRICE_IN = "0.8"
+AI_PRICE_OUT = "2.7"
+# 单个出口 IP 每天的讲解上限；先只记账不拦截，观察一周后把 ENFORCE 改成 1
+AI_IP_DAILY = "100"
+AI_IP_ENFORCE = "0"
+
 # TTS 默认模型已移到 D1 model_config（W25，key = tts.default），改表即热切换。
 # 这里只作迁移前的兜底；没有表时才读它。
 # TTS_MODEL = "qwen-audio-3.1-tts-flash"
@@ -59,6 +72,10 @@ ASSIST_DAILY = "30"
 # INGEST_PAID_FILE_MB = "1024"
 # INGEST_PAID_ASR_MIN = "600"
 # INGEST_PAID_DAYS = "365"
+
+# 每周一 09:00（北京时间）跑一次模型探针，模型没了就发站长邮件
+[triggers]
+crons = ["0 1 * * 1"]
 
 # 成品音频 / 封面（Suno CDN 链接会过期，必须落到自己的存储）
 [[r2_buckets]]

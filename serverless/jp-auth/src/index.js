@@ -689,6 +689,7 @@ async function heartbeat(env, userId) {
 }
 
 export default {
+  scheduled,
   async fetch(request, env, ctx) {
     const cors = corsHeaders(env, request);
     if (request.method === 'OPTIONS') {
@@ -875,12 +876,12 @@ export default {
       if (request.method === 'POST' && path === '/explain') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await aiExplain(env, uid, body, cors);
+        return await aiExplain(env, uid, body, cors, request);
       }
       if (request.method === 'POST' && path === '/translate') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await aiTranslate(env, uid, body, cors);
+        return await aiTranslate(env, uid, body, cors, request);
       }
       if (request.method === 'POST' && path === '/pay-order') {
         return json(await createPayOrder(env, body, request), 200, cors);
@@ -900,6 +901,10 @@ export default {
       if (request.method === 'GET' && path === '/admin/stats') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
         return json(await adminStats(env, Number(url.searchParams.get('days')) || 30), 200, cors);
+      }
+      if (request.method === 'GET' && path === '/admin/model-health') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json({ ok: true, roles: await probeAiRoles(env) }, 200, cors);
       }
       if (path === '/admin/models' && request.method === 'GET') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
@@ -2836,6 +2841,18 @@ const AI_PROMPT_VERSION = 1;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 
+/* 模型与价格（2026-12-06 核过百炼目录）。
+   别名 qwen3.8-flash 会自动跟着官方升级；改名 / 下线时走 fallback，并给站长发信。
+   价格放环境变量，改价不用动代码；这两个常数只是兜底。 */
+const AI_MODEL_DEFAULT = 'qwen3.8-flash';
+const AI_FALLBACK_DEFAULT = 'qwen-flash';
+const AI_PRICE_IN_DEFAULT = 0.8;    // ¥/百万 token
+const AI_PRICE_OUT_DEFAULT = 2.7;
+const AI_EST_IN = 900;              // 上游没回 usage 时的兜底估算
+const AI_EST_OUT = 250;
+const AI_IP_DAILY = 100;            // 单个出口 IP 每日上限，付费不限
+const AI_ALERT_LEVELS = [0.5, 0.8, 1];
+
 const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原文。
 请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
 输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
@@ -2883,18 +2900,201 @@ async function aiUsed(env, uid, day, kind) {
   return (row && row.n) || 0;
 }
 
-async function aiBump(env, uid, day, kind) {
-  await env.DB.prepare(
-    'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, 1) '
-    + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + 1'
-  ).bind(uid, day, kind).run();
+function aiPrices(env) {
+  const pin = parseFloat(env.AI_PRICE_IN);
+  const pout = parseFloat(env.AI_PRICE_OUT);
+  return {
+    pin: pin > 0 ? pin : AI_PRICE_IN_DEFAULT,
+    pout: pout > 0 ? pout : AI_PRICE_OUT_DEFAULT
+  };
+}
+
+// 金额以「百万分之一元」存整数，避免浮点累加误差；¥20 = 20,000,000
+function aiCostMicro(env, pt, ct) {
+  const p = aiPrices(env);
+  return Math.round(pt * p.pin + ct * p.pout);
+}
+
+async function aiBump(env, uid, day, kind, opt) {
+  const o = opt || {};
+  const hit = o.hit ? 1 : 0;
+  const pt = Math.max(0, Math.round(o.pt || 0));
+  const ct = Math.max(0, Math.round(o.ct || 0));
+  const cost = hit ? 0 : Math.max(0, Math.round(o.cost || 0));
+  const tier = String(o.tier || '').slice(0, 16);
+  try {
+    await env.DB.prepare(
+      'INSERT INTO ai_usage (user_id, day, kind, n, hits, pt, ct, cost_micro, tier) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET '
+      + 'n = n + excluded.n, hits = hits + excluded.hits, pt = pt + excluded.pt, '
+      + 'ct = ct + excluded.ct, cost_micro = cost_micro + excluded.cost_micro, '
+      + "tier = CASE WHEN excluded.tier <> '' THEN excluded.tier ELSE tier END"
+    ).bind(uid, day, kind, hit ? 0 : 1, hit, pt, ct, cost, tier).run();
+    return true;
+  } catch (e) {
+    // 迁移前的库没有新列：退回旧写法，不因为记账失败挡住用户
+    try {
+      await env.DB.prepare(
+        'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, 1) '
+        + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + 1'
+      ).bind(uid, day, kind).run();
+    } catch (e2) { /* 记账失败不影响返回 */ }
+    return false;
+  }
+}
+
+async function aiDaySpend(env, day) {
+  try {
+    const row = await env.DB.prepare(
+      'SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
+      + 'COALESCE(SUM(hits),0) AS hits FROM ai_usage '
+      + "WHERE day = ? AND kind IN ('explain','translate')"
+    ).bind(day).first();
+    return {
+      cost: Number(row && row.cost) || 0,
+      calls: Number(row && row.calls) || 0,
+      hits: Number(row && row.hits) || 0
+    };
+  } catch (e) {
+    return { cost: 0, calls: 0, hits: 0 };
+  }
+}
+
+function aiDailyCapCny(env) {
+  const v = parseFloat(env.AI_DAILY_CNY);
+  return v > 0 ? v : 20;
+}
+
+// 用户规模到一个台阶就把熔断抬一档；后台统计页会对照当前人数给建议值
+function aiRecommendedCapCny(totalUsers) {
+  if (totalUsers >= 10000) return 200;
+  if (totalUsers >= 5000) return 100;
+  if (totalUsers >= 2000) return 50;
+  return 20;
 }
 
 // 全站日预算熔断：超阈值只允许缓存命中，不再产生新调用
 async function aiBudgetOpen(env, day) {
-  const max = parseInt(env.AI_DAILY_BUDGET, 10) || 3000;
-  const row = await env.DB.prepare('SELECT SUM(n) AS n FROM ai_usage WHERE day = ?').bind(day).first();
-  return ((row && row.n) || 0) < max;
+  const maxCalls = parseInt(env.AI_DAILY_BUDGET, 10) || 30000;
+  const s = await aiDaySpend(env, day);
+  if (s.calls >= maxCalls) return false;
+  return s.cost < aiDailyCapCny(env) * 1e6;
+}
+
+/* 出口 IP 软上限：防止换号刷额度。先只记账不拦截，观察一周再打开。
+   只存加盐哈希，不落原始 IP。 */
+function aiClientIp(request) {
+  if (!request || !request.headers) return '';
+  const raw = request.headers.get('CF-Connecting-IP')
+    || request.headers.get('X-Forwarded-For') || '';
+  return String(raw).split(',')[0].trim();
+}
+
+function aiIpOn(env) {
+  const v = String(env.AI_IP_ENFORCE || '0');
+  return v === '1' || v === 'true';
+}
+
+async function aiIpKey(env, ip) {
+  if (!ip) return '';
+  return 'ip:' + await sha256Hex('aiip|' + (env.AI_IP_SALT || env.AUTH_SECRET || 'jp') + '|' + ip);
+}
+
+// 同一天同一类提醒只发一封；返回 true 表示这次该发
+async function aiAlertOnce(env, kind, day) {
+  try {
+    const r = await env.DB.prepare(
+      'INSERT OR IGNORE INTO alert_log (kind, day, created_at) VALUES (?, ?, ?)'
+    ).bind(kind, day, Date.now()).run();
+    return !!((r.meta && r.meta.changes) || 0);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function notifyOwnerAi(env, subject, lines) {
+  const to = env.OWNER_EMAIL || '';
+  if (!to) return;
+  const text = lines.join('\n');
+  if (env.MAIL_MODE === 'dev') {
+    console.log('ai alert (dev)', subject, '\n' + text);
+    return;
+  }
+  const html = '<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.9;color:#1c1a17">'
+    + '<p style="font-size:17px;font-weight:600;margin:0 0 10px">' + escHtml(subject) + '</p>'
+    + lines.map(l => '<p style="margin:3px 0">' + escHtml(l) + '</p>').join('')
+    + '</div>';
+  const r = await sendResendRaw(env, to, subject, text, html).catch(() => ({ ok: false }));
+  if (!r.ok) console.error('ai alert mail failed', r.reason || '');
+}
+
+// 每次真实调用之后看一眼当天总额，跨过 50% / 80% / 100% 就提醒一次
+async function aiAfterSpend(env, day) {
+  const s = await aiDaySpend(env, day);
+  const cap = aiDailyCapCny(env);
+  const pct = cap > 0 ? s.cost / (cap * 1e6) : 0;
+  let level = 0;
+  for (const l of AI_ALERT_LEVELS) if (pct >= l) level = l;
+  if (!level) return;
+  const label = String(Math.round(level * 100));
+  if (!(await aiAlertOnce(env, 'ai_' + label, day))) return;
+  const cny = (s.cost / 1e6).toFixed(2);
+  await notifyOwnerAi(env,
+    'AI 日预算已用到 ' + label + '% · ¥' + cny + ' / ¥' + cap,
+    [
+      '日期：' + day,
+      '花费：¥' + cny + '（熔断线 ¥' + cap + '）',
+      '调用：' + s.calls + ' 次，缓存命中 ' + s.hits + ' 次',
+      level >= 1 ? '熔断已触发：今天的讲解与翻译只返回缓存结果。' : '还能继续，留意用量。',
+      '',
+      '后台：' + (env.SITE_URL || 'https://www.hcpthanks.com') + '/admin.html'
+    ]
+  );
+}
+
+/* 模型探针：每周一次，确认配置里的模型还在架。
+   只发一条 1 token 的请求，成本可以忽略。 */
+const AI_HEALTH_KEYS = ['ai.explain', 'ai.translate'];
+
+async function probeAiRoles(env) {
+  const out = [];
+  for (const key of AI_HEALTH_KEYS) {
+    const cfg = await modelFor(env, key, env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+    const model = cfg.model || AI_MODEL_DEFAULT;
+    const t0 = Date.now();
+    const r = await aiCall(env, model, '只回复 ok', 'ping', 1);
+    out.push({
+      key: key,
+      model: model,
+      fallback: cfg.fallback || '',
+      ok: !!r.ok,
+      status: r.ok ? 200 : (r.status || 0),
+      ms: Date.now() - t0,
+      error: r.ok ? '' : (r.error || '')
+    });
+  }
+  return out;
+}
+
+async function scheduled(event, env, ctx) {
+  const run = (async () => {
+    try {
+      const roles = await probeAiRoles(env);
+      const bad = roles.filter(r => !r.ok);
+      if (!bad.length) return;
+      await notifyOwnerAi(env,
+        'AI 模型探针失败：' + bad.map(b => b.model).join(' / '),
+        bad.map(b => b.key + ' → ' + b.model + '，HTTP ' + b.status).concat([
+          'Worker 在 400/403/404 时会自动用 fallback 顶上，但请尽快确认模型是否下线或改名。'
+        ])
+      );
+    } catch (e) {
+      console.error('scheduled probe failed', e && (e.stack || e.message) || e);
+    }
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(run);
+  else await run;
 }
 
 async function aiCacheGet(env, key) {
@@ -2917,7 +3117,7 @@ async function aiCachePut(env, key, kind, model, body) {
   }
 }
 
-async function aiChat(env, model, system, user, maxTokens) {
+async function aiCall(env, model, system, user, maxTokens) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
   const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
@@ -2930,7 +3130,9 @@ async function aiChat(env, model, system, user, maxTokens) {
         model,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         temperature: 0.3,
-        max_tokens: maxTokens
+        max_tokens: maxTokens,
+        // qwen3.8-flash 默认带思考，讲解这种任务不需要；关掉能省一半以上的输出 token
+        enable_thinking: false
       })
     });
   } catch (e) {
@@ -2938,16 +3140,52 @@ async function aiChat(env, model, system, user, maxTokens) {
   }
   if (!res.ok) {
     console.error('ai upstream', model, res.status, (await res.text()).slice(0, 300));
-    return { ok: false, status: 502, error: 'AI 服务暂时不可用' };
+    // 状态码要带出去：400/403/404 是「模型没了 / 没权限」，只有这几种才回退
+    return { ok: false, status: res.status, error: 'AI 服务暂时不可用' };
   }
   const data = await res.json();
   const reply = data && data.choices && data.choices[0] && data.choices[0].message
     ? String(data.choices[0].message.content || '').trim() : '';
   if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
-  return { ok: true, reply };
+  const usage = (data && data.usage) || {};
+  return {
+    ok: true,
+    reply,
+    model,
+    pt: Number(usage.prompt_tokens) || 0,
+    ct: Number(usage.completion_tokens) || 0
+  };
 }
 
-async function aiExplain(env, uid, body, cors) {
+/* 主模型「不存在 / 无权限 / 已下线」时用备用模型补一次，并给站长发信。
+   5xx 不回退，避免把临时故障放大。 */
+async function aiChat(env, key, cfg, system, user, maxTokens) {
+  const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
+  const fallback = (cfg && cfg.fallback)
+    || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
+  const out = await aiCall(env, primary, system, user, maxTokens);
+  if (out.ok) return out;
+  const canFallback = fallback && fallback !== primary
+    && (out.status === 400 || out.status === 403 || out.status === 404);
+  if (!canFallback) return out;
+  console.error('ai model fallback', primary, fallback, out.status);
+  const second = await aiCall(env, fallback, system, user, maxTokens);
+  if (!second.ok) return out;
+  second.fellBack = true;
+  await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));
+  const day = dayInShanghai(Date.now());
+  if (await aiAlertOnce(env, 'model_fallback_' + (key || 'ai'), day)) {
+    await notifyOwnerAi(env, 'AI 模型已自动回退：' + primary + ' → ' + fallback, [
+      '角色：' + (key || 'ai'),
+      '主模型返回：' + out.status,
+      '本次请求已用备用模型完成。',
+      '请到后台确认模型是否下线或改名。'
+    ]);
+  }
+  return second;
+}
+
+async function aiExplain(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
   const before = String((body && body.before) || '').slice(0, 200);
   const after = String((body && body.after) || '').slice(0, 200);
@@ -2955,8 +3193,8 @@ async function aiExplain(env, uid, body, cors) {
   if (!text) return json({ ok: false, error: '没有要解析的文字' }, 400, cors);
   if (text.length > AI_MAX_TEXT) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
-  const cfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || 'qwen-flash');
-  const model = cfg.model || 'qwen-flash';
+  const cfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
   const user = await loadUser(env, uid);
   const tier = aiTierOf(user, Date.now());
   const day = dayInShanghai(Date.now());
@@ -2968,9 +3206,19 @@ async function aiExplain(env, uid, body, cors) {
 
   const cached = await aiCacheGet(env, hash);
   if (cached) {
+    await aiBump(env, uid, day, 'explain', { hit: true, tier: tier });
     return json({ ok: true, reply: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
   }
   if (used >= max) return withCors(rateLimited('今天的解析次数用完了', 3600), cors);
+
+  const ipKey = await aiIpKey(env, aiClientIp(request));
+  if (ipKey && tier !== 'paid') {
+    const ipMax = parseInt(env.AI_IP_DAILY, 10) || AI_IP_DAILY;
+    const ipUsed = await aiUsed(env, ipKey, day, 'explain_ip');
+    if (aiIpOn(env) && ipUsed >= ipMax) {
+      return json({ ok: false, error: '这个网络今天的解析次数用完了，明天再来' }, 429, cors);
+    }
+  }
   if (!(await aiBudgetOpen(env, day))) {
     return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
   }
@@ -2978,22 +3226,28 @@ async function aiExplain(env, uid, body, cors) {
   const prompt = (before ? '前一句：' + before + '\n' : '')
     + '这一句：' + text
     + (after ? '\n后一句：' + after : '');
-  const up = await aiChat(env, model, EXPLAIN_SYS, prompt, 700);
+  const up = await aiChat(env, 'ai.explain', cfg, EXPLAIN_SYS, prompt, 700);
   if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
 
-  await aiBump(env, uid, day, 'explain');
-  await aiCachePut(env, hash, 'explain', model, up.reply);
+  const pt = up.pt || AI_EST_IN;
+  const ct = up.ct || AI_EST_OUT;
+  await aiBump(env, uid, day, 'explain', {
+    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  });
+  if (ipKey) await aiBump(env, ipKey, day, 'explain_ip', {});
+  await aiCachePut(env, hash, 'explain', up.model || model, up.reply);
+  await aiAfterSpend(env, day);
   return json({ ok: true, reply: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
 }
 
-async function aiTranslate(env, uid, body, cors) {
+async function aiTranslate(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
   const to = body && body.to === 'ja' ? 'ja' : 'zh';
   if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
   if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
-  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || 'qwen-flash');
-  const model = cfg.model || 'qwen-flash';
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
   const user = await loadUser(env, uid);
   const tier = aiTierOf(user, Date.now());
   const day = dayInShanghai(Date.now());
@@ -3003,6 +3257,7 @@ async function aiTranslate(env, uid, body, cors) {
 
   const cached = await aiCacheGet(env, hash);
   if (cached) {
+    await aiBump(env, uid, day, 'translate', { hit: true, tier: tier });
     return json({ ok: true, translation: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
   }
   if (used >= max) return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
@@ -3011,11 +3266,16 @@ async function aiTranslate(env, uid, body, cors) {
   }
 
   const sys = to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS;
-  const up = await aiChat(env, model, sys, text, 400);
+  const up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
   if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
 
-  await aiBump(env, uid, day, 'translate');
-  await aiCachePut(env, hash, 'translate:' + to, model, up.reply);
+  const pt = up.pt || Math.round(text.length * 1.2);
+  const ct = up.ct || Math.round(text.length * 1.2);
+  await aiBump(env, uid, day, 'translate', {
+    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  });
+  await aiCachePut(env, hash, 'translate:' + to, up.model || model, up.reply);
+  await aiAfterSpend(env, day);
   return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
 }
 
@@ -3193,7 +3453,8 @@ async function adminStats(env, days) {
   };
 
   const [orderAgg, orderDaily, recent, userAgg, userDaily, ingestAgg, ingestDaily,
-    stored, ttsAgg, ttsByModel, readAgg, assistAgg] = await Promise.all([
+    stored, ttsAgg, ttsByModel, readAgg, assistAgg,
+    aiAgg, aiDaily, aiByTier, aiTop] = await Promise.all([
     all('SELECT status, channel, currency, sku, COUNT(*) AS n, COALESCE(SUM(amount),0) AS amt ' +
       'FROM pay_orders WHERE created_at >= ? GROUP BY status, channel, currency, sku', since),
     all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, status, " +
@@ -3219,7 +3480,18 @@ async function adminStats(env, days) {
     all('SELECT model, COALESCE(SUM(chars),0) AS chars FROM tts_model_usage WHERE day >= ? ' +
       'GROUP BY model ORDER BY chars DESC LIMIT 8', daySince),
     first('SELECT COALESCE(SUM(seconds),0) AS secs, COUNT(DISTINCT user_id) AS users FROM daily WHERE day >= ?', daySince),
-    first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince)
+    first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince),
+    first('SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
+      + 'COALESCE(SUM(hits),0) AS hits, COUNT(DISTINCT user_id) AS users FROM ai_usage '
+      + "WHERE day >= ? AND kind IN ('explain','translate')", daySince),
+    all('SELECT day, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(hits),0) AS hits, '
+      + 'COALESCE(SUM(cost_micro),0) AS cost FROM ai_usage '
+      + "WHERE day >= ? AND kind IN ('explain','translate') GROUP BY day ORDER BY day DESC", daySince),
+    all('SELECT tier, kind, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(cost_micro),0) AS cost '
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') GROUP BY tier, kind", daySince),
+    all("SELECT user_id, COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls "
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') "
+      + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince)
   ]);
 
   const orders = { pending: 0, done: 0, rejected: 0, cny: 0, usd: 0, bySku: {}, byChannel: {} };
@@ -3264,6 +3536,14 @@ async function adminStats(env, days) {
   const paidMin = Number(env.INGEST_PAID_ASR_MIN || 600);
   const giftMin = Number(env.INGEST_PASS_GIFT_MIN || 60);
 
+  const aiCostMicroSum = Number(aiAgg && aiAgg.cost) || 0;
+  const aiCalls = Number(aiAgg && aiAgg.calls) || 0;
+  const aiHits = Number(aiAgg && aiAgg.hits) || 0;
+  const aiCap = aiDailyCapCny(env);
+  const todayKey = dayInShanghai(now);
+  const todayAi = (aiDaily || []).find(r => r.day === todayKey) || null;
+  const aiTodayCost = Number(todayAi && todayAi.cost) || 0;
+
   return {
     ok: true,
     days: span,
@@ -3299,6 +3579,41 @@ async function adminStats(env, days) {
       chars: Number(ttsAgg && ttsAgg.chars) || 0,
       users: Number(ttsAgg && ttsAgg.users) || 0,
       byModel: ttsByModel
+    },
+    ai: {
+      calls: aiCalls,
+      hits: aiHits,
+      users: Number(aiAgg && aiAgg.users) || 0,
+      costCny: Math.round(aiCostMicroSum / 1e4) / 100,
+      hitRate: (aiCalls + aiHits) > 0 ? aiHits / (aiCalls + aiHits) : 0,
+      todayCostCny: Math.round(aiTodayCost / 1e4) / 100,
+      daily: (aiDaily || []).map(r => ({
+        day: r.day,
+        calls: Number(r.calls) || 0,
+        hits: Number(r.hits) || 0,
+        costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
+      })),
+      byTier: (aiByTier || []).map(r => ({
+        tier: r.tier || '未标记',
+        kind: r.kind,
+        calls: Number(r.calls) || 0,
+        costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
+      })),
+      top: (aiTop || []).map(r => ({
+        user: r.user_id,
+        calls: Number(r.calls) || 0,
+        costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
+      })),
+      breaker: {
+        cny: aiCap,
+        todayCny: Math.round(aiTodayCost / 1e4) / 100,
+        usedPct: aiCap > 0 ? Math.round(aiTodayCost / (aiCap * 1e6) * 1000) / 10 : 0,
+        recommended: aiRecommendedCapCny(Number(userAgg && userAgg.n) || 0)
+      },
+      ip: {
+        limit: parseInt(env.AI_IP_DAILY, 10) || AI_IP_DAILY,
+        enforce: aiIpOn(env)
+      }
     },
     reading: {
       seconds: Number(readAgg && readAgg.secs) || 0,

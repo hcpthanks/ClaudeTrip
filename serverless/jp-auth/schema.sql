@@ -245,14 +245,29 @@ CREATE INDEX IF NOT EXISTS idx_pay_orders_email ON pay_orders (email, created_at
 -- AI 讲解 / 翻译用量（2026-12-06）：按用户、按日、按用途计数。
 -- 缓存命中不计数；全站日预算由 SUM(n) 判定。
 CREATE TABLE IF NOT EXISTS ai_usage (
-  user_id TEXT NOT NULL,
-  day     TEXT NOT NULL,
-  kind    TEXT NOT NULL,                    -- explain | translate
-  n       INTEGER NOT NULL DEFAULT 0,
+  user_id    TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  kind       TEXT NOT NULL,                    -- explain | translate | explain_ip
+  n          INTEGER NOT NULL DEFAULT 0,       -- 真实调用次数
+  hits       INTEGER NOT NULL DEFAULT 0,       -- 缓存命中次数（不花钱）
+  pt         INTEGER NOT NULL DEFAULT 0,       -- 输入 token 累计
+  ct         INTEGER NOT NULL DEFAULT 0,       -- 输出 token 累计
+  cost_micro INTEGER NOT NULL DEFAULT 0,       -- 金额，单位百万分之一元
+  tier       TEXT NOT NULL DEFAULT '',         -- paid | trial | registered
   PRIMARY KEY (user_id, day, kind)
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (day);
+
+-- 提醒去重：同类提醒每天只发一封
+CREATE TABLE IF NOT EXISTS alert_log (
+  kind       TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_alert_log_day ON alert_log (day);
 
 -- AI 结果缓存（2026-12-06）：句子级，跨用户共享。
 -- key = sha256(用途|模型|prompt 版本|语言|原文)，换模型后旧缓存自然失效。
