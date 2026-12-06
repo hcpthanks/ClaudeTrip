@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" data-reader-lang="ja">
+<html lang="ja" translate="no" data-reader-lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -199,7 +199,8 @@ else if(!JP_LS.getItem('jp-token')){
 document.documentElement.classList.add(full?'jp-full':'jp-limited');
 }catch(e){document.documentElement.classList.add('jp-limited');}</script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 </head>
 <body>
 <a class="skip-link" href="#bookStart"><span data-zh>跳到正文</span><span data-ja>本文へ</span></a>

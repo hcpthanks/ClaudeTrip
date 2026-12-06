@@ -1310,7 +1310,9 @@ const MEDIA_EXT = {
   'audio/aac': 'aac',
   'audio/wav': 'wav',
   'audio/x-wav': 'wav',
-  'audio/ogg': 'ogg'
+  'audio/ogg': 'ogg',
+  'audio/flac': 'flac',
+  'audio/x-flac': 'flac'
 };
 
 /* 文件名去掉控制字符、限长，列表里显示用 */

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-ui-default="zh">
+<html lang="zh-CN" translate="no" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,6 +61,12 @@
 .im-jobs .n { flex: 1; min-width: 0; }
 .im-jobs .n b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .im-jobs .n span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.im-jobs li.sk { border-top: 1px solid var(--line); }
+.im-jobs li.sk .n i { display: block; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #e9e2d6, #f4efe6, #e9e2d6); background-size: 200% 100%;
+  animation: imsk 1.2s linear infinite; }
+.im-jobs li.sk .n i + i { margin-top: 8px; width: 52%; }
+@keyframes imsk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .im-jobs a.go, .im-jobs button { border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 4px 6px; }
 .im-jobs button.ren { color: var(--ink-soft); }
 .im-jobs button.del { color: var(--muted); }
@@ -224,7 +230,8 @@
 })();
 </script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 </head>
 <body>
 <header class="nav">
@@ -240,7 +247,7 @@
 </header>
 <main class="im-main" role="main">
   <div id="imReady" class="im-ready" hidden>
-    <b id="imReadyTitle" data-zh="上次的文件转写好了" data-ja="前回のファイルの転写が終わりました">上次的文件转写好了</b>
+    <b id="imReadyTitle">上次的文件转写好了</b>
     <span id="imReadyMeta"></span>
     <a class="im-btn is-link" id="imReadyGo" href="./listen.html" data-zh="去听 →" data-ja="聴く →">去听 →</a>
   </div>
@@ -266,9 +273,9 @@
       <div id="imForm" hidden>
         <p class="im-quota" id="imQuota" hidden></p>
         <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
-        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg）</span></label>
+        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac）</span></label>
         <label class="im-file" id="imDrop" for="imFile">
-          <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg">
+          <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg,.flac">
           <span id="imDropText"></span>
         </label>
         <p class="im-picked" id="imPicked" hidden></p>
@@ -290,7 +297,8 @@
   var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
   var MEDIA = {
     mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
-    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg'
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg',
+    flac: 'audio/flac'
   };
   var MAX_BYTES = 2 * 1024 * 1024 * 1024;
   var quota = null, fileSeconds = 0;
@@ -309,6 +317,9 @@
   var barFill = document.getElementById('imBarFill');
   var sendBtn = document.getElementById('imSend');
   var msgEl = document.getElementById('imMsg');
+  var lastItems = null;
+  var readyPair = null;
+  var LIST_CACHE = 'jp-ingest-list-cache';
   var msgGo = document.getElementById('imMsgGo');
   var readyEl = document.getElementById('imReady');
   var readyTitle = document.getElementById('imReadyTitle');
@@ -346,14 +357,41 @@
     return deviceId;
   }
 
-  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
-  function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  function T(zh, ja) { lastPair = { zh: zh, ja: ja }; return window.UI ? UI.t(zh, ja) : zh; }
+  var lastPair = null;
+  var lastMsgPair = null, lastMsgTone = '';
+  var ERR_JA = [
+    [/登录已过期/, 'ログインの期限が切れました'],
+    [/只支持视频或音频/, '動画か音声のみ対応しています'],
+    [/视频精听目前只对付费用户开放/, '精聴は有料プラン限定です'],
+    [/缺少文件大小/, 'ファイルサイズが取得できません'],
+    [/空间不够/, '容量が足りません'],
+    [/额度/, '利用枠が足りません'],
+    [/文件太大/, 'ファイルが大きすぎます'],
+    [/没有这个文件/, 'ファイルが見つかりません'],
+    [/服务还没有配置/, 'サービスが未設定です']
+  ];
+  function serverErrJa(t) {
+    var s = String(t || '');
+    for (var i = 0; i < ERR_JA.length; i++) if (ERR_JA[i][0].test(s)) return ERR_JA[i][1];
+    return s;
+  }
+  function msg(t, tone) {
+    var text = t || '';
+    lastMsgPair = (lastPair && (lastPair.zh === text || lastPair.ja === text)) ? lastPair : null;
+    lastMsgTone = tone || '';
+    if (!lastMsgPair && window.UI && UI.lang() === 'ja') text = serverErrJa(text);
+    msgEl.textContent = text;
+    msgEl.setAttribute('data-tone', lastMsgTone);
+  }
+  var lastMsgGoId = '';
   function showGo(id) {
     if (!msgGo) return;
+    lastMsgGoId = id;
     msgGo.href = './listen.html?id=' + encodeURIComponent(id);
     msgGo.hidden = false;
   }
-  function hideGo() { if (msgGo) msgGo.hidden = true; }
+  function hideGo() { lastMsgGoId = ''; if (msgGo) msgGo.hidden = true; }
   function loginUrl() {
     var to = './import.html' + (forceProd ? '?api=prod' : '');
     return './login.html?next=' + encodeURIComponent(to) + (forceProd ? '&api=prod' : '');
@@ -371,6 +409,9 @@
     return;
   }
   form.hidden = false;
+  /* 先用上次的列表把侧栏填上，网络回来再替换；没有缓存就显示骨架，避免先空一下 */
+  var cachedList = readListCache();
+  if (cachedList) renderJobs(cachedList); else showSkeleton();
 
   /* 上次没看完的任务：回到这一页时接着看状态；也支持 ?job=<id> 直接查某个任务 */
   (function resumeLast() {
@@ -477,7 +518,7 @@
     if (!f) return;
     var type = mimeOf(f);
     if (!type || !MEDIA[extOf(f.name)]) {
-      msg(T('这个格式还不行。支持 mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg。', 'この形式にはまだ対応していません。mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg に対応しています。'), 'err');
+      msg(T('这个格式还不行。支持 mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac。', 'この形式にはまだ対応していません。mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac に対応しています。'), 'err');
       return;
     }
     if (!f.size) {
@@ -604,7 +645,8 @@
 
   function showReady(jobId, cues, name) {
     if (!readyEl) return;
-    readyTitle.textContent = T('转写好了，' + cues + ' 句。', '転写が終わりました。' + cues + ' 文です。');
+    readyPair = { zh: '转写好了，' + cues + ' 句。', ja: '転写が終わりました。' + cues + ' 文です。' };
+    readyTitle.textContent = T(readyPair.zh, readyPair.ja);
     readyMeta.textContent = name || T('可以点进去，一句一句听。', '開いて、一文ずつ聴けます。');
     readyGo.href = './listen.html?id=' + encodeURIComponent(jobId);
     readyEl.hidden = false;
@@ -678,6 +720,7 @@
     return it.status;
   }
   function renderJobs(items) {
+    lastItems = items;
     jobsEl.textContent = '';
     jobsEmpty.hidden = items.length > 0;
     items.forEach(function (it) {
@@ -736,6 +779,25 @@
       jobsEl.appendChild(li);
     });
   }
+  function readListCache() {
+    try {
+      var v = JSON.parse(localStorage.getItem(LIST_CACHE) || 'null');
+      return v && v.length ? v : null;
+    } catch (e) { return null; }
+  }
+  function writeListCache(items) {
+    try { localStorage.setItem(LIST_CACHE, JSON.stringify(items.slice(0, 40))); } catch (e) { }
+  }
+  function showSkeleton() {
+    jobsEl.textContent = '';
+    jobsEmpty.hidden = true;
+    for (var i = 0; i < 3; i++) {
+      var li = document.createElement('li');
+      li.className = 'sk';
+      li.innerHTML = '<div class="n"><i></i><i></i></div>';
+      jobsEl.appendChild(li);
+    }
+  }
   function loadJobs() {
     if (!tok) return;
     fetch(API + '/ingest-list', { headers: { Authorization: 'Bearer ' + tok } })
@@ -743,9 +805,16 @@
       .then(function (d) {
         if (!d || !d.ok) return;
         var items = d.items || [];
+        writeListCache(items);
         renderJobs(items);
         items.filter(function (x) { return x.status === 'asr'; }).slice(0, 3).forEach(function (x) { pollStatusOnce(x.id); });
-      }).catch(function () { });
+      }).catch(function () {
+        if (!lastItems) {
+          jobsEl.textContent = '';
+          jobsEmpty.hidden = false;
+          jobsEmpty.textContent = T('读取失败，刷新这一页试试。', '読み込めませんでした。このページを更新してください。');
+        }
+      });
   }
   function pollStatusOnce(id) {
     fetch(API + '/ingest-status?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tok } })
@@ -791,6 +860,14 @@
 
   if (window.UI) UI.onChange(function () {
     dropText.textContent = T('点这里选文件，也可以把文件拖进窗口', 'ここを押して選ぶか、ファイルをウィンドウへドラッグ');
+    /* 已经显示出来的状态也跟着换语言，不用等下一次操作 */
+    if (lastMsgPair) {
+      msgEl.textContent = T(lastMsgPair.zh, lastMsgPair.ja);
+      msgEl.setAttribute('data-tone', lastMsgTone);
+    }
+    if (readyPair) readyTitle.textContent = T(readyPair.zh, readyPair.ja);
+    if (lastItems) renderJobs(lastItems);
+    if (lastMsgGoId) showGo(lastMsgGoId);
   });
 })();
 </script>
