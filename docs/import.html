@@ -81,7 +81,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -177,6 +191,14 @@
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -211,9 +233,9 @@
 </header>
 <main class="im-main" role="main">
   <div id="imReady" class="im-ready" hidden>
-    <b id="imReadyTitle">上次的文件转写好了</b>
+    <b id="imReadyTitle" data-zh="上次的文件转写好了" data-ja="前回のファイルの転写が終わりました">上次的文件转写好了</b>
     <span id="imReadyMeta"></span>
-    <a class="im-btn is-link" id="imReadyGo" href="./listen.html">去听 →</a>
+    <a class="im-btn is-link" id="imReadyGo" href="./listen.html" data-zh="去听 →" data-ja="聴く →">去听 →</a>
   </div>
 
   <div class="im-grid">
@@ -244,7 +266,7 @@
         </label>
         <p class="im-picked" id="imPicked" hidden></p>
         <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
-        <button class="im-btn" id="imSend" type="button" disabled>开始上传</button>
+        <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
         <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准，建议先用 5 分钟以内的片段。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
           上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>

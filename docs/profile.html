@@ -69,7 +69,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -163,6 +177,14 @@
   document.addEventListener('change', function (ev) {
     var s = ev.target;
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
   });
 
   window.UI = {

@@ -131,7 +131,21 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -227,6 +241,14 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -276,7 +298,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         <button type="button" id="fsList" data-zh="字幕表" data-ja="字幕一覧">字幕表</button>
         <button type="button" id="fsExit" data-zh="退出全屏" data-ja="全画面を終了">退出全屏</button>
       </div>
-      <aside class="ls-drawer" id="lsDrawer" aria-label="字幕表">
+      <aside class="ls-drawer" id="lsDrawer" aria-label="字幕表" data-zh-aria="字幕表" data-ja-aria="字幕一覧">
         <div class="ls-drawer-head"><span data-zh>字幕表</span><span data-ja>字幕一覧</span>
           <button type="button" id="lsDrawerClose" aria-label="关闭">×</button></div>
         <ol id="lsDrawerList"></ol>
@@ -286,23 +308,23 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       <button class="ls-btn primary" id="lsPlay" type="button" data-zh="播放" data-ja="再生">播放</button>
       <button class="ls-btn" id="lsPrev" type="button" data-zh="上一句" data-ja="前の文">上一句</button>
       <button class="ls-btn" id="lsNext" type="button" data-zh="下一句" data-ja="次の文">下一句</button>
-      <select class="ls-speed" id="lsScope" aria-label="重复范围">
-        <option value="cue" selected>本句</option>
-        <option value="track">整首</option>
+      <select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲">
+        <option value="cue" selected data-zh="本句" data-ja="この文">本句</option>
+        <option value="track" data-zh="整首" data-ja="全体">整首</option>
       </select>
-      <select class="ls-speed" id="lsLoopSel" aria-label="重复次数">
-        <option value="0" selected>不循环</option>
-        <option value="3">3 次</option>
-        <option value="5">5 次</option>
-        <option value="10">10 次</option>
-        <option value="20">20 次</option>
-        <option value="-1">无限</option>
+      <select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数">
+        <option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option>
+        <option value="3" data-zh="3 次" data-ja="3 回">3 次</option>
+        <option value="5" data-zh="5 次" data-ja="5 回">5 次</option>
+        <option value="10" data-zh="10 次" data-ja="10 回">10 次</option>
+        <option value="20" data-zh="20 次" data-ja="20 回">20 次</option>
+        <option value="-1" data-zh="无限" data-ja="無限">无限</option>
       </select>
       <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
       <button class="ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh="字幕" data-ja="字幕">字幕</button>
       <button class="ls-btn" id="lsFs" type="button" data-zh="全屏" data-ja="全画面">全屏</button>
       <span class="ls-pos" id="lsPos">– / –</span>
-      <select class="ls-speed" id="lsSpeed" aria-label="速度">
+      <select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度">
         <option value="0.75">0.75×</option>
         <option value="1" selected>1×</option>
         <option value="1.25">1.25×</option>
@@ -981,7 +1003,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   });
   if (window.UI) UI.onChange(function () {
     rubyBtn.textContent = T('假名', 'かな');
+    if (isJa) rubyBtn.title = T('显示或隐藏假名', 'ふりがなの表示');
     setPlayLabel(media ? !media.paused : false);
+    if (DEMO) titleEl.textContent = T(DEMO.titleZh, DEMO.titleJa);
   });
 })();
 </script>
