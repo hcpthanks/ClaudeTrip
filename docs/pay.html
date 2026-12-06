@@ -191,6 +191,7 @@
       <select class="pay-sku" id="paySku">
         <option value="pass">阅读通票 · ¥100 / 2 年 · 読書定期券</option>
         <option value="ingest">精听包 · ¥50 / 1 年 · 精聴パック</option>
+        <option value="voice">AI 人声 · ¥10 / 200 分钟 · AIボイス</option>
       </select>
     </div>
     <div class="pay-price"><b id="payPriceMain">¥100</b><span id="payPriceSub" data-zh-html="2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20" data-ja-html="2年・すべての本・基本機能は時間制限なし<br>海外 PayPal：US$20">2 年 · 全站所有书 · 基础功能不限时<br>海外 PayPal：US$20</span></div>
@@ -238,6 +239,7 @@
 
     <p class="pay-note" id="payPassNote"><span data-zh>付款后两年有效，另送 60 分钟精听转写（每个账号一次）。通票不含 AI 音色与编曲：AI 音色按分钟、编曲按首单独开通。还没登记的话，先到 </span><span data-ja>支払い後二年有効で、精聴転写 60 分を一度だけお付けします。定期券にAI音声と編曲は含みません。AI音声は分単位、編曲は曲単位で別途です。まだ登録していない場合は、</span><a href="./login.html" data-zh="登录页" data-ja="ログインページ"></a><span data-zh> 用同一个邮箱登记。</span><span data-ja>から同じメールで登録してください。</span></p>
     <p class="pay-note" id="payIngestNote" hidden><span data-zh>精听包一年有效：10GB 空间、600 分钟转写，文件保留 365 天。它和阅读通票分开，互不包含。</span><span data-ja>精聴パックは一年有効：10GB 容量、600 分転写、365 日保存。読書定期券とは別で、互いに含みません。</span></p>
+    <p class="pay-note" id="payVoiceNote" hidden><span data-zh>AI 人声按分钟计费，从付款的账号里扣，两年内有效；同一句重听不重复扣。它不含阅读通票，通票也不含它。</span><span data-ja>AIボイスは分単位の課金で、支払ったアカウントから引きます。有効期間は二年。同じ文の聞き直しは二重に引きません。読書定期券とは別の商品です。</span></p>
     <a class="pay-back" href="./index.html">← <span data-zh>返回书库</span><span data-ja>本棚へ戻る</span></a>
   </div>
 </main>
@@ -261,6 +263,7 @@
   var step1 = document.getElementById('payStep1');
   var passNote = document.getElementById('payPassNote');
   var ingestNote = document.getElementById('payIngestNote');
+  var voiceNote = document.getElementById('payVoiceNote');
   var qr = document.getElementById('payQr');
   var qrMissing = document.getElementById('payQrMissing');
   var panes = { wechat: document.getElementById('paneWechat'), paypal: document.getElementById('panePaypal') };
@@ -306,10 +309,24 @@
       leadZh: '免费档给 1GB 空间和 60 分钟转写，一个网络、一台设备只送一次；精听包是 10GB、600 分钟，文件保留 365 天。它和 ¥100 阅读通票分开，按需开通。',
       leadJa: '無料枠は 1GB 容量・60 分転写で、1 つのネットワーク・端末につき 1 回だけ。精聴パックは 10GB・600 分、365 日保存です。¥100 の読書定期券とは別の商品です。',
       stepZh: '扫码付款 ¥50，备注「精听」和邮箱。', stepJa: '¥50 を払い、メモに「精聴」とメール。'
+    },
+    voice: {
+      main: '¥10',
+      subZh: '200 分钟 · 约 6 万字 · 两年内有效<br>海外 PayPal：US$2',
+      subJa: '200 分・約 6 万字・二年有効<br>海外 PayPal：US$2',
+      wxZh: '微信扫码支付 ¥10，备注写「AI 人声」和登记邮箱。',
+      wxJa: 'WeChat で ¥10 を送り、メモに「AIボイス」と登録メールを書いてください。',
+      pp: 'US$2',
+      ppZh: '用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 2 美元，备注写「AI 人声」和登记邮箱。',
+      ppJa: 'PayPal で <b>hcpthanks@gmail.com</b> に 2 ドルを送り、メモに「AIボイス」と登録メールを書いてください。',
+      headZh: '十块，听两百分钟。', headJa: '十元で、二百分。',
+      leadZh: 'AI 人声按分钟计费，从付款的账号里扣，两年内有效。它和阅读通票分开：通票管阅读功能，不包含 AI 音色。',
+      leadJa: 'AIボイスは分単位の課金で、支払ったアカウントから引きます。有効期間は二年。読書定期券は読書機能の商品で、AIボイスは含みません。',
+      stepZh: '扫码付款 ¥10，备注「AI 人声」和邮箱。', stepJa: '¥10 を払い、メモに「AIボイス」とメール。'
     }
   };
   function setSku() {
-    var k = skuEl && skuEl.value === 'ingest' ? 'ingest' : 'pass';
+    var k = skuEl && SKUS[skuEl.value] ? skuEl.value : 'pass';
     var d = SKUS[k];
     if (priceMain) priceMain.textContent = d.main;
     if (priceSub) priceSub.innerHTML = T(d.subZh, d.subJa);
@@ -319,8 +336,15 @@
     if (ppAmt) ppAmt.textContent = d.pp;
     if (ppNote) ppNote.innerHTML = T(d.ppZh, d.ppJa);
     if (step1) step1.textContent = T(d.stepZh, d.stepJa);
-    if (passNote) passNote.hidden = k === 'ingest';
+    if (passNote) passNote.hidden = k !== 'pass';
     if (ingestNote) ingestNote.hidden = k !== 'ingest';
+    if (voiceNote) voiceNote.hidden = k !== 'voice';
+  }
+  /* import.html 的「去开通精听包」直接带上 ?sku=ingest，不用再手选 */
+  if (skuEl) {
+    var skuQ = '';
+    try { skuQ = new URLSearchParams(location.search).get('sku') || ''; } catch (e) { }
+    if (SKUS[skuQ]) skuEl.value = skuQ;
   }
   if (skuEl) skuEl.addEventListener('change', setSku);
   setSku();

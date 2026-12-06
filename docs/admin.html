@@ -201,7 +201,7 @@
   function fmt(n) { return n0(n).toLocaleString('zh-CN'); }
   function mins(sec) { return String(Math.round(n0(sec) / 6) / 10); }
   function gb(bytes) { return (n0(bytes) / 1073741824).toFixed(2) + ' GB'; }
-  function skuLabel(s) { return s === 'pass' ? '通票（两年）' : (s === 'ingest' ? '精听包（一年）' : String(s || '—')); }
+  function skuLabel(s) { return s === 'pass' ? '通票（两年）' : (s === 'ingest' ? '精听包（一年）' : (s === 'voice' ? 'AI 人声（200 分钟）' : String(s || '—'))); }
   function chLabel(c) { return c === 'paypal' ? 'PayPal' : (c === 'wechat' ? '微信' : String(c || '—')); }
   function stLabel(s) { return s === 'done' ? '已开通' : (s === 'rejected' ? '已驳回' : (s === 'pending' ? '待处理' : String(s || '—'))); }
   function stat(label, val, unit) {

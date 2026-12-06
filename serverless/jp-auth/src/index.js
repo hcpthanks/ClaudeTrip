@@ -2819,7 +2819,11 @@ async function songAssist(env, uid, body, cors) {
 
 const PAY_SKUS = {
   pass: { amount: 100, usd: 20, days: 730, label: '通票 · 两年' },
-  ingest: { amount: 50, usd: 8, days: 365, label: '精听包 · 一年' }
+  ingest: { amount: 50, usd: 8, days: 365, label: '精听包 · 一年' },
+  /* AI 人声按分钟卖：200 分钟 × 300 字/分钟 = 6 万字符。
+     定价基准是百炼 qwen-audio-3.1-tts-plus 每万字符 ¥1.4（¥0.042/分钟），
+     加 20% 后取整到 ¥0.05/分钟。 */
+  voice: { amount: 10, usd: 2, days: 730, chars: 60000, label: 'AI 人声 · 200 分钟' }
 };
 const PAY_ORDER_DAILY = 5;
 
@@ -2939,6 +2943,17 @@ async function completePayOrder(env, body) {
     await env.DB.prepare('UPDATE users SET ingest_until = ? WHERE id = ?').bind(until, user.id).run();
     mailTitle = '精听包已开通';
     mailBody = '付款已核对，精听包开通到 ' + dayLabel(until) + '。10GB 空间、600 分钟转写，文件保留 365 天。';
+  } else if (row.sku === 'voice') {
+    const wallet = await loadWallet(env, user.id);
+    const add = Math.max(0, Number(def.chars) || 0);
+    const base = Math.max(now, Number(wallet && wallet.expires_at) || 0);
+    until = Math.max(base, now + def.days * 86400000);
+    await env.DB.prepare(
+      'UPDATE tts_wallet SET chars_balance = chars_balance + ?, expires_at = ?, updated_at = ? WHERE user_id = ?'
+    ).bind(add, until, now, user.id).run();
+    mailTitle = 'AI 人声已到账';
+    mailBody = '付款已核对，' + Math.round(add / 300) + ' 分钟 AI 朗读已记到账号，'
+      + dayLabel(until) + ' 前有效。设置面板里选 AI 音色就能用，同一句重听不重复扣。';
   } else {
     return { ok: false, error: '订单商品不认识' };
   }

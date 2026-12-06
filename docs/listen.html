@@ -18,6 +18,15 @@
   position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .ls-media { width: 100%; background: #000; display: block; }
 .ls-media.is-audio { background: transparent; height: 44px; }
+/* 音频也要能全屏看字幕：给音频一个和视频同高的舞台，播放器贴底 */
+.ls-stage.is-audio-stage { aspect-ratio: 16 / 9; min-height: 220px;
+  background: radial-gradient(120% 90% at 50% 0%, #241d18 0%, #0d0b0a 70%); }
+.ls-stage.is-audio-stage .ls-media.is-audio { position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: 2; height: 54px; }
+.ls-stage.is-audio-stage .ls-cap { bottom: 24%; }
+.ls-stage.is-audio-stage:fullscreen .ls-media.is-audio,
+.ls-stage.is-audio-stage.pseudo-fs .ls-media.is-audio { width: 100%; height: 54px; object-fit: fill; }
+.ls-cap.is-off { display: none !important; }
 .ls-cap { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: 88%;
   padding: 7px 14px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center;
   font-size: calc(clamp(16px, 2.4vh, 30px) * var(--ls-cap-scale)); line-height: 1.7; pointer-events: none; }
@@ -25,7 +34,7 @@
 .ls-cap rt { font-size: .5em; color: #ffd9a0; }
 .ls-stage.drawer-on .ls-cap { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
-.ls-fsbar { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 3;
+.ls-fsbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 3;
   display: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
   background: rgba(20,20,20,.72); opacity: 0; transition: opacity .2s ease; }
 .ls-stage.fs .ls-fsbar { display: flex; }
@@ -54,11 +63,11 @@
 .ls-stage:fullscreen { width: 100vw; height: 100vh; border-radius: 0; display: flex;
   align-items: center; justify-content: center; background: #000; }
 .ls-stage:fullscreen .ls-media { width: 100%; height: 100%; object-fit: contain; }
-.ls-stage:fullscreen .ls-cap { bottom: 124px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
+.ls-stage:fullscreen .ls-cap { bottom: 168px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 .ls-stage.pseudo-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
   border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
 .ls-stage.pseudo-fs .ls-media { width: 100%; height: 100%; object-fit: contain; }
-.ls-stage.pseudo-fs .ls-cap { bottom: 124px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
+.ls-stage.pseudo-fs .ls-cap { bottom: 168px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 body.ls-lock { overflow: hidden; }
 .ls-bar { position: sticky; top: 64px; z-index: 9; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   margin: 16px 0 0; padding: 10px 0; background: var(--paper-2); border-bottom: 1px solid transparent;
@@ -290,6 +299,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         <option value="-1">无限</option>
       </select>
       <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
+      <button class="ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh="字幕" data-ja="字幕">字幕</button>
       <button class="ls-btn" id="lsFs" type="button" data-zh="全屏" data-ja="全画面">全屏</button>
       <span class="ls-pos" id="lsPos">– / –</span>
       <select class="ls-speed" id="lsSpeed" aria-label="速度">
@@ -346,6 +356,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   var scopeSel = document.getElementById('lsScope');
   var loopSel = document.getElementById('lsLoopSel');
   var rubyBtn = document.getElementById('lsRuby');
+  var capToggle = document.getElementById('lsCapToggle');
   var fsBtn = document.getElementById('lsFs');
   var speedEl = document.getElementById('lsSpeed');
   var msgEl = document.getElementById('lsMsg');
@@ -368,6 +379,12 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   var loopScope = 'cue', loopTimes = 0;
   var pseudoFs = false;
   var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
+  /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词 */
+  var RUBY_LS = 'jp-ls-ruby-cache-v1';
+  var rubyCache = {}, rubyDirty = false;
+  try { rubyCache = JSON.parse(localStorage.getItem(RUBY_LS) || '{}') || {}; } catch (e) { rubyCache = {}; }
+  var capOff = false;
+  try { capOff = localStorage.getItem('jp-ls-cap-off') === '1'; } catch (e) { }
   var bufTimer = null, bufferNote = false;
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
@@ -465,8 +482,17 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     syncBarTop();
     msg('');
     rubyBtn.disabled = !isJa;
-    rubyBtn.setAttribute('aria-pressed', 'false');
+    rubyBtn.setAttribute('aria-pressed', String(isJa && rubyOn));
     rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
+    capToggle.setAttribute('aria-pressed', String(!capOff));
+    /* 注音结果已经缓存过就不再加载词典；只有没缓存时才去下 */
+    if (isJa && rubyOn) {
+      var missingRuby = false;
+      for (var ci = 0; ci < cues.length; ci++) {
+        if (!rubyCache[rubyKey(cues[ci].text)]) { missingRuby = true; break; }
+      }
+      if (missingRuby) enableRuby();
+    }
     setTimeout(postHeight, 120);
     setTimeout(postHeight, 800);
   }
@@ -531,7 +557,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     media.setAttribute('playsinline', '');
     mediaBox.appendChild(media);
     barEl.hidden = false;
-    if (!isVideo) { fsBtn.hidden = true; capEl.hidden = true; }
+    /* 音频也走同一个舞台和全屏：字幕放大缩小、全屏、字幕表一样可用 */
+    stageEl.classList.toggle('is-audio-stage', !isVideo);
+    if (capOff) capEl.classList.add('is-off');
     if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
     if (!DEMO) try {
       var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
@@ -657,9 +685,39 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     updateCaption();
   }
 
+  function rubyKey(t) {
+    var h = 5381, i;
+    for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return h.toString(36) + '-' + t.length;
+  }
+  function saveRubyCache() {
+    if (!rubyDirty) return;
+    try {
+      if (Object.keys(rubyCache).length > 600) {
+        /* 只留当前这批句子的注音，避免 localStorage 越攒越大 */
+        var keep = {};
+        cues.forEach(function (c) {
+          var k = rubyKey(c.text);
+          if (rubyCache[k]) keep[k] = rubyCache[k];
+        });
+        rubyCache = keep;
+      }
+      localStorage.setItem(RUBY_LS, JSON.stringify(rubyCache));
+      rubyDirty = false;
+    } catch (e) { /* 存不下也不影响这一页 */ }
+  }
   function cueHtml(c) {
     if (!c) return '';
-    if (isJa && rubyOn && tokenizer) return rubyMarkup(c.text);
+    if (isJa && rubyOn) {
+      var k = rubyKey(c.text);
+      if (rubyCache[k]) return rubyCache[k];
+      if (tokenizer) {
+        var h = rubyMarkup(c.text);
+        rubyCache[k] = h;
+        rubyDirty = true;
+        return h;
+      }
+    }
     return esc(c.text);
   }
   function rubyMarkup(text) {
@@ -710,6 +768,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     });
     listEl.appendChild(frag);
     drawerList.appendChild(dfrag);
+    saveRubyCache();
     updateCaption();
     setTimeout(postHeight, 60);
   }
@@ -781,8 +840,20 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       rubyOn = !rubyOn;
       rubyBtn.setAttribute('aria-pressed', String(rubyOn));
       try { localStorage.setItem('jp-ls-ruby', rubyOn ? '1' : '0'); } catch (e) { }
-      if (rubyOn && !tokenizer) enableRuby();
-      else { renderList(); }
+      if (rubyOn && !tokenizer) {
+        var miss = false;
+        for (var ri = 0; ri < cues.length; ri++) {
+          if (!rubyCache[rubyKey(cues[ri].text)]) { miss = true; break; }
+        }
+        if (miss) enableRuby(); else renderList();
+      } else { renderList(); }
+    });
+    capToggle.addEventListener('click', function () {
+      capOff = !capOff;
+      capEl.classList.toggle('is-off', capOff);
+      capToggle.setAttribute('aria-pressed', String(!capOff));
+      try { localStorage.setItem('jp-ls-cap-off', capOff ? '1' : '0'); } catch (e) { }
+      if (!capOff) updateCaption();
     });
     fsBtn.addEventListener('click', toggleFullscreen);
     fsExit.addEventListener('click', function () { if (pseudoFs) exitPseudo(); else exitFullscreen(); });
@@ -860,7 +931,15 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
   }
   function onFsChange() {
-    var on = !!fsElement();
+    var el = fsElement();
+    /* 有的浏览器（UC、部分安卓 WebView）全屏的是 <video> 本身，页面字幕和字幕表会被挡在外面；
+       一旦发现全屏元素不是舞台，就退出来走页面内全屏。 */
+    if (el && el !== stageEl && el.tagName === 'VIDEO') {
+      try { media.webkitExitFullscreen(); } catch (e) { }
+      if (!pseudoFs) enterPseudo();
+      return;
+    }
+    var on = !!el;
     stageEl.classList.toggle('fs', on);
     if (on) { showFsUi(); setPlayLabel(media && !media.paused); }
     else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
@@ -871,7 +950,11 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     if (tokenizer) { renderList(); return; }
     if (tkLoading) { tkQueue.push(renderList); return; }
     tkLoading = true;
-    msg(T('假名准备中……第一次要下载约 17 MB 词典，慢网络可能要半分钟到一分钟；下过一次，所有视频共用。', 'ふりがなを準備しています……初回は約 17 MB の辞書をダウンロードします。遅い回線では 30 秒から 1 分ほど。一度落とせば、どの動画でも使えます。'));
+    var dictSeen = false;
+    try { dictSeen = localStorage.getItem('jp-dict-ok') === '1'; } catch (e) { }
+    msg(dictSeen
+      ? T('假名准备中……', 'ふりがなを準備しています……')
+      : T('假名准备中……第一次要下载约 17 MB 词典，慢网络可能要半分钟到一分钟；下过一次，所有视频共用。', 'ふりがなを準備しています……初回は約 17 MB の辞書をダウンロードします。遅い回線では 30 秒から 1 分ほど。一度落とせば、どの動画でも使えます。'));
     var s = document.createElement('script');
     s.src = 'assets/js/kuromoji.js';
     s.onload = function () {
@@ -880,6 +963,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         tkLoading = false;
         if (err) { msg(T('假名加载失败：词典没读到。', 'ふりがなを読み込めませんでした。'), 'err'); return; }
         tokenizer = tk;
+        try { localStorage.setItem('jp-dict-ok', '1'); } catch (e) { }
         msg('');
         renderList();
         tkQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { } });

@@ -166,8 +166,8 @@
   <section class="listen-promo" id="listen-promo">
     <div class="lp-copy">
       <p class="lp-kicker" data-zh="精听 · 导入自己的视频" data-ja="精聴・自分の動画を入れる"></p>
-      <h2><span data-zh>把一段视频，<br>听成一句一句。</span><span data-ja>一本の動画を、<br>一文ずつ聴く。</span></h2>
-      <p class="lp-lead"><span data-zh>上传自己的视频或音频，自动转成逐句字幕。点一句听一句，可以整句循环，也可以全屏对着字幕跟读。</span><span data-ja>自分の動画や音声を入れると、一文ずつの字幕になります。文を押せばそこから再生。一文ループも、全画面で字幕を見ながらの跟読もできます。</span></p>
+      <h2><span data-zh>视频逐句精听，<br>影子跟读。</span><span data-ja>動画を一文ずつ精聴し、<br>シャドーイング。</span></h2>
+      <p class="lp-lead"><span data-zh>跟着原声反复模仿，一步步练出地道流利外语。上传自己的视频或音频，自动转成逐句字幕。点一句听一句，可以整句循环，也可以全屏对着字幕跟读。</span><span data-ja>原音をくり返し真似て、通じる外国語を少しずつ。自分の動画や音声を入れると、一文ずつの字幕になります。文を押せばそこから再生。一文ループも、全画面で字幕を見ながらの跟読もできます。</span></p>
       <ul class="lp-points">
         <li><span data-zh>字幕跟着声音走，句间不留白</span><span data-ja>字幕は音に追いつき、文の間も消えません</span></li>
         <li><span data-zh>全屏看字幕，句子表随手翻</span><span data-ja>全画面で字幕、一覧からすぐ飛べます</span></li>
@@ -178,27 +178,20 @@
     </div>
     <figure class="lp-media">
       <div class="lp-tabs" role="tablist" aria-label="演示内容 / デモの種類">
-        <button type="button" class="lp-tab" role="tab" aria-selected="false" data-demo="song"
-          data-cap-zh="歌曲：歌词逐句跟唱，一句一句循环。"
-          data-cap-ja="歌：歌詞を一文ずつ、くり返し歌う。"><span data-zh>歌曲</span><span data-ja>歌</span></button>
-        <button type="button" class="lp-tab is-on" role="tab" aria-selected="true" data-demo="host"
-          data-cap-zh="主播：长段口播切成短句，跟读留白。"
-          data-cap-ja="配信：長い話も一文ずつ。跟読の余白つき。"><span data-zh>主播</span><span data-ja>配信</span></button>
+        <button type="button" class="lp-tab" role="tab" aria-selected="false" data-demo="song"><span data-zh>歌曲</span><span data-ja>歌</span></button>
+        <button type="button" class="lp-tab is-on" role="tab" aria-selected="true" data-demo="host"><span data-zh>主播</span><span data-ja>配信</span></button>
       </div>
       <div class="lp-player">
         <iframe id="jpDemoFrame" class="lp-frame" src="./listen.html?demo=host&amp;embed=1"
           title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen loading="lazy"></iframe>
       </div>
-      <figcaption id="jpDemoCap" data-zh="主播：长段口播切成短句，跟读留白。" data-ja="配信：長い話も一文ずつ。跟読の余白つき。"></figcaption>
     </figure>
   </section>
   <script>
 (function () {
   var tabs = document.querySelectorAll('.lp-tab');
   var frame = document.getElementById('jpDemoFrame');
-  var cap = document.getElementById('jpDemoCap');
   if (!tabs.length || !frame) return;
-  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动；
      iPad 全屏时反过来，由这里把 iframe 撑到整屏。 */
   var demoFs = false;
@@ -213,21 +206,14 @@
     }
     var h = Number(d.jpListenHeight);
     if (!h || demoFs) return;
-    frame.style.height = Math.max(480, Math.min(860, h + 2)) + 'px';
+    frame.style.height = Math.max(320, Math.min(860, h + 2)) + 'px';
   });
   tabs.forEach(function (b) {
     b.addEventListener('click', function () {
       tabs.forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-selected', 'false'); });
       b.classList.add('is-on'); b.setAttribute('aria-selected', 'true');
       frame.src = './listen.html?demo=' + (b.getAttribute('data-demo') || 'host') + '&embed=1';
-      var zh = b.getAttribute('data-cap-zh') || '', ja = b.getAttribute('data-cap-ja') || '';
-      if (cap) { cap.textContent = T(zh, ja); cap.setAttribute('data-zh', zh); cap.setAttribute('data-ja', ja); }
     });
-  });
-  if (window.UI) UI.onChange(function () {
-    var on = document.querySelector('.lp-tab.is-on');
-    if (!on || !cap) return;
-    cap.textContent = T(on.getAttribute('data-cap-zh') || '', on.getAttribute('data-cap-ja') || '');
   });
 })();
   </script>
