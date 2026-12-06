@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-zh="单元 — 日语精读" data-ja="単元 — 日本語精読">单元 — 日语精读</title>
+<link rel="stylesheet" href="assets/css/site.css">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+</head>
+<body>
+<header class="nav"><a class="brand" href="./">読<em>書</em></a><nav>
+<a href="./"><span data-zh>首页</span><span data-ja>ホーム</span></a>
+<a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+<a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+<a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a>
+<div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div></nav></header>
+<main role="main"><section class="units-page">
+<p class="lp-kicker" data-zh="分级 · 一分钟左右" data-ja="レベル別・一分ほど"></p>
+<h1 class="units-h1"><span data-zh>全部单元</span><span data-ja>すべての単元</span></h1>
+<p class="units-sub" data-zh="按级别排。先听一遍，再读一遍。" data-ja="レベル順。まず聴いて、それから読む。"></p>
+<section class="units-group"><h2><em>N5</em><span data-zh>起步</span><span data-ja>入門</span></h2><div class="units-grid"><a class="unit-card" href="./listen.html?topic=bus-stop-rain"><span class="unit-lv">N5</span><span class="unit-title-ja">雨がやんだバス停</span><span class="unit-title-zh">雨停了的公交站</span><span class="unit-meta"><span data-zh>12 句 · 24 秒</span><span data-ja>12 文・24 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=conbini-morning"><span class="unit-lv">N5</span><span class="unit-title-ja">コンビニの朝</span><span class="unit-title-zh">便利店的早晨</span><span class="unit-meta"><span data-zh>20 句 · 58 秒</span><span data-ja>20 文・58 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=kitchen-morning"><span class="unit-lv">N5</span><span class="unit-title-ja">朝の台所</span><span class="unit-title-zh">早晨的厨房</span><span class="unit-meta"><span data-zh>12 句 · 22 秒</span><span data-ja>12 文・22 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=room-cleaning"><span class="unit-lv">N5</span><span class="unit-title-ja">部屋の掃除</span><span class="unit-title-zh">打扫房间</span><span class="unit-meta"><span data-zh>12 句 · 28 秒</span><span data-ja>12 文・28 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=shared-umbrella"><span class="unit-lv">N5</span><span class="unit-title-ja">相合傘</span><span class="unit-title-zh">共用一把伞</span><span class="unit-meta"><span data-zh>12 句 · 27 秒</span><span data-ja>12 文・27 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=station-lost"><span class="unit-lv">N5</span><span class="unit-title-ja">駅の忘れ物</span><span class="unit-title-zh">车站的失物</span><span class="unit-meta"><span data-zh>12 句 · 23 秒</span><span data-ja>12 文・23 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=super-checkout"><span class="unit-lv">N5</span><span class="unit-title-ja">スーパーのレジ</span><span class="unit-title-zh">超市收银台</span><span class="unit-meta"><span data-zh>12 句 · 24 秒</span><span data-ja>12 文・24 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=way-home-glove"><span class="unit-lv">N5</span><span class="unit-title-ja">帰り道の手袋</span><span class="unit-title-zh">放学路上的手套</span><span class="unit-meta"><span data-zh>12 句 · 28 秒</span><span data-ja>12 文・28 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a></div></section><section class="units-group"><h2><em>N4</em><span data-zh>进阶</span><span data-ja>中級</span></h2><div class="units-grid"><a class="unit-card" href="./listen.html?topic=birthday-gift"><span class="unit-lv">N4</span><span class="unit-title-ja">誕生日の贈り物</span><span class="unit-title-zh">生日礼物</span><span class="unit-meta"><span data-zh>12 句 · 29 秒</span><span data-ja>12 文・29 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=cafe-first-shift"><span class="unit-lv">N4</span><span class="unit-title-ja">カフェの初日</span><span class="unit-title-zh">咖啡店第一天</span><span class="unit-meta"><span data-zh>12 句 · 32 秒</span><span data-ja>12 文・32 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=clinic-waiting"><span class="unit-lv">N4</span><span class="unit-title-ja">病院の待合室</span><span class="unit-title-zh">医院候诊室</span><span class="unit-meta"><span data-zh>12 句 · 34 秒</span><span data-ja>12 文・34 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=moving-day"><span class="unit-lv">N4</span><span class="unit-title-ja">引っ越しの日</span><span class="unit-title-zh">搬家的日子</span><span class="unit-meta"><span data-zh>12 句 · 32 秒</span><span data-ja>12 文・32 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=night-shift"><span class="unit-lv">N4</span><span class="unit-title-ja">コンビニの夜勤</span><span class="unit-title-zh">便利店的夜班</span><span class="unit-meta"><span data-zh>12 句 · 33 秒</span><span data-ja>12 文・33 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=rainy-train"><span class="unit-lv">N4</span><span class="unit-title-ja">雨の日の電車</span><span class="unit-title-zh">雨天的电车</span><span class="unit-meta"><span data-zh>19 句 · 49 秒</span><span data-ja>19 文・49 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=snow-news"><span class="unit-lv">N4</span><span class="unit-title-ja">明日の雪</span><span class="unit-title-zh">明天的雪</span><span class="unit-meta"><span data-zh>5 句 · 21 秒</span><span data-ja>5 文・21 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=train-transfer"><span class="unit-lv">N4</span><span class="unit-title-ja">電車の乗り換え</span><span class="unit-title-zh">换乘电车</span><span class="unit-meta"><span data-zh>12 句 · 21 秒</span><span data-ja>12 文・21 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=typhoon-eve"><span class="unit-lv">N4</span><span class="unit-title-ja">台風の前の日</span><span class="unit-title-zh">台风前一天</span><span class="unit-meta"><span data-zh>12 句 · 32 秒</span><span data-ja>12 文・32 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a></div></section><section class="units-group"><h2><em>N3</em><span data-zh>过渡</span><span data-ja>中級の上</span></h2><div class="units-grid"><a class="unit-card" href="./listen.html?topic=interview-morning"><span class="unit-lv">N3</span><span class="unit-title-ja">面接の朝</span><span class="unit-title-zh">面试的早晨</span><span class="unit-meta"><span data-zh>12 句 · 23 秒</span><span data-ja>12 文・23 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=landlord-heater"><span class="unit-lv">N3</span><span class="unit-title-ja">大家さんと暖房</span><span class="unit-title-zh">房东与暖气</span><span class="unit-meta"><span data-zh>12 句 · 37 秒</span><span data-ja>12 文・37 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=last-train"><span class="unit-lv">N3</span><span class="unit-title-ja">終電を逃した夜</span><span class="unit-title-zh">错过末班车的夜晚</span><span class="unit-meta"><span data-zh>12 句 · 39 秒</span><span data-ja>12 文・39 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a></div></section>
+</section></main>
+<footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer>
+</body></html>

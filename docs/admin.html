@@ -231,8 +231,35 @@
       + '<tr><td>存储占用</td><td class="n">' + gb(ig.storedBytes) + '</td><td class="n">' + fmt(ig.storedFiles) + ' 个文件</td></tr>'
       + '<tr><td>朗读合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人</td></tr>'
       + '<tr><td>阅读时长（基础功能）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人</td></tr>'
-      + '<tr><td>AI 讲解</td><td class="n">' + fmt(j.assist.n) + ' 次</td><td class="n">—</td></tr>'
+      + '<tr><td>编曲 AI 助手</td><td class="n">' + fmt(j.assist.n) + ' 次</td><td class="n">—</td></tr>'
       + '</tbody></table>';
+
+    var a = j.ai || {};
+    var br = a.breaker || {};
+    var ipc = a.ip || {};
+    h += '<p class="adm-sub">AI 讲解与翻译</p><div class="adm-cards">'
+      + stat('今日花费', '¥' + (a.todayCostCny || 0), '熔断线 ¥' + (br.cny || '—'))
+      + stat('本期花费', '¥' + (a.costCny || 0), j.days + ' 天')
+      + stat('缓存命中率', Math.round((a.hitRate || 0) * 100) + '%', fmt(a.hits) + ' / ' + fmt((a.calls || 0) + (a.hits || 0)) + ' 次')
+      + stat('真实调用', fmt(a.calls), '不含缓存')
+      + '</div>';
+
+    if ((a.byTier || []).length) {
+      h += '<table class="adm-table"><thead><tr><th>用户档</th><th>用途</th><th class="n">调用</th><th class="n">花费</th></tr></thead><tbody>';
+      a.byTier.forEach(function (r) {
+        h += '<tr><td>' + esc(r.tier || '未标记') + '</td><td>' + esc(r.kind === 'translate' ? '翻译' : '讲解')
+          + '</td><td class="n">' + fmt(r.calls) + '</td><td class="n">¥' + fmt(r.costCny) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+
+    var aiTip = [];
+    if (br.recommended && br.recommended > br.cny) {
+      aiTip.push('当前注册 ' + fmt(u.total) + ' 人，建议把 AI_DAILY_CNY 调到 ¥' + br.recommended + '。');
+    }
+    aiTip.push('IP 上限 ' + (ipc.limit || 100) + ' 次/日，' + (ipc.enforce ? '已拦截' : '当前只记录不拦截') + '。');
+    aiTip.push('讲解与翻译按 token 记账，缓存命中不花钱也不占配额。');
+    h += '<p class="adm-st">' + esc(aiTip.join(' ')) + '</p>';
 
     h += '<p class="adm-sub">免费额度与成本</p><div class="adm-cards">'
       + stat('免费额度已消耗', mins(u.freeSeconds) + ' 分钟', '累计，含通票赠送')
