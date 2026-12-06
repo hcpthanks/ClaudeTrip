@@ -109,6 +109,25 @@ body.is-embed .ls-speed { padding: 0 5px; font-size: 13px; }
 body.is-embed .ls-pos { display: none; }
 body.is-embed .ls-list { max-height: 140px; overflow: auto; margin-top: 8px; }
 body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
+/* 点词 / 句译 / 讲解（P2） */
+.ls-w { cursor: pointer; }
+.ls-list li .ls-w:hover, .ls-drawer li .ls-w:hover { border-bottom: 1px dotted currentColor; }
+.ls-word { position: fixed; z-index: 70; max-width: 280px; padding: 10px 12px; border-radius: 10px;
+  background: #fff; color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 14px 34px rgba(36,31,24,.2); font-size: 13px; line-height: 1.65; }
+.ls-word b { font-family: var(--serif); font-size: 17px; }
+.ls-word .ls-word-r { color: var(--muted); margin-left: 6px; font-size: 12px; }
+.ls-word p { margin: 5px 0 0; }
+.ls-word .ls-word-x { color: var(--muted); }
+.ls-tr { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 14.5px; line-height: 1.7; }
+.ls-explain { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.ls-explain-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.ls-explain-head button { border: 0; background: transparent; color: var(--muted); font-size: 18px;
+  line-height: 1; cursor: pointer; padding: 0 4px; }
+.ls-explain pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word;
+  font-family: inherit; font-size: 14px; line-height: 1.75; max-height: 46vh; overflow: auto; }
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -305,6 +324,14 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         <ol id="lsDrawerList"></ol>
       </aside>
     </div>
+    <div class="ls-tr" id="lsTr" hidden></div>
+    <section class="ls-explain" id="lsExplainBox" hidden aria-label="句子讲解" data-zh-aria="句子讲解" data-ja-aria="文の解説">
+      <div class="ls-explain-head">
+        <span data-zh>句子讲解</span><span data-ja>文の解説</span>
+        <button type="button" id="lsExplainClose" aria-label="关闭">×</button>
+      </div>
+      <pre id="lsExplainBody"></pre>
+    </section>
     <div class="ls-bar" id="lsBar" hidden>
       <button class="ls-btn primary" id="lsPlay" type="button" data-zh="播放" data-ja="再生">播放</button>
       <button class="ls-btn" id="lsPrev" type="button" data-zh="上一句" data-ja="前の文">上一句</button>
@@ -322,6 +349,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         <option value="-1" data-zh="无限" data-ja="無限">无限</option>
       </select>
       <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
+      <button class="ls-btn" id="lsTrans" type="button" data-zh="译" data-ja="訳" title="译出这一句" data-zh-title="译出这一句" data-ja-title="この文を訳す">译</button>
+      <button class="ls-btn" id="lsExplain" type="button" data-zh="解" data-ja="解" title="讲解这一句" data-zh-title="讲解这一句" data-ja-title="この文を解説">解</button>
       <button class="ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh="字幕" data-ja="字幕">字幕</button>
       <button class="ls-btn" id="lsFs" type="button" data-zh="全屏" data-ja="全画面">全屏</button>
       <span class="ls-pos" id="lsPos">– / –</span>
@@ -363,6 +392,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     }
   };
   var DEMO = DEMOS[qs.get('demo') || ''] || null;
+  var TOPIC_ID = qs.get('topic') || '';
+  var TOPIC = null;
+  if (!id && TOPIC_ID) id = TOPIC_ID;
   if (qs.get('embed') === '1') document.body.classList.add('is-embed');
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
@@ -397,18 +429,30 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   var drawer = document.getElementById('lsDrawer');
   var drawerList = document.getElementById('lsDrawerList');
   var drawerClose = document.getElementById('lsDrawerClose');
+  var transBtn = document.getElementById('lsTrans');
+  var explainBtn = document.getElementById('lsExplain');
+  var trEl = document.getElementById('lsTr');
+  var explainBox = document.getElementById('lsExplainBox');
+  var explainBody = document.getElementById('lsExplainBody');
+  var explainClose = document.getElementById('lsExplainClose');
 
   var media = null, cues = [], cur = -1, loops = 0, stick = true;
   var loopScope = 'cue', loopTimes = 0;
   var pseudoFs = false;
   var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
   /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词 */
-  var RUBY_LS = 'jp-ls-ruby-cache-v1';
+  var RUBY_LS = 'jp-ls-ruby-cache-v2';
   var rubyCache = {}, rubyDirty = false;
   try { rubyCache = JSON.parse(localStorage.getItem(RUBY_LS) || '{}') || {}; } catch (e) { rubyCache = {}; }
   var capOff = false;
   try { capOff = localStorage.getItem('jp-ls-cap-off') === '1'; } catch (e) { }
   var bufTimer = null, bufferNote = false;
+  /* 点词：3000 词小词典按需加载，约 150 KB，只在第一次长按时下 */
+  var coreDict = null, coreLoading = false, coreQueue = [];
+  var wordPop = null, lpTimer = null, lpAnchor = null, lpFired = false;
+  var AI_LS = 'jp-ls-ai-cache-v1';
+  var aiCache = {};
+  try { aiCache = JSON.parse(localStorage.getItem(AI_LS) || '{}') || {}; } catch (e) { aiCache = {}; }
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
   try {
@@ -469,8 +513,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
 
-  if (!DEMO && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
-  if (!DEMO && !id) {
+  if (!DEMO && !TOPIC_ID && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
+  if (!DEMO && !TOPIC_ID && !id) {
     titleEl.textContent = T('没有指定要听的文件', 'ファイルが指定されていません');
     emptyEl.hidden = false;
     emptyEl.textContent = T('回到导入页传一个文件。', '取り込みページからファイルを入れてください。');
@@ -479,7 +523,14 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 
   function start(d) {
     if (!d || !d.ok) { msg((d && d.error) || T('读不到这个文件', 'ファイルを読めません'), 'err'); return; }
-    if (DEMO) {
+    if (TOPIC) {
+      titleEl.textContent = T(TOPIC.title_zh || TOPIC.title_ja || '', TOPIC.title_ja || TOPIC.title_zh || '');
+      var bits = [];
+      if (TOPIC.level) bits.push(TOPIC.level);
+      bits.push(T('逐句听', '一文ずつ聴く'));
+      if (TOPIC.source) bits.push(TOPIC.source);
+      subEl.textContent = bits.join(' · ');
+    } else if (DEMO) {
       titleEl.textContent = T(DEMO.titleZh, DEMO.titleJa);
       subEl.textContent = T(DEMO.subZh, DEMO.subJa);
     } else {
@@ -538,6 +589,19 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     return out;
   }
 
+  if (TOPIC_ID) {
+    fetch('./assets/topics/' + encodeURIComponent(TOPIC_ID) + '.json')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        TOPIC = d;
+        start({ ok: true, key: d.src, status: 'ready', cues: d.cues || [] });
+      })
+      .catch(function () {
+        msg(T('这个单元还没做好。', 'この単元はまだ用意できていません。'), 'err');
+      });
+    return;
+  }
+
   if (DEMO) {
     fetch(DEMO.vtt).then(function (r) { return r.text(); }).then(function (txt) {
       start({ ok: true, key: DEMO.src, status: 'ready', cues: parseVtt(txt) });
@@ -583,7 +647,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     /* 音频也走同一个舞台和全屏：字幕放大缩小、全屏、字幕表一样可用 */
     stageEl.classList.toggle('is-audio-stage', !isVideo);
     if (capOff) capEl.classList.add('is-off');
-    if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
+    if (TOPIC) { try { if (TOPIC.poster) media.poster = TOPIC.poster; media.src = TOPIC.src; } catch (e) { } }
+    else if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
     if (!DEMO) try {
       var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
       if (saved > 0) media.addEventListener('loadedmetadata', function () {
@@ -606,7 +671,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         }
       }, { once: true });
     } catch (e) { }
-    if (!DEMO) media.src = API + '/song-audio/' + key;
+    if (!DEMO && !TOPIC) media.src = API + '/song-audio/' + key;
     var saveAt = 0;
     media.addEventListener('timeupdate', function () {
       var t = media.currentTime * 1000;
@@ -688,6 +753,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       if (ditems[cur]) ditems[cur].classList.remove('on');
     }
     cur = i;
+    closeWord();
+    trEl.hidden = true;
+    explainBox.hidden = true;
     if (posEl) posEl.textContent = i >= 0 ? (i + 1) + ' / ' + cues.length : '– / –';
     if (i >= 0) {
       if (items[i]) {
@@ -741,7 +809,28 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         return h;
       }
     }
+    if (isJa) return wordMarkup(c.text);
     return esc(c.text);
+  }
+  /* 没有词典也能点：先按浏览器自带的分词切，再拿 3000 词小词典查读音和释义 */
+  function segments(text) {
+    if (window.Intl && Intl.Segmenter) {
+      try {
+        var seg = new Intl.Segmenter('ja', { granularity: 'word' });
+        return Array.from(seg.segment(text)).map(function (x) { return x.segment; });
+      } catch (e) { /* 老浏览器退回整句 */ }
+    }
+    return [text];
+  }
+  function wordMarkup(text) {
+    var parts = segments(text), out = '';
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i];
+      if (!s) continue;
+      if (!/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf]/.test(s)) { out += esc(s); continue; }
+      out += '<span class="ls-w" data-s="' + esc(s) + '">' + esc(s) + '</span>';
+    }
+    return out;
   }
   function rubyMarkup(text) {
     var toks = tokenizer.tokenize(text);
@@ -749,17 +838,164 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     for (var i = 0; i < toks.length; i++) {
       var s = toks[i].surface_form;
       var r = toks[i].reading;
+      var inner;
       if (/[\u4e00-\u9fff々〆ヶ]/.test(s) && r && r !== '*') {
-        out += '<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>';
+        inner = '<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>';
       } else {
-        out += esc(s);
+        inner = esc(s);
       }
+      out += (s && s.trim())
+        ? '<span class="ls-w" data-s="' + esc(s) + '">' + inner + '</span>'
+        : inner;
     }
     return out;
   }
   function toHira(s) {
     return String(s).replace(/[\u30a1-\u30f6]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0x60);
+    });
+  }
+
+  /* ---------- 点词：3000 词小词典 + 长按 0.6 秒 ---------- */
+  function loadCore(cb) {
+    if (coreDict) { if (cb) cb(); return; }
+    if (cb) coreQueue.push(cb);
+    if (coreLoading) return;
+    coreLoading = true;
+    fetch('./assets/dict/core-3000.json')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) { coreDict = (d && d.w) || {}; })
+      .catch(function () { coreDict = {}; })
+      .then(function () {
+        coreLoading = false;
+        coreQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { } });
+      });
+  }
+  var SUFFIX = ['ませんでした', 'ません', 'ました', 'なかった', 'なくて', 'ない', 'ます', 'た', 'て', 'で'];
+  function lookupWord(surface) {
+    if (!coreDict) return null;
+    if (coreDict[surface]) return hitOf(surface);
+    for (var i = 0; i < SUFFIX.length; i++) {
+      var suf = SUFFIX[i];
+      if (surface.length > suf.length && surface.slice(-suf.length) === suf) {
+        var stem = surface.slice(0, -suf.length);
+        if (coreDict[stem]) return hitOf(stem);
+        if (coreDict[stem + 'る']) return hitOf(stem + 'る');
+      }
+    }
+    return null;
+  }
+  function hitOf(s) {
+    var v = coreDict[s];
+    return { s: s, r: v[0] || '', p: v[1] || '', g: v[2] || '' };
+  }
+  function closeWord() {
+    if (wordPop) { wordPop.parentNode && wordPop.parentNode.removeChild(wordPop); wordPop = null; }
+  }
+  function showWord(span, x, y) {
+    var s = span.getAttribute('data-s') || span.textContent || '';
+    loadCore(function () {
+      var hit = lookupWord(s);
+      closeWord();
+      var box = document.createElement('div');
+      box.className = 'ls-word';
+      if (hit) {
+        box.innerHTML = '<b>' + esc(hit.s) + '</b><span class="ls-word-r">' + esc(hit.r) + '</span>'
+          + '<p>' + esc(hit.p) + ' · ' + esc(hit.g) + '</p>';
+      } else {
+        box.innerHTML = '<b>' + esc(s) + '</b><p class="ls-word-x">'
+          + T('常用 3000 词里没有；可以点「解」看整句讲解。', '常用 3000 語にはありません。「解」で文全体の解説を見られます。')
+          + '</p>';
+      }
+      document.body.appendChild(box);
+      var w = box.offsetWidth, h = box.offsetHeight;
+      box.style.left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8) + 'px';
+      box.style.top = (y - h - 12 < 8 ? y + 18 : y - h - 12) + 'px';
+      wordPop = box;
+    });
+  }
+  function startPress(e) {
+    var w = e.target && e.target.closest ? e.target.closest('.ls-w') : null;
+    if (!w) return;
+    lpAnchor = { x: e.clientX, y: e.clientY, el: w };
+    lpFired = false;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () {
+      lpTimer = null;
+      if (!lpAnchor) return;
+      lpFired = true;
+      showWord(lpAnchor.el, lpAnchor.x, lpAnchor.y);
+    }, 620);
+  }
+  function movePress(e) {
+    if (!lpAnchor || !lpTimer) return;
+    if (Math.abs(e.clientX - lpAnchor.x) > 10 || Math.abs(e.clientY - lpAnchor.y) > 10) {
+      clearTimeout(lpTimer); lpTimer = null; lpAnchor = null;
+    }
+  }
+  function endPress() {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    lpAnchor = null;
+  }
+
+  /* ---------- 句译 / 讲解：走 Worker，登录后用 ---------- */
+  function aiPost(path, payload) {
+    var t = '';
+    try { t = localStorage.getItem('jp-token') || ''; } catch (e) { }
+    if (!t) return Promise.resolve({ ok: false, error: 'login' });
+    return fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        d.ok = r.ok && d.ok; d.status = r.status; return d;
+      });
+    }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+  function aiCacheKey(kind, text) { return kind + ':' + text; }
+  function saveAi() {
+    try {
+      var keys = Object.keys(aiCache);
+      if (keys.length > 200) {
+        keys.slice(0, keys.length - 200).forEach(function (k) { delete aiCache[k]; });
+      }
+      localStorage.setItem(AI_LS, JSON.stringify(aiCache));
+    } catch (e) { }
+  }
+  function toggleTrans() {
+    var i = cur >= 0 ? cur : currentCueIndex();
+    if (i < 0) i = 0;
+    if (i >= cues.length) return;
+    closeWord();
+    if (!trEl.hidden) { trEl.hidden = true; return; }
+    var text = cues[i].text;
+    var key = aiCacheKey('tr', text);
+    if (aiCache[key]) { trEl.textContent = aiCache[key]; trEl.hidden = false; return; }
+    trEl.textContent = T('翻译中……', '翻訳しています……');
+    trEl.hidden = false;
+    aiPost('/translate', { text: text, to: 'zh' }).then(function (d) {
+      if (d.ok) { trEl.textContent = d.translation; aiCache[key] = d.translation; saveAi(); }
+      else if (d.error === 'login') trEl.textContent = T('先登录再用翻译。', '翻訳を使うにはログインしてください。');
+      else trEl.textContent = T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status);
+    });
+  }
+  function showExplain() {
+    var i = cur >= 0 ? cur : currentCueIndex();
+    if (i < 0) i = 0;
+    if (i >= cues.length) return;
+    closeWord();
+    var text = cues[i].text;
+    var before = i > 0 ? cues[i - 1].text : '';
+    var after = i + 1 < cues.length ? cues[i + 1].text : '';
+    var key = aiCacheKey('ex', text);
+    explainBox.hidden = false;
+    if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }
+    explainBody.textContent = T('解析中……', '解析しています……');
+    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence' }).then(function (d) {
+      if (d.ok) { explainBody.textContent = d.reply; aiCache[key] = d.reply; saveAi(); }
+      else if (d.error === 'login') explainBody.textContent = T('先登录再用讲解。', '解説を使うにはログインしてください。');
+      else explainBody.textContent = T('解析失败：', '解析に失敗しました：') + (d.error || d.status);
     });
   }
 
@@ -828,7 +1064,12 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 
   function bind() {
     [listEl, drawerList].forEach(function (container) {
+      container.addEventListener('pointerdown', startPress);
+      container.addEventListener('pointermove', movePress);
+      container.addEventListener('pointerup', endPress);
+      container.addEventListener('pointercancel', endPress);
       container.addEventListener('click', function (e) {
+        if (lpFired) { lpFired = false; return; }
         var i = listIndex(e);
         if (i < 0) return;
         seek(i);
@@ -858,6 +1099,14 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       persistLoop();
     });
     speedEl.addEventListener('change', function () { media.playbackRate = Number(speedEl.value) || 1; });
+    transBtn.addEventListener('click', toggleTrans);
+    explainBtn.addEventListener('click', showExplain);
+    explainClose.addEventListener('click', function () { explainBox.hidden = true; });
+    document.addEventListener('pointerdown', function (e) {
+      if (!wordPop || wordPop.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('.ls-w')) return;
+      closeWord();
+    }, true);
     rubyBtn.addEventListener('click', function () {
       if (!isJa) return;
       rubyOn = !rubyOn;
