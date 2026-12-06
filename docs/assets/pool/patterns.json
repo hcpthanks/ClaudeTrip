@@ -1,0 +1,4331 @@
+{
+ "patterns": [
+  {
+   "id": "p001",
+   "level": "N5",
+   "ja": "〜は〜です",
+   "zh": "判断句：…是…",
+   "form": "名词+は+名词+です",
+   "literal": "です",
+   "match": [
+    "です"
+   ],
+   "modern": [
+    {
+     "text": "空は少し暗いです。",
+     "source": "bus-stop-rain",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=bus-stop-rain"
+    },
+    {
+     "text": "風が寒いですね。",
+     "source": "audio-bus-stop",
+     "source_type": "audio",
+     "source_level": "N5",
+     "href": "pool/audio-bus-stop.html#s5",
+     "item": "audio-bus-stop",
+     "index": 5,
+     "start_ms": 10608
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p008",
+   "level": "N5",
+   "ja": "〜ます・〜ません",
+   "zh": "礼貌体：做 / 不做",
+   "form": "V-ます / ません",
+   "literal": "ます・",
+   "match": [
+    "ます・"
+   ],
+   "modern": [
+    {
+     "text": "毎日日本語を勉強します。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p009",
+   "level": "N5",
+   "ja": "〜ました",
+   "zh": "过去式：做了…",
+   "form": "V-ました",
+   "literal": "ました",
+   "match": [
+    "ました"
+   ],
+   "modern": [
+    {
+     "text": "雨が止まりました。",
+     "source": "bus-stop-rain",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=bus-stop-rain"
+    },
+    {
+     "text": "彼は駅で友達を待ちました。",
+     "source": "audio-bus-stop",
+     "source_type": "audio",
+     "source_level": "N5",
+     "href": "pool/audio-bus-stop.html#s4",
+     "item": "audio-bus-stop",
+     "index": 4,
+     "start_ms": 7920
+    }
+   ],
+   "classic": [
+    {
+     "text": "ふいと答えてしまいました。",
+     "source": "ningen-shikkaku#b373",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b373",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.0,
+      "chars": 13
+     }
+    }
+   ]
+  },
+  {
+   "id": "p010",
+   "level": "N5",
+   "ja": "〜てください",
+   "zh": "请…",
+   "form": "V-て+ください",
+   "literal": "てください",
+   "match": [
+    "てください"
+   ],
+   "modern": [
+    {
+     "text": "窓の外を見てください。",
+     "source": "bus-stop-rain",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=bus-stop-rain"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p011",
+   "level": "N5",
+   "ja": "〜ています",
+   "zh": "正在…",
+   "form": "V-て+います",
+   "literal": "ています",
+   "match": [
+    "ています"
+   ],
+   "modern": [
+    {
+     "text": "私はバスを待っています。",
+     "source": "bus-stop-rain",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=bus-stop-rain"
+    },
+    {
+     "text": "ドアが開いています。",
+     "source": "audio-bus-stop",
+     "source_type": "audio",
+     "source_level": "N5",
+     "href": "pool/audio-bus-stop.html#s10",
+     "item": "audio-bus-stop",
+     "index": 10,
+     "start_ms": 20232
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p012",
+   "level": "N5",
+   "ja": "〜てもいい",
+   "zh": "可以…",
+   "form": "V-て+もいい",
+   "literal": "てもいい",
+   "match": [
+    "てもいい"
+   ],
+   "modern": [
+    {
+     "text": "ここで別れてもいいですか。",
+     "source": "shared-umbrella",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=shared-umbrella"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p013",
+   "level": "N5",
+   "ja": "〜てはいけない",
+   "zh": "不可以…",
+   "form": "V-て+はいけない",
+   "literal": "てはいけない",
+   "match": [
+    "てはいけない",
+    "てはい"
+   ],
+   "modern": [
+    {
+     "text": "写真を捨ててはいけません。",
+     "source": "room-cleaning",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=room-cleaning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p014",
+   "level": "N5",
+   "ja": "〜なくてもいい",
+   "zh": "不…也可以",
+   "form": "V-ない+なくてもいい",
+   "literal": "なくてもいい",
+   "match": [
+    "なくてもいい"
+   ],
+   "modern": [
+    {
+     "text": "明日来なくてもいいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p015",
+   "level": "N5",
+   "ja": "〜ないでください",
+   "zh": "请不要…",
+   "form": "V-ない+でください",
+   "literal": "ないでください",
+   "match": [
+    "ないでください"
+   ],
+   "modern": [
+    {
+     "text": "ここで騒がないでください。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p016",
+   "level": "N5",
+   "ja": "〜なければならない",
+   "zh": "必须…",
+   "form": "V-ない+なければならない",
+   "literal": "なければならない",
+   "match": [
+    "なければならない",
+    "なければな"
+   ],
+   "modern": [
+    {
+     "text": "宿題をしなければなりません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p017",
+   "level": "N5",
+   "ja": "〜ことができる",
+   "zh": "能…、会…",
+   "form": "V-辞书形+ことができる",
+   "literal": "ことができる",
+   "match": [
+    "ことができる",
+    "ことができ"
+   ],
+   "modern": [
+    {
+     "text": "日本語を話すことができます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p018",
+   "level": "N5",
+   "ja": "〜が好きです",
+   "zh": "喜欢…",
+   "form": "名词+が+好きです",
+   "literal": "が好きです",
+   "match": [
+    "が好きです"
+   ],
+   "modern": [
+    {
+     "text": "私は猫が好きです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p019",
+   "level": "N5",
+   "ja": "〜がほしい",
+   "zh": "想要…",
+   "form": "名词+がほしい",
+   "literal": "がほしい",
+   "match": [
+    "がほしい"
+   ],
+   "modern": [
+    {
+     "text": "新しい靴がほしいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p020",
+   "level": "N5",
+   "ja": "〜たい",
+   "zh": "想…",
+   "form": "V-ます词干+たい",
+   "literal": "たい",
+   "match": [
+    "たい",
+    "だい"
+   ],
+   "modern": [
+    {
+     "text": "手袋をしていないので、手が冷たいです。",
+     "source": "conbini-morning",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=conbini-morning"
+    },
+    {
+     "text": "夜の時間帯は、静かに読書をしたい人向けに席を増やす。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s5",
+     "item": "news-library-hours",
+     "index": 5,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p021",
+   "level": "N5",
+   "ja": "〜たことがある",
+   "zh": "有过…的经历",
+   "form": "V-た+ことがある",
+   "literal": "たことがある",
+   "match": [
+    "たことがある",
+    "たことがあ",
+    "だことがある"
+   ],
+   "modern": [
+    {
+     "text": "富士山に登ったことがあります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "私は、その男の写真を三葉、見たことがある。",
+     "source": "ningen-shikkaku#b1",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b1",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.0,
+      "chars": 21
+     }
+    }
+   ]
+  },
+  {
+   "id": "p022",
+   "level": "N5",
+   "ja": "〜ながら",
+   "zh": "一边…一边…",
+   "form": "V-ます词干+ながら",
+   "literal": "ながら",
+   "match": [
+    "ながら"
+   ],
+   "modern": [
+    {
+     "text": "歩きながら、空を見上げます。",
+     "source": "night-shift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=night-shift"
+    }
+   ],
+   "classic": [
+    {
+     "text": "奥さんは笑いながら先生の顔を見た。",
+     "source": "kokoro#b589",
+     "source_type": "book",
+     "href": "books/kokoro.html#b589",
+     "difficulty": {
+      "max_word": "N4",
+      "unknown_ratio": 0.0,
+      "chars": 17
+     }
+    }
+   ]
+  },
+  {
+   "id": "p023",
+   "level": "N5",
+   "ja": "〜前に",
+   "zh": "在…之前",
+   "form": "V-辞书形+前に",
+   "literal": "前に",
+   "match": [
+    "前に"
+   ],
+   "modern": [
+    {
+     "text": "店の前に自転車が三台あります。",
+     "source": "conbini-morning",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=conbini-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p024",
+   "level": "N5",
+   "ja": "〜後で",
+   "zh": "在…之后",
+   "form": "V-た+後で",
+   "literal": "後で",
+   "match": [
+    "後で"
+   ],
+   "modern": [
+    {
+     "text": "仕事の後で、買い物をします。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p025",
+   "level": "N5",
+   "ja": "〜てから",
+   "zh": "…之后才…",
+   "form": "V-て+から",
+   "literal": "てから",
+   "match": [
+    "てから"
+   ],
+   "modern": [
+    {
+     "text": "宿題をしてから、遊びます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "そんなことがあってから、二三日すると、急に夏が衰え出した。",
+     "source": "kaze-tachinu#b195",
+     "source_type": "book",
+     "href": "books/kaze-tachinu.html#b195",
+     "difficulty": {
+      "max_word": "N4",
+      "unknown_ratio": 0.12,
+      "chars": 29
+     }
+    }
+   ]
+  },
+  {
+   "id": "p026",
+   "level": "N5",
+   "ja": "〜とき",
+   "zh": "…的时候",
+   "form": "V-辞书形/た形+とき",
+   "literal": "とき",
+   "match": [
+    "とき"
+   ],
+   "modern": [
+    {
+     "text": "子供のとき、よく泳ぎました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p027",
+   "level": "N5",
+   "ja": "〜たら",
+   "zh": "如果…；…之后",
+   "form": "V-た+ら",
+   "literal": "たら",
+   "match": [
+    "たら",
+    "だら"
+   ],
+   "modern": [
+    {
+     "text": "食べ終わったら洗います。",
+     "source": "kitchen-morning",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=kitchen-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p030",
+   "level": "N5",
+   "ja": "〜なら",
+   "zh": "如果是…的话",
+   "form": "名词/普通形+なら",
+   "literal": "なら",
+   "match": [
+    "なら"
+   ],
+   "modern": [
+    {
+     "text": "日本なら、桜がきれいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p031",
+   "level": "N5",
+   "ja": "〜ても",
+   "zh": "即使…也…",
+   "form": "V-て+も",
+   "literal": "ても",
+   "match": [
+    "ても"
+   ],
+   "modern": [
+    {
+     "text": "ここで別れてもいいですか。",
+     "source": "shared-umbrella",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=shared-umbrella"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p032",
+   "level": "N5",
+   "ja": "〜から（原因）",
+   "zh": "因为…",
+   "form": "普通形+から",
+   "literal": "から",
+   "match": [
+    "から"
+   ],
+   "modern": [
+    {
+     "text": "安いし、かわいいから、これにする。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    },
+    {
+     "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s0",
+     "item": "news-library-hours",
+     "index": 0,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p033",
+   "level": "N5",
+   "ja": "〜ので",
+   "zh": "因为…（客观）",
+   "form": "普通形+ので",
+   "literal": "ので",
+   "match": [
+    "ので"
+   ],
+   "modern": [
+    {
+     "text": "手袋をしていないので、手が冷たいです。",
+     "source": "conbini-morning",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=conbini-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p035",
+   "level": "N5",
+   "ja": "〜けど",
+   "zh": "不过…",
+   "form": "普通形+けど",
+   "literal": "けど",
+   "match": [
+    "けど"
+   ],
+   "modern": [
+    {
+     "text": "行きたいけど、時間がない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p036",
+   "level": "N5",
+   "ja": "〜より",
+   "zh": "A比B更…",
+   "form": "AはBより",
+   "literal": "より",
+   "match": [
+    "より"
+   ],
+   "modern": [
+    {
+     "text": "この店は思ったより静かでした。",
+     "source": "cafe-first-shift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=cafe-first-shift"
+    },
+    {
+     "text": "去年の利用者数は前の年より一割多かった。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s4",
+     "item": "news-library-hours",
+     "index": 4,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p037",
+   "level": "N5",
+   "ja": "〜ほど",
+   "zh": "A不如B…",
+   "form": "AはBほど〜ない",
+   "literal": "ほど",
+   "match": [
+    "ほど"
+   ],
+   "modern": [
+    {
+     "text": "五分ほど待ちました。",
+     "source": "station-lost",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=station-lost"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p038",
+   "level": "N5",
+   "ja": "〜ぐらい",
+   "zh": "大约…",
+   "form": "数量+ぐらい",
+   "literal": "ぐらい",
+   "match": [
+    "ぐらい"
+   ],
+   "modern": [
+    {
+     "text": "駅まで十分ぐらいかかります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p039",
+   "level": "N5",
+   "ja": "〜だけ",
+   "zh": "只…",
+   "form": "名词+だけ",
+   "literal": "だけ",
+   "match": [
+    "だけ"
+   ],
+   "modern": [
+    {
+     "text": "ぼくは少し迷いましたが、一つだけ買いました。",
+     "source": "conbini-morning",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=conbini-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p040",
+   "level": "N5",
+   "ja": "〜しか〜ない",
+   "zh": "只有…",
+   "form": "名词+しか+否定",
+   "literal": "しか",
+   "match": [
+    "しか"
+   ],
+   "modern": [
+    {
+     "text": "喉が痛くて、水しか飲めない。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p042",
+   "level": "N5",
+   "ja": "〜や〜など",
+   "zh": "A、B等",
+   "form": "AやBなど",
+   "literal": "など",
+   "match": [
+    "など"
+   ],
+   "modern": [
+    {
+     "text": "机の上に本やペンなどがあります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p044",
+   "level": "N5",
+   "ja": "〜くなる",
+   "zh": "变得…",
+   "form": "イ形-く+なる",
+   "literal": "くなる",
+   "match": [
+    "くなる"
+   ],
+   "modern": [
+    {
+     "text": "特に山沿いでは、雪の量が多くなるかもしれません。",
+     "source": "snow-news",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=snow-news"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p045",
+   "level": "N5",
+   "ja": "〜くする",
+   "zh": "把…弄成…",
+   "form": "イ形-く+する",
+   "literal": "くする",
+   "match": [
+    "くする"
+   ],
+   "modern": [
+    {
+     "text": "仕事帰りにも利用しやすくするためだ。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s1",
+     "item": "news-library-hours",
+     "index": 1,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p046",
+   "level": "N5",
+   "ja": "〜てある",
+   "zh": "…着（状态）",
+   "form": "V-て+ある",
+   "literal": "てある",
+   "match": [
+    "てある"
+   ],
+   "modern": [
+    {
+     "text": "窓が開けてあります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p047",
+   "level": "N5",
+   "ja": "〜ておく",
+   "zh": "预先做好…",
+   "form": "V-て+おく",
+   "literal": "ておく",
+   "match": [
+    "ておく"
+   ],
+   "modern": [
+    {
+     "text": "資料を準備しておきます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p048",
+   "level": "N5",
+   "ja": "〜てしまう",
+   "zh": "①做完 ②不小心…",
+   "form": "V-て+しまう",
+   "literal": "てしまう",
+   "match": [
+    "てしまう"
+   ],
+   "modern": [
+    {
+     "text": "ケーキを全部食べてしまいました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p049",
+   "level": "N5",
+   "ja": "〜てみる",
+   "zh": "试着…",
+   "form": "V-て+みる",
+   "literal": "てみる",
+   "match": [
+    "てみる"
+   ],
+   "modern": [
+    {
+     "text": "この服を着てみます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p050",
+   "level": "N5",
+   "ja": "〜ていく",
+   "zh": "逐渐…下去",
+   "form": "V-て+いく",
+   "literal": "ていく",
+   "match": [
+    "ていく"
+   ],
+   "modern": [
+    {
+     "text": "これからも日本語を勉強していきます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p051",
+   "level": "N5",
+   "ja": "〜てくる",
+   "zh": "逐渐…起来；…过来",
+   "form": "V-て+くる",
+   "literal": "てくる",
+   "match": [
+    "てくる"
+   ],
+   "modern": [
+    {
+     "text": "医者の声が聞こえてくる。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p052",
+   "level": "N5",
+   "ja": "〜そうだ（样态）",
+   "zh": "看起来…",
+   "form": "V-ます词干/イ形词干+そうだ",
+   "literal": "そうだ",
+   "match": [
+    "そうだ"
+   ],
+   "modern": [
+    {
+     "text": "部屋は静かで、眠くなりそうだ。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p053",
+   "level": "N5",
+   "ja": "〜そうだ（传闻）",
+   "zh": "听说…",
+   "form": "普通形+そうだ",
+   "literal": "そうだ",
+   "match": [
+    "そうだ"
+   ],
+   "modern": [
+    {
+     "text": "部屋は静かで、眠くなりそうだ。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p054",
+   "level": "N5",
+   "ja": "〜らしい",
+   "zh": "好像…",
+   "form": "普通形+らしい",
+   "literal": "らしい",
+   "match": [
+    "らしい"
+   ],
+   "modern": [
+    {
+     "text": "天気予報を見ると、風が強いらしい。",
+     "source": "typhoon-eve",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=typhoon-eve"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p055",
+   "level": "N5",
+   "ja": "〜ようだ",
+   "zh": "好像…",
+   "form": "普通形+ようだ",
+   "literal": "ようだ",
+   "match": [
+    "ようだ"
+   ],
+   "modern": [
+    {
+     "text": "外は寒いようです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p056",
+   "level": "N5",
+   "ja": "〜みたい",
+   "zh": "好像…（口语）",
+   "form": "普通形+みたい",
+   "literal": "みたい",
+   "match": [
+    "みたい"
+   ],
+   "modern": [
+    {
+     "text": "外の雨や風はすごく強いみたい。",
+     "source": "typhoon-eve",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=typhoon-eve"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p057",
+   "level": "N5",
+   "ja": "〜かもしれない",
+   "zh": "也许…",
+   "form": "普通形+かもしれない",
+   "literal": "かもしれない",
+   "match": [
+    "かもしれない",
+    "かもし"
+   ],
+   "modern": [
+    {
+     "text": "特に山沿いでは、雪の量が多くなるかもしれません。",
+     "source": "snow-news",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=snow-news"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p058",
+   "level": "N5",
+   "ja": "〜でしょう",
+   "zh": "…吧",
+   "form": "普通形+でしょう",
+   "literal": "でしょう",
+   "match": [
+    "でしょう"
+   ],
+   "modern": [
+    {
+     "text": "今日は何を勉強するのでしょうか。",
+     "source": "rainy-train",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=rainy-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p059",
+   "level": "N5",
+   "ja": "〜んです",
+   "zh": "解释原因、强调",
+   "form": "普通形+んです",
+   "literal": "んです",
+   "match": [
+    "んです"
+   ],
+   "modern": [
+    {
+     "text": "どうしたんですか。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N5",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p060",
+   "level": "N5",
+   "ja": "〜ましょう",
+   "zh": "一起…吧",
+   "form": "V-ます词干+ましょう",
+   "literal": "ましょう",
+   "match": [
+    "ましょう"
+   ],
+   "modern": [
+    {
+     "text": "早く行きましょう。",
+     "source": "rainy-train",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=rainy-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p061",
+   "level": "N4",
+   "ja": "〜あいだ",
+   "zh": "在…期间",
+   "form": "名词+の/V-ている+あいだ",
+   "literal": "あいだ",
+   "match": [
+    "あいだ"
+   ],
+   "modern": [
+    {
+     "text": "夏休みのあいだ、ずっと旅行していました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "答え方がいろいろあるので、三四郎は返事をせずに少しのあいだ歩いた。",
+     "source": "sanshiro#b1727",
+     "source_type": "book",
+     "href": "books/sanshiro.html#b1727",
+     "difficulty": {
+      "max_word": "N4",
+      "unknown_ratio": 0.11,
+      "chars": 33
+     }
+    }
+   ]
+  },
+  {
+   "id": "p062",
+   "level": "N4",
+   "ja": "〜あいだに",
+   "zh": "在…期间（完成了某事）",
+   "form": "V-ている+あいだに",
+   "literal": "あいだに",
+   "match": [
+    "あいだに"
+   ],
+   "modern": [
+    {
+     "text": "私が寝ているあいだに、雨が降った。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "やがて女二人のあいだに用談が始まった。",
+     "source": "sanshiro#b1069",
+     "source_type": "book",
+     "href": "books/sanshiro.html#b1069",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.17,
+      "chars": 19
+     }
+    }
+   ]
+  },
+  {
+   "id": "p063",
+   "level": "N4",
+   "ja": "〜うちに",
+   "zh": "趁…",
+   "form": "V-る/ない+うちに",
+   "literal": "うちに",
+   "match": [
+    "うちに"
+   ],
+   "modern": [
+    {
+     "text": "若いうちに、たくさん旅行したい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "五、六間行くか行かないうちに、また一人土手から飛び降りた者がある。――",
+     "source": "sanshiro#b244",
+     "source_type": "book",
+     "href": "books/sanshiro.html#b244",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.22,
+      "chars": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "p064",
+   "level": "N4",
+   "ja": "〜おきに",
+   "zh": "每隔…",
+   "form": "数量+おきに",
+   "literal": "おきに",
+   "match": [
+    "おきに"
+   ],
+   "modern": [
+    {
+     "text": "一日おきに運動します。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p065",
+   "level": "N4",
+   "ja": "〜おわる",
+   "zh": "…完",
+   "form": "V-ます词干+おわる",
+   "literal": "おわる",
+   "match": [
+    "おわる",
+    "終わ"
+   ],
+   "modern": [
+    {
+     "text": "食べ終わったら洗います。",
+     "source": "kitchen-morning",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=kitchen-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p066",
+   "level": "N4",
+   "ja": "〜かどうか",
+   "zh": "是否…",
+   "form": "普通形+かどうか",
+   "literal": "かどうか",
+   "match": [
+    "かどうか"
+   ],
+   "modern": [
+    {
+     "text": "戻るかどうか迷う。",
+     "source": "train-transfer",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=train-transfer"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p067",
+   "level": "N4",
+   "ja": "〜がる",
+   "zh": "第三人称显得…",
+   "form": "イ形/ナ形词干+がる",
+   "literal": "がる",
+   "match": [
+    "がる"
+   ],
+   "modern": [
+    {
+     "text": "やっと名前を呼ばれて、立ち上がる。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p068",
+   "level": "N4",
+   "ja": "〜ことにする",
+   "zh": "（自己）决定…",
+   "form": "V-る+ことにする",
+   "literal": "ことにする",
+   "match": [
+    "ことにする",
+    "ことにし"
+   ],
+   "modern": [
+    {
+     "text": "別の店に入ることにした。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p069",
+   "level": "N4",
+   "ja": "〜ことになる",
+   "zh": "（客观）定下来…",
+   "form": "V-る+ことになる",
+   "literal": "ことになる",
+   "match": [
+    "ことになる",
+    "ことにな"
+   ],
+   "modern": [
+    {
+     "text": "次の電車に乗ることになった。",
+     "source": "train-transfer",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=train-transfer"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p070",
+   "level": "N4",
+   "ja": "〜させる",
+   "zh": "让…做",
+   "form": "V-させる",
+   "literal": "させる",
+   "match": [
+    "させる"
+   ],
+   "modern": [
+    {
+     "text": "子供に野菜を食べさせます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p071",
+   "level": "N4",
+   "ja": "〜させられる",
+   "zh": "被迫…",
+   "form": "V-させられる",
+   "literal": "させられる",
+   "match": [
+    "させられる",
+    "させられ"
+   ],
+   "modern": [
+    {
+     "text": "先生に立たされました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p072",
+   "level": "N4",
+   "ja": "〜される",
+   "zh": "被…（受害）",
+   "form": "名词+される",
+   "literal": "される",
+   "match": [
+    "される"
+   ],
+   "modern": [
+    {
+     "text": "雨に降られました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p074",
+   "level": "N4",
+   "ja": "〜しかない",
+   "zh": "只能…",
+   "form": "V-る+しかない",
+   "literal": "しかない",
+   "match": [
+    "しかない"
+   ],
+   "modern": [
+    {
+     "text": "薬をもらうまで、ここで待つしかない。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p075",
+   "level": "N4",
+   "ja": "〜すぎる",
+   "zh": "过于…",
+   "form": "V-ます词干/イ形词干+すぎる",
+   "literal": "すぎる",
+   "match": [
+    "すぎる",
+    "過ぎ"
+   ],
+   "modern": [
+    {
+     "text": "でも、高すぎるものばかりだ。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": [
+    {
+     "text": "ただ、一さいは過ぎて行きます。",
+     "source": "ningen-shikkaku#b779",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b779",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.0,
+      "chars": 15
+     }
+    }
+   ]
+  },
+  {
+   "id": "p076",
+   "level": "N4",
+   "ja": "〜ずに",
+   "zh": "不…而…",
+   "form": "V-ない+ずに",
+   "literal": "ずに",
+   "match": [
+    "ずに"
+   ],
+   "modern": [
+    {
+     "text": "結局、何も買わずに帰った。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p077",
+   "level": "N4",
+   "ja": "〜たがる",
+   "zh": "第三人称想…",
+   "form": "V-ます词干+たがる",
+   "literal": "たがる",
+   "match": [
+    "たがる",
+    "だがる"
+   ],
+   "modern": [
+    {
+     "text": "弟はゲームをしたがっています。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p078",
+   "level": "N4",
+   "ja": "〜たばかり",
+   "zh": "刚…",
+   "form": "V-た+ばかり",
+   "literal": "たばかり",
+   "match": [
+    "たばかり",
+    "だばかり"
+   ],
+   "modern": [
+    {
+     "text": "失敗したばかりで頭が真っ白です。",
+     "source": "cafe-first-shift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=cafe-first-shift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p079",
+   "level": "N4",
+   "ja": "〜たびに",
+   "zh": "每次…",
+   "form": "V-る+たびに",
+   "literal": "たびに",
+   "match": [
+    "たびに",
+    "だびに"
+   ],
+   "modern": [
+    {
+     "text": "旅行するたびに、写真を撮ります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p080",
+   "level": "N4",
+   "ja": "〜つもり",
+   "zh": "打算…",
+   "form": "V-る+つもり",
+   "literal": "つもり",
+   "match": [
+    "つもり"
+   ],
+   "modern": [
+    {
+     "text": "明日のパーティーで渡すつもりだ。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p081",
+   "level": "N4",
+   "ja": "〜てあげる",
+   "zh": "为别人做…",
+   "form": "V-て+あげる",
+   "literal": "てあげる",
+   "match": [
+    "てあげる",
+    "てあげ"
+   ],
+   "modern": [
+    {
+     "text": "友達に本を貸してあげました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p082",
+   "level": "N4",
+   "ja": "〜てくれる",
+   "zh": "别人为我做…",
+   "form": "V-て+くれる",
+   "literal": "てくれる",
+   "match": [
+    "てくれる",
+    "てくれ"
+   ],
+   "modern": [
+    {
+     "text": "客は優しく笑ってくれました。",
+     "source": "cafe-first-shift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=cafe-first-shift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p083",
+   "level": "N4",
+   "ja": "〜てもらう",
+   "zh": "请别人做…",
+   "form": "V-て+もらう",
+   "literal": "てもらう",
+   "match": [
+    "てもらう"
+   ],
+   "modern": [
+    {
+     "text": "先生に直してもらいました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "二人は笑って別れた。帰りがけに与次郎が、近所の医者に来てもらう手続きをした。",
+     "source": "sanshiro#b1993",
+     "source_type": "book",
+     "href": "books/sanshiro.html#b1993",
+     "difficulty": {
+      "max_word": "N4",
+      "unknown_ratio": 0.3,
+      "chars": 38
+     }
+    }
+   ]
+  },
+  {
+   "id": "p084",
+   "level": "N4",
+   "ja": "〜てほしい",
+   "zh": "希望别人…",
+   "form": "V-て+ほしい",
+   "literal": "てほしい",
+   "match": [
+    "てほしい"
+   ],
+   "modern": [
+    {
+     "text": "早く来てほしいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p085",
+   "level": "N4",
+   "ja": "〜とおりに",
+   "zh": "按照…",
+   "form": "V-る/た+とおりに",
+   "literal": "とおりに",
+   "match": [
+    "とおりに"
+   ],
+   "modern": [
+    {
+     "text": "説明のとおりにやりました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p086",
+   "level": "N4",
+   "ja": "〜ところ",
+   "zh": "正要…",
+   "form": "V-る+ところ",
+   "literal": "ところ",
+   "match": [
+    "ところ"
+   ],
+   "modern": [
+    {
+     "text": "今から出かけるところです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p087",
+   "level": "N4",
+   "ja": "〜たところだ",
+   "zh": "刚刚…",
+   "form": "V-た+ところだ",
+   "literal": "たところだ",
+   "match": [
+    "たところだ",
+    "だところだ"
+   ],
+   "modern": [
+    {
+     "text": "今、着いたところです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p088",
+   "level": "N4",
+   "ja": "〜ながらも",
+   "zh": "虽然…却…",
+   "form": "V-ます词干+ながらも",
+   "literal": "ながらも",
+   "match": [
+    "ながらも"
+   ],
+   "modern": [
+    {
+     "text": "狭いながらも、住みやすいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "無経験な私は気味を悪がりながらも、にやにやしていた。",
+     "source": "kokoro#b610",
+     "source_type": "book",
+     "href": "books/kokoro.html#b610",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.14,
+      "chars": 26
+     }
+    }
+   ]
+  },
+  {
+   "id": "p089",
+   "level": "N4",
+   "ja": "〜なくてはいけない",
+   "zh": "必须…",
+   "form": "V-ない+なくてはいけない",
+   "literal": "なくてはいけない",
+   "match": [
+    "なくてはいけない",
+    "なくてはい"
+   ],
+   "modern": [
+    {
+     "text": "薬を飲まなくてはいけません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p090",
+   "level": "N4",
+   "ja": "〜なくなる",
+   "zh": "变得不…；没有了",
+   "form": "イ形-く+なる / 名词+が+なくなる",
+   "literal": "なくなる",
+   "match": [
+    "なくなる",
+    "なくな"
+   ],
+   "modern": [
+    {
+     "text": "元気がなくなりました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p091",
+   "level": "N4",
+   "ja": "〜にくい",
+   "zh": "难以…",
+   "form": "V-ます词干+にくい",
+   "literal": "にくい",
+   "match": [
+    "にくい"
+   ],
+   "modern": [
+    {
+     "text": "この字は読みにくいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p092",
+   "level": "N4",
+   "ja": "〜やすい",
+   "zh": "容易…、好…",
+   "form": "V-ます词干+やすい",
+   "literal": "やすい",
+   "match": [
+    "やすい"
+   ],
+   "modern": [
+    {
+     "text": "この本は読みやすいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p093",
+   "level": "N4",
+   "ja": "〜にする",
+   "zh": "决定选…",
+   "form": "名词+にする",
+   "literal": "にする",
+   "match": [
+    "にする"
+   ],
+   "modern": [
+    {
+     "text": "安いし、かわいいから、これにする。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": [
+    {
+     "text": "代助は門野を相手にするのが面倒になった。",
+     "source": "sorekara#b1381",
+     "source_type": "book",
+     "href": "books/sorekara.html#b1381",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.29,
+      "chars": 20
+     }
+    }
+   ]
+  },
+  {
+   "id": "p094",
+   "level": "N4",
+   "ja": "〜によって",
+   "zh": "由于…；根据…",
+   "form": "名词+によって",
+   "literal": "によって",
+   "match": [
+    "によって"
+   ],
+   "modern": [
+    {
+     "text": "人によって考え方が違います。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p095",
+   "level": "N4",
+   "ja": "〜について",
+   "zh": "关于…",
+   "form": "名词+について",
+   "literal": "について",
+   "match": [
+    "について"
+   ],
+   "modern": [
+    {
+     "text": "日本の歴史について調べます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "兄弟はまだ父の死なない前から、父の死んだ後について、こんな風に語り合った。",
+     "source": "kokoro#b934",
+     "source_type": "book",
+     "href": "books/kokoro.html#b934",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.1,
+      "chars": 37
+     }
+    }
+   ]
+  },
+  {
+   "id": "p096",
+   "level": "N4",
+   "ja": "〜に比べて",
+   "zh": "与…相比",
+   "form": "名词+に比べて",
+   "literal": "に比べて",
+   "match": [
+    "に比べて"
+   ],
+   "modern": [
+    {
+     "text": "去年に比べて、暑いです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p097",
+   "level": "N4",
+   "ja": "〜に対して",
+   "zh": "对…；与…相对",
+   "form": "名词+に対して",
+   "literal": "に対して",
+   "match": [
+    "に対して"
+   ],
+   "modern": [
+    {
+     "text": "先生に対して失礼でした。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "私はこういう覚悟をもっている先生に対して、いうべき言葉を知らなかった。",
+     "source": "kokoro#b230",
+     "source_type": "book",
+     "href": "books/kokoro.html#b230",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.12,
+      "chars": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "p098",
+   "level": "N4",
+   "ja": "〜にとって",
+   "zh": "对…来说",
+   "form": "名词+にとって",
+   "literal": "にとって",
+   "match": [
+    "にとって"
+   ],
+   "modern": [
+    {
+     "text": "私にとって、家族が一番大切です。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "この知識は私にとって新しいものであった。私は不思議に思った。",
+     "source": "kokoro#b639",
+     "source_type": "book",
+     "href": "books/kokoro.html#b639",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.14,
+      "chars": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "p099",
+   "level": "N4",
+   "ja": "〜のために",
+   "zh": "为了…；因为…",
+   "form": "名词+のために",
+   "literal": "のために",
+   "match": [
+    "のために"
+   ],
+   "modern": [
+    {
+     "text": "家族のために働きます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p100",
+   "level": "N4",
+   "ja": "〜のかわりに",
+   "zh": "代替…",
+   "form": "名词+のかわりに",
+   "literal": "のかわりに",
+   "match": [
+    "のかわりに"
+   ],
+   "modern": [
+    {
+     "text": "私のかわりに、行ってください。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p101",
+   "level": "N4",
+   "ja": "〜ばかり",
+   "zh": "光是…",
+   "form": "名词+ばかり",
+   "literal": "ばかり",
+   "match": [
+    "ばかり"
+   ],
+   "modern": [
+    {
+     "text": "でも、高すぎるものばかりだ。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": [
+    {
+     "text": "そればかり自分に言っているのでした。",
+     "source": "ningen-shikkaku#b295",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b295",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.0,
+      "chars": 18
+     }
+    }
+   ]
+  },
+  {
+   "id": "p102",
+   "level": "N4",
+   "ja": "〜はず",
+   "zh": "应该…",
+   "form": "普通形+はず",
+   "literal": "はず",
+   "match": [
+    "はず"
+   ],
+   "modern": [
+    {
+     "text": "彼はもう着いているはずです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p103",
+   "level": "N4",
+   "ja": "〜はずがない",
+   "zh": "不可能…",
+   "form": "普通形+はずがない",
+   "literal": "はずがない",
+   "match": [
+    "はずがない",
+    "はず"
+   ],
+   "modern": [
+    {
+     "text": "そんなはずがありません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p104",
+   "level": "N4",
+   "ja": "〜ほうがいい",
+   "zh": "最好…",
+   "form": "V-た/る+ほうがいい",
+   "literal": "ほうがいい",
+   "match": [
+    "ほうがいい"
+   ],
+   "modern": [
+    {
+     "text": "早く寝たほうがいいです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p105",
+   "level": "N4",
+   "ja": "〜まま",
+   "zh": "就那样…",
+   "form": "V-た/ない+まま",
+   "literal": "まま",
+   "match": [
+    "まま"
+   ],
+   "modern": [
+    {
+     "text": "窓を開けたまま寝ました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p106",
+   "level": "N4",
+   "ja": "〜ように",
+   "zh": "为了…",
+   "form": "V-る+ように",
+   "literal": "ように",
+   "match": [
+    "ように"
+   ],
+   "modern": [
+    {
+     "text": "忘れないように、メモします。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "父は時々囈語をいうようになった。",
+     "source": "kokoro#b936",
+     "source_type": "book",
+     "href": "books/kokoro.html#b936",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.2,
+      "chars": 16
+     }
+    }
+   ]
+  },
+  {
+   "id": "p107",
+   "level": "N4",
+   "ja": "〜ようにする",
+   "zh": "尽量…",
+   "form": "V-る+ようにする",
+   "literal": "ようにする",
+   "match": [
+    "ようにする",
+    "ようにし"
+   ],
+   "modern": [
+    {
+     "text": "毎日運動するようにしています。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "青年はぞくっとしてからだをふるうようにしました。",
+     "source": "ginga-tetsudo-no-yoru#b296",
+     "source_type": "book",
+     "href": "books/ginga-tetsudo-no-yoru.html#b296",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.2,
+      "chars": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "p108",
+   "level": "N4",
+   "ja": "〜ようになる",
+   "zh": "变得会…",
+   "form": "V-る+ようになる",
+   "literal": "ようになる",
+   "match": [
+    "ようになる",
+    "ようにな"
+   ],
+   "modern": [
+    {
+     "text": "日本語が話せるようになりました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "父は時々囈語をいうようになった。",
+     "source": "kokoro#b936",
+     "source_type": "book",
+     "href": "books/kokoro.html#b936",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.2,
+      "chars": 16
+     }
+    }
+   ]
+  },
+  {
+   "id": "p109",
+   "level": "N4",
+   "ja": "〜わけだ",
+   "zh": "难怪…",
+   "form": "普通形+わけだ",
+   "literal": "わけだ",
+   "match": [
+    "わけだ"
+   ],
+   "modern": [
+    {
+     "text": "だから寒いわけだ。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p110",
+   "level": "N4",
+   "ja": "〜わけではない",
+   "zh": "并非…",
+   "form": "普通形+わけではない",
+   "literal": "わけではない",
+   "match": [
+    "わけではない",
+    "わけで"
+   ],
+   "modern": [
+    {
+     "text": "全部覚えたわけではありません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p111",
+   "level": "N4",
+   "ja": "〜をあげる",
+   "zh": "给（别人）…",
+   "form": "人+に+物+をあげる",
+   "literal": "をあげる",
+   "match": [
+    "をあげる",
+    "をあげ"
+   ],
+   "modern": [
+    {
+     "text": "友達に花をあげました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p112",
+   "level": "N4",
+   "ja": "〜をもらう",
+   "zh": "从…得到",
+   "form": "人+に/から+物+をもらう",
+   "literal": "をもらう",
+   "match": [
+    "をもらう"
+   ],
+   "modern": [
+    {
+     "text": "薬をもらうまで、ここで待つしかない。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p113",
+   "level": "N4",
+   "ja": "〜をくれる",
+   "zh": "（别人）给我…",
+   "form": "人+が+物+をくれる",
+   "literal": "をくれる",
+   "match": [
+    "をくれる",
+    "をくれ"
+   ],
+   "modern": [
+    {
+     "text": "友達が傘をくれました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p114",
+   "level": "N4",
+   "ja": "〜をください",
+   "zh": "请给我…",
+   "form": "名词+をください",
+   "literal": "をください",
+   "match": [
+    "をください"
+   ],
+   "modern": [
+    {
+     "text": "水をください。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p115",
+   "level": "N4",
+   "ja": "〜をはじめ",
+   "zh": "以…为首",
+   "form": "名词+をはじめ",
+   "literal": "をはじめ",
+   "match": [
+    "をはじめ"
+   ],
+   "modern": [
+    {
+     "text": "日本をはじめ、アジアで人気です。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p116",
+   "level": "N4",
+   "ja": "〜を通して",
+   "zh": "通过…",
+   "form": "名词+を通して",
+   "literal": "を通して",
+   "match": [
+    "を通して"
+   ],
+   "modern": [
+    {
+     "text": "友人を通して知り合いました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p117",
+   "level": "N4",
+   "ja": "〜ばあい",
+   "zh": "在…情况下",
+   "form": "普通形+ばあい",
+   "literal": "ばあい",
+   "match": [
+    "ばあい"
+   ],
+   "modern": [
+    {
+     "text": "雨の場合は、中止です。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p118",
+   "level": "N4",
+   "ja": "〜てもかまわない",
+   "zh": "…也没关系",
+   "form": "V-て+もかまわない",
+   "literal": "てもかまわない",
+   "match": [
+    "てもかまわない",
+    "てもかま"
+   ],
+   "modern": [
+    {
+     "text": "ここに置いてもかまいません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p119",
+   "level": "N4",
+   "ja": "〜てみせる",
+   "zh": "做给…看",
+   "form": "V-て+みせる",
+   "literal": "てみせる",
+   "match": [
+    "てみせる",
+    "てみせ"
+   ],
+   "modern": [
+    {
+     "text": "必ず合格してみせます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p120",
+   "level": "N4",
+   "ja": "〜と共に",
+   "zh": "随着…；和…一起",
+   "form": "名词+と共に",
+   "literal": "と共に",
+   "match": [
+    "と共に"
+   ],
+   "modern": [
+    {
+     "text": "時代と共に変わります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p121",
+   "level": "N4",
+   "ja": "〜のに",
+   "zh": "明明…却…",
+   "form": "普通形+のに",
+   "literal": "のに",
+   "match": [
+    "のに"
+   ],
+   "modern": [
+    {
+     "text": "さっき家を出たばかりなのに、疲れた。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p122",
+   "level": "N4",
+   "ja": "〜のは",
+   "zh": "…这件事",
+   "form": "V-る+のは+形容词",
+   "literal": "のは",
+   "match": [
+    "のは"
+   ],
+   "modern": [
+    {
+     "text": "夜だから、駅まで歩くのは危険です。",
+     "source": "last-train",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=last-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p123",
+   "level": "N4",
+   "ja": "〜のが",
+   "zh": "喜欢/擅长…",
+   "form": "V-る+のが+好き/上手",
+   "literal": "のが",
+   "match": [
+    "のが"
+   ],
+   "modern": [
+    {
+     "text": "遅れるのが嫌だからこそ急ぐ。",
+     "source": "interview-morning",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=interview-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p124",
+   "level": "N4",
+   "ja": "〜のを",
+   "zh": "忘记/知道…",
+   "form": "V-る+のを+忘れる",
+   "literal": "のを",
+   "match": [
+    "のを"
+   ],
+   "modern": [
+    {
+     "text": "買うのをやめました。",
+     "source": "super-checkout",
+     "source_type": "unit",
+     "source_level": "N5",
+     "href": "listen.html?topic=super-checkout"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p125",
+   "level": "N4",
+   "ja": "〜せいで",
+   "zh": "因为…（负面）",
+   "form": "名词/普通形+せいで",
+   "literal": "せいで",
+   "match": [
+    "せいで"
+   ],
+   "modern": [
+    {
+     "text": "雨のせいで、町が少し白く見えます。",
+     "source": "rainy-train",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=rainy-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p126",
+   "level": "N4",
+   "ja": "〜おかげで",
+   "zh": "多亏…",
+   "form": "名词/普通形+おかげで",
+   "literal": "おかげで",
+   "match": [
+    "おかげで"
+   ],
+   "modern": [
+    {
+     "text": "先生のおかげで合格しました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p127",
+   "level": "N4",
+   "ja": "〜くらいなら",
+   "zh": "与其…不如…",
+   "form": "V-る+くらいなら",
+   "literal": "くらいなら",
+   "match": [
+    "くらいなら"
+   ],
+   "modern": [
+    {
+     "text": "謝るくらいなら、行かない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p128",
+   "level": "N4",
+   "ja": "〜なきゃ",
+   "zh": "必须…（口语）",
+   "form": "V-ない+なきゃ",
+   "literal": "なきゃ",
+   "match": [
+    "なきゃ"
+   ],
+   "modern": [
+    {
+     "text": "だから、水と食料を用意しなきゃ。",
+     "source": "typhoon-eve",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=typhoon-eve"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p129",
+   "level": "N4",
+   "ja": "〜なくちゃ",
+   "zh": "必须…（口语）",
+   "form": "V-ない+なくちゃ",
+   "literal": "なくちゃ",
+   "match": [
+    "なくちゃ"
+   ],
+   "modern": [
+    {
+     "text": "宿題をしなくちゃ。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p130",
+   "level": "N4",
+   "ja": "〜てごらん",
+   "zh": "试着…（对下）",
+   "form": "V-て+ごらん",
+   "literal": "てごらん",
+   "match": [
+    "てごらん"
+   ],
+   "modern": [
+    {
+     "text": "食べてごらん。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p131",
+   "level": "N4",
+   "ja": "〜てもらえませんか",
+   "zh": "能请您…吗",
+   "form": "V-て+もらえませんか",
+   "literal": "てもらえませんか",
+   "match": [
+    "てもらえませんか"
+   ],
+   "modern": [
+    {
+     "text": "ちょっと手伝ってもらえませんか。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p132",
+   "level": "N4",
+   "ja": "〜までに",
+   "zh": "在…之前（期限）",
+   "form": "时间+までに",
+   "literal": "までに",
+   "match": [
+    "までに"
+   ],
+   "modern": [
+    {
+     "text": "予算は三千円までに決めた。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p133",
+   "level": "N4",
+   "ja": "〜まで",
+   "zh": "到…为止",
+   "form": "场所/时间+まで",
+   "literal": "まで",
+   "match": [
+    "まで"
+   ],
+   "modern": [
+    {
+     "text": "予算は三千円までに決めた。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    },
+    {
+     "text": "延長は火曜日から金曜日までで、土日はこれまで通り五時まで。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s2",
+     "item": "news-library-hours",
+     "index": 2,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p134",
+   "level": "N4",
+   "ja": "〜から〜まで",
+   "zh": "从…到…",
+   "form": "AからBまで",
+   "literal": "から",
+   "match": [
+    "から"
+   ],
+   "modern": [
+    {
+     "text": "安いし、かわいいから、これにする。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    },
+    {
+     "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。",
+     "source": "news-library-hours",
+     "source_type": "news",
+     "source_level": "N4",
+     "href": "pool/news-library-hours.html#s0",
+     "item": "news-library-hours",
+     "index": 0,
+     "start_ms": null
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p135",
+   "level": "N4",
+   "ja": "〜かた",
+   "zh": "…的方法",
+   "form": "V-ます词干+かた",
+   "literal": "かた",
+   "match": [
+    "かた"
+   ],
+   "modern": [
+    {
+     "text": "作り方を教えてください。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p136",
+   "level": "N4",
+   "ja": "〜すぎ",
+   "zh": "过度…",
+   "form": "名词+すぎ",
+   "literal": "すぎ",
+   "match": [
+    "すぎ"
+   ],
+   "modern": [
+    {
+     "text": "でも、高すぎるものばかりだ。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p139",
+   "level": "N4",
+   "ja": "〜のあと",
+   "zh": "…之后",
+   "form": "名词+の+あと",
+   "literal": "のあと",
+   "match": [
+    "のあと"
+   ],
+   "modern": [
+    {
+     "text": "授業のあとで、図書館へ行きます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "余は心のうちに是非見て行こうと決心した。婆さんは、そのあとを語りつづける。",
+     "source": "kusamakura#b141",
+     "source_type": "book",
+     "href": "books/kusamakura.html#b141",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.2,
+      "chars": 37
+     }
+    }
+   ]
+  },
+  {
+   "id": "p140",
+   "level": "N4",
+   "ja": "〜のまえ",
+   "zh": "…之前",
+   "form": "名词+の+まえ",
+   "literal": "のまえ",
+   "match": [
+    "のまえ"
+   ],
+   "modern": [
+    {
+     "text": "駅のまえで待ちます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N4",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p141",
+   "level": "N3",
+   "ja": "〜あげく",
+   "zh": "结果（多含不好）",
+   "form": "V-た+あげく",
+   "literal": "あげく",
+   "match": [
+    "あげく"
+   ],
+   "modern": [
+    {
+     "text": "迷ったあげく、何も買わなかった。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p142",
+   "level": "N3",
+   "ja": "〜のあまり",
+   "zh": "因为过于…",
+   "form": "名词+のあまり",
+   "literal": "のあまり",
+   "match": [
+    "のあまり"
+   ],
+   "modern": [
+    {
+     "text": "驚きのあまり、声も出なかった。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "その社では、子供相手のあまり名前を知られていない月刊の雑誌を発行していたのでした。",
+     "source": "ningen-shikkaku#b394",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b394",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.27,
+      "chars": 41
+     }
+    }
+   ]
+  },
+  {
+   "id": "p143",
+   "level": "N3",
+   "ja": "〜以上",
+   "zh": "既然…",
+   "form": "V-る+以上",
+   "literal": "以上",
+   "match": [
+    "以上"
+   ],
+   "modern": [
+    {
+     "text": "帰ると言った以上、今夜は帰らなければなりません。",
+     "source": "last-train",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=last-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p144",
+   "level": "N3",
+   "ja": "〜一方で",
+   "zh": "另一方面…",
+   "form": "普通形+一方で",
+   "literal": "一方で",
+   "match": [
+    "一方で"
+   ],
+   "modern": [
+    {
+     "text": "連絡は遅い一方で、話は早い。",
+     "source": "landlord-heater",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=landlord-heater"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p145",
+   "level": "N3",
+   "ja": "〜うちは",
+   "zh": "在…期间（一直）",
+   "form": "V-る/ない+うちは",
+   "literal": "うちは",
+   "match": [
+    "うちは"
+   ],
+   "modern": [
+    {
+     "text": "若いうちは、無理がきく。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p146",
+   "level": "N3",
+   "ja": "〜おそれがある",
+   "zh": "有…的危险",
+   "form": "名词+の/V-る+おそれがある",
+   "literal": "おそれがある",
+   "match": [
+    "おそれがある",
+    "おそれがあ"
+   ],
+   "modern": [
+    {
+     "text": "台風が来るおそれがあります。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p147",
+   "level": "N3",
+   "ja": "かえって",
+   "zh": "反而…",
+   "form": "かえって",
+   "literal": "かえって",
+   "match": [
+    "かえって"
+   ],
+   "modern": [
+    {
+     "text": "車に乗ると、かえって眠くなりました。",
+     "source": "last-train",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=last-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p148",
+   "level": "N3",
+   "ja": "〜かけ",
+   "zh": "做到一半",
+   "form": "V-ます词干+かけ",
+   "literal": "かけ",
+   "match": [
+    "かけ"
+   ],
+   "modern": [
+    {
+     "text": "出かける前に、最新の天気を確認してください。",
+     "source": "snow-news",
+     "source_type": "unit",
+     "source_level": "",
+     "href": "listen.html?topic=snow-news"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p149",
+   "level": "N3",
+   "ja": "〜がち",
+   "zh": "容易…",
+   "form": "名词/V-ます词干+がち",
+   "literal": "がち",
+   "match": [
+    "がち"
+   ],
+   "modern": [
+    {
+     "text": "面接は緊張しがちだ。",
+     "source": "interview-morning",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=interview-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p150",
+   "level": "N3",
+   "ja": "〜がたい",
+   "zh": "难以…",
+   "form": "V-ます词干+がたい",
+   "literal": "がたい",
+   "match": [
+    "がたい"
+   ],
+   "modern": [
+    {
+     "text": "信じがたい話です。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p151",
+   "level": "N3",
+   "ja": "〜かねる",
+   "zh": "难以…（委婉拒绝）",
+   "form": "V-ます词干+かねる",
+   "literal": "かねる",
+   "match": [
+    "かねる"
+   ],
+   "modern": [
+    {
+     "text": "忙しい大家さんに、催促しかねる。",
+     "source": "landlord-heater",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=landlord-heater"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p152",
+   "level": "N3",
+   "ja": "〜かねない",
+   "zh": "有可能…（负面）",
+   "form": "V-ます词干+かねない",
+   "literal": "かねない",
+   "match": [
+    "かねない"
+   ],
+   "modern": [
+    {
+     "text": "このままでは、事故になりかねない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p153",
+   "level": "N3",
+   "ja": "〜からこそ",
+   "zh": "正因为…",
+   "form": "普通形+からこそ",
+   "literal": "からこそ",
+   "match": [
+    "からこそ"
+   ],
+   "modern": [
+    {
+     "text": "遅れるのが嫌だからこそ急ぐ。",
+     "source": "interview-morning",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=interview-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p154",
+   "level": "N3",
+   "ja": "〜からといって",
+   "zh": "虽说…也不能…",
+   "form": "普通形+からといって",
+   "literal": "からといって",
+   "match": [
+    "からといって"
+   ],
+   "modern": [
+    {
+     "text": "安いからといって、買いすぎた。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p155",
+   "level": "N3",
+   "ja": "〜気味",
+   "zh": "有点…",
+   "form": "名词/V-ます词干+気味",
+   "literal": "気味",
+   "match": [
+    "気味"
+   ],
+   "modern": [
+    {
+     "text": "窓に映る顔が疲れ気味だ。",
+     "source": "interview-morning",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=interview-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p156",
+   "level": "N3",
+   "ja": "〜くらい",
+   "zh": "简直…",
+   "form": "普通形+くらい",
+   "literal": "くらい",
+   "match": [
+    "くらい"
+   ],
+   "modern": [
+    {
+     "text": "泣きたいくらいうれしい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "ほとんど生れてはじめてと言っていいくらいの、烈しい怒りの声が出ました。",
+     "source": "ningen-shikkaku#b645",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b645",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.29,
+      "chars": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "p158",
+   "level": "N3",
+   "ja": "〜こそ",
+   "zh": "正是…",
+   "form": "名词+こそ",
+   "literal": "こそ",
+   "match": [
+    "こそ"
+   ],
+   "modern": [
+    {
+     "text": "遅れるのが嫌だからこそ急ぐ。",
+     "source": "interview-morning",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=interview-morning"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p159",
+   "level": "N3",
+   "ja": "〜たことがない",
+   "zh": "从没…",
+   "form": "V-た+ことがない",
+   "literal": "たことがない",
+   "match": [
+    "たことがない",
+    "だことがない",
+    "たこと"
+   ],
+   "modern": [
+    {
+     "text": "そんな話は聞いたことがない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "私は、その男の写真を三葉、見たことがある。",
+     "source": "ningen-shikkaku#b1",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b1",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.0,
+      "chars": 21
+     }
+    }
+   ]
+  },
+  {
+   "id": "p160",
+   "level": "N3",
+   "ja": "〜ことから",
+   "zh": "因为…（判断依据）",
+   "form": "普通形+ことから",
+   "literal": "ことから",
+   "match": [
+    "ことから"
+   ],
+   "modern": [
+    {
+     "text": "名前が似ていることから、間違えやすい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p161",
+   "level": "N3",
+   "ja": "〜ことに",
+   "zh": "令人…的是",
+   "form": "イ形/ナ形+ことに",
+   "literal": "ことに",
+   "match": [
+    "ことに"
+   ],
+   "modern": [
+    {
+     "text": "別の店に入ることにした。",
+     "source": "birthday-gift",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=birthday-gift"
+    }
+   ],
+   "classic": [
+    {
+     "text": "三四郎は貸さないことにするむねを答えて、挨拶をして、立ちかけると、よし子も、もう帰ろうと言い出した。",
+     "source": "sanshiro#b1577",
+     "source_type": "book",
+     "href": "books/sanshiro.html#b1577",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.17,
+      "chars": 50
+     }
+    }
+   ]
+  },
+  {
+   "id": "p162",
+   "level": "N3",
+   "ja": "〜最中",
+   "zh": "正在…时",
+   "form": "名词+の/V-ている+最中",
+   "literal": "最中",
+   "match": [
+    "最中"
+   ],
+   "modern": [
+    {
+     "text": "会議の最中に電話が鳴った。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p163",
+   "level": "N3",
+   "ja": "〜さえ",
+   "zh": "连…都",
+   "form": "名词+さえ",
+   "literal": "さえ",
+   "match": [
+    "さえ"
+   ],
+   "modern": [
+    {
+     "text": "水さえ飲めない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p164",
+   "level": "N3",
+   "ja": "〜さえ〜ば",
+   "zh": "只要…就…",
+   "form": "名词+さえ+V-ば",
+   "literal": "さえ",
+   "match": [
+    "さえ"
+   ],
+   "modern": [
+    {
+     "text": "お金さえあれば、買えます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p165",
+   "level": "N3",
+   "ja": "〜次第",
+   "zh": "一…就…",
+   "form": "V-ます词干+次第",
+   "literal": "次第",
+   "match": [
+    "次第"
+   ],
+   "modern": [
+    {
+     "text": "決まり次第、連絡します。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p166",
+   "level": "N3",
+   "ja": "〜ずにはいられない",
+   "zh": "忍不住…",
+   "form": "V-ない+ずにはいられない",
+   "literal": "ずにはいられない",
+   "match": [
+    "ずにはいられない",
+    "ずにはいら"
+   ],
+   "modern": [
+    {
+     "text": "笑わずにはいられない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p167",
+   "level": "N3",
+   "ja": "〜せいか",
+   "zh": "也许因为…",
+   "form": "普通形+せいか",
+   "literal": "せいか",
+   "match": [
+    "せいか"
+   ],
+   "modern": [
+    {
+     "text": "暑さのせいか、食欲がない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p168",
+   "level": "N3",
+   "ja": "〜そうにない",
+   "zh": "看来不会…",
+   "form": "V-ます词干+そうにない",
+   "literal": "そうにない",
+   "match": [
+    "そうにない",
+    "そう"
+   ],
+   "modern": [
+    {
+     "text": "部屋は静かで、眠くなりそうだ。",
+     "source": "clinic-waiting",
+     "source_type": "unit",
+     "source_level": "N4",
+     "href": "listen.html?topic=clinic-waiting"
+    }
+   ],
+   "classic": [
+    {
+     "text": "母は私の言葉を聞いて当惑そうな顔をした。",
+     "source": "kokoro#b735",
+     "source_type": "book",
+     "href": "books/kokoro.html#b735",
+     "difficulty": {
+      "max_word": "N5",
+      "unknown_ratio": 0.14,
+      "chars": 20
+     }
+    }
+   ]
+  },
+  {
+   "id": "p169",
+   "level": "N3",
+   "ja": "〜とたん",
+   "zh": "刚一…就…",
+   "form": "V-た+とたん",
+   "literal": "とたん",
+   "match": [
+    "とたん"
+   ],
+   "modern": [
+    {
+     "text": "家を出たとたん、雨が降り出した。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p170",
+   "level": "N3",
+   "ja": "〜ついでに",
+   "zh": "顺便…",
+   "form": "V-る+ついでに",
+   "literal": "ついでに",
+   "match": [
+    "ついでに"
+   ],
+   "modern": [
+    {
+     "text": "買い物のついでに、郵便局へ行った。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p171",
+   "level": "N3",
+   "ja": "〜っこない",
+   "zh": "不可能…（口语）",
+   "form": "V-ます词干+っこない",
+   "literal": "っこない",
+   "match": [
+    "っこない"
+   ],
+   "modern": [
+    {
+     "text": "そんなの分かりっこない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p172",
+   "level": "N3",
+   "ja": "〜つつ",
+   "zh": "一边…一边…",
+   "form": "V-ます词干+つつ",
+   "literal": "つつ",
+   "match": [
+    "つつ"
+   ],
+   "modern": [
+    {
+     "text": "歩きつつ、考える。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p173",
+   "level": "N3",
+   "ja": "〜っぽい",
+   "zh": "像…；容易…",
+   "form": "名词+っぽい",
+   "literal": "っぽい",
+   "match": [
+    "っぽい"
+   ],
+   "modern": [
+    {
+     "text": "子供っぽい考えです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p174",
+   "level": "N3",
+   "ja": "〜て以来",
+   "zh": "自从…",
+   "form": "V-て+以来",
+   "literal": "て以来",
+   "match": [
+    "て以来"
+   ],
+   "modern": [
+    {
+     "text": "日本に来て以来、毎日勉強しています。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p175",
+   "level": "N3",
+   "ja": "〜てからでないと",
+   "zh": "不…就不能…",
+   "form": "V-て+からでないと",
+   "literal": "てからでないと",
+   "match": [
+    "てからでないと"
+   ],
+   "modern": [
+    {
+     "text": "確認してからでないと、決められません。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p176",
+   "level": "N3",
+   "ja": "〜てはじめて",
+   "zh": "…之后才…",
+   "form": "V-て+はじめて",
+   "literal": "てはじめて",
+   "match": [
+    "てはじめて"
+   ],
+   "modern": [
+    {
+     "text": "病気になってはじめて、健康の大切さを知った。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "ほとんど生れてはじめてと言っていいくらいの、烈しい怒りの声が出ました。",
+     "source": "ningen-shikkaku#b645",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b645",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.29,
+      "chars": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "p177",
+   "level": "N3",
+   "ja": "〜てでも",
+   "zh": "即使…也要…",
+   "form": "V-て+でも",
+   "literal": "てでも",
+   "match": [
+    "てでも"
+   ],
+   "modern": [
+    {
+     "text": "借金してでも、行きたい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p178",
+   "level": "N3",
+   "ja": "〜ところだった",
+   "zh": "差点…",
+   "form": "V-る+ところだった",
+   "literal": "ところだった",
+   "match": [
+    "ところだった"
+   ],
+   "modern": [
+    {
+     "text": "もう少しで忘れるところだった。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p179",
+   "level": "N3",
+   "ja": "〜ところで",
+   "zh": "即使…也（无用）",
+   "form": "V-た+ところで",
+   "literal": "ところで",
+   "match": [
+    "ところで"
+   ],
+   "modern": [
+    {
+     "text": "今更謝ったところで、遅い。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p180",
+   "level": "N3",
+   "ja": "〜とともに",
+   "zh": "随着…；和…一起",
+   "form": "名词/V-る+とともに",
+   "literal": "とともに",
+   "match": [
+    "とともに"
+   ],
+   "modern": [
+    {
+     "text": "年を取るとともに、記憶が弱くなる。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p181",
+   "level": "N3",
+   "ja": "〜ないことには",
+   "zh": "不…就不能…",
+   "form": "V-ない+ないことには",
+   "literal": "ないことには",
+   "match": [
+    "ないことには"
+   ],
+   "modern": [
+    {
+     "text": "実際に見ないことには、分からない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p182",
+   "level": "N3",
+   "ja": "〜なくして",
+   "zh": "没有…就…",
+   "form": "名词+なくして",
+   "literal": "なくして",
+   "match": [
+    "なくして"
+   ],
+   "modern": [
+    {
+     "text": "努力なくして成功はない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p183",
+   "level": "N3",
+   "ja": "〜に違いない",
+   "zh": "一定是…",
+   "form": "普通形+に違いない",
+   "literal": "に違いない",
+   "match": [
+    "に違いない",
+    "に違"
+   ],
+   "modern": [
+    {
+     "text": "彼が犯人に違いない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p184",
+   "level": "N3",
+   "ja": "〜にかけて",
+   "zh": "从…到…期间",
+   "form": "时间/场所+から〜にかけて",
+   "literal": "にかけて",
+   "match": [
+    "にかけて"
+   ],
+   "modern": [
+    {
+     "text": "五月から六月にかけて、雨が多い。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p185",
+   "level": "N3",
+   "ja": "〜に関して",
+   "zh": "关于…",
+   "form": "名词+に関して",
+   "literal": "に関して",
+   "match": [
+    "に関して"
+   ],
+   "modern": [
+    {
+     "text": "この問題に関して、意見を言ってください。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p186",
+   "level": "N3",
+   "ja": "〜に限らず",
+   "zh": "不只…",
+   "form": "名词+に限らず",
+   "literal": "に限らず",
+   "match": [
+    "に限らず"
+   ],
+   "modern": [
+    {
+     "text": "日本に限らず、世界中で問題です。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p187",
+   "level": "N3",
+   "ja": "〜に応じて",
+   "zh": "根据…",
+   "form": "名词+に応じて",
+   "literal": "に応じて",
+   "match": [
+    "に応じて"
+   ],
+   "modern": [
+    {
+     "text": "客に応じて、対応を変えます。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p188",
+   "level": "N3",
+   "ja": "〜に沿って",
+   "zh": "沿着…；按照…",
+   "form": "名词+に沿って",
+   "literal": "に沿って",
+   "match": [
+    "に沿って"
+   ],
+   "modern": [
+    {
+     "text": "川に沿って歩きました。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p189",
+   "level": "N3",
+   "ja": "〜に伴って",
+   "zh": "伴随…",
+   "form": "名词/V-る+に伴って",
+   "literal": "に伴って",
+   "match": [
+    "に伴って"
+   ],
+   "modern": [
+    {
+     "text": "発展に伴って、問題も増えた。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p190",
+   "level": "N3",
+   "ja": "〜に基づいて",
+   "zh": "基于…",
+   "form": "名词+に基づいて",
+   "literal": "に基づいて",
+   "match": [
+    "に基づいて"
+   ],
+   "modern": [
+    {
+     "text": "データに基づいて判断します。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p191",
+   "level": "N3",
+   "ja": "〜に加えて",
+   "zh": "加上…",
+   "form": "名词+に加えて",
+   "literal": "に加えて",
+   "match": [
+    "に加えて"
+   ],
+   "modern": [
+    {
+     "text": "雨に加えて、風も強くなった。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p192",
+   "level": "N3",
+   "ja": "〜ばかりか",
+   "zh": "不仅…而且…",
+   "form": "普通形+ばかりか",
+   "literal": "ばかりか",
+   "match": [
+    "ばかりか"
+   ],
+   "modern": [
+    {
+     "text": "彼は英語ばかりか、中国語も話せる。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p193",
+   "level": "N3",
+   "ja": "〜ばかりでなく",
+   "zh": "不只…",
+   "form": "普通形+ばかりでなく",
+   "literal": "ばかりでなく",
+   "match": [
+    "ばかりでなく"
+   ],
+   "modern": [
+    {
+     "text": "安いばかりでなく、おいしい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p194",
+   "level": "N3",
+   "ja": "〜ぶり",
+   "zh": "…的样子；隔…之后",
+   "form": "名词/V-ます词干+ぶり",
+   "literal": "ぶり",
+   "match": [
+    "ぶり"
+   ],
+   "modern": [
+    {
+     "text": "毛布をかぶり、また電話を待った。",
+     "source": "landlord-heater",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=landlord-heater"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p195",
+   "level": "N3",
+   "ja": "〜べき",
+   "zh": "应该…",
+   "form": "V-る+べき",
+   "literal": "べき",
+   "match": [
+    "べき"
+   ],
+   "modern": [
+    {
+     "text": "学生は勉強すべきです。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p196",
+   "level": "N3",
+   "ja": "〜まい",
+   "zh": "不会…；不打算…",
+   "form": "V-る+まい",
+   "literal": "まい",
+   "match": [
+    "まい"
+   ],
+   "modern": [
+    {
+     "text": "店を出ると、最後の電車は行ってしまいました。",
+     "source": "last-train",
+     "source_type": "unit",
+     "source_level": "N3",
+     "href": "listen.html?topic=last-train"
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p197",
+   "level": "N3",
+   "ja": "〜もかまわず",
+   "zh": "不顾…",
+   "form": "名词+もかまわず",
+   "literal": "もかまわず",
+   "match": [
+    "もかまわず"
+   ],
+   "modern": [
+    {
+     "text": "雨もかまわず、外で遊んだ。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  },
+  {
+   "id": "p198",
+   "level": "N3",
+   "ja": "〜ものだ",
+   "zh": "①应该 ②感慨",
+   "form": "普通形+ものだ",
+   "literal": "ものだ",
+   "match": [
+    "ものだ"
+   ],
+   "modern": [
+    {
+     "text": "人の話は聞くものだ。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "こういった奥さんの様子に、別段困ったものだという風も見えなかったので、私はつい大胆になった。",
+     "source": "kokoro#b253",
+     "source_type": "book",
+     "href": "books/kokoro.html#b253",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.25,
+      "chars": 46
+     }
+    }
+   ]
+  },
+  {
+   "id": "p199",
+   "level": "N3",
+   "ja": "〜ものの",
+   "zh": "虽然…但是…",
+   "form": "普通形+ものの",
+   "literal": "ものの",
+   "match": [
+    "ものの"
+   ],
+   "modern": [
+    {
+     "text": "買ったものの、使っていない。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": [
+    {
+     "text": "死にしものの復讐に備えんと",
+     "source": "ningen-shikkaku#b484",
+     "source_type": "book",
+     "href": "books/ningen-shikkaku.html#b484",
+     "difficulty": {
+      "max_word": "N3",
+      "unknown_ratio": 0.33,
+      "chars": 13
+     }
+    }
+   ]
+  },
+  {
+   "id": "p200",
+   "level": "N3",
+   "ja": "〜わりに",
+   "zh": "与…相比意外地…",
+   "form": "普通形+わりに",
+   "literal": "わりに",
+   "match": [
+    "わりに"
+   ],
+   "modern": [
+    {
+     "text": "値段のわりに、おいしい。",
+     "source": "句型表",
+     "source_type": "pattern",
+     "source_level": "N3",
+     "href": ""
+    }
+   ],
+   "classic": []
+  }
+ ]
+}

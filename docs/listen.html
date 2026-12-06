@@ -15,6 +15,11 @@
 .ls-title { font-family: var(--serif); font-weight: 600; font-size: clamp(19px, 2.6vw, 24px);
   line-height: 1.5; margin: 0 0 4px; word-break: break-all; }
 .ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
+.ls-patsum { margin: -10px 0 16px; color: var(--accent); font-size: 12px; }
+.ls-pats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.ls-pat { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--paper-2); color: var(--accent); font-size: 11px; text-decoration: none; }
+.ls-pat:hover { border-color: var(--accent); }
 .ls-stage { --ls-cap-scale: 1; --ls-drawer-w: min(380px, 46%);
   position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .ls-media { width: 100%; background: #000; display: block; }
@@ -306,6 +311,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
     <h1 class="ls-title" id="lsTitle">…</h1>
     <p class="ls-sub" id="lsSub"></p>
+    <p class="ls-patsum" id="lsPatSum" hidden></p>
     <div class="ls-stage" id="lsStage">
       <div id="lsMediaBox"></div>
       <div class="ls-cap" id="lsCap"></div>
@@ -367,6 +373,79 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   </div>
 </main>
 <script>
+/* 学习层（W30）：把任意日文句子对到句型表和常用 3000 词。
+   只读页面文本，不上传、不改正文结构；材料页与上传的书 / 音视频共用。 */
+(function () {
+  if (window.JPStudy) return;
+  var PATTERNS = null, WORDS = null, loading = null;
+  var memo = Object.create(null);
+  function load() {
+    if (PATTERNS) return Promise.resolve();
+    if (loading) return loading;
+    var p = fetch('./assets/pool/patterns.json').then(function (r) { return r.json(); })
+      .then(function (d) { return d.patterns || []; })
+      .catch(function () { return []; });
+    var w = fetch('./assets/dict/core-3000.json').then(function (r) { return r.json(); })
+      .then(function (d) { return d.w || {}; })
+      .catch(function () { return {}; });
+    loading = Promise.all([p, w]).then(function (v) { PATTERNS = v[0]; WORDS = v[1]; });
+    return loading;
+  }
+  var SUFFIX = ['ませんでした', 'ません', 'ました', 'なかった', 'なくて', 'ない', 'ます', 'た', 'て', 'で'];
+  function hitOf(s) {
+    var v = WORDS[s];
+    return { s: s, r: v[0] || '', p: v[1] || '', g: v[2] || '' };
+  }
+  function lookup(surface) {
+    if (!WORDS || WORDS[surface]) return WORDS ? hitOf(surface) : null;
+    for (var i = 0; i < SUFFIX.length; i++) {
+      var suf = SUFFIX[i];
+      if (surface.length > suf.length && surface.slice(-suf.length) === suf) {
+        var stem = surface.slice(0, -suf.length);
+        if (WORDS[stem]) return hitOf(stem);
+        if (WORDS[stem + 'る']) return hitOf(stem + 'る');
+      }
+    }
+    return null;
+  }
+  function segments(text) {
+    if (window.Intl && Intl.Segmenter) {
+      try {
+        var seg = new Intl.Segmenter('ja', { granularity: 'word' });
+        return Array.from(seg.segment(text)).map(function (x) { return x.segment; });
+      } catch (e) { }
+    }
+    return [text];
+  }
+  function analyze(text) {
+    text = String(text || '');
+    if (!PATTERNS || !text) return { patterns: [], words: [] };
+    if (memo[text]) return memo[text];
+    var pats = [];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var p = PATTERNS[i], m = p.match || [];
+      for (var j = 0; j < m.length; j++) {
+        if (m[j] && text.indexOf(m[j]) >= 0) { pats.push(p); break; }
+      }
+    }
+    var words = [], seen = Object.create(null), parts = segments(text);
+    for (var k = 0; k < parts.length; k++) {
+      var hit = lookup(parts[k]);
+      if (hit && !seen[hit.s]) { seen[hit.s] = 1; words.push(hit); }
+    }
+    var out = { patterns: pats, words: words };
+    if (Object.keys(memo).length > 400) memo = Object.create(null);
+    memo[text] = out;
+    return out;
+  }
+  window.JPStudy = {
+    load: load,
+    analyze: analyze,
+    ready: function () { return !!PATTERNS; }
+  };
+})();
+</script>
+<script>
 (function () {
   var LOCAL = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
@@ -393,14 +472,17 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   };
   var DEMO = DEMOS[qs.get('demo') || ''] || null;
   var TOPIC_ID = qs.get('topic') || '';
+  var POOL_ID = qs.get('pool') || '';
   var TOPIC = null;
   if (!id && TOPIC_ID) id = TOPIC_ID;
+  if (!id && POOL_ID) id = POOL_ID;
   if (qs.get('embed') === '1') document.body.classList.add('is-embed');
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
 
   var titleEl = document.getElementById('lsTitle');
   var subEl = document.getElementById('lsSub');
+  var patSumEl = document.getElementById('lsPatSum');
   var stageEl = document.getElementById('lsStage');
   var mediaBox = document.getElementById('lsMediaBox');
   var capEl = document.getElementById('lsCap');
@@ -513,8 +595,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
 
-  if (!DEMO && !TOPIC_ID && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
-  if (!DEMO && !TOPIC_ID && !id) {
+  if (!DEMO && !TOPIC_ID && !POOL_ID && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
+  if (!DEMO && !TOPIC_ID && !POOL_ID && !id) {
     titleEl.textContent = T('没有指定要听的文件', 'ファイルが指定されていません');
     emptyEl.hidden = false;
     emptyEl.textContent = T('回到导入页传一个文件。', '取り込みページからファイルを入れてください。');
@@ -551,7 +633,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     }
     isJa = jaRatio(cues) >= 0.3;
     buildMedia(DEMO ? '' : d.key);
+    patSumEl.hidden = true;
     renderList();
+    loadStudy();
     bind();
     syncBarTop();
     msg('');
@@ -587,6 +671,19 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       if (txt && b > a) out.push({ start_ms: a, end_ms: b, text: txt });
     });
     return out;
+  }
+
+  if (POOL_ID) {
+    fetch('./assets/pool/' + encodeURIComponent(POOL_ID) + '.json')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        TOPIC = d;
+        start({ ok: true, key: d.src, status: 'ready', cues: d.cues || [] });
+      })
+      .catch(function () {
+        msg(T('这条材料还没做好。', 'この資料はまだ用意できていません。'), 'err');
+      });
+    return;
   }
 
   if (TOPIC_ID) {
@@ -812,6 +909,40 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     if (isJa) return wordMarkup(c.text);
     return esc(c.text);
   }
+  /* ---------- 学习层：用户自己的音视频 ---------- */
+  function studyOn() {
+    return !!(window.JPStudy && !TOPIC && !DEMO && !TOPIC_ID && !POOL_ID && id);
+  }
+  function patternChips(text) {
+    if (!studyOn() || !window.JPStudy.ready()) return '';
+    var ps = window.JPStudy.analyze(text).patterns;
+    if (!ps.length) return '';
+    var out = [];
+    for (var i = 0; i < ps.length && i < 4; i++) {
+      out.push('<a class="ls-pat" href="./pattern.html?id=' + encodeURIComponent(ps[i].id) + '">'
+        + esc(ps[i].ja) + '</a>');
+    }
+    return '<div class="ls-pats">' + out.join('') + '</div>';
+  }
+  function loadStudy() {
+    if (!studyOn()) return;
+    window.JPStudy.load().then(function () {
+      if (!studyOn()) return;
+      renderList();
+      var seen = {}, n = 0;
+      for (var i = 0; i < cues.length; i++) {
+        var ps = window.JPStudy.analyze(cues[i].text).patterns;
+        for (var j = 0; j < ps.length; j++) {
+          if (!seen[ps[j].id]) { seen[ps[j].id] = 1; n++; }
+        }
+      }
+      patSumEl.hidden = !n;
+      if (n) {
+        patSumEl.textContent = T('这篇里出现 ' + n + ' 个句型，点句子下面的标签去看。',
+          'この資料に ' + n + ' 個の文型。文の下のタグから見られます。');
+      }
+    });
+  }
   /* 没有词典也能点：先按浏览器自带的分词切，再拿 3000 词小词典查读音和释义 */
   function segments(text) {
     if (window.Intl && Intl.Segmenter) {
@@ -1016,6 +1147,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       var tm = document.createElement('time');
       tm.textContent = mmss(c.start);
       li.appendChild(tm);
+      li.insertAdjacentHTML('beforeend', patternChips(c.text));
       if (i === cur) li.classList.add('on');
       frag.appendChild(li);
 
@@ -1070,6 +1202,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       container.addEventListener('pointercancel', endPress);
       container.addEventListener('click', function (e) {
         if (lpFired) { lpFired = false; return; }
+        if (e.target.closest && e.target.closest('.ls-pat')) return;
         var i = listIndex(e);
         if (i < 0) return;
         seek(i);

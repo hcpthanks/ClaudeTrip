@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>资料池 — 日语精读</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>"><link rel="stylesheet" href="assets/css/site.css"><style>
+.pool-page{padding:clamp(28px,4vw,46px) 0 40px}
+.pool-h1{margin:0 0 6px;font-family:var(--serif);font-weight:600;
+  font-size:clamp(26px,3.6vw,40px);line-height:1.3}
+.pool-sub{margin:0;color:var(--muted);font-size:13px;line-height:1.8;max-width:680px}
+.pool-stats{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0 0;font-size:12.5px;color:var(--muted)}
+.pool-filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+.pool-filter{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;
+  color:var(--ink-soft);font:inherit;font-size:12.5px;cursor:pointer}
+.pool-filter:hover{border-color:var(--accent);color:var(--accent)}
+.pool-filter.is-on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.pool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 0}
+.pool-card{display:flex;flex-direction:column;gap:5px;padding:14px 16px;border:1px solid var(--line);
+  border-radius:12px;background:var(--paper-2);text-decoration:none;color:inherit;
+  transition:border-color .16s,transform .16s,box-shadow .16s}
+.pool-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 20px rgba(60,45,25,.10)}
+.pool-card strong{font-family:var(--serif);font-size:18px;font-weight:600}
+.pool-type{font-size:10.5px;letter-spacing:.12em;color:var(--accent);font-weight:600}
+.pool-lv{font-size:10.5px;letter-spacing:.12em;color:var(--muted)}
+.pool-zh{font-size:12px;color:var(--ink-soft)}
+.pool-meta{margin-top:auto;padding-top:6px;font-size:11.5px;color:var(--muted)}
+.pool-units{font-size:11.5px;color:var(--ink-soft)}
+.pool-section{margin:34px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.pool-section h2{margin:0;font-family:var(--serif);font-size:22px}
+.pool-note{font-size:12.5px;color:var(--muted);line-height:1.7}
+.review-box{margin:14px 0 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--paper-2)}
+.review-box [hidden]{display:none!important}
+.review-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.review-text{margin:12px 0 0;font-family:var(--serif);font-size:22px;line-height:1.8}
+.review-word{margin:4px 0 0;font-size:12.5px;color:var(--accent)}
+.review-answer{margin:10px 0 0;font-size:13px;color:var(--ink-soft)}
+.review-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.review-btn{padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;
+  font:inherit;font-size:12.5px;cursor:pointer}
+.review-btn:hover{border-color:var(--accent);color:var(--accent)}
+.review-btn.primary{border-color:var(--accent);color:var(--accent)}
+.review-progress{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.pool-back{font-size:12.5px;color:var(--accent);text-decoration:none}
+.pool-back:hover{text-decoration:underline}
+.item-head{margin:8px 0 0}
+.item-badges{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.item-title{margin:6px 0 0;font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.4vw,38px)}
+.item-zh{margin:2px 0 0;font-size:13px;color:var(--ink-soft)}
+.item-source{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
+.item-audio{width:100%;margin:16px 0 0}
+.item-lines{margin:18px 0 0;padding:0;list-style:none}
+.item-line{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);
+  font-family:var(--serif);font-size:17px;line-height:1.8}
+.item-line time{flex:0 0 46px;font-family:var(--sans);font-size:11px;color:var(--muted);padding-top:5px}
+.item-line.is-audio{cursor:pointer}
+.item-line.is-audio:hover{color:var(--accent)}
+.item-line:target{background:rgba(180,70,40,.08)}
+.item-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin:24px 0 0}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 0}
+.chip{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;
+  color:var(--ink-soft);text-decoration:none;background:transparent}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip em{font-style:normal;color:var(--muted);font-size:10.5px;margin-left:4px}
+.pattern-card{margin:10px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2)}
+.pattern-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pattern-ja{font-family:var(--serif);font-size:18px;color:inherit;text-decoration:none}
+a.pattern-ja:hover{color:var(--accent);text-decoration:underline}
+.pattern-zh{font-size:12px;color:var(--ink-soft)}
+.pattern-form{font-size:11px;color:var(--muted)}
+.pattern-ex{display:block;margin:7px 0 0;padding:6px 0;border-top:1px dashed var(--line);
+  font-size:12.5px;line-height:1.7;color:inherit;text-decoration:none}
+a.pattern-ex:hover{background:var(--paper);}
+.pattern-kind{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);
+  border-radius:999px;font-size:10.5px;color:var(--muted)}
+.pattern-text{display:block;margin-top:2px;font-family:var(--serif);font-size:15px}
+.pattern-text mark,.pd-compare mark{background:none;color:var(--accent);font-weight:600}
+.pattern-src{display:block;margin-top:1px;font-size:11px;color:var(--muted)}
+.pd-section{margin:28px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.pd-section h2{margin:0;font-family:var(--serif);font-size:21px}
+.pd-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+.pd-compare>div{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2)}
+.pd-compare b{display:block;font-size:10.5px;letter-spacing:.1em;color:var(--accent)}
+.pd-compare p{margin:6px 0 0;font-family:var(--serif);font-size:16px;line-height:1.8}
+.pd-compare span{font-size:11px;color:var(--muted)}
+@media (max-width:560px){.pd-compare{grid-template-columns:1fr}}
+.pool-level{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.pool-level>summary{font-family:var(--serif);font-size:20px;cursor:pointer;list-style:none}
+.pool-level>summary::-webkit-details-marker{display:none}
+.pool-level>summary::before{content:"▸";color:var(--accent);font-size:12px;margin-right:8px}
+.pool-level[open]>summary::before{content:"▾"}
+@media (max-width:860px){.pool-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.pool-grid,.item-grid{grid-template-columns:1fr}.item-line{font-size:16px}}
+</style><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script><script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script></head><body><header class="nav"><a class="brand" href="./">読<em>書</em></a><nav><a href="index.html"><span data-zh>首页</span><span data-ja>ホーム</span></a><a href="index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div></nav></header><main role="main"><section class="pool-page"><p class="lp-kicker">资料池 · 材料互相链接</p><h1 class="pool-h1">在真实材料里，再遇到一次。</h1><p class="pool-sub">新闻、音频、视频、书页和一分钟单元放在一起。点开一篇，看它覆盖了哪些单元；回到复习，把学过的词再取出来一次。旧书材料单独标出，现代例句排在前面。</p><div class="pool-stats">5 条材料 · 33 张复习卡 · 185 条可判定句型</div><div class="pool-filters"><button class="pool-filter is-on" data-type="all">全部</button><button class="pool-filter" data-type="news">新闻</button><button class="pool-filter" data-type="audio">音频</button><button class="pool-filter" data-type="video">视频</button><button class="pool-filter" data-type="book">书页</button><button class="pool-filter" data-type="unit">单元</button></div><div class="pool-grid" id="poolGrid"><a class="pool-card" data-type="audio" href="./pool/audio-bus-stop.html"><span class="pool-type">音频 · <span class="pool-lv">N5</span></span><strong>雨のバス停・音声</strong><span class="pool-zh">雨天的公交站 · 音频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频（MVP 复用）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="unit" href="./pool/unit-bus-stop.html"><span class="pool-type">单元 · <span class="pool-lv">N5</span></span><strong>雨のバス停・原文</strong><span class="pool-zh">雨天的公交站 · 原文</span><span class="pool-meta">12 句 · 现代 · P3 原创单元</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="news" href="./pool/news-library-hours.html"><span class="pool-type">新闻 · <span class="pool-lv">N4</span></span><strong>図書館の夜</strong><span class="pool-zh">图书馆的夜晚</span><span class="pool-meta">8 句 · 现代 · 原创示例（新闻体）</span><span class="pool-units">覆盖 4 个单元</span></a><a class="pool-card" data-type="video" href="./pool/video-birthday.html"><span class="pool-type">视频 · <span class="pool-lv">N4</span></span><strong>誕生日の贈り物・映像</strong><span class="pool-zh">生日礼物 · 视频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频 + 静帧（MVP 示例）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="book" href="./pool/book-botchan-414.html"><span class="pool-type">书页 · <span class="pool-lv">N2</span></span><strong>坊っちゃん・学校へ</strong><span class="pool-zh">《哥儿》去学校</span><span class="pool-meta">1 句 · 旧书 · 青空文库《坊っちゃん》</span><span class="pool-units">覆盖 1 个单元</span></a></div><section class="pool-section" id="review"><h2>今天十张</h2><p class="pool-note">从资料池里取十张卡。忘记、模糊、记得，明天或下周再见。进度只存在这台设备。</p><div class="review-box" id="reviewBox"><div class="review-meta"><span id="rvType"></span><span id="rvSource"></span></div><p class="review-text" id="rvText"></p><p class="review-word" id="rvWord"></p><button class="review-btn primary" id="rvReveal" type="button">显示答案</button><div class="review-answer" id="rvAnswer" hidden></div><div class="review-actions" id="rvActions" hidden><button class="review-btn" data-q="0" type="button">忘记</button><button class="review-btn" data-q="1" type="button">模糊</button><button class="review-btn" data-q="2" type="button">记得</button><button class="review-btn" id="rvPlay" type="button" hidden>听一遍</button></div><p class="review-progress" id="rvProgress"></p></div></section><section class="pool-section"><h2>句型</h2><p class="pool-note">185 条可判定句型，每条给一条现代例句；能找到旧书例句的，单独标在后面。</p><p><a class="pool-back" href="./patterns.html">打开句型页 →</a></p></section></section>
+<script>
+(function(){
+  var grid=document.getElementById('poolGrid');
+  document.querySelectorAll('.pool-filter').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.pool-filter').forEach(function(x){x.classList.remove('is-on');});
+      b.classList.add('is-on');
+      var t=b.getAttribute('data-type');
+      grid.querySelectorAll('.pool-card').forEach(function(c){
+        c.style.display=(t==='all'||c.getAttribute('data-type')===t)?'':'none';
+      });
+    });
+  });
+})();
+</script>
+<script>
+(function(){
+  var CARDS=[{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "雨が止まりました。", "word": "止まる", "reading": "とまる", "gloss": "停止；停下；停止；中止；停落；栖止", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 0, "end_ms": 1584, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-01", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "空は少し暗いです。", "word": "空", "reading": "そら", "gloss": "天空；空气；苍穹", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 1584, "end_ms": 3552, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-02", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "私はバスを待っています。", "word": "バス", "reading": "バス", "gloss": "总线", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 3552, "end_ms": 6096, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-03", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "隣に老人がいます。", "word": "老人", "reading": "ろうじん", "gloss": "老人；老年人", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 6096, "end_ms": 7920, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-04", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "彼は駅で友達を待ちました。", "word": "駅", "reading": "えき", "gloss": "火车站；车站；古代日本公路上的驿站", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 7920, "end_ms": 10608, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-05", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "風が寒いですね。", "word": "風", "reading": "かぜ", "gloss": "风；微风；穿堂风", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 10608, "end_ms": 12504, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-06", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "窓の外を見てください。", "word": "見る", "reading": "みる", "gloss": "看见；看；观看", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 12504, "end_ms": 14400, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-07", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスが遠くに見えます。", "word": "バス", "reading": "バス", "gloss": "总线", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 14400, "end_ms": 16368, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-08", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "老人は帰る時間です。", "word": "帰る", "reading": "かえる", "gloss": "返回；回家；回去", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 16368, "end_ms": 18264, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-09", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスがゆっくり止まります。", "word": "バス", "reading": "バス", "gloss": "总线", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 18264, "end_ms": 20232, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-10", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "ドアが開いています。", "word": "ドア", "reading": "ドア", "gloss": "门", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 20232, "end_ms": 21648, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-11", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "二人は静かに乗りました。", "word": "乗る", "reading": "のる", "gloss": "乘坐（火车、飞机、公交车、轮船等）；上车；登船", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 21648, "end_ms": 23544, "source": "P3 单元音频（MVP 复用）"}, {"id": "book-botchan-414-00", "item": "book-botchan-414", "type": "book", "register": "classic", "level": "N2", "text": "翌日おれは学校へ出て校長室へ入って談判を始めた。", "word": "入る", "reading": "はいる", "gloss": "进入；进来；进去", "audio": "", "start_ms": null, "end_ms": null, "source": "青空文库《坊っちゃん》"}, {"id": "news-library-hours-00", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。", "word": "図書館", "reading": "としょかん", "gloss": "图书馆", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-01", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "仕事帰りにも利用しやすくするためだ。", "word": "仕事", "reading": "しごと", "gloss": "工作；职业；劳动", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-02", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "延長は火曜日から金曜日までで、土日はこれまで通り五時まで。", "word": "火曜日", "reading": "かようび", "gloss": "星期二", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-03", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "図書館の担当者は「勉強や調べ物に使う人が増えている」と話す。", "word": "増える", "reading": "ふえる", "gloss": "增加；繁殖", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-04", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "去年の利用者数は前の年より一割多かった。", "word": "前", "reading": "まえ", "gloss": "在……前面；在……前面（如建筑物前）；在……之前", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-05", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "夜の時間帯は、静かに読書をしたい人向けに席を増やす。", "word": "時間", "reading": "じかん", "gloss": "时间；小时；时段", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-06", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "駐車場の閉門も八時半に変更する。", "word": "駐車", "reading": "ちゅうしゃ", "gloss": "停车", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-07", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "詳しい日程は市のホームページで確認できる。", "word": "できる", "reading": "できる", "gloss": "能够做；可能；被允许（做）", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "video-birthday-00", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "友達の誕生日が近い。", "word": "誕生", "reading": "たんじょう", "gloss": "出生；降生；诞生", "audio": "assets/pool/video-birthday.mp3", "start_ms": 0, "end_ms": 1824, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-01", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "贈り物を買いに店へ行った。", "word": "贈り物", "reading": "おくりもの", "gloss": "礼物", "audio": "assets/pool/video-birthday.mp3", "start_ms": 1824, "end_ms": 4368, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-02", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "予算は三千円までに決めた。", "word": "三", "reading": "さん", "gloss": "三", "audio": "assets/pool/video-birthday.mp3", "start_ms": 4368, "end_ms": 7056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-03", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "安いし、かわいいから、これにする。", "word": "可愛い", "reading": "かわいい", "gloss": "可爱；讨人喜欢；迷人", "audio": "assets/pool/video-birthday.mp3", "start_ms": 7056, "end_ms": 10152, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-04", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "でも、高すぎるものばかりだ。", "word": "高い", "reading": "たかい", "gloss": "高；昂贵；高（程度）", "audio": "assets/pool/video-birthday.mp3", "start_ms": 10152, "end_ms": 12696, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-05", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "結局、何も買わずに帰った。", "word": "買う", "reading": "かう", "gloss": "购买；购置；重视", "audio": "assets/pool/video-birthday.mp3", "start_ms": 12696, "end_ms": 15792, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-06", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "別の店に入ることにした。", "word": "入る", "reading": "はいる", "gloss": "进入；进来；进去", "audio": "assets/pool/video-birthday.mp3", "start_ms": 15792, "end_ms": 17856, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-07", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "そこでいい箱を見つけた。", "word": "そこで", "reading": "そこで", "gloss": "所以；于是；现在", "audio": "assets/pool/video-birthday.mp3", "start_ms": 17856, "end_ms": 19752, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-08", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "値段も安くて助かった。", "word": "助かる", "reading": "たすかる", "gloss": "获救；被救；幸存", "audio": "assets/pool/video-birthday.mp3", "start_ms": 19752, "end_ms": 22056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-09", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "家に帰って丁寧に包んだ。", "word": "帰る", "reading": "かえる", "gloss": "返回；回家；回去", "audio": "assets/pool/video-birthday.mp3", "start_ms": 22056, "end_ms": 24432, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-10", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "明日のパーティーで渡すつもりだ。", "word": "渡す", "reading": "わたす", "gloss": "渡河（如渡河）；运送（过河）；横渡", "audio": "assets/pool/video-birthday.mp3", "start_ms": 24432, "end_ms": 26880, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-11", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "きっと友達も喜ぶだろう。", "word": "喜ぶ", "reading": "よろこぶ", "gloss": "高兴；祝贺；欢迎（提案、建议等）", "audio": "assets/pool/video-birthday.mp3", "start_ms": 26880, "end_ms": 29016, "source": "P3 单元音频 + 静帧（MVP 示例）"}];
+  var KEY='jp-review-v1', MAX=10;
+  var box=document.getElementById('reviewBox'); if(!box) return;
+  var st={}; try{st=JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){st={};}
+  function save(){localStorage.setItem(KEY,JSON.stringify(st));}
+  function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function pick(){
+    var t=today(), due=[], fresh=[];
+    CARDS.forEach(function(c){var r=st[c.id]; if(!r) fresh.push(c); else if(r.due<=t) due.push(c);});
+    return due.concat(fresh).slice(0,MAX);
+  }
+  var queue=pick(), idx=0, cur=null, player=null;
+  var type=document.getElementById('rvType'), src=document.getElementById('rvSource'),
+      text=document.getElementById('rvText'), word=document.getElementById('rvWord'),
+      ans=document.getElementById('rvAnswer'), act=document.getElementById('rvActions'),
+      reveal=document.getElementById('rvReveal'), prog=document.getElementById('rvProgress'),
+      play=document.getElementById('rvPlay');
+  function stopAudio(){if(player){player.pause();player=null;}}
+  function render(){
+    stopAudio();
+    if(idx>=queue.length){
+      text.textContent='今天的复习做完了。';
+      word.textContent=''; type.textContent=''; src.textContent='';
+      ans.hidden=true; act.hidden=true; reveal.hidden=true; play.hidden=true;
+      prog.textContent=''; return;
+    }
+    cur=queue[idx];
+    type.textContent=(cur.type==='book'?'书页':'材料')+' · '+(cur.register==='classic'?'旧书':'现代')+' · '+cur.level;
+    src.textContent=cur.source;
+    text.textContent=cur.text;
+    word.textContent='';
+    ans.hidden=true; act.hidden=true; reveal.hidden=false;
+    ans.innerHTML='<b>'+cur.word+'</b>（'+cur.reading+'）'+cur.gloss;
+    play.hidden=!cur.audio;
+    prog.textContent='第 '+(idx+1)+' / '+queue.length+' 张';
+  }
+  reveal.addEventListener('click',function(){ans.hidden=false;act.hidden=false;reveal.hidden=true;
+    word.textContent=cur.word+'　'+cur.reading;});
+  document.querySelectorAll('#rvActions [data-q]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var q=Number(b.getAttribute('data-q')), r=st[cur.id]||{interval:1};
+      var steps=[1,3,7,14,30,60], i=steps.indexOf(r.interval||1);
+      if(i<0) i=0;
+      var n=q===0?1:steps[Math.min(steps.length-1,i+(q===1?1:2))];
+      st[cur.id]={due:addDays(n),interval:n,seen:(r.seen||0)+1};
+      save(); idx++; render();
+    });
+  });
+  play.addEventListener('click',function(){
+    if(!cur||!cur.audio) return;
+    stopAudio(); player=new Audio(cur.audio);
+    var a=(cur.start_ms||0)/1000, b=(cur.end_ms||0)/1000;
+    player.currentTime=a; player.play();
+    if(b>a){var t=setInterval(function(){if(!player||player.currentTime>=b){clearInterval(t);stopAudio();}},80);}
+  });
+  render();
+})();
+</script></main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer></body></html>

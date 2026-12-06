@@ -1,0 +1,292 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>句型卡 — 日语精读</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>"><link rel="stylesheet" href="assets/css/site.css"><style>
+.pool-page{padding:clamp(28px,4vw,46px) 0 40px}
+.pool-h1{margin:0 0 6px;font-family:var(--serif);font-weight:600;
+  font-size:clamp(26px,3.6vw,40px);line-height:1.3}
+.pool-sub{margin:0;color:var(--muted);font-size:13px;line-height:1.8;max-width:680px}
+.pool-stats{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0 0;font-size:12.5px;color:var(--muted)}
+.pool-filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+.pool-filter{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;
+  color:var(--ink-soft);font:inherit;font-size:12.5px;cursor:pointer}
+.pool-filter:hover{border-color:var(--accent);color:var(--accent)}
+.pool-filter.is-on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.pool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 0}
+.pool-card{display:flex;flex-direction:column;gap:5px;padding:14px 16px;border:1px solid var(--line);
+  border-radius:12px;background:var(--paper-2);text-decoration:none;color:inherit;
+  transition:border-color .16s,transform .16s,box-shadow .16s}
+.pool-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 20px rgba(60,45,25,.10)}
+.pool-card strong{font-family:var(--serif);font-size:18px;font-weight:600}
+.pool-type{font-size:10.5px;letter-spacing:.12em;color:var(--accent);font-weight:600}
+.pool-lv{font-size:10.5px;letter-spacing:.12em;color:var(--muted)}
+.pool-zh{font-size:12px;color:var(--ink-soft)}
+.pool-meta{margin-top:auto;padding-top:6px;font-size:11.5px;color:var(--muted)}
+.pool-units{font-size:11.5px;color:var(--ink-soft)}
+.pool-section{margin:34px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.pool-section h2{margin:0;font-family:var(--serif);font-size:22px}
+.pool-note{font-size:12.5px;color:var(--muted);line-height:1.7}
+.review-box{margin:14px 0 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--paper-2)}
+.review-box [hidden]{display:none!important}
+.review-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.review-text{margin:12px 0 0;font-family:var(--serif);font-size:22px;line-height:1.8}
+.review-word{margin:4px 0 0;font-size:12.5px;color:var(--accent)}
+.review-answer{margin:10px 0 0;font-size:13px;color:var(--ink-soft)}
+.review-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.review-btn{padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;
+  font:inherit;font-size:12.5px;cursor:pointer}
+.review-btn:hover{border-color:var(--accent);color:var(--accent)}
+.review-btn.primary{border-color:var(--accent);color:var(--accent)}
+.review-progress{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.pool-back{font-size:12.5px;color:var(--accent);text-decoration:none}
+.pool-back:hover{text-decoration:underline}
+.item-head{margin:8px 0 0}
+.item-badges{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.item-title{margin:6px 0 0;font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.4vw,38px)}
+.item-zh{margin:2px 0 0;font-size:13px;color:var(--ink-soft)}
+.item-source{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
+.item-audio{width:100%;margin:16px 0 0}
+.item-lines{margin:18px 0 0;padding:0;list-style:none}
+.item-line{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);
+  font-family:var(--serif);font-size:17px;line-height:1.8}
+.item-line time{flex:0 0 46px;font-family:var(--sans);font-size:11px;color:var(--muted);padding-top:5px}
+.item-line.is-audio{cursor:pointer}
+.item-line.is-audio:hover{color:var(--accent)}
+.item-line:target{background:rgba(180,70,40,.08)}
+.item-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin:24px 0 0}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 0}
+.chip{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;
+  color:var(--ink-soft);text-decoration:none;background:transparent}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip em{font-style:normal;color:var(--muted);font-size:10.5px;margin-left:4px}
+.pattern-card{margin:10px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2)}
+.pattern-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pattern-ja{font-family:var(--serif);font-size:18px;color:inherit;text-decoration:none}
+a.pattern-ja:hover{color:var(--accent);text-decoration:underline}
+.pattern-zh{font-size:12px;color:var(--ink-soft)}
+.pattern-form{font-size:11px;color:var(--muted)}
+.pattern-ex{display:block;margin:7px 0 0;padding:6px 0;border-top:1px dashed var(--line);
+  font-size:12.5px;line-height:1.7;color:inherit;text-decoration:none}
+a.pattern-ex:hover{background:var(--paper);}
+.pattern-kind{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);
+  border-radius:999px;font-size:10.5px;color:var(--muted)}
+.pattern-text{display:block;margin-top:2px;font-family:var(--serif);font-size:15px}
+.pattern-text mark,.pd-compare mark{background:none;color:var(--accent);font-weight:600}
+.pattern-src{display:block;margin-top:1px;font-size:11px;color:var(--muted)}
+.pd-section{margin:28px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.pd-section h2{margin:0;font-family:var(--serif);font-size:21px}
+.pd-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+.pd-compare>div{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2)}
+.pd-compare b{display:block;font-size:10.5px;letter-spacing:.1em;color:var(--accent)}
+.pd-compare p{margin:6px 0 0;font-family:var(--serif);font-size:16px;line-height:1.8}
+.pd-compare span{font-size:11px;color:var(--muted)}
+@media (max-width:560px){.pd-compare{grid-template-columns:1fr}}
+.pool-level{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.pool-level>summary{font-family:var(--serif);font-size:20px;cursor:pointer;list-style:none}
+.pool-level>summary::-webkit-details-marker{display:none}
+.pool-level>summary::before{content:"▸";color:var(--accent);font-size:12px;margin-right:8px}
+.pool-level[open]>summary::before{content:"▾"}
+@media (max-width:860px){.pool-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.pool-grid,.item-grid{grid-template-columns:1fr}.item-line{font-size:16px}}
+</style><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script><script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script></head><body><header class="nav"><a class="brand" href="./">読<em>書</em></a><nav><a href="index.html"><span data-zh>首页</span><span data-ja>ホーム</span></a><a href="index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div></nav></header><main role="main"><section class="pool-page">
+<a class="pool-back" href="./patterns.html">← 句型目录</a>
+<div id="pd"><p class="pool-note">正在读句型…</p></div>
+</section>
+<script>
+(function(){
+  var id=(new URLSearchParams(location.search)).get('id')||'';
+  var el=document.getElementById('pd');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function kind(t){return {unit:'单元',news:'新闻',audio:'音频',video:'视频',book:'书页',pattern:'句型表'}[t]||t;}
+  function hl(t,lit){t=String(t==null?'':t);if(!lit)return esc(t);var i=t.indexOf(lit);if(i<0)return esc(t);
+    return esc(t.slice(0,i))+'<mark>'+esc(lit)+'</mark>'+esc(t.slice(i+lit.length));}
+  function ex(o,label,lit){
+    var head='<b>'+esc(label)+'</b><span class="pattern-kind">'+esc(kind(o.source_type))+'</span>';
+    var inner=head+'<span class="pattern-text">'+hl(o.text,lit)+'</span><span class="pattern-src">'+esc(o.source)+(o.href?' →':'')+'</span>';
+    return o.href?'<a class="pattern-ex" href="'+esc(o.href)+'">'+inner+'</a>'
+                 :'<div class="pattern-ex">'+inner+'</div>';
+  }
+  fetch('./assets/pool/patterns.json').then(function(r){return r.json();}).then(function(d){
+    var p=(d.patterns||[]).filter(function(x){return x.id===id;})[0];
+    if(!p){el.innerHTML='<p class="pool-note">没有找到这个句型。<a href="./patterns.html">回句型目录</a></p>';return;}
+    var modern=p.modern||[], classic=p.classic||[];
+    var html='<p class="lp-kicker">句型卡 · 一个句型，几种材料</p>'
+      +'<h1 class="pool-h1">'+esc(p.ja)+'</h1>'
+      +'<p class="pool-sub">'+esc(p.zh)+' · '+esc(p.form)+' · '+esc(p.level)+'</p>'
+      +'<section class="pd-section"><h2>现代例句</h2>'
+      +(modern.length?modern.map(function(x){return ex(x,'现代',p.literal);}).join(''):'<p class="pool-note">暂时没有现代材料例句。</p>')
+      +'</section><section class="pd-section"><h2>旧书例句</h2>'
+      +(classic.length?classic.map(function(x){return ex(x,'旧书',p.literal);}).join(''):'<p class="pool-note">这条句型还没在书库里找到例句。</p>')
+      +'</section>';
+    if(modern.length&&classic.length){
+      html+='<section class="pd-section"><h2>对比</h2><div class="pd-compare">'
+        +'<div><b>现代</b><p>'+hl(modern[0].text,p.literal)+'</p><span>'+esc(modern[0].source)+'</span></div>'
+        +'<div><b>旧书</b><p>'+hl(classic[0].text,p.literal)+'</p><span>'+esc(classic[0].source)+'</span></div>'
+        +'</div></section>';
+    }
+    html+='<section class="pd-section"><h2>再记一次</h2>'
+      +'<p class="pool-note">回到资料池，这些材料里的词会进今天的十张卡。</p>'
+      +'<p><a class="pool-back" href="./pool.html#review">去复习 →</a>　'
+      +'<a class="pool-back" href="./patterns.html#'+esc(p.id)+'">回句型目录 →</a></p></section>';
+    el.innerHTML=html;
+  }).catch(function(){el.innerHTML='<p class="pool-note">句型数据没读到。</p>';});
+})();
+</script></main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer></body></html>
