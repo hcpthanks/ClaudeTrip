@@ -34,12 +34,19 @@
   font-weight: 600; cursor: pointer; }
 .im-btn:disabled { opacity: .5; cursor: not-allowed; }
 .im-btn.is-link { text-align: center; line-height: 42px; text-decoration: none; }
-.im-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
-.im-quota { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.8;
-  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.im-pay { display: block; margin: 0 0 12px; font-size: 13px; color: var(--accent); line-height: 1.7; }
+.im-msg { min-height: 1.6em; margin: 14px 0 0; font-size: 15px; line-height: 1.75; color: var(--ink-soft); }
+.im-msg[data-tone="ok"] { color: #2f7d50; font-weight: 600; }
 .im-msg[data-tone="err"] { color: var(--accent); }
-.im-msg[data-tone="ok"] { color: #3a8f5c; }
+.im-msg-go { display: inline-block; margin: 8px 0 0; padding: 9px 18px; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.im-msg-go:hover { filter: brightness(1.06); }
+/* 作者样式里的 display 会盖掉 hidden 属性，这里补回来 */
+.im-msg-go[hidden], .im-pay[hidden], .im-msg[hidden] { display: none !important; }
+.im-quota { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-soft); line-height: 1.8;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.im-pay { display: block; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--accent);
+  border-radius: 10px; background: var(--accent-soft); font-size: 15px; font-weight: 600;
+  color: var(--accent); line-height: 1.7; text-decoration: none; }
 .im-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
 .im-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .im-back:hover { color: var(--accent); }
@@ -249,7 +256,7 @@
     <section class="im-card im-maincard">
       <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
       <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
-      <p class="im-lead"><span data-zh>本服务不提供资源下载、不搜寻外部素材，请使用合规自有文件。上传后生成逐句字幕，便于跟读练习。</span><span data-ja>本サービスは素材のダウンロードも外部検索も行いません。権利上問題のない、ご自身のファイルをお使いください。アップロード後、一文ずつの字幕を作り、聞き取り練習に使えます。</span></p>
+      <p class="im-lead"><span data-zh>上传后自动生成逐句字幕，点一句听一句，也方便跟读练习。</span><span data-ja>アップロードすると一文ずつの字幕ができ、文を押せばそこから聴けます。跟読の練習にも使えます。</span></p>
 
       <div id="imGate" hidden>
         <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
@@ -268,9 +275,8 @@
         <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
         <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
-        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准，建议先用 5 分钟以内的片段。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。<br>
-          上传没有自动重试——失败就自己再点一次，免得同一份文件交两次钱。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。<br>
-          自動再送はしません。失敗したら自分でもう一度押してください。同じファイルを二重に送らないためです。</span></p>
+        <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
+        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准，建议先用 5 分钟以内的片段。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。</span></p>
       </div>
     </section>
   </div>
@@ -303,6 +309,7 @@
   var barFill = document.getElementById('imBarFill');
   var sendBtn = document.getElementById('imSend');
   var msgEl = document.getElementById('imMsg');
+  var msgGo = document.getElementById('imMsgGo');
   var readyEl = document.getElementById('imReady');
   var readyTitle = document.getElementById('imReadyTitle');
   var readyMeta = document.getElementById('imReadyMeta');
@@ -341,6 +348,12 @@
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
+  function showGo(id) {
+    if (!msgGo) return;
+    msgGo.href = './listen.html?id=' + encodeURIComponent(id);
+    msgGo.hidden = false;
+  }
+  function hideGo() { if (msgGo) msgGo.hidden = true; }
   function loginUrl() {
     var to = './import.html' + (forceProd ? '?api=prod' : '');
     return './login.html?next=' + encodeURIComponent(to) + (forceProd ? '&api=prod' : '');
@@ -371,7 +384,7 @@
       headers: { 'Authorization': 'Bearer ' + tok }
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
-      if (d.status === 'ready') { showReady(last, d.cues); loadJobs(); }
+      if (d.status === 'ready') { showReady(last, d.cues); showGo(last); loadJobs(); }
       else if (d.status === 'failed') msg(d.error || T('上次的转写失败了。', '前回の転写は失敗しました。'), 'err');
       else if (d.status === 'asr') pollAsr(last);
     }).catch(function () { });
@@ -408,10 +421,8 @@
     if (!quotaEl) return;
     if (!quota) { quotaEl.hidden = true; return; }
     if (quota.freeBlocked) {
-      quotaEl.hidden = false;
-      quotaEl.textContent = T(
-        '免费体验每个网络和设备只能领取一次 · 新的上传需要开通精听包',
-        '無料体験は 1 つのネットワーク・端末につき 1 回まで・新しいアップロードには精聴パスが必要です');
+      /* 和下面的开通提示是同一句话，只留放大的那条 */
+      quotaEl.hidden = true;
       if (payEl) payEl.hidden = false;
       return;
     }
@@ -609,6 +620,7 @@
         if (d.status === 'ready') {
           msg(T('转写好了，' + d.cues + ' 句。', '転写が終わりました。' + d.cues + ' 文です。'), 'ok');
           showReady(id, d.cues, file && file.name);
+          showGo(id);
           loadJobs();
           loadQuota();
           return;
@@ -746,6 +758,7 @@
     if (!file || busy) return;
     busy = true;
     sendBtn.disabled = true;
+    hideGo();
     barEl.hidden = false;
     barFill.style.width = '0%';
     msg(T('正在要一个上传地址……', '送信先を用意しています……'));
