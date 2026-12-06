@@ -241,3 +241,28 @@ CREATE TABLE IF NOT EXISTS pay_orders (
 
 CREATE INDEX IF NOT EXISTS idx_pay_orders_status ON pay_orders (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_pay_orders_email ON pay_orders (email, created_at);
+
+-- AI 讲解 / 翻译用量（2026-12-06）：按用户、按日、按用途计数。
+-- 缓存命中不计数；全站日预算由 SUM(n) 判定。
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  kind    TEXT NOT NULL,                    -- explain | translate
+  n       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, kind)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (day);
+
+-- AI 结果缓存（2026-12-06）：句子级，跨用户共享。
+-- key = sha256(用途|模型|prompt 版本|语言|原文)，换模型后旧缓存自然失效。
+CREATE TABLE IF NOT EXISTS ai_cache (
+  hash       TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,
+  model      TEXT NOT NULL,
+  prompt_ver INTEGER NOT NULL,
+  body       TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_cache_created ON ai_cache (created_at);

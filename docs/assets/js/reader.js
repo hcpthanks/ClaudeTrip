@@ -3332,7 +3332,13 @@ const EXPLAIN = (() => {
   const apiKey = () => JP_LS.getItem('jp-ai-key') || '';
   const presetId = () => JP_LS.getItem('jp-ai-preset') || 'ollama';
   const preset = () => PRESETS.find(p => p.id === presetId()) || PRESETS[0];
+  // server = 本站 Worker 代调（默认）；byok = 用户自己的模型 / Key（进阶）
+  const modeKey = 'jp-ai-mode';
+  const useServer = () => (JP_LS.getItem(modeKey) || 'server') !== 'byok';
+  const apiBase = () => String(window.JP_API || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
+  const token = () => JP_LS.getItem('jp-token') || '';
   const needsKey = () => {
+    if (useServer()) return false;
     const p = preset();
     return p.key && !apiKey();
   };
@@ -3446,15 +3452,22 @@ const EXPLAIN = (() => {
         <button type="button" id="aiGear" title="设置">⚙</button>
       </div>
       <div class="ai-set" id="aiSet">
-        <label>服务商</label>
-        <select id="aiPreset"></select>
-        <label>接口地址</label>
-        <input id="aiBase" placeholder="http://127.0.0.1:11434">
-        <label>模型名</label>
-        <input id="aiModel" placeholder="qwen2.5:7b-instruct">
-        <label>API Key（本地 Ollama 可留空）</label>
-        <input id="aiKey" type="password" autocomplete="off" placeholder="sk-...">
-        <div class="ai-hint">Key 只存在你自己的浏览器里，随请求直接发给你选的服务商，本站不经手。改完点「重新解析」生效。</div>
+        <label>使用方式</label>
+        <select id="aiMode">
+          <option value="server">本站服务（默认 · 免费每天 10 次）</option>
+          <option value="byok">我自己接模型</option>
+        </select>
+        <div id="aiByok">
+          <label>服务商</label>
+          <select id="aiPreset"></select>
+          <label>接口地址</label>
+          <input id="aiBase" placeholder="http://127.0.0.1:11434">
+          <label>模型名</label>
+          <input id="aiModel" placeholder="qwen2.5:7b-instruct">
+          <label>API Key（本地 Ollama 可留空）</label>
+          <input id="aiKey" type="password" autocomplete="off" placeholder="sk-...">
+          <div class="ai-hint">Key 只存在你自己的浏览器里，随请求直接发给你选的服务商，本站不经手。改完点「重新解析」生效。</div>
+        </div>
         <div class="ai-hint" id="aiHint"></div>
       </div>`;
     document.body.appendChild(panel);
@@ -3466,6 +3479,8 @@ const EXPLAIN = (() => {
       body: panel.querySelector('#aiBody'),
       stopBtn: panel.querySelector('#aiStop'),
       setBox: panel.querySelector('#aiSet'),
+      modeSel: panel.querySelector('#aiMode'),
+      byokBox: panel.querySelector('#aiByok'),
       presetSel: panel.querySelector('#aiPreset'),
       baseInput: panel.querySelector('#aiBase'),
       modelInput: panel.querySelector('#aiModel'),
@@ -3478,6 +3493,8 @@ const EXPLAIN = (() => {
       o.textContent = p.name;
       ui.presetSel.appendChild(o);
     }
+    ui.modeSel.value = useServer() ? 'server' : 'byok';
+    ui.byokBox.hidden = useServer();
     ui.presetSel.value = presetId();
     ui.baseInput.value = base();
     ui.modelInput.value = model();
@@ -3491,6 +3508,11 @@ const EXPLAIN = (() => {
     panel.querySelector('#aiLink').addEventListener('click', copyLink);
     ui.stopBtn.addEventListener('click', stop);
     panel.querySelector('#aiGear').addEventListener('click', () => ui.setBox.classList.toggle('open'));
+    ui.modeSel.addEventListener('change', () => {
+      JP_LS.setItem(modeKey, ui.modeSel.value);
+      ui.byokBox.hidden = useServer();
+      updateHint();
+    });
     ui.presetSel.addEventListener('change', () => {
       JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
       const p = preset();
@@ -3515,6 +3537,12 @@ const EXPLAIN = (() => {
 
   function updateHint() {
     if (!ui) return;
+    if (useServer()) {
+      ui.hint.textContent = token()
+        ? '用本站服务：登录后每天 10 次；看过的句子会缓存，重看不计次。'
+        : '用本站服务需要先登录。也可以切到「我自己接模型」，用本机的 Ollama。';
+      return;
+    }
     const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(base());
     const parts = [];
     if (local) {
@@ -3557,7 +3585,9 @@ const EXPLAIN = (() => {
       return;
     }
     const t = current;
-    const cacheKey = hash(PROMPT_VERSION + '\u0000' + base() + '\u0000' + model() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after);
+    const cacheKey = useServer()
+      ? hash('server\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after)
+      : hash(PROMPT_VERSION + '\u0000' + base() + '\u0000' + model() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after);
     if (!force) {
       const hit = cacheGet(cacheKey);
       if (hit) {
@@ -3566,6 +3596,46 @@ const EXPLAIN = (() => {
         return;
       }
     }
+
+    if (useServer()) {
+      if (!token()) {
+        ui.body.textContent = '本站服务需要先登录。点页面右上角登录，或者把 ⚙ 里切成「我自己接模型」。';
+        setStatus('需要登录');
+        return;
+      }
+      stop();
+      const mine = ++gen;
+      ctrl = new AbortController();
+      setBusy(true);
+      ui.body.textContent = '';
+      setStatus('正在解析…');
+      try {
+        const res = await fetch(apiBase() + '/explain', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+          body: JSON.stringify({ text: t.sentence, before: t.before, after: t.after, kind: 'sentence' }),
+          signal: ctrl.signal
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (res.status === 401) throw new Error('登录已过期，请重新登录');
+          if (res.status === 429) throw new Error(data.error || '今天的次数用完了，明天再来');
+          throw new Error(data.error || ('HTTP ' + res.status));
+        }
+        if (mine !== gen) return;
+        ui.body.textContent = data.reply;
+        cachePut(cacheKey, data.reply);
+        setStatus(data.cached ? '缓存结果' : '解析完成 · 今天还剩 ' + data.remaining + ' 次');
+      } catch (e) {
+        if (e && e.name === 'AbortError') { setStatus('已停止'); return; }
+        ui.body.textContent = '解析失败：' + (e && e.message ? e.message : e);
+        setStatus('失败');
+      } finally {
+        if (mine === gen) setBusy(false);
+      }
+      return;
+    }
+
     stop();
     const my = ++gen;
     ctrl = new AbortController();

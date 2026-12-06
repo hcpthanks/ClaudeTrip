@@ -872,6 +872,16 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await songAssist(env, uid, body, cors);
       }
+      if (request.method === 'POST' && path === '/explain') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiExplain(env, uid, body, cors);
+      }
+      if (request.method === 'POST' && path === '/translate') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiTranslate(env, uid, body, cors);
+      }
       if (request.method === 'POST' && path === '/pay-order') {
         return json(await createPayOrder(env, body, request), 200, cors);
       }
@@ -2815,6 +2825,198 @@ async function songAssist(env, uid, body, cors) {
     if (parsed) result.style = parsed;
   }
   return json(result, 200, cors);
+}
+
+/* ---------- AI 讲解 / 翻译（2026-12-06） ----------
+   线上用户不填 Key：Worker 用站里的 Key 调模型，按天配额 + 句子级缓存。
+   缓存 key 带 prompt 版本与模型名，换模型后旧缓存自然失效。
+   阅读页的「我自己接模型」仍然保留，但只是进阶选项。 */
+
+const AI_PROMPT_VERSION = 1;
+const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
+const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
+
+const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原文。
+请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
+输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
+
+【句意】
+先给自然的中文意译，再用「」给一份贴近原文语序的直译。
+
+【语法】
+逐条列出句中的语法点、句型和关键助词。每条一行，格式：引用原文片段 —— 接续方式；在这句话里起什么作用。
+只列真正影响理解的，通常 2~6 条。
+
+【语气与语境】
+说话人的态度、省略了什么、有什么潜台词。
+
+【生词】
+只列这段原文里实际出现的、影响理解的词。格式：词（平假名读音）词性 —— 释义。没有就写「无」。`;
+
+const TRANSLATE_SYS = `你是日译中译者。把用户给的一句日语译成自然、口语化的中文。
+只输出译文本身，不要解释，不要加引号，不要保留日语原文。
+人名地名照译；没有把握的词按字面译，不要编造背景。`;
+
+const TRANSLATE_SYS_ZH = `你是中日译者。把用户给的一句中文译成自然的日语。
+只输出译文本身，不要解释，不要加引号，不要保留中文原文。
+默认用「です・ます」体；原文是口语或命令句时按原语气译。`;
+
+function aiTierOf(user, now) {
+  if (!user) return '';
+  if (user.access_until && user.access_until > now) return 'paid';
+  if (user.trial_ends_at > now) return 'trial';
+  return 'registered';
+}
+
+function aiLimit(env, kind, tier) {
+  const paid = tier === 'paid';
+  const base = kind === 'explain'
+    ? (parseInt(env.EXPLAIN_DAILY, 10) || 10)
+    : (parseInt(env.TRANSLATE_DAILY, 10) || 60);
+  return paid ? base * 10 : base;
+}
+
+async function aiUsed(env, uid, day, kind) {
+  const row = await env.DB.prepare(
+    'SELECT n FROM ai_usage WHERE user_id = ? AND day = ? AND kind = ?'
+  ).bind(uid, day, kind).first();
+  return (row && row.n) || 0;
+}
+
+async function aiBump(env, uid, day, kind) {
+  await env.DB.prepare(
+    'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, 1) '
+    + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + 1'
+  ).bind(uid, day, kind).run();
+}
+
+// 全站日预算熔断：超阈值只允许缓存命中，不再产生新调用
+async function aiBudgetOpen(env, day) {
+  const max = parseInt(env.AI_DAILY_BUDGET, 10) || 3000;
+  const row = await env.DB.prepare('SELECT SUM(n) AS n FROM ai_usage WHERE day = ?').bind(day).first();
+  return ((row && row.n) || 0) < max;
+}
+
+async function aiCacheGet(env, key) {
+  try {
+    const row = await env.DB.prepare('SELECT body FROM ai_cache WHERE hash = ?').bind(key).first();
+    return (row && row.body) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+async function aiCachePut(env, key, kind, model, body) {
+  try {
+    await env.DB.prepare(
+      'INSERT INTO ai_cache (hash, kind, model, prompt_ver, body, created_at) VALUES (?, ?, ?, ?, ?, ?) '
+      + 'ON CONFLICT(hash) DO UPDATE SET body = excluded.body'
+    ).bind(key, kind, model, AI_PROMPT_VERSION, body, Date.now()).run();
+  } catch (e) {
+    // 缓存写失败不影响本次返回
+  }
+}
+
+async function aiChat(env, model, system, user, maxTokens) {
+  const apiKey = env.DASHSCOPE_API_KEY;
+  if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
+  const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        temperature: 0.3,
+        max_tokens: maxTokens
+      })
+    });
+  } catch (e) {
+    return { ok: false, status: 502, error: 'AI 服务暂时不可用' };
+  }
+  if (!res.ok) {
+    console.error('ai upstream', model, res.status, (await res.text()).slice(0, 300));
+    return { ok: false, status: 502, error: 'AI 服务暂时不可用' };
+  }
+  const data = await res.json();
+  const reply = data && data.choices && data.choices[0] && data.choices[0].message
+    ? String(data.choices[0].message.content || '').trim() : '';
+  if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
+  return { ok: true, reply };
+}
+
+async function aiExplain(env, uid, body, cors) {
+  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const before = String((body && body.before) || '').slice(0, 200);
+  const after = String((body && body.after) || '').slice(0, 200);
+  const kind = String((body && body.kind) || 'sentence');
+  if (!text) return json({ ok: false, error: '没有要解析的文字' }, 400, cors);
+  if (text.length > AI_MAX_TEXT) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+
+  const cfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || 'qwen-flash');
+  const model = cfg.model || 'qwen-flash';
+  const user = await loadUser(env, uid);
+  const tier = aiTierOf(user, Date.now());
+  const day = dayInShanghai(Date.now());
+  const max = aiLimit(env, 'explain', tier);
+  const used = await aiUsed(env, uid, day, 'explain');
+  const hash = await sha256Hex(
+    ['explain', model, AI_PROMPT_VERSION, kind, before, text, after].join('|')
+  );
+
+  const cached = await aiCacheGet(env, hash);
+  if (cached) {
+    return json({ ok: true, reply: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
+  }
+  if (used >= max) return withCors(rateLimited('今天的解析次数用完了', 3600), cors);
+  if (!(await aiBudgetOpen(env, day))) {
+    return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+
+  const prompt = (before ? '前一句：' + before + '\n' : '')
+    + '这一句：' + text
+    + (after ? '\n后一句：' + after : '');
+  const up = await aiChat(env, model, EXPLAIN_SYS, prompt, 700);
+  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+
+  await aiBump(env, uid, day, 'explain');
+  await aiCachePut(env, hash, 'explain', model, up.reply);
+  return json({ ok: true, reply: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
+}
+
+async function aiTranslate(env, uid, body, cors) {
+  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const to = body && body.to === 'ja' ? 'ja' : 'zh';
+  if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
+  if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || 'qwen-flash');
+  const model = cfg.model || 'qwen-flash';
+  const user = await loadUser(env, uid);
+  const tier = aiTierOf(user, Date.now());
+  const day = dayInShanghai(Date.now());
+  const max = aiLimit(env, 'translate', tier);
+  const used = await aiUsed(env, uid, day, 'translate');
+  const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+
+  const cached = await aiCacheGet(env, hash);
+  if (cached) {
+    return json({ ok: true, translation: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
+  }
+  if (used >= max) return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
+  if (!(await aiBudgetOpen(env, day))) {
+    return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+
+  const sys = to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS;
+  const up = await aiChat(env, model, sys, text, 400);
+  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+
+  await aiBump(env, uid, day, 'translate');
+  await aiCachePut(env, hash, 'translate:' + to, model, up.reply);
+  return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
 }
 
 /* ---------- 支付订单（W16a）：扫码付款 + 人工核对开通 ---------- */
