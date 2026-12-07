@@ -569,6 +569,8 @@ body.is-embed .ls-edit { display: none; }
   var passArmed = true;
   /* 译文是整片模式：trOn 控制显隐，trRun 是正在跑的分块任务，trPending 标记等结果的句子 */
   var trOn = false, trRun = null, trPending = {};
+  /* 跨块译名约定：公共材料来自 cue JSON 的 terms，上传内容由 /translate-glossary 生成 */
+  var trackTerms = '';
   /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
   var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
   var cueEdits = {};
@@ -728,6 +730,7 @@ body.is-embed .ls-edit { display: none; }
     if (d.status !== 'ready') {
       msg(T('这个文件还没转写完成，等一下再来。', 'まだ転写が終わっていません。少し待ってから来てください。'), 'err');
     }
+    trackTerms = String((d && d.terms) || '');
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
       return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
@@ -1411,7 +1414,7 @@ body.is-embed .ls-edit { display: none; }
       items.forEach(function (k) { cuesIn[sent[k].cue] = 1; });
       if (cuesIn[cur]) mirrorForCur();
       var payload = items.map(function (k) { return { i: k, text: sent[k].text }; });
-      return aiPost('/translate-track', { cues: payload, to: 'zh' }).then(function (d) {
+      return aiPost('/translate-track', { cues: payload, to: 'zh', terms: trackTerms }).then(function (d) {
         markPending(items, false);
         if (!d.ok) {
           if (d.error === 'login' || d.status === 401) stopWith(T('先登录再用翻译。', '翻訳を使うにはログインしてください。'));
@@ -1479,7 +1482,38 @@ body.is-embed .ls-edit { display: none; }
         next();
       });
     }
-    next();
+    /* 首次整片译前整理一次译名：首尾各取 2000 字，结果按采样文本缓存，第二次不再调模型 */
+    function ensureTerms(then) {
+      if (trackTerms) { then(); return; }
+      if (POOL_ID || TOPIC_ID) { then(); return; }
+      var hasTok = false;
+      try { hasTok = !!localStorage.getItem('jp-token'); } catch (e) { }
+      if (DEMO && !hasTok) { then(); return; }
+      var head = [], hlen = 0, i;
+      for (i = 0; i < cues.length && hlen < 2000; i++) {
+        var t1 = stripRubyMark(cues[i].text);
+        head.push(t1); hlen += t1.length;
+      }
+      var tail = [], tlen = 0;
+      for (i = cues.length - 1; i >= 0 && tlen < 2000; i--) {
+        var t2 = stripRubyMark(cues[i].text);
+        tail.unshift(t2); tlen += t2.length;
+      }
+      var sample = head.concat(tail).join('\n');
+      if (!sample) { then(); return; }
+      var gkey = aiCacheKey('gl', sample);
+      if (aiCache[gkey]) { trackTerms = aiCache[gkey]; then(); return; }
+      setTrInfo(T('整理译名……', '訳名を整理しています……'));
+      aiPost('/translate-glossary', { texts: [sample] }).then(function (g) {
+        if (g.ok && g.terms) {
+          trackTerms = g.terms;
+          aiCache[gkey] = g.terms;
+          saveAiSoon();
+        }
+        then();
+      });
+    }
+    ensureTerms(next);
   }
   function showExplain() {
     var i = cur >= 0 ? cur : currentCueIndex();

@@ -1012,8 +1012,11 @@ const TTS = (() => {
     updateRepeatBadge();
     speakChunk();
     if (aiActive()) {
-      const nextIdx = i + 1;
-      if (nextIdx < queue.length && (endIdx == null || nextIdx <= endIdx)) {
+      /* 预取后两句：句间不用等合成；命中缓存不扣余额 */
+      for (let step = 1; step <= 2; step++) {
+        const nextIdx = i + step;
+        if (nextIdx >= queue.length) break;
+        if (endIdx != null && nextIdx > endIdx) break;
         chunkText(queue[nextIdx].text, chunkLen()).forEach(function (t) { aiFetch(t); });
       }
     }

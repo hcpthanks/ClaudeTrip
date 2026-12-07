@@ -888,6 +888,11 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiTranslateTrack(env, uid, body, cors);
       }
+      if (request.method === 'POST' && path === '/translate-glossary') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiGlossary(env, uid, body, cors);
+      }
       if (request.method === 'POST' && path === '/pay-order') {
         return json(await createPayOrder(env, body, request), 200, cors);
       }
@@ -2849,6 +2854,7 @@ const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
 const AI_TRACK_CHARS = 5000;    // 整片翻译单次最多字数
 const AI_TRACK_CUES_PER_UNIT = 100; // 每 100 句记 1 次翻译额度
 const AI_TRACK_CUE_MAX = 1000; // 整片译单句上限，长句由客户端先切段
+const AI_TRACK_TERMS_MAX = 600; // 跨块译名约定的字符上限
 
 /* 模型与价格（2026-12-06 核过百炼目录）。
    别名 qwen3.8-flash 会自动跟着官方升级；改名 / 下线时走 fallback，并给站长发信。
@@ -2897,6 +2903,11 @@ const TRACK_SYS = `你是日译中译者。把用户给的一整段带编号的�
 2. 只输出译文，不要解释，不要加引号，不要保留日语原文。
 3. 人名、地名、同一个词在同一段里保持同一种译法。
 4. 没有把握的词按字面译，不要编造背景。`;
+
+/* 译名整理：只做人名 / 称谓 / 地名，不翻译整句。输出「原文=译文」。 */
+const GLOSSARY_SYS = `你是日语字幕的译名整理员。从用户给的字幕里找出人名、称谓、地名、专有名词，给出统一的中文译名。
+只输出「原文=译文」，每行一条，不要解释、不要编号、不要翻译整句。
+最多 40 条；没有专有名词就输出空。`;
 
 function aiTierOf(user, now) {
   if (!user) return '';
@@ -3302,6 +3313,67 @@ async function aiTranslate(env, uid, body, cors, request) {
   return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
 }
 
+/* 译名整理：只从字幕里抽人名 / 称谓 / 地名，供整片译做跨块约定。 */
+async function aiGlossary(env, uid, body, cors) {
+  const list = body && Array.isArray(body.texts) ? body.texts : [body && body.text];
+  const sample = list.map(function (t) { return String(t || ''); }).join('\n')
+    .replace(/\s+/g, ' ').trim().slice(0, 4000);
+  if (!sample) return json({ ok: false, error: '没有字幕文字' }, 400, cors);
+
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
+  const user = await loadUser(env, uid);
+  const tier = aiTierOf(user, Date.now());
+  const day = dayInShanghai(Date.now());
+  const hash = await sha256Hex(['glossary', model, AI_PROMPT_VERSION, sample].join('|'));
+
+  const cached = await aiCacheGet(env, hash);
+  if (cached) {
+    await aiBump(env, uid, day, 'translate', { hit: true, tier: tier });
+    return json({ ok: true, terms: cached, cached: true }, 200, cors);
+  }
+
+  const max = aiLimit(env, 'translate', tier);
+  const used = await aiUsed(env, uid, day, 'translate');
+  if (used >= max) {
+    return json({ ok: false, error: '今天的翻译次数用完了', remaining: Math.max(0, max - used) }, 429, cors);
+  }
+  if (!(await aiBudgetOpen(env, day))) {
+    return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+
+  const up = await aiChat(env, 'ai.translate', cfg, GLOSSARY_SYS, sample, 500);
+  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+
+  const terms = parseGlossary(up.reply);
+  const pt = up.pt || Math.round(sample.length * 1.2);
+  const ct = up.ct || Math.round((up.reply || '').length * 1.2);
+  await aiBump(env, uid, day, 'translate', {
+    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  });
+  await aiCachePut(env, hash, 'glossary', model, terms);
+  await aiAfterSpend(env, day);
+  return json({ ok: true, terms: terms, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
+}
+
+/* 模型偶尔会带项目符号或整句解释；只收「原文=译文」，上限 40 条 / 600 字。 */
+function parseGlossary(reply) {
+  const lines = [];
+  let total = 0;
+  String(reply || '').split('\n').forEach(function (line) {
+    const m = line.match(/^\s*[-・*]?\s*(.+?)\s*[=＝]\s*(.+?)\s*$/);
+    if (!m) return;
+    const a = m[1].trim(), b = m[2].trim();
+    if (!a || !b || a.length > 40 || b.length > 60) return;
+    const row = a + '=' + b;
+    if (total + row.length + 1 > AI_TRACK_TERMS_MAX) return;
+    lines.push(row);
+    total += row.length + 1;
+    if (lines.length >= 40) return;
+  });
+  return lines.join('\n');
+}
+
 /* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
 async function aiTranslateTrack(env, uid, body, cors) {
   const to = body && body.to === 'ja' ? 'ja' : 'zh';
@@ -3311,11 +3383,19 @@ async function aiTranslateTrack(env, uid, body, cors) {
   if (raw.length > AI_TRACK_BATCH) {
     return json({ ok: false, error: '一次最多 ' + AI_TRACK_BATCH + ' 句' }, 400, cors);
   }
+  /* terms：跨块译名约定，每行「原文=译文」。空字符串时缓存键与旧版一致。 */
+  const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  const termTag = terms ? (await sha256Hex('terms|' + terms)).slice(0, 16) : '';
+  const sys = TRACK_SYS + (terms
+    ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
+    : '');
+  const keyFor = text => sha256Hex(
+    ['translate', to, model, AI_PROMPT_VERSION].concat(termTag ? [termTag] : []).concat([text]).join('|')
+  );
 
   const items = [];
   let chars = 0;
-  for (const c of raw) {
-    const i = Number(c && c.i);
+  for (const c of raw) {    const i = Number(c && c.i);
     const text = String((c && c.text) || '').replace(/\s+/g, ' ').trim();
     if (!Number.isInteger(i) || i < 0 || !text) continue;
     if (text.length > AI_TRACK_CUE_MAX) return json({ ok: false, error: '这一句太长了' }, 400, cors);
@@ -3344,7 +3424,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
   const out = {};
   const misses = [];
   for (const text of texts) {
-    const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+    const hash = await keyFor(text);
     const hit = await aiCacheGet(env, hash);
     if (hit) out[text] = hit; else misses.push(text);
   }
@@ -3372,7 +3452,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
       const extra = attempt === 0
         ? ''
         : '\n\n上一次的输出行数不对。请严格输出 ' + misses.length + ' 行，序号从 1 到 ' + misses.length + '。';
-      const up = await aiChat(env, 'ai.translate', cfg, TRACK_SYS + extra, lines,
+      const up = await aiChat(env, 'ai.translate', cfg, sys + extra, lines,
         Math.min(4000, misses.length * 80 + 300));
       if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
       pt += up.pt || 0;
@@ -3386,7 +3466,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     for (const text of misses) {
       if (!out[text]) continue;
-      const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+      const hash = await keyFor(text);
       await aiCachePut(env, hash, 'translate:' + to, model, out[text]);
     }
   }
