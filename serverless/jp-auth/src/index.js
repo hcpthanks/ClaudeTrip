@@ -883,6 +883,11 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiTranslate(env, uid, body, cors, request);
       }
+      if (request.method === 'POST' && path === '/translate-track') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiTranslateTrack(env, uid, body, cors);
+      }
       if (request.method === 'POST' && path === '/pay-order') {
         return json(await createPayOrder(env, body, request), 200, cors);
       }
@@ -2840,6 +2845,9 @@ async function songAssist(env, uid, body, cors) {
 const AI_PROMPT_VERSION = 2;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
+const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
+const AI_TRACK_CHARS = 5000;    // 整片翻译单次最多字数
+const AI_TRACK_CUES_PER_UNIT = 100; // 每 100 句记 1 次翻译额度
 
 /* 模型与价格（2026-12-06 核过百炼目录）。
    别名 qwen3.8-flash 会自动跟着官方升级；改名 / 下线时走 fallback，并给站长发信。
@@ -2881,6 +2889,14 @@ const TRANSLATE_SYS_ZH = `你是中日译者。把用户给的一句中文译成
 只输出译文本身，不要解释，不要加引号，不要保留中文原文。
 默认用「です・ます」体；原文是口语或命令句时按原语气译。`;
 
+/* 整片字幕：带上下文一次翻多句。行数必须和输入一致，客户端按序号回填。 */
+const TRACK_SYS = `你是日译中译者。把用户给的一整段带编号的日语字幕译成自然、口语化的中文。
+规则：
+1. 严格按输入的行数与顺序输出，每行「序号. 译文」，不要合并、拆行、增删或改写序号。
+2. 只输出译文，不要解释，不要加引号，不要保留日语原文。
+3. 人名、地名、同一个词在同一段里保持同一种译法。
+4. 没有把握的词按字面译，不要编造背景。`;
+
 function aiTierOf(user, now) {
   if (!user) return '';
   if (user.access_until && user.access_until > now) return 'paid';
@@ -2921,6 +2937,7 @@ function aiCostMicro(env, pt, ct) {
 async function aiBump(env, uid, day, kind, opt) {
   const o = opt || {};
   const hit = o.hit ? 1 : 0;
+  const n = Math.max(1, Math.round(o.n || 1));
   const pt = Math.max(0, Math.round(o.pt || 0));
   const ct = Math.max(0, Math.round(o.ct || 0));
   const cost = hit ? 0 : Math.max(0, Math.round(o.cost || 0));
@@ -2933,15 +2950,15 @@ async function aiBump(env, uid, day, kind, opt) {
       + 'n = n + excluded.n, hits = hits + excluded.hits, pt = pt + excluded.pt, '
       + 'ct = ct + excluded.ct, cost_micro = cost_micro + excluded.cost_micro, '
       + "tier = CASE WHEN excluded.tier <> '' THEN excluded.tier ELSE tier END"
-    ).bind(uid, day, kind, hit ? 0 : 1, hit, pt, ct, cost, tier).run();
+    ).bind(uid, day, kind, hit ? 0 : n, hit, pt, ct, cost, tier).run();
     return true;
   } catch (e) {
     // 迁移前的库没有新列：退回旧写法，不因为记账失败挡住用户
     try {
       await env.DB.prepare(
-        'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, 1) '
-        + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + 1'
-      ).bind(uid, day, kind).run();
+        'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, ?) '
+        + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + excluded.n'
+      ).bind(uid, day, kind, hit ? 0 : n).run();
     } catch (e2) { /* 记账失败不影响返回 */ }
     return false;
   }
@@ -3282,6 +3299,139 @@ async function aiTranslate(env, uid, body, cors, request) {
   await aiCachePut(env, hash, 'translate:' + to, up.model || model, up.reply);
   await aiAfterSpend(env, day);
   return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
+}
+
+/* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
+async function aiTranslateTrack(env, uid, body, cors) {
+  const to = body && body.to === 'ja' ? 'ja' : 'zh';
+  if (to !== 'zh') return json({ ok: false, error: '整片翻译只支持日译中' }, 400, cors);
+  const raw = body && Array.isArray(body.cues) ? body.cues : [];
+  if (!raw.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
+  if (raw.length > AI_TRACK_BATCH) {
+    return json({ ok: false, error: '一次最多 ' + AI_TRACK_BATCH + ' 句' }, 400, cors);
+  }
+
+  const items = [];
+  let chars = 0;
+  for (const c of raw) {
+    const i = Number(c && c.i);
+    const text = String((c && c.text) || '').replace(/\s+/g, ' ').trim();
+    if (!Number.isInteger(i) || i < 0 || !text) continue;
+    if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+    chars += text.length;
+    if (chars > AI_TRACK_CHARS) {
+      return json({ ok: false, error: '这一块字幕太长，请分小块' }, 400, cors);
+    }
+    items.push({ i: i, text: text });
+  }
+  if (!items.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
+
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
+  const user = await loadUser(env, uid);
+  const tier = aiTierOf(user, Date.now());
+  const day = dayInShanghai(Date.now());
+
+  /* 同一块里重复的字幕只翻一次；返回时按 i 回填到每一句 */
+  const uniq = new Map();
+  items.forEach(function (it) {
+    if (!uniq.has(it.text)) uniq.set(it.text, []);
+    uniq.get(it.text).push(it.i);
+  });
+  const texts = Array.from(uniq.keys());
+
+  const out = {};
+  const misses = [];
+  for (const text of texts) {
+    const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+    const hit = await aiCacheGet(env, hash);
+    if (hit) out[text] = hit; else misses.push(text);
+  }
+
+  const max = aiLimit(env, 'translate', tier);
+  const used = await aiUsed(env, uid, day, 'translate');
+  const units = Math.max(1, Math.ceil(misses.length / AI_TRACK_CUES_PER_UNIT));
+
+  /* 全命中不扣额度 */
+  if (misses.length) {
+    if (used + units > max) {
+      return json({
+        ok: false, error: '今天的翻译次数用完了', remaining: Math.max(0, max - used)
+      }, 429, cors);
+    }
+    if (!(await aiBudgetOpen(env, day))) {
+      return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+    }
+  }
+
+  let pt = 0, ct = 0;
+  if (misses.length) {
+    const lines = misses.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const extra = attempt === 0
+        ? ''
+        : '\n\n上一次的输出行数不对。请严格输出 ' + misses.length + ' 行，序号从 1 到 ' + misses.length + '。';
+      const up = await aiChat(env, 'ai.translate', cfg, TRACK_SYS + extra, lines,
+        Math.min(4000, misses.length * 80 + 300));
+      if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+      pt += up.pt || 0;
+      ct += up.ct || 0;
+      const got = parseTrackReply(up.reply, misses.length);
+      let left = 0;
+      for (let k = 0; k < misses.length; k++) {
+        if (got[k]) out[misses[k]] = got[k]; else left++;
+      }
+      if (!left) break;
+    }
+    for (const text of misses) {
+      if (!out[text]) continue;
+      const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+      await aiCachePut(env, hash, 'translate:' + to, model, out[text]);
+    }
+  }
+
+  return finishTrack(env, items, out, units, misses.length,
+    misses.filter(function (t) { return out[t]; }).join('').length, pt, ct, uid, day, tier, max, used, cors);
+}
+
+/* 收尾：记账、组装返回。单独拆出来是为了让主流程短一点。 */
+async function finishTrack(env, items, out, units, missCount, missChars, pt, ct, uid, day, tier, max, used, cors) {
+  const translations = [];
+  const missing = [];
+  items.forEach(function (it) {
+    if (out[it.text]) translations.push({ i: it.i, text: out[it.text] });
+    else if (missing.indexOf(it.i) < 0) missing.push(it.i);
+  });
+  if (missCount) {
+    const ptAll = pt || Math.round(missChars * 1.2);
+    const ctAll = ct || Math.round(missChars * 1.2);
+    await aiBump(env, uid, day, 'translate', {
+      tier: tier, pt: ptAll, ct: ctAll, cost: aiCostMicro(env, ptAll, ctAll), n: units
+    });
+    await aiAfterSpend(env, day);
+  } else {
+    await aiBump(env, uid, day, 'translate', { hit: true, tier: tier });
+  }
+  return json({
+    ok: true,
+    translations: translations,
+    missing: missing,
+    units: missCount ? units : 0,
+    remaining: Math.max(0, max - used - (missCount ? units : 0))
+  }, 200, cors);
+}
+
+/* 「1. 译文」按序号取，不按行序；模型偶尔会漏行，漏的交给客户端回落单句。 */
+function parseTrackReply(reply, n) {
+  const out = {};
+  String(reply || '').split('\n').forEach(function (line) {
+    const m = line.match(/^\s*(\d+)\s*[.、．:：]\s*(.+?)\s*$/);
+    if (!m) return;
+    const k = parseInt(m[1], 10) - 1;
+    const v = m[2].replace(/^["「『]|["」』]$/g, '').trim();
+    if (k >= 0 && k < n && v) out[k] = v;
+  });
+  return out;
 }
 
 /* ---------- 支付订单（W16a）：扫码付款 + 人工核对开通 ---------- */

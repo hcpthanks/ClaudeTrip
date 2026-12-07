@@ -40,24 +40,35 @@
 .ls-cap rt { font-size: .5em; color: #ffd9a0; }
 .ls-stage.drawer-on .ls-cap { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
-/* 全屏时译文在舞台内镜像一份：原生全屏只渲染 .ls-stage，伪全屏会盖住页外的 #lsTr */
+/* 译文只在舞台上：常态贴在字幕下方，全屏同样；字幕表里不产出译文 */
 .ls-fstr { display: none; position: absolute; left: 50%; bottom: 232px; transform: translateX(-50%); z-index: 3;
   max-width: 82%; max-height: 26vh; overflow: auto; padding: 8px 12px; border-radius: 10px;
   background: rgba(0,0,0,.68); color: #fff; text-align: left; line-height: 1.6;
   font-size: clamp(13px, 1.9vh, 20px); pointer-events: none; }
+.ls-stage.tr-on .ls-fstr { display: block; }
 .ls-stage.fs .ls-fstr { display: block; }
 .ls-fstr[hidden] { display: none; }
 .ls-fstr .ls-tr-n { background: rgba(255,255,255,.18); color: #ffd9a0; }
+/* 只开译文、关掉字幕时，译文占字幕的位置 */
+.ls-stage.tr-solo .ls-fstr { bottom: 9%; font-size: calc(clamp(16px, 2.4vh, 30px) * var(--ls-cap-scale)); max-height: 32vh; }
+.ls-stage.is-audio-stage.tr-solo .ls-fstr { bottom: 24%; }
+.ls-stage.fs.tr-solo .ls-fstr { bottom: 168px; font-size: calc(clamp(18px, 3vh, 34px) * var(--ls-cap-scale)); }
 .ls-stage.drawer-on .ls-fstr { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
-.ls-fsbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 3;
-  display: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
+/* 全屏时看不到页外状态条，译文的进度和错误在舞台里再显示一份 */
+.ls-fs-note { display: none; position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
+  max-width: 80%; padding: 5px 10px; border-radius: 8px; background: rgba(0,0,0,.6); color: #ffd9a0;
+  font-size: 12.5px; line-height: 1.5; text-align: center; pointer-events: none; }
+.ls-fs-note[hidden] { display: none; }
+.ls-stage.fs .ls-fs-note:not([hidden]) { display: block; }
+.ls-fsbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 3;  display: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
   background: rgba(20,20,20,.72); opacity: 0; transition: opacity .2s ease; }
 .ls-stage.fs .ls-fsbar { display: flex; }
 .ls-stage.fs.show-ui .ls-fsbar { opacity: 1; }
 .ls-fsbar button { height: 34px; padding: 0 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
   background: transparent; color: #fff; font-family: inherit; font-size: 13px; cursor: pointer; }
 .ls-fsbar button:hover { background: rgba(255,255,255,.16); }
+.ls-fsbar button[aria-pressed="true"] { background: rgba(255,255,255,.28); color: #fff; }
 .ls-fsbar button:disabled { opacity: .35; cursor: default; }
 .ls-drawer { position: absolute; top: 0; right: 0; z-index: 4; width: var(--ls-drawer-w); height: 100%;
   display: none; flex-direction: column; background: rgba(16,16,16,.86); color: #eee;
@@ -135,12 +146,10 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 .ls-word .ls-word-r { color: var(--muted); margin-left: 6px; font-size: 12px; }
 .ls-word p { margin: 5px 0 0; }
 .ls-word .ls-word-x { color: var(--muted); }
-.ls-tr { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent);
-  background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 14.5px; line-height: 1.7; }
 .ls-tr-n { display: inline-block; min-width: 1.6em; margin-right: 6px; padding: 0 4px; border-radius: 4px;
   background: rgba(0,0,0,.06); font-size: 11.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.ls-trline { margin-top: 4px; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
-.ls-trline[hidden] { display: none; }
+.ls-tr-info { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-tr-info[hidden] { display: none; }
 .ls-edit { position: absolute; right: 8px; top: 8px; height: 26px; padding: 0 8px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 11.5px;
   cursor: pointer; opacity: .55; transition: opacity .12s ease; }
@@ -344,12 +353,15 @@ body.is-embed .ls-edit { display: none; }
       <div id="lsMediaBox"></div>
       <div class="ls-cap" id="lsCap"></div>
       <div class="ls-fstr" id="lsFsTr" hidden></div>
+      <div class="ls-fs-note" id="lsFsNote" hidden aria-live="polite"></div>
       <div class="ls-fsbar" id="lsFsBar">
         <button type="button" id="fsPrev" data-zh="上一句" data-ja="前の文">上一句</button>
         <button type="button" id="fsPlay" data-zh="播放" data-ja="再生">播放</button>
         <button type="button" id="fsNext" data-zh="下一句" data-ja="次の文">下一句</button>
         <button type="button" id="fsCapDown" data-zh="字幕缩小" data-ja="字幕を小さく" aria-label="字幕缩小">A−</button>
         <button type="button" id="fsCapUp" data-zh="字幕放大" data-ja="字幕を大きく" aria-label="字幕放大">A+</button>
+        <button type="button" id="fsCapToggle" data-zh="字幕" data-ja="字幕" aria-pressed="true">字幕</button>
+        <button type="button" id="fsTrans" data-zh="译" data-ja="訳" aria-pressed="false">译</button>
         <button type="button" id="fsList" data-zh="字幕表" data-ja="字幕一覧">字幕表</button>
         <button type="button" id="fsExit" data-zh="退出全屏" data-ja="全画面を終了">退出全屏</button>
       </div>
@@ -359,7 +371,6 @@ body.is-embed .ls-edit { display: none; }
         <ol id="lsDrawerList"></ol>
       </aside>
     </div>
-    <div class="ls-tr" id="lsTr" hidden></div>
     <section class="ls-explain" id="lsExplainBox" hidden aria-label="句子讲解" data-zh-aria="句子讲解" data-ja-aria="文の解説">
       <div class="ls-explain-head">
         <span data-zh>句子讲解</span><span data-ja>文の解説</span>
@@ -384,8 +395,9 @@ body.is-embed .ls-edit { display: none; }
         <option value="-1" data-zh="无限" data-ja="無限">无限</option>
       </select>
       <span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span>
+      <span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span>
       <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
-      <button class="ls-btn" id="lsTrans" type="button" data-zh="译" data-ja="訳" title="译出这一句" data-zh-title="译出这一句" data-ja-title="この文を訳す">译</button>
+      <button class="ls-btn" id="lsTrans" type="button" data-zh="译" data-ja="訳" title="整片译：带上下文翻译全部字幕" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳">译</button>
       <button class="ls-btn" id="lsExplain" type="button" data-zh="解" data-ja="解" title="讲解这一句" data-zh-title="讲解这一句" data-ja-title="この文を解説">解</button>
       <button class="ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh="字幕" data-ja="字幕">字幕</button>
       <button class="ls-btn" id="lsFs" type="button" data-zh="全屏" data-ja="全画面">全屏</button>
@@ -539,21 +551,24 @@ body.is-embed .ls-edit { display: none; }
   var fsCapUp = document.getElementById('fsCapUp');
   var fsList = document.getElementById('fsList');
   var fsExit = document.getElementById('fsExit');
+  var fsCapToggle = document.getElementById('fsCapToggle');
+  var fsTrans = document.getElementById('fsTrans');
   var drawer = document.getElementById('lsDrawer');
   var drawerList = document.getElementById('lsDrawerList');
   var drawerClose = document.getElementById('lsDrawerClose');
   var transBtn = document.getElementById('lsTrans');
   var explainBtn = document.getElementById('lsExplain');
-  var trEl = document.getElementById('lsTr');
+  var trInfoEl = document.getElementById('lsTrInfo');
   var fsTrEl = document.getElementById('lsFsTr');
+  var fsNoteEl = document.getElementById('lsFsNote');
   var explainBox = document.getElementById('lsExplainBox');
   var explainBody = document.getElementById('lsExplainBody');
   var explainClose = document.getElementById('lsExplainClose');
 
   var media = null, cues = [], cur = -1, loops = 0, stick = true;
   var passArmed = true;
-  var trReq = -1;
-  var trPending = -1;
+  /* 译文是整片模式：trOn 控制显隐，trRun 是正在跑的分块任务，trPending 标记等结果的句子 */
+  var trOn = false, trRun = null, trPending = {};
   /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
   var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
   var cueEdits = {};
@@ -568,12 +583,14 @@ body.is-embed .ls-edit { display: none; }
   try { rubyCache = JSON.parse(localStorage.getItem(RUBY_LS) || '{}') || {}; } catch (e) { rubyCache = {}; }
   var capOff = false;
   try { capOff = localStorage.getItem('jp-ls-cap-off') === '1'; } catch (e) { }
+  try { trOn = localStorage.getItem('jp-ls-tr-on') === '1'; } catch (e) { }
   var bufTimer = null, bufferNote = false;
   /* 点词：3000 词小词典按需加载，约 150 KB，只在第一次长按时下 */
   var coreDict = null, coreLoading = false, coreQueue = [];
   var wordPop = null, lpTimer = null, lpAnchor = null, lpFired = false;
   var AI_LS = 'jp-ls-ai-cache-v1';
   var aiCache = {};
+  var aiSaveTimer = null;
   try { aiCache = JSON.parse(localStorage.getItem(AI_LS) || '{}') || {}; } catch (e) { aiCache = {}; }
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
@@ -661,7 +678,21 @@ body.is-embed .ls-edit { display: none; }
       setCur: function (i) { setCur(i); },
       rubyMarkup: function (t) { return rubyMarkup(String(t || '')); },
       setTokenizer: function (tk) { tokenizer = tk; },
-      seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); trReq = i; showTrBox(i); }
+      setTrOn: function (on) {
+        trOn = !!on;
+        applyView();
+        if (trOn) startTrack();
+        return trOn;
+      },
+      setCapOff: function (on) {
+        capOff = !!on;
+        applyView();
+        if (!capOff) updateCaption();
+        return capOff;
+      },
+      view: function () { return { capOff: capOff, trOn: trOn, solo: capOff && trOn, running: !!trRun, pending: Object.keys(trPending).length }; },
+      trText: function (i) { return aiCache[trKey(i)] || ''; },
+      seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); mirrorForCur(); }
     };
   }
 
@@ -815,7 +846,19 @@ body.is-embed .ls-edit { display: none; }
     barEl.hidden = false;
     /* 音频也走同一个舞台和全屏：字幕放大缩小、全屏、字幕表一样可用 */
     stageEl.classList.toggle('is-audio-stage', !isVideo);
-    if (capOff) capEl.classList.add('is-off');
+    /* 译文开关只在这条材料真的有译文时保持按下；第一次打开新素材不要空着亮 */
+    if (trOn) {
+      var anyTr = false;
+      for (var ti = 0; ti < cues.length; ti++) {
+        if (aiCache[trKey(ti)]) { anyTr = true; break; }
+      }
+      if (!anyTr) {
+        trOn = false;
+        try { localStorage.setItem('jp-ls-tr-on', '0'); } catch (e) { }
+      }
+    }
+    applyView();
+    if (!capOff) updateCaption();
     if (TOPIC) { try { if (TOPIC.poster) media.poster = TOPIC.poster; media.src = TOPIC.src; } catch (e) { } }
     else if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
     if (!DEMO) try {
@@ -1169,29 +1212,17 @@ body.is-embed .ls-edit { display: none; }
   function saveAi() {
     try {
       var keys = Object.keys(aiCache);
-      if (keys.length > 200) {
-        keys.slice(0, keys.length - 200).forEach(function (k) { delete aiCache[k]; });
+      if (keys.length > 4000) {
+        keys.slice(0, keys.length - 4000).forEach(function (k) { delete aiCache[k]; });
       }
       localStorage.setItem(AI_LS, JSON.stringify(aiCache));
     } catch (e) { }
   }
   function trKey(i) { return aiCacheKey('tr', cues[i] ? cues[i].text : ''); }
-  function trLine(list, i) {
-    var li = list.children[i];
-    return li ? li.querySelector('.ls-trline') : null;
-  }
-  /* 译文同时写进字幕表的对应行：换句、跳句、回来都还在 */
-  function paintTr(i, text) {
-    if (i < 0) return;
-    [trLine(listEl, i), trLine(drawerList, i)].forEach(function (el) {
-      if (!el) return;
-      el.textContent = text || '';
-      el.hidden = !text;
-    });
-  }
-  /* 全屏译文贴在字幕上方：字幕可能是两行，按它的实际高度算，不写死 */
+  /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
     if (!fsTrEl || !capEl) return;
+    if (capOff) { fsTrEl.style.bottom = ''; return; }
     var stage = stageEl.getBoundingClientRect();
     var cap = capEl.getBoundingClientRect();
     var bottom = cap.height ? (stage.bottom - cap.top + 10) : 190;
@@ -1209,48 +1240,151 @@ body.is-embed .ls-edit { display: none; }
     el.hidden = false;
     if (el === fsTrEl) placeFsTr();
   }
-  function showTrBox(i) {
-    var text = i >= 0 ? aiCache[trKey(i)] : '';
-    fillTr(trEl, i, text);
-    mirrorForCur();
-    transBtn.setAttribute('aria-pressed', text ? 'true' : 'false');
+  function setTrInfo(text) {
+    if (trInfoEl) {
+      trInfoEl.textContent = text || '';
+      trInfoEl.hidden = !text;
+    }
+    if (fsNoteEl) {
+      fsNoteEl.textContent = text || '';
+      fsNoteEl.hidden = !text;
+    }
   }
-  /* 全屏里的译文跟着当前句走：有缓存就显示当前句，没有就隐藏；
-     正在请求当前句时先显示「翻译中」。不随播放自动发起请求，避免扣次数。 */
+  /* 舞台上的译文跟着当前句走：有缓存就显示，正在翻就提示，不自动为单句发请求 */
   function mirrorForCur() {
     if (!fsTrEl) return;
-    if (trReq < 0 || cur < 0) { fillTr(fsTrEl, -1, ''); return; }
+    if (!trOn || cur < 0) { fillTr(fsTrEl, -1, ''); return; }
     var text = aiCache[trKey(cur)];
     if (text) { fillTr(fsTrEl, cur, text); return; }
-    if (trPending === cur) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); return; }
+    if (trPending[cur]) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); return; }
     fillTr(fsTrEl, -1, '');
   }
-  function toggleTrans() {
-    var i = cur >= 0 ? cur : currentCueIndex();
-    if (i < 0) i = 0;
-    if (i >= cues.length) return;
-    closeWord();
-    if (trReq === i && !trEl.hidden) { trReq = -1; showTrBox(-1); return; }
-    trReq = i;
-    if (aiCache[trKey(i)]) { paintTr(i, aiCache[trKey(i)]); showTrBox(i); return; }
-    trEl.textContent = T('翻译中……', '翻訳しています……');
-    trEl.hidden = false;
-    var want = i;
-    trPending = i;
+  /* 字幕 × 译文两路开关；都关就是纯听力模式 */
+  function applyView() {
+    if (capEl) capEl.classList.toggle('is-off', capOff);
+    if (stageEl) {
+      stageEl.classList.toggle('tr-on', trOn);
+      stageEl.classList.toggle('tr-solo', trOn && capOff);
+    }
+    capToggle.setAttribute('aria-pressed', String(!capOff));
+    if (fsCapToggle) fsCapToggle.setAttribute('aria-pressed', String(!capOff));
+    transBtn.setAttribute('aria-pressed', String(trOn));
+    if (fsTrans) fsTrans.setAttribute('aria-pressed', String(trOn));
     mirrorForCur();
-    aiPost('/translate', { text: stripRubyMark(cues[i].text), to: 'zh' }).then(function (d) {
-      trPending = -1;
-      var msgText;
-      if (d.ok) { msgText = d.translation; aiCache[trKey(want)] = msgText; saveAi(); }
-      else if (d.error === 'login') msgText = T('先登录再用翻译。', '翻訳を使うにはログインしてください。');
-      else msgText = T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status);
-      /* 结果回来时可能已经播到下一句：先写回它自己的那一行，再决定是否更新顶上的框 */
-      if (d.ok) paintTr(want, msgText);
-      if (cur === want && trReq === want) {
-        if (d.ok) showTrBox(want);
-        else { trEl.textContent = msgText; trEl.hidden = false; }
+    placeFsTr();
+  }
+  function toggleCap() {
+    capOff = !capOff;
+    try { localStorage.setItem('jp-ls-cap-off', capOff ? '1' : '0'); } catch (e) { }
+    applyView();
+    if (!capOff) updateCaption();
+  }
+  function toggleTrans() {
+    closeWord();
+    trOn = !trOn;
+    try { localStorage.setItem('jp-ls-tr-on', trOn ? '1' : '0'); } catch (e) { }
+    applyView();
+    if (trOn) startTrack();
+    else {
+      if (trRun) { trRun.stop = true; trRun = null; }
+      setTrInfo('');
+    }
+  }
+  function saveAiSoon() {
+    if (aiSaveTimer) return;
+    aiSaveTimer = setTimeout(function () { aiSaveTimer = null; saveAi(); }, 600);
+  }
+  window.addEventListener('pagehide', function () {
+    if (!aiSaveTimer) return;
+    clearTimeout(aiSaveTimer);
+    aiSaveTimer = null;
+    saveAi();
+  });
+  /* 整片译：按块顺序翻，边到边写；关掉开关或离开页面就停止后续块 */
+  function startTrack() {
+    if (trRun || !cues.length) return;
+    var todo = [];
+    for (var i = 0; i < cues.length; i++) {
+      if (!aiCache[trKey(i)]) todo.push(i);
+    }
+    if (!todo.length) { setTrInfo(''); return; }
+    var run = { stop: false, count: 0, total: todo.length };
+    trRun = run;
+    setTrInfo(T('译文 0/' + todo.length, '翻訳 0/' + todo.length));
+    var pos = 0;
+    function stopWith(note) {
+      if (trRun === run) trRun = null;
+      setTrInfo('');
+      if (trOn) {
+        trOn = false;
+        try { localStorage.setItem('jp-ls-tr-on', '0'); } catch (e) { }
+        applyView();
       }
-    });
+      if (fsNoteEl) {
+        fsNoteEl.textContent = note || '';
+        fsNoteEl.hidden = !note;
+      }
+      if (note) msg(note);
+    }
+    function next() {
+      if (run.stop || trRun !== run) return;
+      if (pos >= todo.length) {
+        trRun = null;
+        setTrInfo(T('译文已就绪', '翻訳できました'));
+        setTimeout(function () { if (!trRun) setTrInfo(''); }, 4000);
+        return;
+      }
+      var chunk = [], chunkChars = 0;
+      while (pos + chunk.length < todo.length && chunk.length < 100) {
+        var ci = todo[pos + chunk.length];
+        var ct = stripRubyMark(cues[ci].text);
+        if (chunk.length && chunkChars + ct.length > 4500) break;
+        chunkChars += ct.length;
+        chunk.push(ci);
+      }
+      chunk.forEach(function (i) { trPending[i] = true; });
+      if (chunk.indexOf(cur) >= 0) mirrorForCur();
+      var payload = chunk.map(function (i) { return { i: i, text: stripRubyMark(cues[i].text) }; });
+      aiPost('/translate-track', { cues: payload, to: 'zh' }).then(function (d) {
+        chunk.forEach(function (i) { delete trPending[i]; });
+        if (!d.ok) {
+          if (d.error === 'login' || d.status === 401) stopWith(T('先登录再用翻译。', '翻訳を使うにはログインしてください。'));
+          else if (d.status === 429 || d.error === '今天的翻译次数用完了') stopWith(T('今天的翻译次数用完了。', '今日の翻訳回数を使い切りました。'));
+          else stopWith(T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status));
+          return;
+        }
+        (d.translations || []).forEach(function (t) { aiCache[trKey(t.i)] = t.text; });
+        saveAiSoon();
+        pos += chunk.length;
+        run.count = pos;
+        if (!run.stop) {
+          setTrInfo(T('译文 ' + run.count + '/' + run.total, '翻訳 ' + run.count + '/' + run.total));
+        }
+        mirrorForCur();
+        /* 模型漏行：只对缺的句子回落单句接口，不打断整段进度；
+           整块全漏说明模型没按格式回，别把几十次额度都烧在回落上 */
+        var miss = d.missing || [];
+        if (miss.length >= chunk.length && chunk.length > 1) {
+          stopWith(T('整段翻译没有对上，换一句再试。', 'まとめて訳せませんでした。もう一度お試しください。'));
+          return;
+        }
+        var k = 0;
+        function afterMissing() {
+          if (run.stop || trRun !== run) return;
+          next();
+        }
+        function oneMore() {
+          if (k >= miss.length) { afterMissing(); return; }
+          var mi = miss[k++];
+          aiPost('/translate', { text: stripRubyMark(cues[mi].text), to: 'zh' }).then(function (dd) {
+            if (dd.ok) { aiCache[trKey(mi)] = dd.translation; saveAiSoon(); mirrorForCur(); }
+            oneMore();
+          });
+        }
+        oneMore();
+      });
+    }
+    next();
   }
   function showExplain() {
     var i = cur >= 0 ? cur : currentCueIndex();
@@ -1359,23 +1493,10 @@ body.is-embed .ls-edit { display: none; }
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
-  function trLineDiv(text) {
-    var el = document.createElement('div');
-    el.className = 'ls-trline';
-    var cached = aiCache[aiCacheKey('tr', text)];
-    el.textContent = cached || '';
-    el.hidden = !cached;
-    return el;
-  }
   function renderList() {
     listEl.textContent = '';
     drawerList.textContent = '';
-    trReq = -1;
-    trPending = -1;
     editOpen = -1;
-    trEl.hidden = true;
-    if (fsTrEl) fsTrEl.hidden = true;
-    transBtn.setAttribute('aria-pressed', 'false');
     var frag = document.createDocumentFragment();
     var dfrag = document.createDocumentFragment();
     cues.forEach(function (c, i) {
@@ -1385,8 +1506,6 @@ body.is-embed .ls-edit { display: none; }
       var tm = document.createElement('time');
       tm.textContent = mmss(c.start);
       li.appendChild(tm);
-      var tl = trLineDiv(c.text);
-      li.appendChild(tl);
       li.insertAdjacentHTML('beforeend', patternChips(stripRubyMark(c.text)));
       var eb = document.createElement('button');
       eb.type = 'button';
@@ -1402,7 +1521,6 @@ body.is-embed .ls-edit { display: none; }
       var di = document.createElement('li');
       di.dataset.idx = String(i);
       di.innerHTML = cueHtml(c);
-      di.appendChild(trLineDiv(c.text));
       if (i === cur) di.classList.add('on');
       dfrag.appendChild(di);
     });
@@ -1410,6 +1528,7 @@ body.is-embed .ls-edit { display: none; }
     drawerList.appendChild(dfrag);
     saveRubyCache();
     updateCaption();
+    mirrorForCur();
     setTimeout(postHeight, 60);
   }
 
@@ -1437,7 +1556,7 @@ body.is-embed .ls-edit { display: none; }
     var nav = document.querySelector('header.nav');
     if (nav && barEl) barEl.style.top = (nav.offsetHeight || 0) + 'px';
   }
-  window.addEventListener('resize', syncBarTop);
+  window.addEventListener('resize', function () { syncBarTop(); placeFsTr(); });
 
   function listIndex(e) {
     var li = e.target.closest('li');
@@ -1508,13 +1627,9 @@ body.is-embed .ls-edit { display: none; }
         if (miss) enableRuby(); else renderList();
       } else { renderList(); }
     });
-    capToggle.addEventListener('click', function () {
-      capOff = !capOff;
-      capEl.classList.toggle('is-off', capOff);
-      capToggle.setAttribute('aria-pressed', String(!capOff));
-      try { localStorage.setItem('jp-ls-cap-off', capOff ? '1' : '0'); } catch (e) { }
-      if (!capOff) updateCaption();
-    });
+    capToggle.addEventListener('click', toggleCap);
+    if (fsCapToggle) fsCapToggle.addEventListener('click', toggleCap);
+    if (fsTrans) fsTrans.addEventListener('click', toggleTrans);
     fsBtn.addEventListener('click', toggleFullscreen);
     fsExit.addEventListener('click', function () { if (pseudoFs) exitPseudo(); else exitFullscreen(); });
     fsList.addEventListener('click', function () {
