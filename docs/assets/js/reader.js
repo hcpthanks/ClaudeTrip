@@ -23,7 +23,7 @@ function bookBlocks() {
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
   + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
-  + ' .range-chip, .range-action, .range-toast';
+  + ' .range-chip, .range-action, .range-toast, .sel-bar';
 function isUiTarget(el) {
   return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
@@ -3447,6 +3447,7 @@ const EXPLAIN = (() => {
     panel.innerHTML = `
       <div class="ai-head">
         <b>句子解析</b><span class="ai-status" id="aiStatus"></span>
+        <button class="ai-gear" type="button" id="aiGear" title="设置" aria-label="设置">⚙</button>
         <button class="ai-x" type="button" id="aiClose" title="关闭（Esc）">✕</button>
       </div>
       <div class="ai-target" id="aiTarget"></div>
@@ -3457,7 +3458,6 @@ const EXPLAIN = (() => {
         <button type="button" id="aiCopyQ" title="复制这段话，贴到任意 AI 网页">复制提问</button>
         <button type="button" id="aiLink" title="复制这一句的网址。打开就停在这里。">复制本句链接</button>
         <button type="button" id="aiStop" style="display:none">停止</button>
-        <button type="button" id="aiGear" title="设置">⚙</button>
       </div>
       <div class="ai-set" id="aiSet">
         <label>使用方式</label>
@@ -3792,7 +3792,7 @@ const EXPLAIN = (() => {
     const t = ev.target;
     if (!t || !t.closest) return;
     // 只有点在正文块上才记录；点工具按钮 / 面板不能覆盖上一次的句子位置
-    if (t.closest('.toolbar, .ai-panel, .read-cluster, .book-back, .ui-switch, .skip-link, .read-progress')) return;
+    if (t.closest('.toolbar, .ai-panel, .read-cluster, .book-back, .ui-switch, .skip-link, .read-progress, .sel-bar')) return;
     if (!t.closest('p, h2')) return;
     lastClick = { x: ev.clientX, y: ev.clientY };
     const sel = window.getSelection();
@@ -3822,6 +3822,70 @@ const EXPLAIN = (() => {
     open: openPanel,
     close: closePanel
   };
+})();
+
+/* ---------- 选中文字后的浮动条：解 / 读 / 更多 ---------- */
+(() => {
+  if (!document.body) return;
+  const bar = document.createElement('div');
+  bar.className = 'sel-bar';
+  bar.id = 'selBar';
+  bar.hidden = true;
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', '选中文字');
+  bar.innerHTML =
+    '<button type="button" data-act="explain">解</button>' +
+    '<button type="button" data-act="read">读</button>' +
+    '<button type="button" data-act="more">更多</button>';
+  document.body.appendChild(bar);
+
+  let timer = 0;
+  const hide = () => { bar.hidden = true; };
+  function place(rect) {
+    const w = bar.offsetWidth || 150, h = bar.offsetHeight || 42;
+    let x = rect.left + rect.width / 2 - w / 2;
+    let y = rect.top - h - 8;
+    x = Math.max(8, Math.min(x, innerWidth - w - 8));
+    if (y < 8) y = Math.min(innerHeight - h - 8, rect.bottom + 8);
+    bar.style.left = x + 'px';
+    bar.style.top = y + 'px';
+  }
+  function check() {
+    // 双击查词会开词条面板：让位给它，不叠两个浮层
+    if (document.querySelector('.dict-panel.open')) { hide(); return; }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { hide(); return; }
+    if (String(sel.toString() || '').trim().length < 2) { hide(); return; }
+    const node = sel.anchorNode;
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest || !el.closest('p, h2')
+      || el.closest('.toolbar, .ai-panel, .dict-panel, .jp-btip')) { hide(); return; }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (!rect || (!rect.width && !rect.height)) { hide(); return; }
+    bar.hidden = false;
+    place(rect);
+  }
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(timer);
+    timer = setTimeout(check, 380);  // 等双击判定和词条面板先走完
+  });
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+  bar.addEventListener('mousedown', e => e.preventDefault());  // 保住选区
+  bar.addEventListener('click', e => {
+    e.stopPropagation();  // 别让「点正文」的处理器把刚开的面板又关掉
+    const b = e.target.closest('button');
+    if (!b) return;
+    const act = b.getAttribute('data-act');
+    if (act === 'explain') {
+      if (typeof EXPLAIN !== 'undefined') EXPLAIN.toggle();
+    } else if (act === 'read') {
+      if (typeof TTS !== 'undefined') TTS.playPause();
+    } else {
+      document.body.classList.add('tools-open');
+    }
+    hide();
+  });
 })();
 
 /* ---------- 登记 / 权限 / 每日额度 ---------- */

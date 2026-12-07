@@ -103,6 +103,7 @@ html.jp-limited #rubyBtn,
 html.jp-limited .toolbar,
 html.jp-limited .jp-player,
 html.jp-limited .ai-panel { display: none !important; }
+html.jp-limited .sel-bar { display: none !important; }
 html.jp-limited rt { display: none !important; }
 
 .read-cluster {
@@ -126,6 +127,15 @@ html.jp-limited rt { display: none !important; }
   width: 42px; height: 42px; opacity: .92;
 }
 .read-cluster .rc-stop svg { width: 16px; height: 16px; }
+/* 选中文字后的浮动条：解 / 读 / 更多。入口不再只藏在设置面板里。 */
+.sel-bar { position: fixed; z-index: 28; display: flex; gap: 2px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.16);
+  font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
+.sel-bar[hidden] { display: none; }
+.sel-bar button { border: 0; background: none; color: var(--fg); min-height: 34px; min-width: 40px;
+  padding: 0 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+.sel-bar button:hover { background: var(--accent-soft); color: var(--accent); }
 body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); opacity: 1; }
 
 .gate {
@@ -400,7 +410,7 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   body.ai-open .trial-chip { display: none; }
   body.song-open .read-cluster, body.song-open .tool-gear { display: none; }
   body.song-open .trial-chip { display: none; }
-  .ai-panel { width: min(420px, 100vw); }
+  .ai-foot button { min-height: 40px; padding: 8px 12px; }
   .tts-panel { grid-template-columns: 1fr; }
   .tool-gear { width: 46px; height: 46px; right: 22px; bottom: 92px; }
   .tool-gear svg { width: 22px; height: 22px; }
@@ -415,26 +425,37 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
 }
 .ai-panel.open { transform: none; }
+/* 窄屏 / 触屏：讲解面板改成底部抽屉。必须写在基础规则之后，否则被 top/width 覆盖 */
+@media (pointer: coarse), (max-width: 820px) {
+  .ai-panel {
+    width: auto; left: 0; right: 0; top: auto; bottom: 0; height: 70vh; max-height: 70vh;
+    border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+    box-shadow: 0 -12px 34px rgba(0,0,0,.18); transform: translateY(104%);
+  }
+  .ai-panel.open { transform: none; }
+}
 .toolbar, .read-cluster { transition: right .22s ease; }
 body.ai-open .toolbar { right: calc(clamp(320px, 42vw, 420px) + 16px); }
 body.ai-open .read-cluster { right: calc(clamp(320px, 42vw, 420px) + 18px); }
 body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
-.ai-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.ai-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .ai-head b { font-size: 14px; font-weight: 600; }
+.ai-gear { border: none; background: none; font-size: 15px; line-height: 1; cursor: pointer; color: var(--muted); padding: 4px 6px; }
+.ai-gear:hover { color: var(--accent); }
 .ai-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-x { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer; color: var(--muted); padding: 2px 6px; }
 .ai-x:hover { color: var(--accent); }
 .ai-target {
   padding: 9px 14px; font-size: 12.5px; line-height: 1.7; color: var(--muted);
-  border-bottom: 1px solid var(--line); max-height: 6.4em; overflow: auto;
+  border-bottom: 1px solid var(--line); max-height: 6.4em; overflow: auto; flex: 0 0 auto;
 }
-.ai-body { flex: 1; overflow: auto; padding: 14px 16px; font-size: 14px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
+.ai-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 16px; font-size: 14px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
 .ai-body.streaming::after { content: '▊'; color: var(--accent); animation: aiBlink 1s steps(2) infinite; }
 @keyframes aiBlink { 50% { opacity: 0; } }
-.ai-foot { display: flex; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.ai-foot { display: flex; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; flex: 0 0 auto; }
 .ai-foot button {
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg);
-  border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+  border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; min-height: 32px;
 }
 .ai-foot button:hover { border-color: var(--accent); color: var(--accent); }
 .ai-set { display: none; padding: 2px 14px 14px; border-top: 1px solid var(--line); font-size: 12px; }

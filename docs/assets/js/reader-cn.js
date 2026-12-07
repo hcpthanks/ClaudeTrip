@@ -110,7 +110,7 @@ function bookBlocks() {
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
   + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
-  + ' .range-chip, .range-action, .range-toast';
+  + ' .range-chip, .range-action, .range-toast, .sel-bar';
 function isUiTarget(el) {
   return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
