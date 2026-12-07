@@ -1910,7 +1910,9 @@ const TTS = (() => {
     }
     if (s < 0) return null;
     const items = [];
-    for (let i = s; i <= e; i++) items.push({ i, text: queue[i].text });
+    for (let i = s; i <= e; i++) {
+      items.push({ i, text: queue[i].text, el: queue[i].el, start: queue[i].start, end: queue[i].end });
+    }
     return { start: s, end: e, items };
   }
   function setCursor(i) {
@@ -3497,18 +3499,19 @@ const EXPLAIN = (() => {
       <div class="ai-target" id="aiTarget"></div>
       <div class="ai-body" id="aiBody"></div>
       <div class="ai-foot">
-        <button type="button" id="aiRetry">重新解析</button>
-        <button type="button" id="aiCopy">复制结果</button>
-        <button type="button" id="aiCopyQ" title="复制这段话，贴到任意 AI 网页">复制提问</button>
-        <button type="button" id="aiLink" title="复制这一句的网址。打开就停在这里。">复制本句链接</button>
+        <button type="button" id="aiCopy" title="复制这段讲解">复制</button>
+        <button type="button" id="aiCopyQ" title="复制这段话，贴到任意 AI 网页">提问</button>
+        <button type="button" id="aiLink" title="复制这一句的网址。打开就停在这里。">链接</button>
         <button type="button" id="aiStop" style="display:none">停止</button>
+        <button type="button" id="aiRetry">重新解析</button>
       </div>
       <div class="ai-set" id="aiSet">
         <label>使用方式</label>
-        <select id="aiMode">
-          <option value="server">本站服务（默认 · 免费每天 10 次）</option>
-          <option value="byok">我自己接模型</option>
-        </select>
+        <div class="ai-mode" id="aiMode" role="group" aria-label="使用方式">
+          <button type="button" data-mode="server" aria-pressed="true">本站服务</button>
+          <button type="button" data-mode="byok" aria-pressed="false">我自己接模型</button>
+        </div>
+        <p class="ai-mode-tip" id="aiModeTip">登录后每天 10 次，看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。</p>
         <div id="aiByok">
           <label>服务商</label>
           <select id="aiPreset"></select>
@@ -3531,7 +3534,8 @@ const EXPLAIN = (() => {
       body: panel.querySelector('#aiBody'),
       stopBtn: panel.querySelector('#aiStop'),
       setBox: panel.querySelector('#aiSet'),
-      modeSel: panel.querySelector('#aiMode'),
+      modeBtns: Array.prototype.slice.call(panel.querySelectorAll('#aiMode button')),
+      modeTip: panel.querySelector('#aiModeTip'),
       byokBox: panel.querySelector('#aiByok'),
       presetSel: panel.querySelector('#aiPreset'),
       baseInput: panel.querySelector('#aiBase'),
@@ -3545,7 +3549,7 @@ const EXPLAIN = (() => {
       o.textContent = p.name;
       ui.presetSel.appendChild(o);
     }
-    ui.modeSel.value = useServer() ? 'server' : 'byok';
+    syncMode();
     ui.byokBox.hidden = useServer();
     ui.presetSel.value = presetId();
     ui.baseInput.value = base();
@@ -3559,12 +3563,19 @@ const EXPLAIN = (() => {
     panel.querySelector('#aiCopyQ').addEventListener('click', copyQuestion);
     panel.querySelector('#aiLink').addEventListener('click', copyLink);
     ui.stopBtn.addEventListener('click', stop);
-    panel.querySelector('#aiGear').addEventListener('click', () => ui.setBox.classList.toggle('open'));
-    ui.modeSel.addEventListener('change', () => {
-      JP_LS.setItem(modeKey, ui.modeSel.value);
-      ui.byokBox.hidden = useServer();
-      updateHint();
+    const gearBtn = panel.querySelector('#aiGear');
+    gearBtn.setAttribute('aria-expanded', 'false');
+    gearBtn.addEventListener('click', () => {
+      const open = ui.setBox.classList.toggle('open');
+      gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { syncMode(); updateHint(); }
     });
+    ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
+      JP_LS.setItem(modeKey, btn.dataset.mode);
+      ui.byokBox.hidden = useServer();
+      syncMode();
+      updateHint();
+    }));
     ui.presetSel.addEventListener('change', () => {
       JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
       const p = preset();
@@ -3580,6 +3591,7 @@ const EXPLAIN = (() => {
       JP_LS.setItem('jp-ai-base', ui.baseInput.value.trim());
       updateHint();
     });
+    ui.baseInput.addEventListener('input', updateHint);
     ui.modelInput.addEventListener('change', () => JP_LS.setItem('jp-ai-model', ui.modelInput.value.trim()));
     ui.keyInput.addEventListener('change', () => {
       JP_LS.setItem('jp-ai-key', ui.keyInput.value.trim());
@@ -3587,9 +3599,21 @@ const EXPLAIN = (() => {
     });
   }
 
+  function syncMode() {
+    if (!ui) return;
+    const cur = useServer() ? 'server' : 'byok';
+    ui.modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === cur ? 'true' : 'false'));
+    if (ui.modeTip) {
+      ui.modeTip.textContent = cur === 'server'
+        ? '登录后每天 10 次，看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。'
+        : '请求从浏览器直接发给你填的服务商，本站不经手。本机 Ollama 填 http://127.0.0.1:11434，改完点「重新解析」。';
+    }
+  }
+
   function updateHint() {
     if (!ui) return;
     if (useServer()) {
+      ui.hint.classList.remove('ok');
       ui.hint.textContent = token()
         ? '用本站服务：登录后每天 10 次；看过的句子会缓存，重看不计次。'
         : '用本站服务需要先登录。也可以切到「我自己接模型」，用本机的 Ollama。';
@@ -3597,8 +3621,9 @@ const EXPLAIN = (() => {
     }
     const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(base());
     const parts = [];
+    ui.hint.classList.toggle('ok', local);
     if (local) {
-      parts.push('本地服务，不需要 Key。');
+      parts.push('本地 Ollama，不需要 Key。');
     } else {
       if (preset().key) parts.push('这个服务商需要 API Key。');
       parts.push('浏览器直连可能被拦（CORS）。被拦时要用 Worker 反代，或者改用「复制提问」。');
@@ -4076,6 +4101,37 @@ const WB = (() => {
     });
   }
 
+  /* 公共书的假名在构建期就写进了段落，工作台按句子的字符区间把那段 ruby 取出来；
+     运行期注音的书（我的书）段落里没有 ruby，返回空串，交给注音引擎补。 */
+  function offsetPoint(root, offset) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => (n.parentElement && n.parentElement.closest('rt'))
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
+    let pos = 0;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const len = n.nodeValue.length;
+      if (offset <= pos + len) return { n, o: offset - pos };
+      pos += len;
+    }
+    return null;
+  }
+  function rubyHtml(it) {
+    if (LANG !== 'ja' || !it.el || typeof it.start !== 'number') return '';
+    if (!it.el.querySelector('rt')) return '';
+    try {
+      const a = offsetPoint(it.el, it.start);
+      const b = offsetPoint(it.el, it.end);
+      if (!a || !b) return '';
+      const r = document.createRange();
+      r.setStart(a.n, a.o);
+      r.setEnd(b.n, b.o);
+      const box = document.createElement('div');
+      box.appendChild(r.cloneContents());
+      return box.innerHTML;
+    } catch (e) { return ''; }
+  }
+
   function render() {
     listEl.innerHTML = '';
     items.forEach((it, li) => {
@@ -4084,7 +4140,8 @@ const WB = (() => {
       row.dataset.i = String(it.i);
       const text = document.createElement('span');
       text.className = 'wb-text';
-      text.textContent = it.text;
+      const ruby = rubyHtml(it);
+      if (ruby) text.innerHTML = ruby; else text.textContent = it.text;
       row.appendChild(text);
       const zh = document.createElement('div');
       zh.className = 'wb-zh';
@@ -4104,6 +4161,18 @@ const WB = (() => {
       listEl.appendChild(row);
     });
     paint();
+    /* 重新渲染出的是新节点，注音引擎的观测要补一遍。 */
+    if (window.RUBY_RUNTIME && RUBY_RUNTIME.isOn() && RUBY_RUNTIME.refresh) RUBY_RUNTIME.refresh();
+  }
+
+  function syncRubyBtn() {
+    if (!panel) return;
+    const b = panel.querySelector('#wbRuby');
+    if (!b) return;
+    /* 公共书的假名是构建期写好的，运行期引擎不存在，只能看 no-ruby 这个开关类。 */
+    const off = document.documentElement.classList.contains('no-ruby')
+      || document.body.classList.contains('no-ruby');
+    b.setAttribute('aria-pressed', off ? 'false' : 'true');
   }
 
   function askItem(li) {
@@ -4225,6 +4294,7 @@ const WB = (() => {
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button>' : '') +
       '<button type="button" id="wbExplain" aria-label="' + T('解', '解') + '" title="' + T('讲解当前句', 'この文を解説') + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button>' +
+      (LANG === 'ja' ? '<button type="button" id="wbRuby" aria-pressed="false" aria-label="' + T('假名', 'ふりがな') + '" title="' + T('显示 / 隐藏假名', 'ふりがなを表示 / 隠す') + '"><span class="wb-kana" aria-hidden="true">あ</span></button>' : '') +
       '</div>' +
       '<div class="wb-row">' +
       '<select id="wbLoop" aria-label="' + T('重复次数', 'くり返し') + '">' +
@@ -4253,6 +4323,12 @@ const WB = (() => {
       if (st === 'playing' || st === 'gap') JPPlayer.pause(); else JPPlayer.play();
     });
     if (transBtn) transBtn.addEventListener('click', toggleTrans);
+    const rubyBtn = panel.querySelector('#wbRuby');
+    if (rubyBtn) rubyBtn.addEventListener('click', () => {
+      if (typeof toggleRuby === 'function') toggleRuby();
+      syncRubyBtn();
+      if (window.RUBY_RUNTIME && RUBY_RUNTIME.isOn() && RUBY_RUNTIME.refresh) RUBY_RUNTIME.refresh();
+    });
 
     /* 解：和精听页一样，讲当前这一句（工作台里正在播或第一句） */
     panel.querySelector('#wbExplain').addEventListener('click', () => {
@@ -4332,6 +4408,7 @@ const WB = (() => {
     }
     TTS.setCursor(r.start);
     render();
+    syncRubyBtn();
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('wb-open');

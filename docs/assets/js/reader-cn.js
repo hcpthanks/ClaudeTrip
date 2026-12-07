@@ -1997,7 +1997,9 @@ const TTS = (() => {
     }
     if (s < 0) return null;
     const items = [];
-    for (let i = s; i <= e; i++) items.push({ i, text: queue[i].text });
+    for (let i = s; i <= e; i++) {
+      items.push({ i, text: queue[i].text, el: queue[i].el, start: queue[i].start, end: queue[i].end });
+    }
     return { start: s, end: e, items };
   }
   function setCursor(i) {

@@ -198,6 +198,15 @@ body.is-embed .ls-edit { display: none; }
   line-height: 1; cursor: pointer; padding: 0 4px; }
 .ls-explain pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word;
   font-family: inherit; font-size: 14px; line-height: 1.75; max-height: 46vh; overflow: auto; }
+/* 窄屏 / 触屏：讲解从底部升起，和阅读页同一个手感；桌面仍是页内卡片。 */
+@media (max-width: 820px), (pointer: coarse) {
+  .ls-explain { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; margin: 0;
+    max-height: 60vh; max-height: 60dvh; display: flex; flex-direction: column;
+    border-radius: 14px 14px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
+    box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+  .ls-explain[hidden] { display: none; }
+  .ls-explain pre { max-height: none; flex: 1 1 auto; min-height: 0; }
+}
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -654,6 +663,10 @@ body.is-embed .ls-edit { display: none; }
       cues: function () { return cues; },
       edits: function () { return cueEdits; },
       setLoop: function (times) { loopTimes = Number(times) || 0; loopReset(); },
+      setScope: function (scope) { loopScope = scope === 'track' ? 'track' : 'cue'; loopReset(); },
+      setCur: function (i) { setCur(Number(i) || 0); },
+      loops: function () { return loops; },
+      trackEnded: trackEnded,
       saveReturn: function (t, i, y) {
         var st = { t: Math.max(0, Math.round(Number(t) || 0)),
                    cur: Math.max(0, Number(i) || 0),
@@ -1035,13 +1048,11 @@ body.is-embed .ls-edit { display: none; }
       if (i !== cur) setCur(i);
     });
     media.addEventListener('ended', function () {
-      if (loopTimes !== 0 && loopScope === 'track' && (loopTimes === -1 || loops + 1 < loopTimes)) {
-        loops++;
+      if (trackEnded()) {
         media.currentTime = 0;
         playMedia();
         return;
       }
-      loops = 0;
       try { localStorage.removeItem('jp-listen:' + id); } catch (e) { }
     });
     /* iPad / iPhone 上原生控件里的全屏只放大 <video>，字幕和字幕表会消失；
@@ -1097,7 +1108,8 @@ body.is-embed .ls-edit { display: none; }
   function setCur(i) {
     var items = listEl.children;
     var ditems = drawerList.children;
-    if (cur !== i) { loops = 0; passArmed = true; updateLoopInfo(); }
+    /* 整首循环回到 0 秒时当前句必然变，不能在这里清计数，否则永远数不满。 */
+    if (cur !== i) { if (loopScope === 'cue') loops = 0; passArmed = true; updateLoopInfo(); }
     if (cur >= 0) {
       if (items[cur]) items[cur].classList.remove('on');
       if (ditems[cur]) ditems[cur].classList.remove('on');
@@ -1942,6 +1954,18 @@ body.is-embed .ls-edit { display: none; }
     return 1;
   }
   function loopReset() { loops = 0; passArmed = true; updateLoopInfo(); }
+  /* 整首播完一次：还没到次数就回 0 秒重播。抽成函数是为了能直接测，
+     也避免再在 ended 里手写一遍计数条件。 */
+  function trackEnded() {
+    if (loopTimes !== 0 && loopScope === 'track' && (loopTimes === -1 || loops + 1 < loopTimes)) {
+      loops++;
+      updateLoopInfo();
+      return true;
+    }
+    loops = 0;
+    updateLoopInfo();
+    return false;
+  }
   function loopTick(t, seeking) {
     if (loopTimes === 0 || loopScope !== 'cue' || cur < 0) return false;
     if (!loopDecide(t, cues[cur].end, seeking)) return false;
