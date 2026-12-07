@@ -88,6 +88,7 @@ body.ls-lock { overflow: hidden; }
 .ls-btn:disabled { opacity: .45; cursor: default; }
 .ls-speed { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; }
+.ls-loop-info { min-width: 40px; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .ls-msg { margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.8; }
 .ls-msg[data-tone="err"] { color: var(--accent); }
 .ls-list { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: ls; }
@@ -107,7 +108,7 @@ body.is-embed .ls-main { max-width: none; padding: 0; }
 body.is-embed .ls-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
 body.is-embed .eyebrow, body.is-embed .ls-sub { display: none; }
 body.is-embed { overflow: hidden; }
-body.is-embed .ls-title { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 8px; }
+body.is-embed .ls-title { display: none; }
 body.is-embed .ls-bar { top: 0; margin-top: 10px; gap: 5px; }
 body.is-embed .ls-btn { padding: 0 10px; font-size: 13px; }
 body.is-embed .ls-speed { padding: 0 5px; font-size: 13px; }
@@ -126,6 +127,23 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 .ls-word .ls-word-x { color: var(--muted); }
 .ls-tr { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent);
   background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 14.5px; line-height: 1.7; }
+.ls-tr-n { display: inline-block; min-width: 1.6em; margin-right: 6px; padding: 0 4px; border-radius: 4px;
+  background: rgba(0,0,0,.06); font-size: 11.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ls-trline { margin-top: 4px; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
+.ls-trline[hidden] { display: none; }
+.ls-edit { position: absolute; right: 8px; top: 8px; height: 26px; padding: 0 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 11.5px;
+  cursor: pointer; opacity: .55; transition: opacity .12s ease; }
+.ls-list li:hover .ls-edit, .ls-edit:focus { opacity: 1; }
+@media (hover: none) { .ls-edit { opacity: .85; } }
+body.is-embed .ls-edit { display: none; }
+.ls-edit-row { margin-top: 10px; cursor: auto; }
+.ls-edit-ta { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line-strong);
+  border-radius: 8px; font: inherit; font-size: 15px; line-height: 1.7; background: var(--paper-2);
+  color: var(--ink); resize: vertical; }
+.ls-edit-tip { margin: 6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; cursor: auto; }
+.ls-edit-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ls-edit-bar .ls-btn { height: 34px; padding: 0 12px; font-size: 13px; }
 .ls-explain { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .ls-explain-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
@@ -354,6 +372,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         <option value="20" data-zh="20 次" data-ja="20 回">20 次</option>
         <option value="-1" data-zh="无限" data-ja="無限">无限</option>
       </select>
+      <span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span>
       <button class="ls-btn" id="lsRuby" type="button" aria-pressed="false"></button>
       <button class="ls-btn" id="lsTrans" type="button" data-zh="译" data-ja="訳" title="译出这一句" data-zh-title="译出这一句" data-ja-title="この文を訳す">译</button>
       <button class="ls-btn" id="lsExplain" type="button" data-zh="解" data-ja="解" title="讲解这一句" data-zh-title="讲解这一句" data-ja-title="この文を解説">解</button>
@@ -492,6 +511,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   var nextBtn = document.getElementById('lsNext');
   var scopeSel = document.getElementById('lsScope');
   var loopSel = document.getElementById('lsLoopSel');
+  var loopInfo = document.getElementById('lsLoopInfo');
   var rubyBtn = document.getElementById('lsRuby');
   var capToggle = document.getElementById('lsCapToggle');
   var fsBtn = document.getElementById('lsFs');
@@ -519,6 +539,13 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   var explainClose = document.getElementById('lsExplainClose');
 
   var media = null, cues = [], cur = -1, loops = 0, stick = true;
+  var passArmed = true;
+  var trReq = -1;
+  /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
+  var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
+  var cueEdits = {};
+  try { cueEdits = JSON.parse(localStorage.getItem(CUE_LS) || '{}') || {}; } catch (e) { cueEdits = {}; }
+  var editOpen = -1;
   var loopScope = 'cue', loopTimes = 0;
   var pseudoFs = false;
   var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
@@ -545,6 +572,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   } catch (e) { }
   scopeSel.value = loopScope;
   loopSel.value = String(loopTimes);
+  updateLoopInfo();
 
   var capScales = [0.8, 1, 1.25, 1.5, 1.8];
   var capScaleIdx = 1;
@@ -595,6 +623,31 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
 
+  /* ?debug=1：给自动化测试用，暴露几个纯函数，不改变正常行为。
+     放在各处 early return 之前，演示模式（字幕读不到时）也能拿到。 */
+  if (qs.get('debug') === '1') {
+    window.__listen = {
+      loopDecide: loopDecide,
+      loopReset: loopReset,
+      loopTick: loopTick,
+      stripRubyMark: stripRubyMark,
+      applyCueEdits: applyCueEdits,
+      cues: function () { return cues; },
+      edits: function () { return cueEdits; },
+      setLoop: function (times) { loopTimes = Number(times) || 0; loopReset(); },
+      injectCues: function (list) {
+        cues = (list || []).map(function (t, i) {
+          var s = String(t);
+          return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s };
+        });
+        applyCueEdits();
+        renderList();
+        return cues.length;
+      },
+      openEdit: startEdit
+    };
+  }
+
   if (!DEMO && !TOPIC_ID && !POOL_ID && !tok) { location.href = './login.html?next=' + encodeURIComponent('./listen.html?id=' + id); return; }
   if (!DEMO && !TOPIC_ID && !POOL_ID && !id) {
     titleEl.textContent = T('没有指定要听的文件', 'ファイルが指定されていません');
@@ -624,8 +677,10 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       msg(T('这个文件还没转写完成，等一下再来。', 'まだ転写が終わっていません。少し待ってから来てください。'), 'err');
     }
     cues = (d.cues || []).map(function (c, i) {
-      return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0, text: String(c.text || '') };
+      var t = String(c.text || '');
+      return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0, text: t, orig: t };
     });
+    applyCueEdits();
     if (!cues.length) {
       emptyEl.hidden = false;
       emptyEl.textContent = T('还没有逐句字幕。', 'まだ一文ずつの字幕がありません。');
@@ -772,14 +827,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     var saveAt = 0;
     media.addEventListener('timeupdate', function () {
       var t = media.currentTime * 1000;
-      if (loopTimes !== 0 && loopScope === 'cue' && cur >= 0 && t >= cues[cur].end) {
-        if (loopTimes === -1 || loops + 1 < loopTimes) {
-          loops++;
-          media.currentTime = cues[cur].start / 1000;
-          return;
-        }
-        loops = 0;
-      }
+      if (loopTick(t, media.seeking)) return;
       var i = findCue(t);
       if (!media.seeking && i !== cur) setCur(i);
       if (!DEMO && media.currentTime - saveAt > 5) {
@@ -845,13 +893,13 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   function setCur(i) {
     var items = listEl.children;
     var ditems = drawerList.children;
+    if (cur !== i) { loops = 0; passArmed = true; updateLoopInfo(); }
     if (cur >= 0) {
       if (items[cur]) items[cur].classList.remove('on');
       if (ditems[cur]) ditems[cur].classList.remove('on');
     }
     cur = i;
     closeWord();
-    trEl.hidden = true;
     explainBox.hidden = true;
     if (posEl) posEl.textContent = i >= 0 ? (i + 1) + ' / ' + cues.length : '– / –';
     if (i >= 0) {
@@ -954,6 +1002,7 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     return [text];
   }
   function wordMarkup(text) {
+    text = stripRubyMark(text);
     var parts = segments(text), out = '';
     for (var i = 0; i < parts.length; i++) {
       var s = parts[i];
@@ -963,7 +1012,10 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     }
     return out;
   }
-  function rubyMarkup(text) {
+  /* 用户自己写的读音：妹(いもうと)。只认「汉字 + 全角/半角括号 + 纯假名」。 */
+  var RUBY_MARK = /([\u4e00-\u9fff々〆ヶ]+)[（(]([ぁ-ゖァ-ヺー]+)[）)]/g;
+  function rubyTokens(text) {
+    if (!text) return '';
     var toks = tokenizer.tokenize(text);
     var out = '';
     for (var i = 0; i < toks.length; i++) {
@@ -980,6 +1032,17 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
         : inner;
     }
     return out;
+  }
+  function rubyMarkup(text) {
+    var out = '', last = 0, m;
+    RUBY_MARK.lastIndex = 0;
+    while ((m = RUBY_MARK.exec(text))) {
+      out += rubyTokens(text.slice(last, m.index));
+      out += '<span class="ls-w" data-s="' + esc(m[1]) + '"><ruby>' + esc(m[1]) +
+        '<rt>' + esc(toHira(m[2])) + '</rt></ruby></span>';
+      last = m.index + m[0].length;
+    }
+    return out + rubyTokens(text.slice(last));
   }
   function toHira(s) {
     return String(s).replace(/[\u30a1-\u30f6]/g, function (c) {
@@ -1094,21 +1157,54 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       localStorage.setItem(AI_LS, JSON.stringify(aiCache));
     } catch (e) { }
   }
+  function trKey(i) { return aiCacheKey('tr', cues[i] ? cues[i].text : ''); }
+  function trLine(list, i) {
+    var li = list.children[i];
+    return li ? li.querySelector('.ls-trline') : null;
+  }
+  /* 译文同时写进字幕表的对应行：换句、跳句、回来都还在 */
+  function paintTr(i, text) {
+    if (i < 0) return;
+    [trLine(listEl, i), trLine(drawerList, i)].forEach(function (el) {
+      if (!el) return;
+      el.textContent = text || '';
+      el.hidden = !text;
+    });
+  }
+  function showTrBox(i) {
+    var text = i >= 0 ? aiCache[trKey(i)] : '';
+    trEl.textContent = '';
+    if (!text) { trEl.hidden = true; transBtn.setAttribute('aria-pressed', 'false'); return; }
+    var n = document.createElement('span');
+    n.className = 'ls-tr-n';
+    n.textContent = String(i + 1);
+    trEl.appendChild(n);
+    trEl.appendChild(document.createTextNode(text));
+    trEl.hidden = false;
+    transBtn.setAttribute('aria-pressed', 'true');
+  }
   function toggleTrans() {
     var i = cur >= 0 ? cur : currentCueIndex();
     if (i < 0) i = 0;
     if (i >= cues.length) return;
     closeWord();
-    if (!trEl.hidden) { trEl.hidden = true; return; }
-    var text = cues[i].text;
-    var key = aiCacheKey('tr', text);
-    if (aiCache[key]) { trEl.textContent = aiCache[key]; trEl.hidden = false; return; }
+    if (trReq === i && !trEl.hidden) { trReq = -1; showTrBox(-1); return; }
+    trReq = i;
+    if (aiCache[trKey(i)]) { paintTr(i, aiCache[trKey(i)]); showTrBox(i); return; }
     trEl.textContent = T('翻译中……', '翻訳しています……');
     trEl.hidden = false;
-    aiPost('/translate', { text: text, to: 'zh' }).then(function (d) {
-      if (d.ok) { trEl.textContent = d.translation; aiCache[key] = d.translation; saveAi(); }
-      else if (d.error === 'login') trEl.textContent = T('先登录再用翻译。', '翻訳を使うにはログインしてください。');
-      else trEl.textContent = T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status);
+    var want = i;
+    aiPost('/translate', { text: stripRubyMark(cues[i].text), to: 'zh' }).then(function (d) {
+      var msgText;
+      if (d.ok) { msgText = d.translation; aiCache[trKey(want)] = msgText; saveAi(); }
+      else if (d.error === 'login') msgText = T('先登录再用翻译。', '翻訳を使うにはログインしてください。');
+      else msgText = T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status);
+      /* 结果回来时可能已经播到下一句：先写回它自己的那一行，再决定是否更新顶上的框 */
+      if (d.ok) paintTr(want, msgText);
+      if (cur === want && trReq === want) {
+        if (d.ok) showTrBox(want);
+        else { trEl.textContent = msgText; trEl.hidden = false; }
+      }
     });
   }
   function showExplain() {
@@ -1116,9 +1212,9 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     if (i < 0) i = 0;
     if (i >= cues.length) return;
     closeWord();
-    var text = cues[i].text;
-    var before = i > 0 ? cues[i - 1].text : '';
-    var after = i + 1 < cues.length ? cues[i + 1].text : '';
+    var text = stripRubyMark(cues[i].text);
+    var before = i > 0 ? stripRubyMark(cues[i - 1].text) : '';
+    var after = i + 1 < cues.length ? stripRubyMark(cues[i + 1].text) : '';
     var key = aiCacheKey('ex', text);
     explainBox.hidden = false;
     if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }
@@ -1135,9 +1231,103 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     capEl.innerHTML = cueHtml(cues[cur]);
   }
 
+  /* ---------- 字幕 / 歌词纠错：只存本机，不上传 ---------- */
+  function stripRubyMark(text) {
+    return String(text || '').replace(/([\u4e00-\u9fff々〆ヶ]+)[（(][ぁ-ゖァ-ヺー]+[）)]/g, '$1');
+  }
+  function applyCueEdits() {
+    cues.forEach(function (c, i) {
+      var e = cueEdits[i];
+      if (e && e.orig === c.orig && e.text) c.text = e.text;
+    });
+  }
+  function persistCueEdits() {
+    try { localStorage.setItem(CUE_LS, JSON.stringify(cueEdits)); } catch (e) { }
+  }
+  function saveCueEdit(i) {
+    var c = cues[i];
+    if (!c) return;
+    if (c.text === c.orig) delete cueEdits[i];
+    else cueEdits[i] = { orig: c.orig, text: c.text, at: Date.now() };
+    persistCueEdits();
+  }
+  function restoreCueEdit(i) {
+    var c = cues[i];
+    if (!c) return;
+    c.text = c.orig;
+    delete cueEdits[i];
+    persistCueEdits();
+    renderList();
+  }
+  function startEdit(i) {
+    var c = cues[i];
+    var li = listEl.children[i];
+    if (!c || !li) return;
+    if (editOpen >= 0 && editOpen !== i) renderList();
+    editOpen = i;
+    var row = document.createElement('div');
+    row.className = 'ls-edit-row';
+    var ta = document.createElement('textarea');
+    ta.className = 'ls-edit-ta';
+    ta.rows = 2;
+    ta.value = c.text;
+    var tip = document.createElement('p');
+    tip.className = 'ls-edit-tip';
+    tip.textContent = T('只改这一句。要改读音，写成 妹(いもうと)；保存后刷新还在，只存在这台设备。',
+      'この文だけ直します。読みは 妹(いもうと) のように。保存はこの端末の中だけです。');
+    var bar = document.createElement('div');
+    bar.className = 'ls-edit-bar';
+    var sv = document.createElement('button');
+    sv.type = 'button'; sv.className = 'ls-btn primary'; sv.textContent = T('保存', '保存');
+    var rs = document.createElement('button');
+    rs.type = 'button'; rs.className = 'ls-btn'; rs.textContent = T('恢复原文', '原文に戻す');
+    var cx = document.createElement('button');
+    cx.type = 'button'; cx.className = 'ls-btn'; cx.textContent = T('取消', 'やめる');
+    [sv, rs, cx].forEach(function (b) {
+      b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    });
+    sv.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var v = ta.value.replace(/\s+/g, ' ').trim();
+      if (!v) { ta.focus(); return; }
+      c.text = v;
+      saveCueEdit(i);
+      editOpen = -1;
+      renderList();
+      msg(T('这一句改好了。', 'この文を直しました。'));
+    });
+    rs.addEventListener('click', function (e) {
+      e.stopPropagation();
+      editOpen = -1;
+      restoreCueEdit(i);
+      msg(T('已恢复原文。', '原文に戻しました。'));
+    });
+    cx.addEventListener('click', function (e) {
+      e.stopPropagation();
+      editOpen = -1;
+      renderList();
+    });
+    bar.appendChild(sv); bar.appendChild(rs); bar.appendChild(cx);
+    row.appendChild(ta); row.appendChild(tip); row.appendChild(bar);
+    li.appendChild(row);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function trLineDiv(text) {
+    var el = document.createElement('div');
+    el.className = 'ls-trline';
+    var cached = aiCache[aiCacheKey('tr', text)];
+    el.textContent = cached || '';
+    el.hidden = !cached;
+    return el;
+  }
   function renderList() {
     listEl.textContent = '';
     drawerList.textContent = '';
+    trReq = -1;
+    editOpen = -1;
+    trEl.hidden = true;
+    transBtn.setAttribute('aria-pressed', 'false');
     var frag = document.createDocumentFragment();
     var dfrag = document.createDocumentFragment();
     cues.forEach(function (c, i) {
@@ -1147,13 +1337,24 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       var tm = document.createElement('time');
       tm.textContent = mmss(c.start);
       li.appendChild(tm);
-      li.insertAdjacentHTML('beforeend', patternChips(c.text));
+      var tl = trLineDiv(c.text);
+      li.appendChild(tl);
+      li.insertAdjacentHTML('beforeend', patternChips(stripRubyMark(c.text)));
+      var eb = document.createElement('button');
+      eb.type = 'button';
+      eb.className = 'ls-edit';
+      eb.textContent = T('改', '直す');
+      eb.title = T('改正这一句的文字或读音', 'この文の文字・読みを直す');
+      eb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      eb.addEventListener('click', function (e) { e.stopPropagation(); startEdit(i); });
+      li.appendChild(eb);
       if (i === cur) li.classList.add('on');
       frag.appendChild(li);
 
       var di = document.createElement('li');
       di.dataset.idx = String(i);
       di.innerHTML = cueHtml(c);
+      di.appendChild(trLineDiv(c.text));
       if (i === cur) di.classList.add('on');
       dfrag.appendChild(di);
     });
@@ -1167,6 +1368,8 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
   function seek(i) {
     if (i < 0 || i >= cues.length) return;
     loops = 0;
+    passArmed = true;
+    updateLoopInfo();
     setCur(i);
     media.currentTime = cues[i].start / 1000;
   }
@@ -1224,11 +1427,15 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
     scopeSel.addEventListener('change', function () {
       loopScope = scopeSel.value === 'track' ? 'track' : 'cue';
       loops = 0;
+      passArmed = true;
+      updateLoopInfo();
       persistLoop();
     });
     loopSel.addEventListener('change', function () {
       loopTimes = Number(loopSel.value) || 0;
       loops = 0;
+      passArmed = true;
+      updateLoopInfo();
       persistLoop();
     });
     speedEl.addEventListener('change', function () { media.playbackRate = Number(speedEl.value) || 1; });
@@ -1285,6 +1492,34 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
       localStorage.setItem('jp-ls-loop-scope', loopScope);
       localStorage.setItem('jp-ls-loop-times', String(loopTimes));
     } catch (e) { }
+  }
+  /* 播放台显示「第 2 / 3 次」；不循环时留空，无限时显示 ∞ */
+  function updateLoopInfo() {
+    if (!loopInfo) return;
+    if (loopTimes === 0) { loopInfo.textContent = ''; return; }
+    loopInfo.textContent = loopTimes === -1 ? '∞' : (loops + 1) + ' / ' + loopTimes;
+  }
+  /* 一次跨句只算一遍：回到句内才重新武装，seeking 期间不计数。
+     否则跳回句首时浏览器仍会以旧时间再发 timeupdate，3 次会在几百毫秒内被算完。 */
+  function loopDecide(t, cueEnd, seeking) {
+    if (t < cueEnd - 80) { passArmed = true; return 0; }
+    if (!passArmed || seeking) return 0;
+    passArmed = false;
+    return 1;
+  }
+  function loopReset() { loops = 0; passArmed = true; updateLoopInfo(); }
+  function loopTick(t, seeking) {
+    if (loopTimes === 0 || loopScope !== 'cue' || cur < 0) return false;
+    if (!loopDecide(t, cues[cur].end, seeking)) return false;
+    if (loopTimes === -1 || loops + 1 < loopTimes) {
+      loops++;
+      updateLoopInfo();
+      media.currentTime = cues[cur].start / 1000;
+      return true;
+    }
+    loops = 0;
+    updateLoopInfo();
+    return false;
   }
 
   function showFsUi() {

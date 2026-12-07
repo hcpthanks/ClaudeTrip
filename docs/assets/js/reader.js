@@ -3287,6 +3287,9 @@ const EXPLAIN = (() => {
 学生能看懂基本句型，但常被长句、省略和口语表达卡住。
 
 请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
+只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：
+不要翻译它们，不要解释它们，不要把它们的词写进【生词】，也不要让它们出现在【句意】【语法】【语气与语境】里。
+如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、助词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
 输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
 
 【句意】
@@ -3303,7 +3306,7 @@ const EXPLAIN = (() => {
 只列这段原文里实际出现的、N2 以上或影响理解的词。格式：词（平假名读音）词性 —— 释义。
 读音一律用平假名，不要写罗马字；没有就写「无」。`;
 
-  const PROMPT_VERSION = 2;
+  const PROMPT_VERSION = 3;
 
   const CACHE_KEY = 'jp-explain-cache';
   const CACHE_MAX = 120;
@@ -3424,9 +3427,11 @@ const EXPLAIN = (() => {
   function buildPrompt(t) {
     const before = clip(t.before, TOPIC_MAX, true);
     const after = clip(t.after, TOPIC_MAX, false);
-    return '【上文】\n' + (before || '（无）') +
-      '\n\n【要讲解的句子】\n' + t.sentence +
-      '\n\n【下文】\n' + (after || '（无）');
+    const fragment = !/[。！？!?」』]$/.test((t.sentence || '').trim());
+    return '<<<前一句>>>\n' + (before || '（无）') +
+      '\n\n<<<要讲解的句子>>>\n' + t.sentence +
+      '\n\n<<<后一句>>>\n' + (after || '（无）') +
+      (fragment ? '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）' : '');
   }
 
   function makeUI() {
@@ -3586,7 +3591,7 @@ const EXPLAIN = (() => {
     }
     const t = current;
     const cacheKey = useServer()
-      ? hash('server\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after)
+      ? hash('server\u0000v' + PROMPT_VERSION + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after)
       : hash(PROMPT_VERSION + '\u0000' + base() + '\u0000' + model() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after);
     if (!force) {
       const hit = cacheGet(cacheKey);

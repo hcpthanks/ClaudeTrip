@@ -2837,7 +2837,7 @@ async function songAssist(env, uid, body, cors) {
    缓存 key 带 prompt 版本与模型名，换模型后旧缓存自然失效。
    阅读页的「我自己接模型」仍然保留，但只是进阶选项。 */
 
-const AI_PROMPT_VERSION = 1;
+const AI_PROMPT_VERSION = 2;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 
@@ -2855,6 +2855,9 @@ const AI_ALERT_LEVELS = [0.5, 0.8, 1];
 
 const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原文。
 请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
+只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：
+不要翻译它们，不要解释它们，不要把它们的词写进【生词】，也不要让它们出现在【句意】【语法】【语气与语境】里。
+如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、助词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
 输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
 
 【句意】
@@ -3223,9 +3226,11 @@ async function aiExplain(env, uid, body, cors, request) {
     return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
   }
 
-  const prompt = (before ? '前一句：' + before + '\n' : '')
-    + '这一句：' + text
-    + (after ? '\n后一句：' + after : '');
+  const fragment = !/[。！？!?」』]$/.test(text);
+  const prompt = '<<<前一句>>>\n' + (before || '（无）')
+    + '\n\n<<<要讲解的句子>>>\n' + text
+    + '\n\n<<<后一句>>>\n' + (after || '（无）')
+    + (fragment ? '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）' : '');
   const up = await aiChat(env, 'ai.explain', cfg, EXPLAIN_SYS, prompt, 700);
   if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
 
