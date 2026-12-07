@@ -119,6 +119,23 @@ body.ls-lock { overflow: hidden; }
 .ls-speed { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; }
 .ls-loop-info { min-width: 0; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* 选中字幕文字后的浮动条：和阅读页同一套外观，放「读 · 译 · 解」 */
+.sel-bar { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 4px;
+  background: var(--paper-2); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.16);
+  font-family: inherit; }
+.sel-bar[hidden] { display: none; }
+.sel-bar button { border: 0; background: none; color: var(--ink); min-height: 40px; min-width: 44px;
+  padding: 0 14px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+.sel-bar button:hover { background: var(--accent-soft); color: var(--accent); }
+.sel-bar button.primary { background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
+.sel-bar button.primary:hover { background: var(--accent); color: #fff; opacity: .92; }
+/* 触屏：固定停在底部，避开系统自带的拷贝 / 翻译气泡 */
+.sel-bar.touch { left: 50%; right: auto; top: auto; transform: translateX(-50%);
+  gap: 4px; padding: 6px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+.sel-bar.touch button { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.sel-bar.touch button.primary { font-size: 16px; }
 .ls-msg { margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.8; }
 .ls-msg[data-tone="err"] { color: var(--accent); }
 .ls-list { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: ls; }
@@ -769,6 +786,115 @@ body.is-embed .ls-edit { display: none; }
     });
     return out;
   }
+
+  /* ---------- 选中字幕文字后的浮动条：读 · 译 · 解（与阅读页同一套外观） ---------- */
+  (function () {
+    var bar = document.createElement('div');
+    bar.className = 'sel-bar';
+    bar.id = 'selBar';
+    bar.hidden = true;
+    bar.setAttribute('role', 'toolbar');
+    bar.innerHTML = '<button type="button" data-act="read">' + T('读', '読') + '</button>'
+      + '<button type="button" data-act="trans">' + T('译', '訳') + '</button>'
+      + '<button type="button" data-act="explain" class="primary">' + T('解', '解') + '</button>';
+    document.body.appendChild(bar);
+    var timer = 0, barIdx = -1, lastRange = null;
+    var TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    if (TOUCH) bar.classList.add('touch');
+    function hide() { bar.hidden = true; }
+    function place(rect) {
+      if (TOUCH) return;
+      var w = bar.offsetWidth || 56, h = bar.offsetHeight || 42;
+      var x = rect.left + rect.width / 2 - w / 2;
+      var y = rect.top - h - 8;
+      x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+      if (y < 8) y = Math.min(window.innerHeight - h - 8, rect.bottom + 8);
+      bar.style.left = x + 'px';
+      bar.style.top = y + 'px';
+    }
+    function cueAt(node) {
+      var el = node && (node.nodeType === 1 ? node : node.parentElement);
+      if (!el || !el.closest) return -1;
+      var li = el.closest('li[data-idx]');
+      if (li) {
+        var k = parseInt(li.dataset.idx, 10);
+        return isNaN(k) ? -1 : k;
+      }
+      if (el.closest('#lsCap, .ls-cap')) return cur;
+      return -1;
+    }
+    function check() {
+      if (document.querySelector('.ls-word')) { hide(); return; }
+      if (explainBox && !explainBox.hidden) { hide(); return; }
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { hide(); return; }
+      if (String(sel.toString() || '').trim().length < 2) { hide(); return; }
+      var node = sel.anchorNode;
+      var el = node && (node.nodeType === 1 ? node : node.parentElement);
+      if (!el || !el.closest || !el.closest('.ls-cap, .ls-list, .ls-drawer')) { hide(); return; }
+      var idx = cueAt(node);
+      if (idx < 0) { hide(); return; }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) { hide(); return; }
+      barIdx = idx;
+      lastRange = sel.getRangeAt(0).cloneRange();
+      bar.hidden = false;
+      place(rect);
+    }
+    /* 读：从这一句开始播；译：只翻这一句，写进舞台译文缓存 */
+    function readCue(i) {
+      if (i < 0 || i >= cues.length || !media) return;
+      seek(i);
+      playMedia();
+    }
+    function translateCue(i) {
+      if (i < 0 || i >= cues.length) return;
+      var text = stripRubyMark(cues[i].text);
+      if (aiCache[trKey(i)]) {
+        if (cur !== i) { if (media) seek(i); else setCur(i); }
+        return;
+      }
+      trPending[i] = true;
+      if (!trOn) { trOn = true; try { localStorage.setItem('jp-ls-tr-on', '1'); } catch (e) { } }
+      if (cur !== i) { if (media) seek(i); else setCur(i); }
+      applyView();
+      aiPost('/translate-track', { cues: [{ i: 0, text: text }], to: 'zh', terms: trackTerms }).then(function (d) {
+        delete trPending[i];
+        var got = d.ok && d.translations && d.translations[0] && d.translations[0].text;
+        if (got) {
+          aiCache[trKey(i)] = got;
+          saveAiSoon();
+        } else if (d.error === 'login') {
+          msg(T('先登录再用翻译。', '翻訳を使うにはログインしてください。'), 'err');
+        } else {
+          msg(T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status), 'err');
+        }
+        if (cur === i) mirrorForCur();
+      });
+    }
+    document.addEventListener('selectionchange', function () {
+      clearTimeout(timer);
+      timer = setTimeout(check, 380);
+    });
+    window.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener('resize', hide);
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    bar.addEventListener('click', function (e) {
+      e.stopPropagation();
+      /* iPad：点浮条常会把选区收掉，用刚才存的 range 补回来 */
+      if (lastRange) {
+        var s2 = window.getSelection() || document.getSelection();
+        if (s2 && s2.isCollapsed) { s2.removeAllRanges(); s2.addRange(lastRange); }
+      }
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!btn) return;
+      var i = barIdx;
+      hide();
+      if (btn.dataset.act === 'read') readCue(i);
+      else if (btn.dataset.act === 'trans') translateCue(i);
+      else showExplain(i);
+    });
+  })();
 
   if (POOL_ID) {
     fetch('./assets/pool/' + encodeURIComponent(POOL_ID) + '.json')
@@ -1519,8 +1645,8 @@ body.is-embed .ls-edit { display: none; }
     }
     ensureTerms(next);
   }
-  function showExplain() {
-    var i = cur >= 0 ? cur : currentCueIndex();
+  function showExplain(at) {
+    var i = (typeof at === 'number' && at >= 0) ? at : (cur >= 0 ? cur : currentCueIndex());
     if (i < 0) i = 0;
     if (i >= cues.length) return;
     closeWord();

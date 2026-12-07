@@ -127,15 +127,25 @@ html.jp-limited rt { display: none !important; }
   width: 42px; height: 42px; opacity: .92;
 }
 .read-cluster .rc-stop svg { width: 16px; height: 16px; }
-/* 选中文字后的浮动条：解 / 读 / 更多。入口不再只藏在设置面板里。 */
+/* 选中文字后的浮动条：精读是唯一主操作，其余退成 ghost。入口不再只藏在设置面板里。 */
 .sel-bar { position: fixed; z-index: 28; display: flex; gap: 2px; padding: 4px;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px;
   box-shadow: 0 8px 24px rgba(0,0,0,.16);
   font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
 .sel-bar[hidden] { display: none; }
-.sel-bar button { border: 0; background: none; color: var(--fg); min-height: 34px; min-width: 40px;
-  padding: 0 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
-.sel-bar button:hover { background: var(--accent-soft); color: var(--accent); }
+.sel-bar button { border: 0; background: none; color: var(--fg); min-height: 40px; min-width: 44px;
+  padding: 0 14px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+.sel-bar button:hover { background: var(--accent-weak); color: var(--accent); }
+.sel-bar button.primary { background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
+.sel-bar button.primary:hover { background: var(--accent-strong); color: #fff; }
+/* 触屏：不跟选区走，固定停在底部，避开系统拷贝 / 翻译气泡；朗读按钮暂时让位 */
+.sel-bar.touch { left: 50%; right: auto; top: auto; transform: translateX(-50%);
+  gap: 4px; padding: 6px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); }
+.sel-bar.touch button { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.sel-bar.touch button.primary { font-size: 16px; }
+body.sel-open .read-cluster { opacity: 0; pointer-events: none; }
+.read-cluster { transition: opacity .15s ease, right .22s ease; }
 body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); opacity: 1; }
 
 .gate {
@@ -636,7 +646,7 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
 
 
 /* ---------- 精读工作台（W36） ---------- */
-.wb-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 29;
+.wb-panel { position: fixed; top: var(--jp-btip-h, 0px); right: 0; bottom: 0; z-index: 29;
   width: clamp(360px, 42vw, 460px); display: flex; flex-direction: column;
   background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
   box-shadow: -10px 0 34px rgba(0,0,0,.16); transform: translateX(104%);
@@ -674,17 +684,23 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
   color: var(--muted); font-size: 12px; cursor: pointer; }
 .wb-ask:hover { border-color: var(--accent); color: var(--accent); }
-.wb-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+.wb-foot { display: flex; flex-direction: column; gap: 6px;
   padding: 9px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; }
-.wb-foot button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong);
-  border-radius: 8px; background: var(--surface); color: var(--fg);
-  font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.wb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wb-foot button { width: 44px; min-width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--line-strong);
+  border-radius: 10px; background: var(--surface); color: var(--fg);
+  font-family: inherit; cursor: pointer; }
+.wb-foot button svg { width: 20px; height: 20px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wb-foot button:hover { border-color: var(--accent); color: var(--accent); }
-.wb-foot button.wb-play { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.wb-foot button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.wb-foot select { height: 36px; padding: 0 8px; border: 1px solid var(--line-strong);
-  border-radius: 8px; background: var(--surface); color: var(--fg);
-  font-family: inherit; font-size: 12.5px; }
+.wb-foot button.wb-play { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wb-foot button[data-playing="1"] .wb-i-play { display: none; }
+.wb-foot button[data-playing="0"] .wb-i-pause { display: none; }
+.wb-foot button[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
+.wb-foot select { height: 44px; padding: 0 8px; border: 1px solid var(--line-strong);
+  border-radius: 10px; background: var(--surface); color: var(--fg);
+  font-family: inherit; font-size: 13px; }
 @media (pointer: coarse), (max-width: 820px) {
   .wb-panel { width: auto; left: 0; right: 0; top: auto; bottom: 0;
     height: 85vh; max-height: 85vh; border-left: 0; border-top: 1px solid var(--line);
@@ -694,6 +710,25 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
   body.wb-open .toolbar { right: 8px; }
   body.wb-open .read-cluster, body.wb-open .tool-gear { display: none; }
 }
+
+/* ---------- 正文译文层（W37） ---------- */
+.tr-line { display: none; margin: -2px 0 14px; padding: 0 0 0 12px;
+  border-left: 2px solid var(--line); color: var(--muted);
+  font-size: .9em; line-height: 1.8; }
+body.tr-mode-both .tr-line { display: block; }
+body.tr-mode-zh main p:not(.provenance), body.tr-mode-zh main h2 { display: none; }
+body.tr-mode-zh .tr-line { display: block; padding-left: 0; border-left: 0;
+  color: var(--fg); font-size: 1em; line-height: 2; margin: 0 0 18px; }
+body.tr-mode-zh h2 + .tr-line { font-weight: 600; font-size: 1.12em; margin-top: 6px; }
+.tr-ask { display: none; margin: -2px 0 14px; padding: 2px 10px;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  background: var(--paper); color: var(--muted); font-size: 11px; cursor: pointer; }
+body.tr-mode-both .tr-ask, body.tr-mode-zh .tr-ask { display: inline-block; }
+.tr-msg { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 40;
+  max-width: min(90vw, 460px); padding: 7px 14px; border-radius: 999px;
+  background: rgba(20,20,20,.86); color: #fff; font-size: 12.5px; line-height: 1.6; }
+.tr-msg[hidden] { display: none; }
+@media print { .tr-ask, .tr-msg { display: none; } .tr-line { display: none; } }
 
 @media print {
   .toolbar, .book-back, .read-cluster, .read-progress, .skip-link, .ai-panel, .wb-panel, .fs-toast, .tts-repeat-badge { display: none; }
