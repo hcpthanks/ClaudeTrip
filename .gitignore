@@ -72,3 +72,8 @@ package-lock.json
 .dev.vars
 .wrangler/
 admin-key.txt
+
+# ui-taste 技能生成的截图产物（refs.png 参考拼图、review.png 评审图）
+refs.png
+review.png
+shot-*.png
