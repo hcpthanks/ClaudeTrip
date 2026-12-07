@@ -553,6 +553,7 @@ body.is-embed .ls-edit { display: none; }
   var media = null, cues = [], cur = -1, loops = 0, stick = true;
   var passArmed = true;
   var trReq = -1;
+  var trPending = -1;
   /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
   var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
   var cueEdits = {};
@@ -657,9 +658,10 @@ body.is-embed .ls-edit { display: none; }
         return cues.length;
       },
       openEdit: startEdit,
+      setCur: function (i) { setCur(i); },
       rubyMarkup: function (t) { return rubyMarkup(String(t || '')); },
       setTokenizer: function (tk) { tokenizer = tk; },
-      seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); showTrBox(i); }
+      seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); trReq = i; showTrBox(i); }
     };
   }
 
@@ -934,6 +936,7 @@ body.is-embed .ls-edit { display: none; }
       }
     }
     updateCaption();
+    mirrorForCur();
   }
 
   function rubyKey(t) {
@@ -1209,8 +1212,18 @@ body.is-embed .ls-edit { display: none; }
   function showTrBox(i) {
     var text = i >= 0 ? aiCache[trKey(i)] : '';
     fillTr(trEl, i, text);
-    fillTr(fsTrEl, i, text);
+    mirrorForCur();
     transBtn.setAttribute('aria-pressed', text ? 'true' : 'false');
+  }
+  /* 全屏里的译文跟着当前句走：有缓存就显示当前句，没有就隐藏；
+     正在请求当前句时先显示「翻译中」。不随播放自动发起请求，避免扣次数。 */
+  function mirrorForCur() {
+    if (!fsTrEl) return;
+    if (trReq < 0 || cur < 0) { fillTr(fsTrEl, -1, ''); return; }
+    var text = aiCache[trKey(cur)];
+    if (text) { fillTr(fsTrEl, cur, text); return; }
+    if (trPending === cur) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); return; }
+    fillTr(fsTrEl, -1, '');
   }
   function toggleTrans() {
     var i = cur >= 0 ? cur : currentCueIndex();
@@ -1223,7 +1236,10 @@ body.is-embed .ls-edit { display: none; }
     trEl.textContent = T('翻译中……', '翻訳しています……');
     trEl.hidden = false;
     var want = i;
+    trPending = i;
+    mirrorForCur();
     aiPost('/translate', { text: stripRubyMark(cues[i].text), to: 'zh' }).then(function (d) {
+      trPending = -1;
       var msgText;
       if (d.ok) { msgText = d.translation; aiCache[trKey(want)] = msgText; saveAi(); }
       else if (d.error === 'login') msgText = T('先登录再用翻译。', '翻訳を使うにはログインしてください。');
@@ -1355,6 +1371,7 @@ body.is-embed .ls-edit { display: none; }
     listEl.textContent = '';
     drawerList.textContent = '';
     trReq = -1;
+    trPending = -1;
     editOpen = -1;
     trEl.hidden = true;
     if (fsTrEl) fsTrEl.hidden = true;
