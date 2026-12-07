@@ -1977,6 +1977,46 @@ const TTS = (() => {
   });
   P.load({ kind: 'book', source: document.body.getAttribute('data-book') || location.pathname });
 
+  /* W36 精读工作台：把正文段落映射成句子队列切片，只读，不改播放状态 */
+  function blockRangeOf(a, b) {
+    buildQueue();
+    const blocks = bookBlocks();
+    const n = blocks.length;
+    if (!n || !queue.length) return null;
+    let ai = Math.max(0, Math.min(n - 1, a | 0));
+    let bi = Math.max(0, Math.min(n - 1, b | 0));
+    if (bi < ai) { const t = ai; ai = bi; bi = t; }
+    const pos = new Map();
+    blocks.forEach((el, i) => pos.set(el, i));
+    let s = -1, e = -1;
+    for (let i = 0; i < queue.length; i++) {
+      const k = pos.get(queue[i].el);
+      if (k == null || k < ai || k > bi) continue;
+      if (s < 0) s = i;
+      e = i;
+    }
+    if (s < 0) return null;
+    const items = [];
+    for (let i = s; i <= e; i++) items.push({ i, text: queue[i].text });
+    return { start: s, end: e, items };
+  }
+  function setCursor(i) {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return;
+    idx = Math.max(0, Math.min(queue.length - 1, i | 0));
+    highlight(queue[idx]);
+    hlIdx = idx;
+  }
+  /* 设成朗读范围；不动播放，返回切片供工作台渲染 */
+  function setBlockRange(a, b) {
+    const r = blockRangeOf(a, b);
+    if (!r) return null;
+    startIdx = r.start;
+    endIdx = r.end;
+    updateRangeInfo();
+    return r;
+  }
+
   return {
     playPause,
     stop,
@@ -1991,6 +2031,10 @@ const TTS = (() => {
     isPicking() { return !!pickMode; },
     jumpToPoint,
     cancelTap() { clearTimeout(tapTimer); },
+    /* W36：精读工作台只读接口 */
+    blockRange: blockRangeOf,
+    setBlockRange,
+    setCursor,
     /* 正文后追加了新内容（分批加载的书）时重建句子队列，已读位置不变 */
     refreshQueue() { queue = []; if (getState() !== 'idle') buildQueue(); },
     getTarget: explainTarget,

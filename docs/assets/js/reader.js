@@ -1890,6 +1890,46 @@ const TTS = (() => {
   });
   P.load({ kind: 'book', source: document.body.getAttribute('data-book') || location.pathname });
 
+  /* W36 精读工作台：把正文段落映射成句子队列切片，只读，不改播放状态 */
+  function blockRangeOf(a, b) {
+    buildQueue();
+    const blocks = bookBlocks();
+    const n = blocks.length;
+    if (!n || !queue.length) return null;
+    let ai = Math.max(0, Math.min(n - 1, a | 0));
+    let bi = Math.max(0, Math.min(n - 1, b | 0));
+    if (bi < ai) { const t = ai; ai = bi; bi = t; }
+    const pos = new Map();
+    blocks.forEach((el, i) => pos.set(el, i));
+    let s = -1, e = -1;
+    for (let i = 0; i < queue.length; i++) {
+      const k = pos.get(queue[i].el);
+      if (k == null || k < ai || k > bi) continue;
+      if (s < 0) s = i;
+      e = i;
+    }
+    if (s < 0) return null;
+    const items = [];
+    for (let i = s; i <= e; i++) items.push({ i, text: queue[i].text });
+    return { start: s, end: e, items };
+  }
+  function setCursor(i) {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return;
+    idx = Math.max(0, Math.min(queue.length - 1, i | 0));
+    highlight(queue[idx]);
+    hlIdx = idx;
+  }
+  /* 设成朗读范围；不动播放，返回切片供工作台渲染 */
+  function setBlockRange(a, b) {
+    const r = blockRangeOf(a, b);
+    if (!r) return null;
+    startIdx = r.start;
+    endIdx = r.end;
+    updateRangeInfo();
+    return r;
+  }
+
   return {
     playPause,
     stop,
@@ -1904,6 +1944,10 @@ const TTS = (() => {
     isPicking() { return !!pickMode; },
     jumpToPoint,
     cancelTap() { clearTimeout(tapTimer); },
+    /* W36：精读工作台只读接口 */
+    blockRange: blockRangeOf,
+    setBlockRange,
+    setCursor,
     /* 正文后追加了新内容（分批加载的书）时重建句子队列，已读位置不变 */
     refreshQueue() { queue = []; if (getState() !== 'idle') buildQueue(); },
     getTarget: explainTarget,
@@ -3758,12 +3802,12 @@ const EXPLAIN = (() => {
     ta.remove();
   }
 
-  function openPanel() {
+  function openPanel(target) {
     if (!ui) makeUI();
     ui.panel.classList.add('open');
     ui.panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('ai-open');
-    const t = resolveTarget();
+    const t = target || resolveTarget();
     if (!t) {
       current = null;
       ui.target.textContent = '';
@@ -3820,6 +3864,11 @@ const EXPLAIN = (() => {
       run(false);
     },
     open: openPanel,
+    /* W36：工作台按句讲解，直接给目标，不依赖页面选区 */
+    openWith(t) {
+      if (typeof t === 'string') t = { sentence: t, before: '', after: '', block: '' };
+      if (t && t.sentence) openPanel(t);
+    },
     close: closePanel
   };
 })();
@@ -3834,6 +3883,7 @@ const EXPLAIN = (() => {
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', '选中文字');
   bar.innerHTML =
+    '<button type="button" data-act="workbench">精读</button>' +
     '<button type="button" data-act="explain">解</button>' +
     '<button type="button" data-act="read">读</button>' +
     '<button type="button" data-act="more">更多</button>';
@@ -3877,7 +3927,9 @@ const EXPLAIN = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const act = b.getAttribute('data-act');
-    if (act === 'explain') {
+    if (act === 'workbench') {
+      if (typeof WB !== 'undefined') WB.openSelection();
+    } else if (act === 'explain') {
       if (typeof EXPLAIN !== 'undefined') EXPLAIN.toggle();
     } else if (act === 'read') {
       if (typeof TTS !== 'undefined') TTS.playPause();
@@ -3886,6 +3938,389 @@ const EXPLAIN = (() => {
     }
     hide();
   });
+})();
+
+/* ---------- 精读工作台（W36）----------
+   阅读页选段 → 句子队列切片 → 播放 / 循环 / 译 / 解。
+   只读 TTS 的 blockRange / setBlockRange / setCursor，不改朗读内核。
+*/
+const WB = (() => {
+  const BOOK = document.body.getAttribute('data-book') || location.pathname;
+  const KEY = 'jp-wb:' + BOOK;
+  const TR_KEY = 'jp-wb-tr';
+  const TR_MAX = 2000;
+  const LANG = document.documentElement.getAttribute('data-reader-lang') || 'ja';
+  const MAX_BLOCKS = 20;
+
+  let panel = null, listEl = null, statusEl = null, rangeEl = null;
+  let playBtn = null, transBtn = null;
+  let items = [], trOn = false, busy = false, lastA = 0, lastB = 0;
+
+  const T = (zh, ja) => document.documentElement.getAttribute('data-ui-lang') === 'ja' ? ja : zh;
+  const setStatus = t => { if (statusEl) statusEl.textContent = t || ''; };
+  const apiBase = () => String(window.JP_API || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
+
+  function closestBlock(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    const b = el && el.closest ? el.closest('p, h2') : null;
+    if (!b || !b.closest) return null;
+    if (b.closest('.ai-panel, .wb-panel, .toolbar, .jp-btip')) return null;
+    return b;
+  }
+
+  function selectionBlocks() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    const all = bookBlocks();
+    const a0 = closestBlock(sel.getRangeAt(0).startContainer);
+    const b0 = closestBlock(sel.getRangeAt(0).endContainer) || a0;
+    if (!a0) return null;
+    let a = all.indexOf(a0), b = all.indexOf(b0);
+    if (a < 0) return null;
+    if (b < a) { const t = a; a = b; b = t; }
+    return { a: a, b: Math.min(b, a + MAX_BLOCKS - 1) };
+  }
+
+  function loadState() {
+    try { return JSON.parse(JP_LS.getItem(KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveState() {
+    try { JP_LS.setItem(KEY, JSON.stringify({ a: lastA, b: lastB, tr: trOn })); } catch (e) { }
+  }
+
+  /* ---- 译文本机缓存 ---- */
+  function fnv(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+  const trKey = t => fnv('tr|' + t);
+  function trAll() { try { return JSON.parse(JP_LS.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } }
+  function trGet(k) { const v = trAll()[k]; return v && v.v ? v.v : ''; }
+  function trPut(k, v) {
+    try {
+      const all = trAll();
+      all[k] = { t: Date.now(), v: String(v) };
+      const ks = Object.keys(all);
+      if (ks.length > TR_MAX) {
+        ks.sort((x, y) => (all[x].t || 0) - (all[y].t || 0));
+        ks.slice(0, ks.length - TR_MAX).forEach(x => delete all[x]);
+      }
+      JP_LS.setItem(TR_KEY, JSON.stringify(all));
+    } catch (e) { }
+  }
+
+  function splitLong(text) {
+    if (text.length <= 1000) return [text];
+    const out = [];
+    let rest = text;
+    while (rest.length > 1000) {
+      let cut = -1;
+      for (let i = 1000; i >= 600; i--) {
+        if ('。！？!?、，'.indexOf(rest[i]) >= 0) { cut = i + 1; break; }
+      }
+      if (cut < 0) cut = 1000;
+      out.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    if (rest) out.push(rest);
+    return out;
+  }
+
+  function applyTr() {
+    document.body.classList.toggle('wb-tr-on', trOn);
+    if (transBtn) transBtn.setAttribute('aria-pressed', String(trOn));
+    items.forEach(it => {
+      const row = listEl.querySelector('.wb-item[data-i="' + it.i + '"] .wb-zh');
+      const v = trGet(trKey(it.text));
+      if (row && v) row.textContent = v;
+    });
+  }
+
+  function paint() {
+    const P = window.JPPlayer;
+    const snap = P && P.snapshot ? P.snapshot() : null;
+    const gi = snap ? snap.idx : -1;
+    if (playBtn) playBtn.textContent = snap && snap.status === 'playing' ? T('暂停', '一時停止') : T('播放', '再生');
+    if (!listEl) return;
+    listEl.querySelectorAll('.wb-item').forEach(el => {
+      const on = Number(el.dataset.i) === gi;
+      el.classList.toggle('is-cur', on);
+      if (on && panel && panel.classList.contains('open') && el.scrollIntoView) {
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    items.forEach((it, li) => {
+      const row = document.createElement('li');
+      row.className = 'wb-item';
+      row.dataset.i = String(it.i);
+      const text = document.createElement('span');
+      text.className = 'wb-text';
+      text.textContent = it.text;
+      row.appendChild(text);
+      const zh = document.createElement('div');
+      zh.className = 'wb-zh';
+      zh.setAttribute('data-no-tts', '');
+      const cached = trGet(trKey(it.text));
+      if (cached) zh.textContent = cached;
+      row.appendChild(zh);
+      if (LANG === 'ja') {
+        const ask = document.createElement('button');
+        ask.type = 'button';
+        ask.className = 'wb-ask';
+        ask.textContent = '解';
+        ask.setAttribute('aria-label', T('讲解这一句', 'この文を解説'));
+        ask.dataset.li = String(li);
+        row.appendChild(ask);
+      }
+      listEl.appendChild(row);
+    });
+    paint();
+  }
+
+  function askItem(li) {
+    const it = items[li];
+    if (!it || LANG !== 'ja') return;
+    if (typeof EXPLAIN === 'undefined' || !EXPLAIN.openWith) return;
+    EXPLAIN.openWith({
+      sentence: it.text,
+      before: li > 0 ? items[li - 1].text : '',
+      after: li + 1 < items.length ? items[li + 1].text : '',
+      block: ''
+    });
+  }
+
+  function post(path, body) {
+    return fetch(apiBase() + path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
+      },
+      body: JSON.stringify(body)
+    }).then(r => r.json().catch(() => ({}))).then(d => d || {}).catch(() => ({ ok: false }));
+  }
+
+  function runTranslate(list) {
+    if (busy) return;
+    const units = [];
+    list.forEach(it => {
+      splitLong(it.text).forEach((part, k) => units.push({ item: it, part: k, text: part }));
+    });
+    const total = new Map();
+    units.forEach(u => total.set(u.item.i, (total.get(u.item.i) || 0) + 1));
+    const chunks = [];
+    let cur = [], chars = 0;
+    units.forEach(u => {
+      if (cur.length >= 100 || chars + u.text.length > 4500) { chunks.push(cur); cur = []; chars = 0; }
+      cur.push(u);
+      chars += u.text.length;
+    });
+    if (cur.length) chunks.push(cur);
+
+    const got = new Map();
+    let left = chunks.length, missing = 0;
+    busy = true;
+    setStatus(T('翻译中……', '翻訳中……'));
+
+    const finish = () => {
+      if (--left > 0) return;
+      items.forEach(it => {
+        const n = total.get(it.i) || 0;
+        if (!n) return;
+        let join = '';
+        for (let k = 0; k < n; k++) join += got.get(it.i + '|' + k) || '';
+        if (join && join.length >= it.text.length * 0.4) trPut(trKey(it.text), join);
+      });
+      busy = false;
+      applyTr();
+      saveState();
+      setStatus(missing ? T('有 ' + missing + ' 句没对上，再点一次重试', missing + ' 文が合いませんでした') : T('译文已就绪', '訳は準備できています'));
+    };
+
+    chunks.forEach(chunk => {
+      const cues = chunk.map((u, k) => ({ i: k, text: u.text }));
+      post('/translate-track', { cues: cues, to: 'zh', terms: '' }).then(d => {
+        if (!d.ok) {
+          missing += chunk.length;
+          if (d.error) setStatus(String(d.error));
+          finish();
+          return;
+        }
+        (d.translations || []).forEach(x => {
+          const u = chunk[x.i | 0];
+          if (u && x.text) got.set(u.item.i + '|' + u.part, String(x.text));
+        });
+        missing += (d.missing || []).length;
+        finish();
+      });
+    });
+  }
+
+  function toggleTrans() {
+    if (LANG !== 'ja') return;
+    if (trOn) { trOn = false; applyTr(); saveState(); return; }
+    trOn = true;
+    applyTr();
+    saveState();
+    const missing = items.filter(it => !trGet(trKey(it.text)));
+    if (!missing.length) { setStatus(T('译文已就绪', '訳は準備できています')); return; }
+    if (!JP_LS.getItem('jp-token')) { setStatus(T('译需要先登录', '訳にはログインが必要です')); return; }
+    runTranslate(missing);
+  }
+
+  function makeUI() {
+    panel = document.createElement('aside');
+    panel.className = 'wb-panel';
+    panel.id = 'wbPanel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', T('精读工作台', '精読ワークベンチ'));
+    panel.setAttribute('aria-hidden', 'true');
+    panel.innerHTML =
+      '<div class="wb-head"><b>' + T('精读工作台', '精読ワークベンチ') + '</b>' +
+      '<span class="wb-status" id="wbStatus"></span>' +
+      '<button class="wb-x" type="button" id="wbClose" aria-label="' + T('关闭', '閉じる') + '">✕</button></div>' +
+      '<div class="wb-range" id="wbRange"></div>' +
+      '<ol class="wb-list" id="wbList"></ol>' +
+      '<div class="wb-foot">' +
+      '<button type="button" id="wbPrev">' + T('上一句', '前の文') + '</button>' +
+      '<button type="button" class="wb-play" id="wbPlay">' + T('播放', '再生') + '</button>' +
+      '<button type="button" id="wbNext">' + T('下一句', '次の文') + '</button>' +
+      '<button type="button" id="wbStop" aria-label="' + T('停止', '停止') + '">■</button>' +
+      '<select id="wbLoop" aria-label="' + T('重复次数', 'くり返し') + '">' +
+      '<option value="1">1×</option><option value="3">3×</option><option value="5">5×</option>' +
+      '<option value="10">10×</option><option value="20">20×</option><option value="-1">∞</option></select>' +
+      '<select id="wbRate" aria-label="' + T('语速', '速さ') + '">' +
+      '<option value="0.75">0.75×</option><option value="1">1×</option>' +
+      '<option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>' +
+      (LANG === 'ja' ? '<button type="button" id="wbTrans" aria-pressed="false">' + T('译', '訳') + '</button>' : '') +
+      '</div>';
+    document.body.appendChild(panel);
+
+    listEl = panel.querySelector('#wbList');
+    statusEl = panel.querySelector('#wbStatus');
+    rangeEl = panel.querySelector('#wbRange');
+    playBtn = panel.querySelector('#wbPlay');
+    transBtn = panel.querySelector('#wbTrans');
+
+    panel.querySelector('#wbClose').addEventListener('click', close);
+    panel.querySelector('#wbPrev').addEventListener('click', () => { if (window.JPPlayer) JPPlayer.prev(); });
+    panel.querySelector('#wbNext').addEventListener('click', () => { if (window.JPPlayer) JPPlayer.next(); });
+    panel.querySelector('#wbStop').addEventListener('click', () => { if (window.JPPlayer) JPPlayer.stop(); });
+    playBtn.addEventListener('click', () => {
+      if (!window.JPPlayer) return;
+      const st = JPPlayer.snapshot().status;
+      if (st === 'playing' || st === 'gap') JPPlayer.pause(); else JPPlayer.play();
+    });
+    if (transBtn) transBtn.addEventListener('click', toggleTrans);
+
+    /* 循环 / 语速直接驱动阅读设置里的同一组控件，保持两处一致 */
+    const loopSel = panel.querySelector('#wbLoop');
+    const rateSel = panel.querySelector('#wbRate');
+    const srcLoop = document.getElementById('ttsRepeat');
+    const srcRate = document.getElementById('ttsRate');
+    if (srcLoop) loopSel.value = srcLoop.value;
+    /* 设置面板的语速是滑杆，工作台只能给四档：显示最接近的一档 */
+    const syncRate = () => {
+      const v = srcRate ? (parseFloat(srcRate.value) || 1) : 1;
+      let best = 0.75;
+      [0.75, 1, 1.25, 1.5].forEach(o => { if (Math.abs(o - v) < Math.abs(best - v)) best = o; });
+      rateSel.value = String(best);
+    };
+    syncRate();
+    loopSel.addEventListener('change', () => {
+      if (!srcLoop) return;
+      srcLoop.value = loopSel.value;
+      srcLoop.dispatchEvent(new Event('change'));
+    });
+    rateSel.addEventListener('change', () => {
+      if (!srcRate) return;
+      srcRate.value = rateSel.value;
+      srcRate.dispatchEvent(new Event('input'));
+    });
+
+    listEl.addEventListener('click', ev => {
+      const ask = ev.target.closest && ev.target.closest('.wb-ask');
+      if (ask) { ev.stopPropagation(); askItem(Number(ask.dataset.li) || 0); return; }
+      const row = ev.target.closest && ev.target.closest('.wb-item');
+      if (!row || !window.JPPlayer) return;
+      JPPlayer.seek(Number(row.dataset.i) || 0);
+    });
+
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape' && panel.classList.contains('open')) close();
+    });
+
+    if (window.JPPlayer) {
+      JPPlayer.on('sentence', paint);
+      JPPlayer.on('statechange', paint);
+      JPPlayer.on('policy', paint);
+    }
+  }
+
+  function openRange(a, b) {
+    if (typeof TTS === 'undefined' || !TTS.setBlockRange) return false;
+    if (!panel) makeUI();
+    const r = TTS.setBlockRange(a, b);
+    if (!r || !r.items.length) { setStatus(T('这几段取不到句子，换一段试试', 'この段落から文が取れません')); return false; }
+    items = r.items;
+    lastA = a;
+    lastB = b;
+    /* 设置面板的语速是滑杆，工作台只能给四档：显示最接近的一档 */
+    const rs = document.getElementById('wbRate');
+    const sr = document.getElementById('ttsRate');
+    if (rs && sr) {
+      const v = parseFloat(sr.value) || 1;
+      let best = 0.75;
+      [0.75, 1, 1.25, 1.5].forEach(o => { if (Math.abs(o - v) < Math.abs(best - v)) best = o; });
+      rs.value = String(best);
+    }
+    TTS.setCursor(r.start);
+    render();
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('wb-open');
+    rangeEl.textContent = T('第 ' + (a + 1) + '–' + (b + 1) + ' 段 · ' + items.length + ' 句',
+                             '第 ' + (a + 1) + '–' + (b + 1) + ' 段落・' + items.length + ' 文');
+    if (trOn) applyTr();
+    setStatus('');
+    paint();
+    saveState();
+    return true;
+  }
+
+  function openSelection() {
+    const r = selectionBlocks();
+    if (!r) return false;
+    return openRange(r.a, r.b);
+  }
+
+  function close() {
+    if (!panel) return;
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('wb-open');
+  }
+
+  if (window.UI && UI.onChange) UI.onChange(paint);
+
+  if (/[?&]debug=1(?=&|$)/.test(location.search)) {
+    window.__wb = {
+      openRange: openRange,
+      openSelection: openSelection,
+      close: close,
+      items: () => items.map(x => ({ i: x.i, text: x.text })),
+      trText: i => { const it = items[i]; return it ? trGet(trKey(it.text)) : ''; },
+      setTr: on => { trOn = !!on; applyTr(); },
+      state: () => ({ open: !!(panel && panel.classList.contains('open')), tr: trOn, count: items.length })
+    };
+  }
+
+  return { openRange, openSelection, close };
 })();
 
 /* ---------- 登记 / 权限 / 每日额度 ---------- */

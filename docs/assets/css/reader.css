@@ -634,7 +634,68 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
   .dict-jump { animation: none; }
 }
 
+
+/* ---------- 精读工作台（W36） ---------- */
+.wb-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 29;
+  width: clamp(360px, 42vw, 460px); display: flex; flex-direction: column;
+  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
+  box-shadow: -10px 0 34px rgba(0,0,0,.16); transform: translateX(104%);
+  transition: transform .22s ease;
+  font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
+.wb-panel.open { transform: none; }
+body.wb-open .toolbar { right: calc(clamp(360px, 42vw, 460px) + 16px); }
+body.wb-open .read-cluster { right: calc(clamp(360px, 42vw, 460px) + 18px); }
+body.wb-open .tool-gear { right: calc(clamp(360px, 42vw, 460px) + 24px); }
+/* 工作台打开时，页面上小提示让位，避免压在面板头上 */
+body.wb-open .trial-chip, body.wb-open .range-chip { display: none; }
+/* 讲解面板盖上来时，工作台先收起；关掉讲解自动回来 */
+body.ai-open .wb-panel { display: none; }
+.wb-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+  border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+.wb-head b { font-size: 14px; font-weight: 600; }
+.wb-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-x { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer;
+  color: var(--muted); padding: 2px 6px; }
+.wb-x:hover { color: var(--accent); }
+.wb-range { padding: 7px 14px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+.wb-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0;
+  padding: 8px 12px 14px; list-style: none; }
+.wb-item { position: relative; padding: 9px 44px 9px 12px; border-radius: 10px;
+  cursor: pointer; line-height: 1.85; }
+.wb-item + .wb-item { margin-top: 2px; }
+.wb-item:hover { background: var(--surface); }
+.wb-item.is-cur { background: var(--accent-soft); color: var(--accent); }
+.wb-item .wb-zh { display: none; margin-top: 5px; font-size: .92em;
+  line-height: 1.75; color: var(--muted); }
+body.wb-tr-on .wb-item .wb-zh { display: block; }
+.wb-ask { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+  color: var(--muted); font-size: 12px; cursor: pointer; }
+.wb-ask:hover { border-color: var(--accent); color: var(--accent); }
+.wb-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 9px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; }
+.wb-foot button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong);
+  border-radius: 8px; background: var(--surface); color: var(--fg);
+  font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.wb-foot button:hover { border-color: var(--accent); color: var(--accent); }
+.wb-foot button.wb-play { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.wb-foot button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.wb-foot select { height: 36px; padding: 0 8px; border: 1px solid var(--line-strong);
+  border-radius: 8px; background: var(--surface); color: var(--fg);
+  font-family: inherit; font-size: 12.5px; }
+@media (pointer: coarse), (max-width: 820px) {
+  .wb-panel { width: auto; left: 0; right: 0; top: auto; bottom: 0;
+    height: 85vh; max-height: 85vh; border-left: 0; border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0; box-shadow: 0 -12px 34px rgba(0,0,0,.18);
+    transform: translateY(104%); }
+  .wb-panel.open { transform: none; }
+  body.wb-open .toolbar { right: 8px; }
+  body.wb-open .read-cluster, body.wb-open .tool-gear { display: none; }
+}
+
 @media print {
-  .toolbar, .book-back, .read-cluster, .read-progress, .skip-link, .ai-panel, .fs-toast, .tts-repeat-badge { display: none; }
+  .toolbar, .book-back, .read-cluster, .read-progress, .skip-link, .ai-panel, .wb-panel, .fs-toast, .tts-repeat-badge { display: none; }
   body { max-width: none; }
 }
