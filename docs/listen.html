@@ -40,6 +40,16 @@
 .ls-cap rt { font-size: .5em; color: #ffd9a0; }
 .ls-stage.drawer-on .ls-cap { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
+/* 全屏时译文在舞台内镜像一份：原生全屏只渲染 .ls-stage，伪全屏会盖住页外的 #lsTr */
+.ls-fstr { display: none; position: absolute; left: 50%; bottom: 232px; transform: translateX(-50%); z-index: 3;
+  max-width: 82%; max-height: 26vh; overflow: auto; padding: 8px 12px; border-radius: 10px;
+  background: rgba(0,0,0,.68); color: #fff; text-align: left; line-height: 1.6;
+  font-size: clamp(13px, 1.9vh, 20px); pointer-events: none; }
+.ls-stage.fs .ls-fstr { display: block; }
+.ls-fstr[hidden] { display: none; }
+.ls-fstr .ls-tr-n { background: rgba(255,255,255,.18); color: #ffd9a0; }
+.ls-stage.drawer-on .ls-fstr { left: calc((100% - var(--ls-drawer-w)) / 2);
+  max-width: calc(100% - var(--ls-drawer-w) - 28px); }
 .ls-fsbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 3;
   display: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 999px;
   background: rgba(20,20,20,.72); opacity: 0; transition: opacity .2s ease; }
@@ -333,6 +343,7 @@ body.is-embed .ls-edit { display: none; }
     <div class="ls-stage" id="lsStage">
       <div id="lsMediaBox"></div>
       <div class="ls-cap" id="lsCap"></div>
+      <div class="ls-fstr" id="lsFsTr" hidden></div>
       <div class="ls-fsbar" id="lsFsBar">
         <button type="button" id="fsPrev" data-zh="上一句" data-ja="前の文">上一句</button>
         <button type="button" id="fsPlay" data-zh="播放" data-ja="再生">播放</button>
@@ -534,6 +545,7 @@ body.is-embed .ls-edit { display: none; }
   var transBtn = document.getElementById('lsTrans');
   var explainBtn = document.getElementById('lsExplain');
   var trEl = document.getElementById('lsTr');
+  var fsTrEl = document.getElementById('lsFsTr');
   var explainBox = document.getElementById('lsExplainBox');
   var explainBody = document.getElementById('lsExplainBody');
   var explainClose = document.getElementById('lsExplainClose');
@@ -599,7 +611,7 @@ body.is-embed .ls-edit { display: none; }
     if (!qs.get('embed')) return;
     try { parent.postMessage({ jpListenHeight: document.documentElement.scrollHeight }, location.origin); } catch (e) { }
   }
-  window.addEventListener('resize', function () { setTimeout(postHeight, 80); });
+  window.addEventListener('resize', function () { setTimeout(postHeight, 80); setTimeout(placeFsTr, 80); });
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -644,7 +656,10 @@ body.is-embed .ls-edit { display: none; }
         renderList();
         return cues.length;
       },
-      openEdit: startEdit
+      openEdit: startEdit,
+      rubyMarkup: function (t) { return rubyMarkup(String(t || '')); },
+      setTokenizer: function (tk) { tokenizer = tk; },
+      seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); showTrBox(i); }
     };
   }
 
@@ -1012,8 +1027,8 @@ body.is-embed .ls-edit { display: none; }
     }
     return out;
   }
-  /* 用户自己写的读音：妹(いもうと)。只认「汉字 + 全角/半角括号 + 纯假名」。 */
-  var RUBY_MARK = /([\u4e00-\u9fff々〆ヶ]+)[（(]([ぁ-ゖァ-ヺー]+)[）)]/g;
+  /* 用户自己写的读音：妹(いもうと)。只认「汉字 + 全角/半角括号 + 纯假名」。
+     正则放在函数里：页面有几处 early return，写在顶层的 var 可能还没执行就用到。 */
   function rubyTokens(text) {
     if (!text) return '';
     var toks = tokenizer.tokenize(text);
@@ -1034,9 +1049,9 @@ body.is-embed .ls-edit { display: none; }
     return out;
   }
   function rubyMarkup(text) {
+    var mark = /([\u4e00-\u9fff々〆ヶ]+)[（(]([ぁ-ゖァ-ヺー]+)[）)]/g;
     var out = '', last = 0, m;
-    RUBY_MARK.lastIndex = 0;
-    while ((m = RUBY_MARK.exec(text))) {
+    while ((m = mark.exec(text))) {
       out += rubyTokens(text.slice(last, m.index));
       out += '<span class="ls-w" data-s="' + esc(m[1]) + '"><ruby>' + esc(m[1]) +
         '<rt>' + esc(toHira(m[2])) + '</rt></ruby></span>';
@@ -1171,17 +1186,31 @@ body.is-embed .ls-edit { display: none; }
       el.hidden = !text;
     });
   }
-  function showTrBox(i) {
-    var text = i >= 0 ? aiCache[trKey(i)] : '';
-    trEl.textContent = '';
-    if (!text) { trEl.hidden = true; transBtn.setAttribute('aria-pressed', 'false'); return; }
+  /* 全屏译文贴在字幕上方：字幕可能是两行，按它的实际高度算，不写死 */
+  function placeFsTr() {
+    if (!fsTrEl || !capEl) return;
+    var stage = stageEl.getBoundingClientRect();
+    var cap = capEl.getBoundingClientRect();
+    var bottom = cap.height ? (stage.bottom - cap.top + 10) : 190;
+    fsTrEl.style.bottom = Math.round(Math.min(stage.height - 60, Math.max(160, bottom))) + 'px';
+  }
+  function fillTr(el, i, text) {
+    if (!el) return;
+    el.textContent = '';
+    if (!text) { el.hidden = true; return; }
     var n = document.createElement('span');
     n.className = 'ls-tr-n';
     n.textContent = String(i + 1);
-    trEl.appendChild(n);
-    trEl.appendChild(document.createTextNode(text));
-    trEl.hidden = false;
-    transBtn.setAttribute('aria-pressed', 'true');
+    el.appendChild(n);
+    el.appendChild(document.createTextNode(text));
+    el.hidden = false;
+    if (el === fsTrEl) placeFsTr();
+  }
+  function showTrBox(i) {
+    var text = i >= 0 ? aiCache[trKey(i)] : '';
+    fillTr(trEl, i, text);
+    fillTr(fsTrEl, i, text);
+    transBtn.setAttribute('aria-pressed', text ? 'true' : 'false');
   }
   function toggleTrans() {
     var i = cur >= 0 ? cur : currentCueIndex();
@@ -1227,8 +1256,9 @@ body.is-embed .ls-edit { display: none; }
   }
 
   function updateCaption() {
-    if (cur < 0) { capEl.innerHTML = ''; return; }
+    if (cur < 0) { capEl.innerHTML = ''; placeFsTr(); return; }
     capEl.innerHTML = cueHtml(cues[cur]);
+    placeFsTr();
   }
 
   /* ---------- 字幕 / 歌词纠错：只存本机，不上传 ---------- */
@@ -1327,6 +1357,7 @@ body.is-embed .ls-edit { display: none; }
     trReq = -1;
     editOpen = -1;
     trEl.hidden = true;
+    if (fsTrEl) fsTrEl.hidden = true;
     transBtn.setAttribute('aria-pressed', 'false');
     var frag = document.createDocumentFragment();
     var dfrag = document.createDocumentFragment();
@@ -1556,6 +1587,7 @@ body.is-embed .ls-edit { display: none; }
     notifyFs(true);
     showFsUi();
     setPlayLabel(media && !media.paused);
+    setTimeout(placeFsTr, 50);
   }
   function exitPseudo() {
     pseudoFs = false;
@@ -1565,6 +1597,7 @@ body.is-embed .ls-edit { display: none; }
     stageEl.classList.remove('drawer-on');
     notifyFs(false);
     setTimeout(postHeight, 120);
+    setTimeout(placeFsTr, 50);
   }
   function exitFullscreen() {
     if (document.exitFullscreen) document.exitFullscreen();
@@ -1583,6 +1616,7 @@ body.is-embed .ls-edit { display: none; }
     stageEl.classList.toggle('fs', on);
     if (on) { showFsUi(); setPlayLabel(media && !media.paused); }
     else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
+    setTimeout(placeFsTr, 120);
   }
 
   function enableRuby() {
