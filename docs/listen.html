@@ -667,10 +667,14 @@ body.is-embed .ls-edit { display: none; }
       setLoop: function (times) { loopTimes = Number(times) || 0; loopReset(); },
       injectCues: function (list) {
         cues = (list || []).map(function (t, i) {
-          var s = String(t);
-          return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s };
+          var o = (t && typeof t === 'object') ? t : { text: String(t) };
+          var s = String(o.text || '');
+          return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s, zh: String(o.zh || '') };
         });
         applyCueEdits();
+        cues.forEach(function (c, ci) {
+          if (c.zh && c.text === c.orig) aiCache[trKey(ci)] = c.zh;
+        });
         renderList();
         return cues.length;
       },
@@ -726,9 +730,16 @@ body.is-embed .ls-edit { display: none; }
     }
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
-      return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0, text: t, orig: t };
+      return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
+               text: t, orig: t, zh: String(c.zh || '') };
     });
     applyCueEdits();
+    /* 公共材料随构建带了译文：直接种进本机缓存，点「译」不花钱、不发请求 */
+    var seeded = false;
+    cues.forEach(function (c, ci) {
+      if (c.zh && c.text === c.orig) { aiCache[trKey(ci)] = c.zh; seeded = true; }
+    });
+    if (seeded) saveAiSoon();
     if (!cues.length) {
       emptyEl.hidden = false;
       emptyEl.textContent = T('还没有逐句字幕。', 'まだ一文ずつの字幕がありません。');
@@ -1212,10 +1223,17 @@ body.is-embed .ls-edit { display: none; }
   function saveAi() {
     try {
       var keys = Object.keys(aiCache);
-      if (keys.length > 4000) {
-        keys.slice(0, keys.length - 4000).forEach(function (k) { delete aiCache[k]; });
+      if (keys.length > 8000) {
+        keys.slice(0, keys.length - 8000).forEach(function (k) { delete aiCache[k]; });
       }
-      localStorage.setItem(AI_LS, JSON.stringify(aiCache));
+      var raw = JSON.stringify(aiCache);
+      /* 体积上限：localStorage 通常 5MB，留一半给假名和位置记忆 */
+      if (raw.length > 2500000) {
+        var drop = Object.keys(aiCache).slice(0, Math.ceil(Object.keys(aiCache).length * 0.25));
+        drop.forEach(function (k) { delete aiCache[k]; });
+        raw = JSON.stringify(aiCache);
+      }
+      localStorage.setItem(AI_LS, raw);
     } catch (e) { }
   }
   function trKey(i) { return aiCacheKey('tr', cues[i] ? cues[i].text : ''); }
@@ -1300,7 +1318,23 @@ body.is-embed .ls-edit { display: none; }
     aiSaveTimer = null;
     saveAi();
   });
-  /* 整片译：按块顺序翻，边到边写；关掉开关或离开页面就停止后续块 */
+  /* 整片译：按块顺序翻，边到边写；关掉开关或离开页面就停止后续块。
+     一块整块对不上时二分重试，避免长片一块坏掉就全停。 */
+  function splitLong(text) {
+    if (text.length <= 1000) return [text];
+    var out = [], rest = text;
+    while (rest.length > 1000) {
+      var cut = -1;
+      for (var j = 1000; j > 200; j--) {
+        if ('。！？!?、，'.indexOf(rest.charAt(j - 1)) >= 0) { cut = j; break; }
+      }
+      if (cut < 0) cut = 1000;
+      out.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    if (rest) out.push(rest);
+    return out;
+  }
   function startTrack() {
     if (trRun || !cues.length) return;
     var todo = [];
@@ -1308,10 +1342,23 @@ body.is-embed .ls-edit { display: none; }
       if (!aiCache[trKey(i)]) todo.push(i);
     }
     if (!todo.length) { setTrInfo(''); return; }
-    var run = { stop: false, count: 0, total: todo.length };
+
+    /* 长句先切段，送服务端用连续编号，回来再按段拼成原句 */
+    var sent = [], byCue = {};
+    todo.forEach(function (ci) {
+      var parts = splitLong(stripRubyMark(cues[ci].text));
+      byCue[ci] = [];
+      parts.forEach(function (t, p) {
+        var k = sent.length;
+        sent.push({ cue: ci, part: p, n: parts.length, text: t });
+        byCue[ci].push(k);
+      });
+    });
+
+    var run = { stop: false, count: 0, total: todo.length, done: {}, failed: {}, parts: {} };
     trRun = run;
     setTrInfo(T('译文 0/' + todo.length, '翻訳 0/' + todo.length));
-    var pos = 0;
+
     function stopWith(note) {
       if (trRun === run) trRun = null;
       setTrInfo('');
@@ -1326,62 +1373,110 @@ body.is-embed .ls-edit { display: none; }
       }
       if (note) msg(note);
     }
-    function next() {
-      if (run.stop || trRun !== run) return;
-      if (pos >= todo.length) {
-        trRun = null;
-        setTrInfo(T('译文已就绪', '翻訳できました'));
-        setTimeout(function () { if (!trRun) setTrInfo(''); }, 4000);
-        return;
+    function markPending(items, on) {
+      items.forEach(function (k) {
+        var ci = sent[k].cue;
+        if (on) trPending[ci] = true; else delete trPending[ci];
+      });
+    }
+    function settle(ci) {
+      if (run.done[ci]) return;
+      var got = run.parts[ci] || [];
+      var need = byCue[ci].length;
+      for (var p = 0; p < need; p++) {
+        if (!got[p]) return;
       }
-      var chunk = [], chunkChars = 0;
-      while (pos + chunk.length < todo.length && chunk.length < 100) {
-        var ci = todo[pos + chunk.length];
-        var ct = stripRubyMark(cues[ci].text);
-        if (chunk.length && chunkChars + ct.length > 4500) break;
-        chunkChars += ct.length;
-        chunk.push(ci);
-      }
-      chunk.forEach(function (i) { trPending[i] = true; });
-      if (chunk.indexOf(cur) >= 0) mirrorForCur();
-      var payload = chunk.map(function (i) { return { i: i, text: stripRubyMark(cues[i].text) }; });
-      aiPost('/translate-track', { cues: payload, to: 'zh' }).then(function (d) {
-        chunk.forEach(function (i) { delete trPending[i]; });
+      aiCache[trKey(ci)] = got.join('');
+      run.done[ci] = 1;
+      run.count++;
+      saveAiSoon();
+    }
+    function notePart(k, text) {
+      var s = sent[k];
+      var arr = run.parts[s.cue] || (run.parts[s.cue] = []);
+      arr[s.part] = text;
+      settle(s.cue);
+    }
+    function fallback(k) {
+      var s = sent[k];
+      if (s.text.length > 400) { run.failed[s.cue] = 1; return Promise.resolve(); }
+      return aiPost('/translate', { text: s.text, to: 'zh' }).then(function (dd) {
+        if (dd.ok) notePart(k, dd.translation);
+        else run.failed[s.cue] = 1;
+      });
+    }
+    function send(items, depth) {
+      markPending(items, true);
+      var cuesIn = {};
+      items.forEach(function (k) { cuesIn[sent[k].cue] = 1; });
+      if (cuesIn[cur]) mirrorForCur();
+      var payload = items.map(function (k) { return { i: k, text: sent[k].text }; });
+      return aiPost('/translate-track', { cues: payload, to: 'zh' }).then(function (d) {
+        markPending(items, false);
         if (!d.ok) {
           if (d.error === 'login' || d.status === 401) stopWith(T('先登录再用翻译。', '翻訳を使うにはログインしてください。'));
           else if (d.status === 429 || d.error === '今天的翻译次数用完了') stopWith(T('今天的翻译次数用完了。', '今日の翻訳回数を使い切りました。'));
           else stopWith(T('翻译失败：', '翻訳に失敗しました：') + (d.error || d.status));
-          return;
+          return false;
         }
-        (d.translations || []).forEach(function (t) { aiCache[trKey(t.i)] = t.text; });
-        saveAiSoon();
-        pos += chunk.length;
-        run.count = pos;
-        if (!run.stop) {
-          setTrInfo(T('译文 ' + run.count + '/' + run.total, '翻訳 ' + run.count + '/' + run.total));
-        }
-        mirrorForCur();
-        /* 模型漏行：只对缺的句子回落单句接口，不打断整段进度；
-           整块全漏说明模型没按格式回，别把几十次额度都烧在回落上 */
-        var miss = d.missing || [];
-        if (miss.length >= chunk.length && chunk.length > 1) {
-          stopWith(T('整段翻译没有对上，换一句再试。', 'まとめて訳せませんでした。もう一度お試しください。'));
-          return;
-        }
-        var k = 0;
-        function afterMissing() {
-          if (run.stop || trRun !== run) return;
-          next();
-        }
-        function oneMore() {
-          if (k >= miss.length) { afterMissing(); return; }
-          var mi = miss[k++];
-          aiPost('/translate', { text: stripRubyMark(cues[mi].text), to: 'zh' }).then(function (dd) {
-            if (dd.ok) { aiCache[trKey(mi)] = dd.translation; saveAiSoon(); mirrorForCur(); }
-            oneMore();
+        (d.translations || []).forEach(function (t) { if (sent[t.i]) notePart(t.i, t.text); });
+        var miss = (d.missing || []).filter(function (k) { return sent[k]; });
+        /* 整块全漏：二分再试，避免长片一块坏掉就全停 */
+        if (miss.length === items.length && items.length > 20 && depth < 3) {
+          var mid = Math.ceil(items.length / 2);
+          return send(items.slice(0, mid), depth + 1).then(function (ok) {
+            if (!ok) return false;
+            return send(items.slice(mid), depth + 1);
           });
         }
-        oneMore();
+        var chain = Promise.resolve();
+        miss.forEach(function (k) {
+          chain = chain.then(function () { return fallback(k); });
+        });
+        return chain.then(function () {
+          items.forEach(function (k) { settle(sent[k].cue); });
+          if (!run.stop) {
+            setTrInfo(T('译文 ' + run.count + '/' + run.total, '翻訳 ' + run.count + '/' + run.total));
+          }
+          mirrorForCur();
+          return true;
+        });
+      });
+    }
+
+    var pos = 0;
+    function next() {
+      if (run.stop || trRun !== run) return;
+      if (pos >= todo.length) {
+        var failed = 0;
+        todo.forEach(function (ci) { if (!run.done[ci]) failed++; });
+        trRun = null;
+        if (failed) {
+          setTrInfo(T('译文 ' + run.count + '/' + run.total + '，' + failed + ' 句没对上',
+            '翻訳 ' + run.count + '/' + run.total + '、' + failed + ' 文が合いませんでした'));
+          setTimeout(function () { if (!trRun) setTrInfo(''); }, 6000);
+        } else {
+          setTrInfo(T('译文已就绪', '翻訳できました'));
+          setTimeout(function () { if (!trRun) setTrInfo(''); }, 4000);
+        }
+        return;
+      }
+      var chunkCues = [], chunkChars = 0, itemCount = 0;
+      while (pos + chunkCues.length < todo.length && chunkCues.length < 100) {
+        var ci = todo[pos + chunkCues.length];
+        var ct = stripRubyMark(cues[ci].text);
+        if (chunkCues.length && chunkChars + ct.length > 4500) break;
+        if (chunkCues.length && itemCount + byCue[ci].length > 100) break;
+        chunkChars += ct.length;
+        itemCount += byCue[ci].length;
+        chunkCues.push(ci);
+      }
+      var items = [];
+      chunkCues.forEach(function (ci) { items = items.concat(byCue[ci]); });
+      pos += chunkCues.length;
+      send(items, 0).then(function (ok) {
+        if (!ok) return;
+        next();
       });
     }
     next();

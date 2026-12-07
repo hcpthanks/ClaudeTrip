@@ -2848,6 +2848,7 @@ const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
 const AI_TRACK_CHARS = 5000;    // 整片翻译单次最多字数
 const AI_TRACK_CUES_PER_UNIT = 100; // 每 100 句记 1 次翻译额度
+const AI_TRACK_CUE_MAX = 1000; // 整片译单句上限，长句由客户端先切段
 
 /* 模型与价格（2026-12-06 核过百炼目录）。
    别名 qwen3.8-flash 会自动跟着官方升级；改名 / 下线时走 fallback，并给站长发信。
@@ -3317,7 +3318,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
     const i = Number(c && c.i);
     const text = String((c && c.text) || '').replace(/\s+/g, ' ').trim();
     if (!Number.isInteger(i) || i < 0 || !text) continue;
-    if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+    if (text.length > AI_TRACK_CUE_MAX) return json({ ok: false, error: '这一句太长了' }, 400, cors);
     chars += text.length;
     if (chars > AI_TRACK_CHARS) {
       return json({ ok: false, error: '这一块字幕太长，请分小块' }, 400, cors);
