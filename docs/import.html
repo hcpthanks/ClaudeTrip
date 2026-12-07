@@ -27,6 +27,8 @@
 .im-file input { display: none; }
 .im-picked { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.8; word-break: break-all; }
 .im-picked b { font-family: var(--serif); font-weight: 600; }
+.im-len { margin-left: 8px; opacity: .75; }
+.im-len:empty { display: none; }
 .im-bar { height: 8px; margin: 14px 0 0; border-radius: 999px; background: var(--line); overflow: hidden; }
 .im-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
 .im-btn { display: block; width: 100%; height: 44px; margin-top: 18px; border: 1px solid var(--accent);
@@ -283,7 +285,7 @@
         <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
         <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
-        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准，建议先用 5 分钟以内的片段。免费档保留 30 天，到期自动删除；你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。まずは 5 分以内の短いもので試してください。無料枠は 30 日保存で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。</span></p>
+        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准。选好文件会显示时长，超过剩余额度会直接提示。免费档大约够两集动画；文件保留 30 天，到期自动删除，你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。ファイルを選ぶと長さが出て、残りを超えていればその場で知らせます。無料枠はアニメ二話ほど。保存は 30 日で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。</span></p>
       </div>
     </section>
   </div>
@@ -313,6 +315,7 @@
   var dropEl = document.getElementById('imDrop');
   var dropText = document.getElementById('imDropText');
   var pickedEl = document.getElementById('imPicked');
+  var lenEl = null;
   var barEl = document.getElementById('imBar');
   var barFill = document.getElementById('imBarFill');
   var sendBtn = document.getElementById('imSend');
@@ -492,6 +495,36 @@
     }
   }
   function showPay() { if (payEl) payEl.hidden = false; }
+
+  /* 选片时就把时长和剩余额度对一下，别等提交才被服务端拒绝 */
+  function remainSeconds() {
+    if (!quota) return null;
+    return Math.max(0, (Number(quota.asrLimitSeconds) || 0) - (Number(quota.asrUsedSeconds) || 0));
+  }
+  function tooLong(sec) {
+    var rem = remainSeconds();
+    return rem !== null && sec > 0 && sec > rem;
+  }
+  function tooLongMsg(sec) {
+    var rem = Math.floor(remainSeconds() / 60);
+    var head = T('这个文件约 ' + Math.ceil(sec / 60) + ' 分钟，', 'このファイルは約 ' + Math.ceil(sec / 60) + ' 分、');
+    var tail = (quota && quota.tier === 'paid')
+      ? T('精听包只剩 ' + rem + ' 分钟，续期后再试，或先切一段短的。', '精聴パックの残りは ' + rem + ' 分です。更新するか、短く切ってください。')
+      : T('本档只剩 ' + rem + ' 分钟。先切一段短的，或开通精听包。', 'この枠の残りは ' + rem + ' 分です。短く切るか精聴パスを開いてください。');
+    return head + tail;
+  }
+  function showLength() {
+    if (lenEl) {
+      lenEl.textContent = fileSeconds ? T('约 ' + Math.ceil(fileSeconds / 60) + ' 分钟', '約 ' + Math.ceil(fileSeconds / 60) + ' 分') : '';
+    }
+    if (tooLong(fileSeconds)) {
+      msg(tooLongMsg(fileSeconds), 'err');
+      sendBtn.disabled = true;
+      if (quota && quota.tier !== 'paid') showPay();
+    } else if (file && !busy) {
+      sendBtn.disabled = false;
+    }
+  }
   function probeSeconds(f) {
     fileSeconds = 0;
     try {
@@ -500,6 +533,7 @@
       el.onloadedmetadata = function () {
         fileSeconds = Math.round(Number(el.duration) || 0);
         try { URL.revokeObjectURL(el.src); } catch (e) { }
+        showLength();
       };
       el.onerror = function () { fileSeconds = 0; };
       el.src = URL.createObjectURL(f);
@@ -526,8 +560,8 @@
       return;
     }
     if (quota && quota.freeBlocked) {
-      msg(T('免费体验每个网络和设备只能领取一次。新的上传需要开通精听包。',
-        '無料体験は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
+      msg(T('免费转写每个网络和设备只能领取一次。新的上传需要开通精听包。',
+        '無料の転写は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
       showPay();
       return;
     }
@@ -556,6 +590,9 @@
     b.textContent = f.name;
     pickedEl.appendChild(b);
     pickedEl.appendChild(document.createTextNode(' · ' + sizeText(f.size) + ' · ' + type));
+    lenEl = document.createElement('span');
+    lenEl.className = 'im-len';
+    pickedEl.appendChild(lenEl);
     sendBtn.disabled = false;
   }
 
@@ -825,6 +862,11 @@
 
   sendBtn.addEventListener('click', function () {
     if (!file || busy) return;
+    if (tooLong(fileSeconds)) {
+      msg(tooLongMsg(fileSeconds), 'err');
+      if (quota && quota.tier !== 'paid') showPay();
+      return;
+    }
     busy = true;
     sendBtn.disabled = true;
     hideGo();
@@ -869,6 +911,15 @@
     if (lastItems) renderJobs(lastItems);
     if (lastMsgGoId) showGo(lastMsgGoId);
   });
+
+  /* 测试用：?debug=1 才挂，正常页面不出现在 window 上 */
+  if (/[?&]debug=1/.test(location.search)) {
+    window.__ingest = {
+      quota: function (q) { quota = q; renderQuota(); },
+      length: function (s) { fileSeconds = s; showLength(); },
+      tooLong: tooLong
+    };
+  }
 })();
 </script>
 </body>

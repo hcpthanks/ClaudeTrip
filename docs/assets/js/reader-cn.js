@@ -3115,13 +3115,11 @@ const SONG = (() => {
   var remind = document.getElementById('jpRemind');
   var authMsg = document.getElementById('authMsg');
 
-  var GUEST_MS = 15 * 60 * 1000;
   var REFRESH_MS = 2 * 60 * 1000;
   var PING_MS = 15000;
   var REMIND_SEC = 30 * 60;
 
   var snap = null;
-  var guestExpired = false;
   var sessionSec = 0;
   var reminded = false;
 
@@ -3136,27 +3134,6 @@ const SONG = (() => {
     return 'registered';
   }
   if (snap) de.dataset.tier = tierOf(snap);
-
-  /* 未注册用户：每个自然日一次 15 分钟，按北京时间切日 */
-  function guestDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
-  function guestUsed() {
-    try {
-      if (JP_LS.getItem('jp-guest-day') !== guestDay()) {
-        JP_LS.setItem('jp-guest-day', guestDay());
-        JP_LS.setItem('jp-guest-used', '0');
-        return 0;
-      }
-      return +(JP_LS.getItem('jp-guest-used') || 0) || 0;
-    } catch (e) { return 0; }
-  }
-  function addGuestUsed(ms) {
-    try {
-      var v = guestUsed() + ms;
-      JP_LS.setItem('jp-guest-day', guestDay());
-      JP_LS.setItem('jp-guest-used', String(v));
-      return v;
-    } catch (e) { return GUEST_MS; }
-  }
 
   function tok() { try { return JP_LS.getItem('jp-token') || ''; } catch (e) { return ''; } }
   function storeEnt(s) {
@@ -3224,6 +3201,7 @@ const SONG = (() => {
     chip.setAttribute('data-tone', t || 'ok');
   }
   function remainOf(s) {
+    if (s.unlimited) return Infinity;
     var age = s._at ? Date.now() - s._at : 0;
     return Math.max(0, (s.remaining || 0) - age);
   }
@@ -3233,14 +3211,13 @@ const SONG = (() => {
     if (snap) {
       var r = remainOf(snap);
       if (snap.state === 'paid') { label(T('通票', '定期券'), dateOf(snap.accessUntil), 'ok'); return; }
-      if (snap.state === 'member') { label(T('完整功能', '全機能'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
+      if (snap.unlimited) { label(T('已登记', '登録済み'), '', 'ok'); return; }
+      if (snap.state === 'member') { label(T('已登记', '登録済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label(T('今日', '本日'), fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'limited') { label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off'); return; }
       return;
     }
-    var left = GUEST_MS - guestUsed();
-    if (left > 0) label(T('今日体验', '本日の体験'), fmt(left), left < 60000 ? 'warn' : 'ok');
-    else label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off');
+    label(T('未登记', '未登録'), '', 'ok');
   }
   if (window.UI) UI.onChange(renderChip);
   function applySnap(s) {
@@ -3392,16 +3369,7 @@ const SONG = (() => {
     lastTick = now;
     sessionSec += delta / 1000;
     if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; open(remind); }
-    if (!snap && !tok()) {
-      var used = addGuestUsed(delta);
-      if (used >= GUEST_MS && !guestExpired) {
-        guestExpired = true;
-        setFull(false);
-        var expiredNote = document.getElementById('jpAuthExpired');
-        if (expiredNote) expiredNote.hidden = false;
-        open(auth);
-      }
-    } else if (snap && snap.full && remainOf(snap) <= 0) {
+    if (snap && !snap.unlimited && snap.full && remainOf(snap) <= 0) {
       snap.full = false;
       snap.state = 'limited';
       snap.remaining = 0;

@@ -4,17 +4,15 @@
  *
  * 权限唯一真相在服务端。前端只缓存 state 用来避免首屏闪烁，每次心跳都会拿到新结论。
  *
- *   guest    未登录，首次打开 15 分钟（本地记，接口不参与）
- *   member   注册后 72 小时内，全功能
- *   daily    当天首次请求即赠送 15 分钟全功能
- *   limited  今天这 15 分钟已用完
- *   daily    今日满 10 分钟，领到当天 15 分钟
- *   limited  今日 15 分钟已用完
- *   paid     access_until 未过期
+ *   guest    未登录：基础朗读不限时（前端本地状态，接口不参与）
+ *   member   已登记：基础朗读同样不限时，精读工作台开放
+ *   paid     access_until 未过期：基础功能一样不限时，AI 讲解 / 翻译的日均次数 ×10
+ *
+ * 2026-12-08 起基础功能不再按时间计费，decide() 一律给 full + unlimited；
+ * daily 表只记阅读心跳，供后台统计与「读满一小时送 10 分钟音色」使用。
  */
 
 const TRIAL_MS = 72 * 3600 * 1000;
-const DAILY_GRANT_MS = 15 * 60 * 1000;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_MAX_PER_HOUR = 5;
 const IP_MAX_PER_DAY = 5;
@@ -146,40 +144,12 @@ async function loadDaily(env, userId, day) {
 }
 
 function decide(user, today, now) {
+  // 2026-12-08：基础朗读（语音 / 语速 / 重复 / 停顿 / 跟读 / 字号 / 假名 / 深色）不再计时，
+  // 注册后一直可用。留出 remaining / unlimited 两个字段，前端按「不计倒计时」处理。
   if (user.access_until && user.access_until > now) {
-    return { state: 'paid', full: true, remaining: user.access_until - now };
+    return { state: 'paid', full: true, remaining: user.access_until - now, unlimited: true };
   }
-  if (user.trial_ends_at > now) {
-    return { state: 'member', full: true, remaining: user.trial_ends_at - now };
-  }
-  if (today && today.granted_at) {
-    if (now < today.granted_at + DAILY_GRANT_MS) {
-      return {
-        state: 'daily', full: true,
-        remaining: today.granted_at + DAILY_GRANT_MS - now
-      };
-    }
-    return { state: 'limited', full: false, remaining: 0 };
-  }
-  // 当天还没发过额度：ensureGrant 会在判定前补发
-  return { state: 'limited', full: false, remaining: 0 };
-}
-
-/* 72 小时结束后，每个自然日第一次请求即赠送 15 分钟，不发第二次 */
-async function ensureGrant(env, userId, day, today, user, now) {
-  if (user.trial_ends_at > now) return today;
-  if (user.access_until && user.access_until > now) return today;
-  if (today && today.granted_at) return today;
-
-  if (!today) {
-    await env.DB.prepare(
-      'INSERT INTO daily (user_id, day, seconds, granted_at, last_ping) VALUES (?, ?, 0, ?, ?)'
-    ).bind(userId, day, now, now).run();
-    return { user_id: userId, day, seconds: 0, granted_at: now, last_ping: now };
-  }
-  await env.DB.prepare('UPDATE daily SET granted_at = ? WHERE user_id = ? AND day = ?')
-    .bind(now, userId, day).run();
-  return Object.assign({}, today, { granted_at: now });
+  return { state: 'member', full: true, remaining: 0, unlimited: true };
 }
 
 async function snapshot(env, userId) {
@@ -187,8 +157,7 @@ async function snapshot(env, userId) {
   const day = dayInShanghai(now);
   const user = await loadUser(env, userId);
   if (!user) return null;
-  let today = await loadDaily(env, userId, day);
-  today = await ensureGrant(env, userId, day, today, user, now);
+  const today = await loadDaily(env, userId, day);
   const verdict = decide(user, today, now);
   const wallet = await ensureTtsTrial(env, userId, await loadWallet(env, userId));
   const ttsChars = (wallet && wallet.chars_balance) || 0;
@@ -198,7 +167,7 @@ async function snapshot(env, userId) {
   // tier 是身份，full 是当前这段时间有没有基础功能。
   // 未注册用户没有 token，不走到这里，前端按游客规则算。
   const tier = verdict.state === 'paid' ? 'paid'
-    : verdict.state === 'member' ? 'trial'
+    : user.trial_ends_at > now ? 'trial'
       : 'registered';
   if (verdict.state === 'paid') await ensurePassNotice(env, user, now);
   return Object.assign(verdict, {
@@ -625,10 +594,10 @@ async function verifyCode(env, body) {
 /* 新用户的第一条站内消息：规则写在这里，不往页面上堆小字 */
 async function sendWelcome(env, userId, now) {
   const body = [
-    '七十二小时，从现在开始算。假名、重复、停顿、查词、选段，都在里面。',
-    '七十二小时之后，每天第一次打开，送十五分钟同样的功能。书不限时，随时能读。',
-    '读满一小时，会再送你十分钟 AI 音色。那是另一本账：三千字，按分钟算，和每天十五分钟的基础功能不叠加。',
-    'AI 音色和编曲不在通票里，需要的时候再单独开。'
+    '登记好了。读书和朗读一直开着，不收费；从今天起，精读工作台也开了。',
+    'AI 讲解每天十次，翻译每天六十次。看过的句子会缓存，重看不计次。',
+    '读满一小时，会送你十分钟 AI 音色，大约三千字。那是另一本账，按分钟算。',
+    '通票两年 ¥100，讲解和翻译的次数放大十倍；AI 音色按分钟另开，不含在通票里。'
   ].join('\n');
   try {
     await env.DB.prepare(
@@ -647,9 +616,9 @@ async function ensurePassNotice(env, user, now) {
   if (passNoticed.has(user.id)) return;
   const until = dayInShanghai(user.access_until);
   const body = [
-    '基础功能不限时，到 ' + until + ' 为止：假名、拼音、重复、停顿、查词、选段、位置记忆，还有我的书。',
-    'AI 音色不含在通票里，按分钟计费；编曲按首计，上线后单独开。',
-    '这两个入口还能点，用不了的时候会提示。'
+    '通票到 ' + until + ' 为止：AI 讲解每天一百次，翻译每天六百次。',
+    '朗读本来就不限时，站里所有的书都能读；精读工作台也一直开着。',
+    'AI 音色不在这张通票里，按分钟另开。精听页另送六十分钟转写，一个账号一次。'
   ].join('\n');
   try {
     await env.DB.prepare(
@@ -759,6 +728,13 @@ export default {
         if (!snap) return json({ ok: false, error: '账号不存在' }, 401, cors);
         return json(Object.assign({ ok: true }, snap), 200, cors);
       }
+      if (request.method === 'GET' && path === '/ai-quota') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        const user = await loadUser(env, uid);
+        if (!user) return json({ ok: false, error: '账号不存在' }, 401, cors);
+        return json(Object.assign({ ok: true }, await aiQuota(env, uid, aiTierOf(user, Date.now()))), 200, cors);
+      }
       if (request.method === 'POST' && path === '/ingest-sign') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
@@ -862,6 +838,16 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return json(Object.assign({ ok: true }, await readMessages(env, uid, body)), 200, cors);
+      }
+      if (request.method === 'GET' && path === '/cards') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json({ ok: true, items: await listCards(env, uid) }, 200, cors);
+      }
+      if (request.method === 'POST' && path === '/cards') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(await saveCards(env, uid, body), 200, cors);
       }
       if (request.method === 'POST' && path === '/tts') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -2931,6 +2917,61 @@ async function aiUsed(env, uid, day, kind) {
   return (row && row.n) || 0;
 }
 
+/* 讲解 / 翻译今天还剩多少：前端只用来显示，额度判定仍在各接口里 */
+async function aiQuota(env, uid, tier) {
+  const day = dayInShanghai(Date.now());
+  const [explain, translate] = await Promise.all([
+    aiUsed(env, uid, day, 'explain'),
+    aiUsed(env, uid, day, 'translate')
+  ]);
+  return {
+    explain: { used: explain, limit: aiLimit(env, 'explain', tier) },
+    translate: { used: translate, limit: aiLimit(env, 'translate', tier) }
+  };
+}
+
+/* ---------- 句子本同步（W43）：只存精听页收的句子 ---------- */
+function clipText(s, n) { return String(s == null ? '' : s).slice(0, n); }
+
+async function listCards(env, uid) {
+  const rows = await env.DB.prepare(
+    'SELECT id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at '
+    + 'FROM user_cards WHERE user_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT 1000'
+  ).bind(uid).all();
+  return (rows.results || []).map(r => ({
+    id: r.id, text: r.text, orig: r.orig, zh: r.zh, ruby: r.ruby,
+    src: { kind: r.src_kind, id: r.src_id, name: r.src_name },
+    at: r.at_ms, end: r.end_ms, audio: r.audio, added: r.added, updated: r.updated_at
+  }));
+}
+
+/* 单次最多 100 条；updated_at 大的赢，删除也用时间戳，避免本机删了又拉回来 */
+async function saveCards(env, uid, body) {
+  const list = Array.isArray(body && body.items) ? body.items.slice(0, 100) : [];
+  const now = Date.now();
+  let n = 0;
+  for (const it of list) {
+    const id = clipText(it && it.id, 40);
+    const text = clipText(it && it.text, 2000);
+    if (!id || !text) continue;
+    const updated = Number(it.updated) || Number(it.added) || now;
+    const src = (it && it.src) || {};
+    await env.DB.prepare(
+      'INSERT INTO user_cards (user_id, id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at, deleted) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      + 'ON CONFLICT(user_id, id) DO UPDATE SET text=excluded.text, orig=excluded.orig, zh=excluded.zh, ruby=excluded.ruby, '
+      + 'src_kind=excluded.src_kind, src_id=excluded.src_id, src_name=excluded.src_name, audio=excluded.audio, '
+      + 'at_ms=excluded.at_ms, end_ms=excluded.end_ms, added=excluded.added, updated_at=excluded.updated_at, deleted=excluded.deleted '
+      + 'WHERE excluded.updated_at >= user_cards.updated_at'
+    ).bind(uid, id, text, clipText(it.orig, 2000), clipText(it.zh, 4000), clipText(it.ruby, 2000),
+      clipText(src.kind, 20), clipText(src.id, 80), clipText(src.name, 120), clipText(it.audio, 500),
+      Number(it.at) || 0, Number(it.end) || 0, Number(it.added) || now, updated,
+      it.deleted ? 1 : 0).run();
+    n++;
+  }
+  return { ok: true, n };
+}
+
 function aiPrices(env) {
   const pin = parseFloat(env.AI_PRICE_IN);
   const pout = parseFloat(env.AI_PRICE_OUT);
@@ -3635,7 +3676,7 @@ async function completePayOrder(env, body) {
     await env.DB.prepare(
       'UPDATE users SET access_until = ?, ingest_gift_sec = MAX(ingest_gift_sec, ?) WHERE id = ?'
     ).bind(until, giftSec, user.id).run();
-    mailBody = '付款已核对，通票开通到 ' + dayLabel(until) + '。两年内站内所有书的基础功能不限时。' +
+    mailBody = '付款已核对，通票开通到 ' + dayLabel(until) + '。讲解每天一百次，翻译每天六百次，站里所有的书都算。' +
       (giftSec ? '另送 ' + giftMin + ' 分钟精听转写，已记到账号里。' : '');
   } else if (row.sku === 'ingest') {
     const base = Math.max(now, user.ingest_until || 0);
@@ -3690,7 +3731,7 @@ async function adminStats(env, days) {
 
   const [orderAgg, orderDaily, recent, userAgg, userDaily, ingestAgg, ingestDaily,
     stored, ttsAgg, ttsByModel, readAgg, assistAgg,
-    aiAgg, aiDaily, aiByTier, aiTop] = await Promise.all([
+    aiAgg, aiDaily, aiByTier, aiTop, aiQuotaRows] = await Promise.all([
     all('SELECT status, channel, currency, sku, COUNT(*) AS n, COALESCE(SUM(amount),0) AS amt ' +
       'FROM pay_orders WHERE created_at >= ? GROUP BY status, channel, currency, sku', since),
     all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, status, " +
@@ -3727,7 +3768,10 @@ async function adminStats(env, days) {
       + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') GROUP BY tier, kind", daySince),
     all("SELECT user_id, COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls "
       + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') "
-      + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince)
+      + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince),
+    /* 今日每人的讲解 / 翻译次数，用来看免费额度打满率（额度按档位算，见 aiLimit） */
+    all("SELECT user_id, kind, tier, n FROM ai_usage WHERE day = ? "
+      + "AND kind IN ('explain','translate') AND user_id NOT LIKE 'ip:%'", bjDay(now))
   ]);
 
   const orders = { pending: 0, done: 0, rejected: 0, cny: 0, usd: 0, bySku: {}, byChannel: {} };
@@ -3780,6 +3824,39 @@ async function adminStats(env, days) {
   const todayAi = (aiDaily || []).find(r => r.day === todayKey) || null;
   const aiTodayCost = Number(todayAi && todayAi.cost) || 0;
 
+  /* 2026-12-08 口径：trial 与 registered 的 AI 额度相同，合并成一档；通票单列 */
+  const tierMap = new Map();
+  (aiByTier || []).forEach(r => {
+    const tier = r.tier === 'trial' ? 'registered' : (r.tier || '未标记');
+    const key = tier + '|' + r.kind;
+    const cur = tierMap.get(key) || { tier: tier, kind: r.kind, calls: 0, micro: 0 };
+    cur.calls += Number(r.calls) || 0;
+    cur.micro += Number(r.cost) || 0;
+    tierMap.set(key, cur);
+  });
+  const byTierMerged = Array.from(tierMap.values())
+    .map(r => ({ tier: r.tier, kind: r.kind, calls: r.calls, costCny: Math.round(r.micro / 1e4) / 100 }))
+    .sort((a, b) => b.calls - a.calls);
+
+  /* 今日免费额度打满率：多少人在讲解 / 翻译上把当天次数用完 */
+  const quota = {
+    explainUsers: 0, explainFull: 0, translateUsers: 0, translateFull: 0,
+    explainLimit: aiLimit(env, 'explain', 'registered'),
+    translateLimit: aiLimit(env, 'translate', 'registered')
+  };
+  (aiQuotaRows || []).forEach(r => {
+    const kind = r.kind === 'translate' ? 'translate' : 'explain';
+    const n = Number(r.n) || 0;
+    const lim = aiLimit(env, kind, r.tier);
+    if (kind === 'explain') {
+      quota.explainUsers++;
+      if (n >= lim) quota.explainFull++;
+    } else {
+      quota.translateUsers++;
+      if (n >= lim) quota.translateFull++;
+    }
+  });
+
   return {
     ok: true,
     days: span,
@@ -3829,17 +3906,13 @@ async function adminStats(env, days) {
         hits: Number(r.hits) || 0,
         costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
       })),
-      byTier: (aiByTier || []).map(r => ({
-        tier: r.tier || '未标记',
-        kind: r.kind,
-        calls: Number(r.calls) || 0,
-        costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
-      })),
+      byTier: byTierMerged,
       top: (aiTop || []).map(r => ({
         user: r.user_id,
         calls: Number(r.calls) || 0,
         costCny: Math.round((Number(r.cost) || 0) / 1e4) / 100
       })),
+      quota: quota,
       breaker: {
         cny: aiCap,
         todayCny: Math.round(aiTodayCost / 1e4) / 100,

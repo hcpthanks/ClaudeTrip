@@ -39,6 +39,11 @@
 .pf-msg li.read { cursor: default; }
 .pf-msg li.read h3 i { display: none; }
 .pf-msg li.read h3 { color: var(--muted); }
+.pf-sent-act { margin-left: 10px; border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; padding: 0; }
+.pf-sent-del { margin-left: 10px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; }
+.pf-sent-del:hover { color: var(--accent); }
+.pf-sent-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.pf-sent-actions[hidden] { display: none; }
 .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .pf-btn { height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; font-size: 13.5px; cursor: pointer; }
 .pf-btn:hover { color: var(--ink); border-color: var(--ink); }
@@ -233,7 +238,7 @@
 
   <section class="pf-card">
     <h2 data-zh="通票" data-ja="定期券"></h2>
-    <p class="pf-note" data-zh="两年 ¥100，付费期内基础功能不限时。AI 音色与编曲另开通。" data-ja="二年 ¥100。期間中は基本機能が時間制限なし。AI音声と編曲は別途です。"></p>
+    <p class="pf-note" data-zh="两年 ¥100：讲解每天一百次，翻译每天六百次。朗读本来就不限时。AI 音色按分钟另开通。" data-ja="二年 ¥100：解説は一日百回、翻訳は一日六百回。朗読はもともと時間制限なし。AI音声は分単位で別途です。"></p>
     <a class="pf-link" href="./pay.html" data-zh="开通 / 续费 →" data-ja="開通 / 更新 →"></a>
   </section>
 
@@ -244,6 +249,18 @@
     <div id="pfShelfCn"></div>
     <p class="pf-empty" id="pfShelfEmpty" hidden data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
     <a class="pf-link" href="./upload-any.html" data-zh="放一本书进来 →" data-ja="本を一冊入れる →"></a>
+  </section>
+
+  <section class="pf-card">
+    <h2 data-zh="我的句子" data-ja="マイ文庫"></h2>
+    <p class="pf-note" data-zh="在精听页点「收」的句子会到这里。跟着账号走，换设备登录就能看到；媒体文件过了保留期会删，句子不会。" data-ja="精聴ページで「収める」を押した文がここに来ます。この端末に保存され、別のパソコンには引き継がれません。メディアは保存期間を過ぎると消えますが、文は残ります。"></p>
+    <ul class="pf-msg" id="pfSents"></ul>
+    <p class="pf-empty" id="pfSentsEmpty" hidden data-zh="句子本还是空的。去精听页，选一句点「收」。" data-ja="文庫はまだ空です。精聴ページで文を選んで「収める」を押してください。"></p>
+    <div class="pf-sent-actions" id="pfSentActions" hidden>
+      <button class="pf-btn" id="pfSentTxt" type="button" data-zh="导出文本" data-ja="本文を書き出す"></button>
+      <button class="pf-btn" id="pfSentDuo" type="button" data-zh="导出对照" data-ja="対訳を書き出す"></button>
+      <a class="pf-link" href="./pool.html#review" data-zh="去复习 →" data-ja="復習へ →"></a>
+    </div>
   </section>
 
   <section class="pf-card">
@@ -324,15 +341,11 @@
     if (s.registeredAt) rows.push([T('注册', '登録'), fmtDay(s.registeredAt)]);
     if (s.state === 'paid') {
       rows.push([T('通票', '定期券'), T('有效至 ', '有効期限 ') + fmtDay(s.accessUntil)]);
-    } else if (s.state === 'member') {
-      rows.push([T('前 72 小时', '最初の72時間'), T('还剩 ', '残り ') + hDur(s.remaining)]);
-      rows.push([T('三天之后', '三日後'), T('每天第一次打开，送 15 分钟', '毎日最初に開くと15分')]);
-    } else if (s.state === 'daily') {
-      rows.push([T('今天的 15 分钟', '今日の15分'), T('还剩 ', '残り ') + hDur(s.remaining)]);
-    } else {
-      rows.push([T('今天的 15 分钟', '今日の15分'), T('已经用完', '使い切りました')]);
+    } else if (s.state === 'member' || s.unlimited) {
+      rows.push([T('基础朗读', '基本朗読'), T('不限时', '時間制限なし')]);
       if (s.todaySeconds) rows.push([T('今天读了', '今日読んだ'), T(Math.round(s.todaySeconds / 60) + ' 分钟', Math.round(s.todaySeconds / 60) + '分')]);
-      rows.push([T('明天', '明日'), T('第一次打开再送 15 分钟', '次に開いたとき15分')]);
+    } else {
+      rows.push([T('基础朗读', '基本朗読'), T('不限时', '時間制限なし')]);
     }
     var ex = expOf(token);
     if (ex) rows.push([T('登录', 'ログイン'), T('有效至 ', '有効期限 ') + fmtDay(ex)]);
@@ -449,9 +462,151 @@
       });
   }
 
+  /* ---------- 我的句子（W43）：jp-cards-v1，只存本机 ---------- */
+  var sentList = document.getElementById('pfSents');
+  var sentEmpty = document.getElementById('pfSentsEmpty');
+  var sentActions = document.getElementById('pfSentActions');
+  function sentAll() {
+    try {
+      var db = JSON.parse(ls('jp-cards-v1') || '{}');
+      if (db && db.items) return db;
+    } catch (e) { }
+    return { v: 1, items: [] };
+  }
+  function sentSave(db) { lset('jp-cards-v1', JSON.stringify(db)); }
+  function sentWhen(ms) {
+    var d = new Date(Number(ms) || 0);
+    if (!d.getTime()) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function sentReplay(it) {
+    if (!it.audio) return;
+    try {
+      var a = new Audio(it.audio);
+      a.currentTime = (Number(it.at) || 0) / 1000;
+      a.play();
+      var end = (Number(it.end) || 0) / 1000;
+      if (end > a.currentTime) {
+        var t = setInterval(function () {
+          if (a.paused || a.currentTime >= end) { clearInterval(t); a.pause(); }
+        }, 80);
+      }
+    } catch (e) { }
+  }
+  function pushCards(list) {
+    if (!list || !list.length || !token) return;
+    fetch(API + '/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ items: list.slice(0, 100) })
+    }).catch(function () { });
+  }
+  /* 和服务端合一次：按 updated 大的赢；本机有、云端没有的推上去 */
+  function syncSentences() {
+    if (!token) return;
+    fetch(API + '/cards', { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }); })
+      .then(function (res) {
+        if (res.s === 401 || !(res.d && res.d.ok)) return;
+        var remote = {};
+        (res.d.items || []).forEach(function (r) { remote[r.id] = r; });
+        var db = sentAll();
+        var byId = {};
+        db.items.forEach(function (x) { byId[x.id] = x; });
+        Object.keys(remote).forEach(function (id) {
+          var r = remote[id], l = byId[id];
+          var ru = r.updated || 0, lu = l ? (l.updated || l.added || 0) : -1;
+          if (!l || ru > lu) byId[id] = r;
+        });
+        var push = [];
+        Object.keys(byId).forEach(function (id) {
+          var l = byId[id], r = remote[id];
+          var su = r ? (r.updated || 0) : -1, lu = l.updated || l.added || 0;
+          if (!r || lu > su) push.push(l);
+        });
+        db.items = Object.keys(byId).map(function (k) { return byId[k]; });
+        sentSave(db);
+        renderSentences();
+        pushCards(push);
+      })
+      .catch(function () { });
+  }
+  function renderSentences() {
+    if (!sentList) return;
+    var items = sentAll().items.filter(function (x) { return !x.deleted; }).sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
+    sentList.innerHTML = '';
+    sentEmpty.hidden = items.length > 0;
+    sentActions.hidden = items.length === 0;
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      var h = document.createElement('h3');
+      h.textContent = it.text || '';
+      li.appendChild(h);
+      if (it.zh) {
+        var p = document.createElement('p');
+        p.textContent = it.zh;
+        li.appendChild(p);
+      }
+      var meta = document.createElement('time');
+      meta.textContent = (it.src && it.src.name ? it.src.name + ' · ' : '') + sentWhen(it.added);
+      li.appendChild(meta);
+      if (it.audio) {
+        var pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'pf-sent-act';
+        pb.textContent = T('听这一句', 'この文を聴く');
+        pb.addEventListener('click', function (e) { e.stopPropagation(); sentReplay(it); });
+        li.appendChild(pb);
+      }
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'pf-sent-del';
+      del.textContent = T('删', '削除');
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var db = sentAll();
+        db.items.forEach(function (x) {
+          if (x.id === it.id) { x.deleted = 1; x.updated = Date.now(); }
+        });
+        sentSave(db);
+        pushCards([{ id: it.id, text: it.text || '', updated: Date.now(), deleted: 1 }]);
+        renderSentences();
+      });
+      li.appendChild(del);
+      sentList.appendChild(li);
+    });
+  }
+  function sentExport(kind) {
+    var items = sentAll().items.filter(function (x) { return !x.deleted; });
+    if (!items.length) return;
+    var NL = String.fromCharCode(10), rows = [];
+    items.forEach(function (it) {
+      rows.push(it.text || '');
+      if (kind === 'duo') rows.push(it.zh || '');
+      rows.push('');
+    });
+    rows.push('— https://www.hcpthanks.com');
+    try {
+      var blob = new Blob([rows.join(NL) + NL], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = kind === 'duo' ? '我的句子_对照.txt' : '我的句子.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (e) { }
+  }
+  var sentTxt = document.getElementById('pfSentTxt');
+  var sentDuo = document.getElementById('pfSentDuo');
+  if (sentTxt) sentTxt.addEventListener('click', function () { sentExport('txt'); });
+  if (sentDuo) sentDuo.addEventListener('click', function () { sentExport('duo'); });
+  renderSentences();
+  syncSentences();
+
   var cached = null;
-  try { cached = JSON.parse(ls('jp-ent') || 'null'); } catch (e) { }
-  if (cached && cached.email) {
+  try { cached = JSON.parse(ls('jp-ent') || 'null'); } catch (e) { }  if (cached && cached.email) {
     paintHead(cached);
     renderStatus(cached);
     renderShelf();
@@ -481,6 +636,7 @@
     if (lastSnap) renderStatus(lastSnap);
     if (lastMsgs) renderMessages(lastMsgs);
     renderShelf();
+    renderSentences();
   });
 
   document.getElementById('pfHome').addEventListener('click', function () {

@@ -3372,6 +3372,7 @@ const EXPLAIN = (() => {
   ];
 
   let ui = null;
+  let qState = null;
   let current = null;
   let lastClick = null;
   let lastSel = null;
@@ -3493,6 +3494,7 @@ const EXPLAIN = (() => {
     panel.innerHTML = `
       <div class="ai-head">
         <b>句子解析</b><span class="ai-status" id="aiStatus"></span>
+        <span class="ai-quota" id="aiQuota"></span>
         <button class="ai-gear" type="button" id="aiGear" title="设置" aria-label="设置">⚙</button>
         <button class="ai-x" type="button" id="aiClose" title="关闭（Esc）">✕</button>
       </div>
@@ -3511,7 +3513,7 @@ const EXPLAIN = (() => {
           <button type="button" data-mode="server" aria-pressed="true">本站服务</button>
           <button type="button" data-mode="byok" aria-pressed="false">我自己接模型</button>
         </div>
-        <p class="ai-mode-tip" id="aiModeTip">登录后每天 10 次，看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。</p>
+        <p class="ai-mode-tip" id="aiModeTip">登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。</p>
         <div id="aiByok">
           <label>服务商</label>
           <select id="aiPreset"></select>
@@ -3530,6 +3532,7 @@ const EXPLAIN = (() => {
     ui = {
       panel: panel,
       status: panel.querySelector('#aiStatus'),
+      quota: panel.querySelector('#aiQuota'),
       target: panel.querySelector('#aiTarget'),
       body: panel.querySelector('#aiBody'),
       stopBtn: panel.querySelector('#aiStop'),
@@ -3605,7 +3608,7 @@ const EXPLAIN = (() => {
     ui.modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === cur ? 'true' : 'false'));
     if (ui.modeTip) {
       ui.modeTip.textContent = cur === 'server'
-        ? '登录后每天 10 次，看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。'
+        ? '登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。'
         : '请求从浏览器直接发给你填的服务商，本站不经手。本机 Ollama 填 http://127.0.0.1:11434，改完点「重新解析」。';
     }
   }
@@ -3615,7 +3618,7 @@ const EXPLAIN = (() => {
     if (useServer()) {
       ui.hint.classList.remove('ok');
       ui.hint.textContent = token()
-        ? '用本站服务：登录后每天 10 次；看过的句子会缓存，重看不计次。'
+        ? '用本站服务：每天 10 次，通票 100 次；看过的句子会缓存，重看不计次。'
         : '用本站服务需要先登录。也可以切到「我自己接模型」，用本机的 Ollama。';
       return;
     }
@@ -3632,6 +3635,21 @@ const EXPLAIN = (() => {
   }
 
   function setStatus(s) { if (ui) ui.status.textContent = s; }
+  /* 今日剩余次数：只显示，额度判定在服务端 */
+  function paintQuota() {
+    if (!ui || !ui.quota) return;
+    if (!qState) { ui.quota.textContent = ''; return; }
+    ui.quota.textContent = '讲解 ' + qState.explain.used + '/' + qState.explain.limit +
+      ' · 翻译 ' + qState.translate.used + '/' + qState.translate.limit;
+  }
+  async function loadQuota() {
+    if (!useServer() || !token()) { qState = null; paintQuota(); return; }
+    try {
+      const r = await fetch(apiBase() + '/ai-quota', { headers: { Authorization: 'Bearer ' + token() } });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.ok && d.explain && d.translate) { qState = d; paintQuota(); }
+    } catch (e) { }
+  }
   function setBusy(on) {
     busy = on;
     if (!ui) return;
@@ -3702,6 +3720,7 @@ const EXPLAIN = (() => {
         if (mine !== gen) return;
         ui.body.textContent = data.reply;
         cachePut(cacheKey, data.reply);
+        if (!data.cached && qState) { qState.explain.used++; paintQuota(); }
         setStatus(data.cached ? '缓存结果' : '解析完成 · 今天还剩 ' + data.remaining + ' 次');
       } catch (e) {
         if (e && e.name === 'AbortError') { setStatus('已停止'); return; }
@@ -3843,6 +3862,7 @@ const EXPLAIN = (() => {
     current = t;
     ui.target.textContent = t.sentence;
     run(false);
+    loadQuota();
   }
   function closePanel() {
     stop();
@@ -3907,8 +3927,10 @@ const EXPLAIN = (() => {
   bar.hidden = true;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', '选中文字');
+  var canStudy = false;
+  try { canStudy = !!JP_LS.getItem('jp-token'); } catch (e) { }
   bar.innerHTML =
-    '<button type="button" data-act="workbench" class="primary">精读</button>' +
+    (canStudy ? '<button type="button" data-act="workbench" class="primary">精读</button>' : '') +
     '<button type="button" data-act="translate">译</button>' +
     '<button type="button" data-act="explain">解</button>' +
     '<button type="button" data-act="read">读</button>' +
@@ -4033,12 +4055,13 @@ const WB = (() => {
   }
 
   /* ---- 译文本机缓存 ---- */
+  const trKey = t => fnv('tr|' + getTerms() + '|' + t);
+
   function fnv(s) {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(36);
   }
-  const trKey = t => fnv('tr|' + t);
   function trAll() { try { return JSON.parse(JP_LS.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } }
   function trGet(k) { const v = trAll()[k]; return v && v.v ? v.v : ''; }
   function trPut(k, v) {
@@ -4198,6 +4221,68 @@ const WB = (() => {
     }).then(r => r.json().catch(() => ({}))).then(d => d || {}).catch(() => ({ ok: false }));
   }
 
+  /* ---- 译名约定（W41）：和正文译文共用 jp-terms:<书名>，抽一次就够 ---- */
+  const TERMS_KEY = 'jp-terms:' + BOOK;
+  let termsMem = '';
+  function getTerms() {
+    if (termsMem) return termsMem;
+    /* 公共书在构建期就把术语表写进页面（window.JP_TERMS），不用再抽一次 */
+    if (window.JP_TERMS) termsMem = String(window.JP_TERMS);
+    else try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    return termsMem;
+  }
+  function ensureTerms() {
+    const had = getTerms();
+    if (had) return Promise.resolve(had);
+    const all = Array.prototype.slice
+      .call(document.querySelectorAll('main p, main h2'))
+      .map(el => (el.textContent || '').trim()).filter(Boolean).join('\n');
+    if (!all) return Promise.resolve('');
+    const sample = (all.slice(0, 2000) + '\n' + all.slice(-2000)).slice(0, 4000);
+    return post('/translate-glossary', { texts: [sample] }).then(d => {
+      if (d && d.ok && d.terms) {
+        termsMem = String(d.terms);
+        try { JP_LS.setItem(TERMS_KEY, termsMem); } catch (e) { }
+      }
+      return termsMem;
+    });
+  }
+
+  function sendUnits(units, terms) {
+    const cues = units.map((u, k) => ({ i: k, text: u.text }));
+    return post('/translate-track', { cues: cues, to: 'zh', terms: terms || '' }).then(d => {
+      if (!d || !d.ok) return { ok: false, error: (d && d.error) || '' };
+      const got = new Map();
+      (d.translations || []).forEach(x => {
+        const u = units[x.i | 0];
+        if (u && x.text) got.set(u.item.i + '|' + u.part, String(x.text));
+      });
+      return { ok: true, got: got };
+    });
+  }
+
+  /* 整块 → 二分重试 → 逐句兜底（单次最多补 10 句），和精听页一致 */
+  function translateUnits(units, terms, depth, got, singles) {
+    return sendUnits(units, terms).then(res => {
+      if (res.ok) res.got.forEach((v, k) => got.set(k, v));
+      else if (res.error) return;
+      const left = units.filter(u => !got.has(u.item.i + '|' + u.part));
+      if (!left.length) return;
+      if (depth < 3 && left.length > 3) {
+        const mid = Math.ceil(left.length / 2);
+        return translateUnits(left.slice(0, mid), terms, depth + 1, got, singles)
+          .then(() => translateUnits(left.slice(mid), terms, depth + 1, got, singles));
+      }
+      return left.reduce((p, u) => p.then(() => {
+        if (singles.n >= 10) return;
+        singles.n++;
+        return sendUnits([u], terms).then(r => {
+          if (r.ok) r.got.forEach((v, k) => got.set(k, v));
+        });
+      }), Promise.resolve());
+    });
+  }
+
   function runTranslate(list) {
     if (busy) return;
     const units = [];
@@ -4216,12 +4301,16 @@ const WB = (() => {
     if (cur.length) chunks.push(cur);
 
     const got = new Map();
-    let left = chunks.length, missing = 0;
+    const singles = { n: 0 };
     busy = true;
-    setStatus(T('翻译中……', '翻訳中……'));
-
-    const finish = () => {
-      if (--left > 0) return;
+    setStatus(T('整理译名……', '訳名を整理しています……'));
+    ensureTerms().then(terms => {
+      setStatus(T('翻译中……', '翻訳中……'));
+      return chunks.reduce(
+        (p, chunk) => p.then(() => translateUnits(chunk, terms, 0, got, singles)),
+        Promise.resolve()
+      );
+    }).then(() => {
       items.forEach(it => {
         const n = total.get(it.i) || 0;
         if (!n) return;
@@ -4232,25 +4321,12 @@ const WB = (() => {
       busy = false;
       applyTr();
       saveState();
-      setStatus(missing ? T('有 ' + missing + ' 句没对上，再点一次重试', missing + ' 文が合いませんでした') : T('译文已就绪', '訳は準備できています'));
-    };
-
-    chunks.forEach(chunk => {
-      const cues = chunk.map((u, k) => ({ i: k, text: u.text }));
-      post('/translate-track', { cues: cues, to: 'zh', terms: '' }).then(d => {
-        if (!d.ok) {
-          missing += chunk.length;
-          if (d.error) setStatus(String(d.error));
-          finish();
-          return;
-        }
-        (d.translations || []).forEach(x => {
-          const u = chunk[x.i | 0];
-          if (u && x.text) got.set(u.item.i + '|' + u.part, String(x.text));
-        });
-        missing += (d.missing || []).length;
-        finish();
-      });
+      const miss = units.filter(u => !got.has(u.item.i + '|' + u.part)).length;
+      setStatus(miss ? T('有 ' + miss + ' 句没对上，再点一次重试', miss + ' 文が合いませんでした')
+                     : T('译文已就绪', '訳は準備できています'));
+    }).catch(() => {
+      busy = false;
+      setStatus(T('翻译失败，稍后再试', '翻訳に失敗しました'));
     });
   }
 
@@ -4456,7 +4532,13 @@ const WB = (() => {
     return openRange(i, i);
   }
   const rcStudy = document.getElementById('rcStudy');
-  if (rcStudy) rcStudy.addEventListener('click', openHere);
+  if (rcStudy) {
+    /* 精读工作台只给已登记用户（2026-12-08 口径）；游客的阅读页只留基础朗读 */
+    let hasToken = false;
+    try { hasToken = !!JP_LS.getItem('jp-token'); } catch (e) { }
+    if (!hasToken) rcStudy.hidden = true;
+    else rcStudy.addEventListener('click', openHere);
+  }
 
   function close() {
     if (!panel) return;
@@ -4503,6 +4585,7 @@ const READER_ZH = (() => {
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(36);
   }
+  const trKey = t => fnv('tr|' + getTerms() + '|' + t);
   function cacheAll() { try { return JSON.parse(JP_LS.getItem(CACHE_KEY) || '{}'); } catch (e) { return {}; } }
   function cget(k) { const v = cacheAll()[k]; return v && v.v ? v.v : ''; }
   function cput(k, v) {
@@ -4591,7 +4674,7 @@ const READER_ZH = (() => {
     blocks().forEach(el => {
       const text = blockText(el);
       if (!text) return;
-      const tr = el.getAttribute('data-tr') || cget(fnv('tr|' + text));
+      const tr = el.getAttribute('data-tr') || cget(trKey(text));
       const line = lineFor(el);
       if (tr) {
         if (line.textContent !== tr) line.textContent = tr;
@@ -4631,28 +4714,97 @@ const READER_ZH = (() => {
     startObs();
   }
 
-  function run(list) {
-    busy = true;
-    msg(T('翻译中……', '翻訳中……'));
-    const cues = list.map((x, i) => ({ i: i, text: x.text }));
-    fetch(apiBase() + '/translate-track', {
+  /* ---- 译名约定（W41）----
+     首次翻译前按这本书采样首尾各 2000 字，抽一次人名 / 称谓，存 jp-terms:<书名>。
+     之后每块翻译都带上，和精听页同一套做法。 */
+  const TERMS_KEY = 'jp-terms:' + BOOK;
+  let termsMem = '';
+  function getTerms() {
+    if (termsMem) return termsMem;
+    /* 公共书在构建期就把术语表写进页面（window.JP_TERMS），不用再抽一次 */
+    if (window.JP_TERMS) termsMem = String(window.JP_TERMS);
+    else try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    return termsMem;
+  }
+  function ensureTerms() {
+    const had = getTerms();
+    if (had) return Promise.resolve(had);
+    const all = blocks().map(b => blockText(b)).filter(Boolean).join('\n');
+    if (!all) return Promise.resolve('');
+    const sample = (all.slice(0, 2000) + '\n' + all.slice(-2000)).slice(0, 4000);
+    return fetch(apiBase() + '/translate-glossary', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
       },
-      body: JSON.stringify({ cues: cues, to: 'zh', terms: '' })
+      body: JSON.stringify({ texts: [sample] })
     }).then(r => r.json().catch(() => ({}))).then(d => {
-      busy = false;
-      if (!d || !d.ok) { msg((d && d.error) || T('翻译失败，稍后再试', '翻訳に失敗しました')); return; }
+      if (d && d.ok && d.terms) {
+        termsMem = String(d.terms);
+        try { JP_LS.setItem(TERMS_KEY, termsMem); } catch (e) { }
+      }
+      return termsMem;
+    }).catch(() => '');
+  }
+
+  /* 一次最多 40 段：先整块发，少回来的段落二分重试，最后逐段兜底。
+     额度还是按服务端的 100 句 / 次算，失败重试只补漏，不重复记整块。 */
+  function sendTrack(list, terms) {
+    const cues = list.map((x, i) => ({ i: i, text: x.text }));
+    return fetch(apiBase() + '/translate-track', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
+      },
+      body: JSON.stringify({ cues: cues, to: 'zh', terms: terms || '' })
+    }).then(r => r.json().catch(() => ({}))).then(d => {
+      if (!d || !d.ok) return { ok: false, error: (d && d.error) || '' };
+      const got = new Map();
       (d.translations || []).forEach(x => {
         const it = list[x.i | 0];
-        if (it && x.text) cput(fnv('tr|' + it.text), x.text);
+        if (it && x.text) got.set(it.text, String(x.text));
       });
-      render();
-      const miss = (d.missing || []).length;
-      msg(miss ? T('有 ' + miss + ' 段没对上，再点一次重试', miss + ' 段落が合いませんでした')
-               : T('译文已就绪', '訳は準備できています'));
+      return { ok: true, got: got };
+    }).catch(() => ({ ok: false, error: '' }));
+  }
+
+  function runChunk(list, terms, depth, sink, singles) {
+    return sendTrack(list, terms).then(res => {
+      if (res.ok) res.got.forEach((v, k) => sink.set(k, v));
+      else if (res.error) return; // 登录过期 / 额度用完这类，拆小也没用
+      const left = list.filter(x => !sink.has(x.text));
+      if (!left.length) return;
+      if (depth < 3 && left.length > 3) {
+        const mid = Math.ceil(left.length / 2);
+        return runChunk(left.slice(0, mid), terms, depth + 1, sink, singles)
+          .then(() => runChunk(left.slice(mid), terms, depth + 1, sink, singles));
+      }
+      return left.reduce((p, x) => p.then(() => {
+        if (singles.n >= 10) return;
+        singles.n++;
+        return sendTrack([x], terms).then(r => {
+          if (r.ok) r.got.forEach((v, k) => sink.set(k, v));
+        });
+      }), Promise.resolve());
+    });
+  }
+
+  function run(list) {
+    if (busy) return;
+    busy = true;
+    msg(T('翻译中……', '翻訳中……'));
+    ensureTerms().then(terms => {
+      const sink = new Map();
+      return runChunk(list, terms, 0, sink, { n: 0 }).then(() => {
+        busy = false;
+        sink.forEach((v, k) => cput(trKey(k), v));
+        render();
+        const miss = list.filter(x => !sink.has(x.text)).length;
+        msg(miss ? T('有 ' + miss + ' 段没对上，再点一次重试', miss + ' 段落が合いませんでした')
+                 : T('译文已就绪', '訳は準備できています'));
+      });
     }).catch(() => {
       busy = false;
       msg(T('翻译失败，稍后再试', '翻訳に失敗しました'));
@@ -4699,7 +4851,7 @@ const READER_ZH = (() => {
     for (let i = Math.max(0, a); i <= Math.min(all.length - 1, b) && list.length < 40; i++) {
       const el = all[i];
       const t = blockText(el);
-      if (!t || el.getAttribute('data-tr') || cget(fnv('tr|' + t))) continue;
+      if (!t || el.getAttribute('data-tr') || cget(trKey(t))) continue;
       list.push({ el: el, text: t });
     }
     if (!list.length) { render(); msg(T('这段已经有译文了', 'この段落は訳済みです')); return; }
@@ -4714,7 +4866,7 @@ const READER_ZH = (() => {
       if (list.length >= 40) return;
       const t = blockText(b);
       if (!t) return;
-      if (b.getAttribute('data-tr') || cget(fnv('tr|' + t))) return;
+      if (b.getAttribute('data-tr') || cget(trKey(t))) return;
       const r = b.getBoundingClientRect();
       if (r.bottom < -400 || r.top > innerHeight + 400) return;
       list.push({ el: b, text: t });
@@ -4778,13 +4930,11 @@ const READER_ZH = (() => {
   var remind = document.getElementById('jpRemind');
   var authMsg = document.getElementById('authMsg');
 
-  var GUEST_MS = 15 * 60 * 1000;
   var REFRESH_MS = 2 * 60 * 1000;
   var PING_MS = 15000;
   var REMIND_SEC = 30 * 60;
 
   var snap = null;
-  var guestExpired = false;
   var sessionSec = 0;
   var reminded = false;
 
@@ -4799,27 +4949,6 @@ const READER_ZH = (() => {
     return 'registered';
   }
   if (snap) de.dataset.tier = tierOf(snap);
-
-  /* 未注册用户：每个自然日一次 15 分钟，按北京时间切日 */
-  function guestDay() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
-  function guestUsed() {
-    try {
-      if (JP_LS.getItem('jp-guest-day') !== guestDay()) {
-        JP_LS.setItem('jp-guest-day', guestDay());
-        JP_LS.setItem('jp-guest-used', '0');
-        return 0;
-      }
-      return +(JP_LS.getItem('jp-guest-used') || 0) || 0;
-    } catch (e) { return 0; }
-  }
-  function addGuestUsed(ms) {
-    try {
-      var v = guestUsed() + ms;
-      JP_LS.setItem('jp-guest-day', guestDay());
-      JP_LS.setItem('jp-guest-used', String(v));
-      return v;
-    } catch (e) { return GUEST_MS; }
-  }
 
   function tok() { try { return JP_LS.getItem('jp-token') || ''; } catch (e) { return ''; } }
   function storeEnt(s) {
@@ -4887,6 +5016,7 @@ const READER_ZH = (() => {
     chip.setAttribute('data-tone', t || 'ok');
   }
   function remainOf(s) {
+    if (s.unlimited) return Infinity;
     var age = s._at ? Date.now() - s._at : 0;
     return Math.max(0, (s.remaining || 0) - age);
   }
@@ -4896,14 +5026,13 @@ const READER_ZH = (() => {
     if (snap) {
       var r = remainOf(snap);
       if (snap.state === 'paid') { label(T('通票', '定期券'), dateOf(snap.accessUntil), 'ok'); return; }
-      if (snap.state === 'member') { label(T('完整功能', '全機能'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
+      if (snap.unlimited) { label(T('已登记', '登録済み'), '', 'ok'); return; }
+      if (snap.state === 'member') { label(T('已登记', '登録済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label(T('今日', '本日'), fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'limited') { label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off'); return; }
       return;
     }
-    var left = GUEST_MS - guestUsed();
-    if (left > 0) label(T('今日体验', '本日の体験'), fmt(left), left < 60000 ? 'warn' : 'ok');
-    else label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off');
+    label(T('未登记', '未登録'), '', 'ok');
   }
   if (window.UI) UI.onChange(renderChip);
   function applySnap(s) {
@@ -5055,16 +5184,7 @@ const READER_ZH = (() => {
     lastTick = now;
     sessionSec += delta / 1000;
     if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; open(remind); }
-    if (!snap && !tok()) {
-      var used = addGuestUsed(delta);
-      if (used >= GUEST_MS && !guestExpired) {
-        guestExpired = true;
-        setFull(false);
-        var expiredNote = document.getElementById('jpAuthExpired');
-        if (expiredNote) expiredNote.hidden = false;
-        open(auth);
-      }
-    } else if (snap && snap.full && remainOf(snap) <= 0) {
+    if (snap && !snap.unlimited && snap.full && remainOf(snap) <= 0) {
       snap.full = false;
       snap.state = 'limited';
       snap.remaining = 0;

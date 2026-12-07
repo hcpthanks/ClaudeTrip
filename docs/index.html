@@ -208,7 +208,7 @@
         <li><span data-zh>单句循环、跟读留白，想听几遍听几遍</span><span data-ja>一文ループも跟読も、好きなだけ</span></li>
       </ul>
       <a class="cta" href="./import.html"><span data-zh>上传视频，开始精听</span><span data-ja>動画を入れて、精聴をはじめる</span></a>
-      <p class="lp-note"><span data-zh>支持 mp4 / mov / webm / mp3 等；注册送 60 分钟转写。</span><span data-ja>mp4 / mov / webm / mp3 などに対応。登録で転写 60 分。</span></p>
+      <p class="lp-note"><span data-zh>支持 mp4 / mov / webm / mp3 等；登记送 60 分钟转写，约两集动画。</span><span data-ja>mp4 / mov / webm / mp3 などに対応。登録で転写 60 分（アニメ二話ほど）。</span></p>
     </div>
     <figure class="lp-media">
       <div class="lp-tabs" role="tablist" aria-label="演示内容 / デモの種類">
@@ -256,7 +256,7 @@
     <p class="eyebrow">日本語 × 精読</p>
     <h1><span data-zh>像听音乐一样，<br>读一本书。</span><span data-ja>音楽を聴くように、<br>一冊の本を。</span></h1>
     <p class="lede"><span data-zh>掀开第一页，单词依旧留不住。故事，已经走到第三章，语言不是靠背诵记下的，是一行一行，慢慢读进心里的风景。</span><span data-ja>最初のページを開いても、単語はまだ覚えられない。物語はもう三章目まで来た。言葉は暗記で覚えるものじゃない。一行ずつ、ゆっくり心に刻まれていく景色だ。</span></p>
-    <p class="trial-note" id="trialNote"><span data-zh>一天十五分钟，基础功能都在。往后的日子照常翻页，只是这些设置先收起来。</span><span data-ja>一日十五分、基本機能はそのまま。それからもページはめくれる。設定だけが、そっとたたまれる。</span><a class="trial-pay" href="./pay.html"><b>¥100</b><span data-zh>，两年</span><span data-ja>で二年</span></a><span data-zh>。</span><span data-ja>。</span></p>
+    <p class="trial-note" id="trialNote"><span data-zh>读书和朗读不限时，也不收费。AI 讲解与翻译每天有次数，通票把次数放大十倍。</span><span data-ja>読書と朗読は時間制限なし、無料です。AI 解説と翻訳には一日の回数があり、定期券で十倍になります。</span><a class="trial-pay" href="./pay.html"><b>¥100</b><span data-zh>，两年</span><span data-ja>で二年</span></a><span data-zh>。</span><span data-ja>。</span></p>
   </section>
   <section class="books" id="books">
     <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>日文书</span><span data-ja>日本語の本</span><i class="fold-caret" aria-hidden="true"></i></h2>
@@ -449,26 +449,13 @@
   }
   function paint(s) {
     if (!s) return;
-    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。全站的书都能读。', '定期券・残り' + span(s.remaining) + '。すべての本が読めます。', false, false); return; }
-    if (s.state === 'member') { setNote('完整功能还剩 ' + span(s.remaining) + '。', '全機能の残り ' + span(s.remaining) + '。', false, false); return; }
-    if (s.state === 'daily') { setNote('今天的十五分钟还剩 ' + span(s.remaining) + '。', '今日の十五分、残り ' + span(s.remaining) + '。', false, false); return; }
-    if (s.state === 'staying') {
-      setNote('今日已读 ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分钟，读满就换十五分钟。',
-        '今日は ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分。読み切ると十五分に。', false, false);
-      return;
-    }
-    if (s.state === 'limited') {
-      /* 额度用完的提示放在书里，不占主页。 */
-      note.hidden = true;
-      return;
-    }
+    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。AI 额度放大十倍。', '定期券・残り' + span(s.remaining) + '。AI の回数が十倍に。', false, false); return; }
+    /* 2026-12-08 起基础朗读不限时：登录后只报身份，不再报倒计时 */
+    setNote('已登录 · 基础朗读不限时。', 'ログイン済み・朗読は時間制限なし。', false, false);
   }
   if (!tok) {
-    var gs = +(ls('jp-guest-start') || 0);
-    var left = gs ? 15 * 60 * 1000 - (Date.now() - gs) : 0;
-    if (left > 0) setNote('未登记 · 今天还剩 ' + span(left), '未登録・今日は残り ' + span(left), false, false);
-    else setNote('登记之后，三日之内，基础功能全开。三日过后，每日初启，仍有一刻钟相伴。',
-      '登録すると、三日間は基本機能がすべて。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。', true, false);
+    setNote('未登记 · 基础朗读不限时。登记后多一个精读工作台。',
+      '未登録・朗読は時間制限なし。登録すると精読ワークベンチが増えます。', true, false);
     return;
   }
   paint(ent);

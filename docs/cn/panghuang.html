@@ -188,18 +188,8 @@
 })();
 </script><script>try{var f=parseFloat(JP_LS.getItem('jp-fs'));if(f){var P=[19,22,25];f=P.reduce(function(a,b){return Math.abs(b-f)<Math.abs(a-f)?b:a});JP_LS.setItem('jp-fs',String(f));document.documentElement.style.setProperty('--fs',f+'px')}}catch(e){}</script>
 <script>try{
-var now=Date.now(),ent=null;
-try{ent=JSON.parse(JP_LS.getItem('jp-ent')||'null')}catch(e){}
-var full=false;
-if(ent&&ent.exp>now){full=!!ent.full}
-else if(!JP_LS.getItem('jp-token')){
-  var d=new Date(now+28800000).toISOString().slice(0,10);
-  var used=0;
-  if(JP_LS.getItem('jp-guest-day')===d){used=+(JP_LS.getItem('jp-guest-used')||0)||0}
-  else{JP_LS.setItem('jp-guest-day',d);JP_LS.setItem('jp-guest-used','0')}
-  full=used<900000;
-}
-document.documentElement.classList.add(full?'jp-full':'jp-limited');
+/* 2026-12-08 起基础朗读不限时：阅读页默认就是完整功能类别，只有脚本出错才落到受限态 */
+document.documentElement.classList.add('jp-full');
 }catch(e){document.documentElement.classList.add('jp-limited');}</script>
 </head>
 <body data-book="彷徨">
@@ -1391,18 +1381,18 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     <button class="gate-x" type="button" id="jpGateX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
     <p class="gate-kicker" data-zh="通票 · 两年" data-ja="定期券・2年"></p>
     <h2 id="jpGateTitle" data-zh="换一张通票，这趟车随便坐。" data-ja="定期券に替えると、この列車はどこまでも。"></h2>
-    <p class="gate-lead" data-zh="慢车会一直开。通票管的不是多出来的功能，是把每天十五分钟，换成两年不限时。" data-ja="鈍行はこれからも走ります。定期券が変えるのは機能の数ではなく、毎日の十五分を、二年の制限なしにすることです。"></p>
+    <p class="gate-lead" data-zh="读书和朗读一直开着，不收费。通票把 AI 讲解与翻译的每日次数放大十倍，为期两年。" data-ja="読書と朗読はずっと開いています。無料です。定期券は AI 解説と翻訳の一日の回数を十倍にします。二年間。"></p>
     <div class="gate-price"><b>¥100</b><span data-zh="两年 · 全站所有书" data-ja="2年・すべての本"></span></div>
     <ul class="gate-list">
-      <li data-zh="汉字带假名，随时可以关掉自测" data-ja="漢字にふりがな。いつでも消して試せます"></li>
-      <li data-zh="逐句重复与整段循环，想听几遍听几遍" data-ja="文ごとのくり返しも段落ループも、好きなだけ"></li>
-      <li data-zh="双击查词，读音、释义和本书例句" data-ja="ダブルクリックで辞書。読み・意味・この本の例文"></li>
-      <li data-zh="选中句子，让 AI 讲语法和语气" data-ja="文を選んで、AIに文法と語気を聞く"></li>
+      <li data-zh="AI 讲解：每天十次，通票一百次" data-ja="AI 解説は一日十回、定期券なら百回"></li>
+      <li data-zh="AI 翻译：每天六十次，通票六百次" data-ja="AI 翻訳は一日六十回、定期券なら六百回"></li>
+      <li data-zh="看过的句子会缓存，重看不占次数" data-ja="一度見た文はキャッシュされ、回数を消費しません"></li>
+      <li data-zh="两年之内，全站的书都一样" data-ja="二年間、すべての本が同じように"></li>
     </ul>
     <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay" data-zh="去开通通票" data-ja="定期券を開通する"></a>
-    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，拿三天" data-ja="まだ登録していない？まず登録で三日"></button>
+    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，开精读工作台" data-ja="まだ登録していない？まず登録で精読ワークベンチ"></button>
     <button class="gate-alt" type="button" id="jpGateLater" data-zh="今天先算了" data-ja="今日はやめておく"></button>
-    <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色与编曲。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声と編曲は含みません。"></p>
+    <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声は含みません。"></p>
   </div>
 </div>
 
@@ -1411,7 +1401,7 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
     <button class="gate-x" type="button" id="jpRemindX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
     <p class="gate-kicker" data-zh="第三十分钟" data-ja="三十分経過"></p>
     <h2 id="jpRemindTitle" data-zh="已经坐了半小时了。" data-ja="もう三十分乗っています。"></h2>
-    <p class="gate-lead" data-zh="书还很长，慢车也还开着。只是想问一句：要不要换通票。" data-ja="本はまだ長く、鈍行も走っています。ひとつだけ聞かせてください。定期券に替えますか。"></p>
+    <p class="gate-lead" data-zh="读了半小时了。要不要把 AI 讲解和翻译的次数放大十倍。" data-ja="三十分読みました。AI 解説と翻訳の回数を十倍にしますか。"></p>
     <button class="gate-cta cta-on" type="button" id="jpRemindPay" data-zh="看看通票" data-ja="定期券を見る"></button>
     <button class="gate-alt" type="button" id="jpRemindLater" data-zh="再读一会儿" data-ja="もう少し読む"></button>
   </div>
@@ -1421,8 +1411,8 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
     <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
     <p class="gate-kicker" data-zh="登记" data-ja="登録"></p>
-    <h2 id="jpAuthTitle" data-zh="登记之后，七十二小时随便坐。" data-ja="登録すると、七十二時間は自由に。"></h2>
-    <p class="gate-lead" data-zh="不收费。先给三天完整体验；三日之后，每日初启，仍有一刻钟相伴。" data-ja="無料です。まず三日間、全機能を。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。"></p>
+    <h2 id="jpAuthTitle" data-zh="登记之后，精读工作台就开出来了。" data-ja="登録すると、精読ワークベンチが使えます。"></h2>
+    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登记只是多一张精读的桌子。" data-ja="無料です。朗読も読書も時間制限なし。登録は、精読のための机がひとつ増えるだけ。"></p>
     <p class="gate-lead gate-expired" id="jpAuthExpired" hidden data-zh="今日的额度已耗尽，唯有书卷，仍可相伴。" data-ja="今日の枠は尽きました。書物だけは、そばに残ります。"></p>
     <div class="auth-field">
       <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>
@@ -1519,19 +1509,12 @@ document.documentElement.classList.add(full?'jp-full':'jp-limited');
         <button class="tts-mini" type="button" onclick="TTS.clearRange()" data-zh="清除范围" data-ja="範囲を消す"></button>
       </div>
     </div>
-    <div class="tts-field tts-wide" id="singField">
-      <label data-zh="编曲" data-ja="編曲"></label>
-      <div class="tts-pick">
-        <button class="tts-mini" type="button" id="singBtn" data-zh="打开编曲工作台" data-ja="編曲を開く"></button>
-      </div>
-      <p class="tts-tip" id="singStatus"></p>
-    </div>
     <div class="tts-field tts-wide" id="payField">
       <label data-zh="通票" data-ja="定期券"></label>
       <div class="tts-pick">
         <a class="tts-mini" id="ttsPay" href="./pay.html"><span data-zh>两年 ¥100 · 开通</span><span data-ja>2年 ¥100</span></a>
       </div>
-      <p class="tts-tip" data-zh="付费期内基础功能不限时。AI 音色与编曲另开通。" data-ja="定期券の期間中は基本機能が時間制限なし。AI音声と編曲は別途です。"></p>
+      <p class="tts-tip" data-zh="朗读不限时，也不用开通。通票把 AI 讲解与翻译的次数放大十倍。" data-ja="朗読は時間制限なし、開通も不要です。定期券は AI 解説と翻訳の回数を十倍にします。"></p>
     </div>
     <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
   </div>

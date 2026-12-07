@@ -221,6 +221,8 @@
       + stat('待处理订单', fmt(o.pending))
       + stat('新注册', fmt(u.newUsers))
       + stat('通票有效', fmt(u.paidActive))
+      + stat('注册 → 通票', u.total > 0 ? Math.round(u.paidActive / u.total * 100) + '%' : '—',
+             fmt(u.paidActive) + ' / ' + fmt(u.total) + ' 人')
       + stat('精听包有效', fmt(u.ingestPaid))
       + stat('领过免费额度', fmt(u.freeUsers))
       + '</div>';
@@ -229,23 +231,27 @@
       + '<tr><td>上传文件</td><td class="n">' + fmt(ig.jobs) + '</td><td class="n">' + (ig.failed ? '失败 ' + fmt(ig.failed) : '—') + '</td></tr>'
       + '<tr><td>转写时长</td><td class="n">' + mins(ig.seconds) + ' 分钟</td><td class="n">成本约 ¥' + c.asrRangeCny + '</td></tr>'
       + '<tr><td>存储占用</td><td class="n">' + gb(ig.storedBytes) + '</td><td class="n">' + fmt(ig.storedFiles) + ' 个文件</td></tr>'
-      + '<tr><td>朗读合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人</td></tr>'
-      + '<tr><td>阅读时长（基础功能）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人</td></tr>'
-      + '<tr><td>编曲 AI 助手</td><td class="n">' + fmt(j.assist.n) + ' 次</td><td class="n">—</td></tr>'
+      + '<tr><td>AI 人声合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人 · 浏览器朗读不计</td></tr>'
+      + '<tr><td>阅读时长（登记用户）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人 · 游客不计</td></tr>'
       + '</tbody></table>';
 
     var a = j.ai || {};
     var br = a.breaker || {};
     var ipc = a.ip || {};
+    var qu = a.quota || {};
+    var perUser = a.users ? Math.round((a.costCny || 0) / a.users * 100) / 100 : 0;
     h += '<p class="adm-sub">AI 讲解与翻译</p><div class="adm-cards">'
       + stat('今日花费', '¥' + (a.todayCostCny || 0), '熔断线 ¥' + (br.cny || '—'))
       + stat('本期花费', '¥' + (a.costCny || 0), j.days + ' 天')
+      + stat('人均花费', '¥' + perUser, fmt(a.users) + ' 人')
       + stat('缓存命中率', Math.round((a.hitRate || 0) * 100) + '%', fmt(a.hits) + ' / ' + fmt((a.calls || 0) + (a.hits || 0)) + ' 次')
       + stat('真实调用', fmt(a.calls), '不含缓存')
+      + stat('今日额度打满', fmt(qu.explainFull || 0) + ' / ' + fmt(qu.translateFull || 0),
+             '讲解 ' + fmt(qu.explainUsers || 0) + ' 人 · 翻译 ' + fmt(qu.translateUsers || 0) + ' 人')
       + '</div>';
 
     if ((a.byTier || []).length) {
-      h += '<table class="adm-table"><thead><tr><th>用户档</th><th>用途</th><th class="n">调用</th><th class="n">花费</th></tr></thead><tbody>';
+      h += '<table class="adm-table"><thead><tr><th>用户档（trial 并入登记）</th><th>用途</th><th class="n">调用</th><th class="n">花费</th></tr></thead><tbody>';
       a.byTier.forEach(function (r) {
         h += '<tr><td>' + esc(r.tier || '未标记') + '</td><td>' + esc(r.kind === 'translate' ? '翻译' : '讲解')
           + '</td><td class="n">' + fmt(r.calls) + '</td><td class="n">¥' + fmt(r.costCny) + '</td></tr>';
@@ -259,6 +265,8 @@
     }
     aiTip.push('IP 上限 ' + (ipc.limit || 100) + ' 次/日，' + (ipc.enforce ? '已拦截' : '当前只记录不拦截') + '。');
     aiTip.push('讲解与翻译按 token 记账，缓存命中不花钱也不占配额。');
+    aiTip.push('额度：讲解 ' + (qu.explainLimit || 10) + ' 次/日、翻译 ' + (qu.translateLimit || 60)
+      + ' 次/日，通票 ×10；打满人数占比高说明免费档不够用。');
     h += '<p class="adm-st">' + esc(aiTip.join(' ')) + '</p>';
 
     h += '<p class="adm-sub">免费额度与成本</p><div class="adm-cards">'

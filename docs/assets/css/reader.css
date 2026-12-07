@@ -116,6 +116,8 @@ html.jp-limited rt { display: none !important; }
   box-shadow: 0 4px 16px rgba(0,0,0,.12); transition: background .15s, border-color .15s;
 }
 .read-cluster button:hover { border-color: var(--accent); color: var(--accent); }
+/* 作者样式里的 display 会盖掉 [hidden]，单独补一条 */
+.read-cluster button[hidden] { display: none; }
 .read-cluster button svg { width: 20px; height: 20px; }
 .read-cluster .rc-play { width: 58px; height: 58px; background: var(--accent); border-color: var(--accent); color: #fff; }
 .read-cluster .rc-play:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
@@ -455,6 +457,7 @@ body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
   color: var(--fg); font-size: 17px; line-height: 1; cursor: pointer; padding: 0; }
 .ai-gear:hover, .ai-gear[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
 .ai-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-quota { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ai-x { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer; color: var(--muted); padding: 2px 6px; }
 .ai-x:hover { color: var(--accent); }
 .ai-target {

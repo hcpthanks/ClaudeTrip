@@ -281,3 +281,26 @@ CREATE TABLE IF NOT EXISTS ai_cache (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_cache_created ON ai_cache (created_at);
+
+-- 句子本跨设备同步（W43，2026-12-08）：只同步精听页收的句子，媒体仍按原地址播。
+-- id 由客户端按「来源 + 原句」算，天然幂等；deleted 是墓碑，防止本机删了又被云端拉回来。
+CREATE TABLE IF NOT EXISTS user_cards (
+  user_id    TEXT NOT NULL,
+  id         TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  orig       TEXT NOT NULL DEFAULT '',
+  zh         TEXT NOT NULL DEFAULT '',
+  ruby       TEXT NOT NULL DEFAULT '',
+  src_kind   TEXT NOT NULL DEFAULT '',
+  src_id     TEXT NOT NULL DEFAULT '',
+  src_name   TEXT NOT NULL DEFAULT '',
+  audio      TEXT NOT NULL DEFAULT '',
+  at_ms      INTEGER NOT NULL DEFAULT 0,
+  end_ms     INTEGER NOT NULL DEFAULT 0,
+  added      INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  deleted    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_cards_updated ON user_cards (user_id, updated_at DESC);
