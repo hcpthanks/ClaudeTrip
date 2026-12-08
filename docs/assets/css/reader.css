@@ -124,11 +124,21 @@ html.jp-limited rt { display: none !important; }
 .read-cluster .rc-play .icon-pause { display: none; }
 .read-cluster .rc-play[aria-pressed="true"] .icon-play { display: none; }
 .read-cluster .rc-play[aria-pressed="true"] .icon-pause { display: block; }
+/* AI 音色要等第一段合成回来：给播放键一个呼吸态，别让人以为点了没反应 */
+body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
+@keyframes ttsPreparing { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .read-cluster .rc-stop {
   position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%);
   width: 42px; height: 42px; opacity: .92;
 }
 .read-cluster .rc-stop svg { width: 16px; height: 16px; }
+/* 手机：整组收小并贴安全区，别压住正文（桌面保持 52 / 58） */
+@media (max-width: 560px) {
+  .read-cluster { right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); gap: 6px; }
+  .read-cluster button { width: 44px; height: 44px; }
+  .read-cluster .rc-play { width: 48px; height: 48px; }
+  .read-cluster .rc-stop { bottom: 56px; width: 44px; height: 44px; }
+}
 /* 选中文字后的浮动条：精读是唯一主操作，其余退成 ghost。入口不再只藏在设置面板里。 */
 .sel-bar { position: fixed; z-index: 28; display: flex; gap: 2px; padding: 4px;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px;
@@ -232,6 +242,11 @@ ruby { ruby-position: over; }
 rt { font-size: .5em; line-height: 1; color: var(--ruby); letter-spacing: .02em; }
 html.no-ruby rt, body.no-ruby rt { display: none; }
 html.no-ruby ruby, body.no-ruby ruby { ruby-position: inherit; }
+/* 仅本章：只显示当前章节的假名；章号由构建期写在 data-ch 上 */
+html.ruby-chapter main [data-chap]:not(.rb-cur) rt { display: none; }
+/* 工作台的重点词注音：只显示带 data-kw 的词，不受全局开关影响 */
+body.wb-kw .wb-panel ruby[data-kw] rt { display: inline; }
+body.wb-kw .wb-panel ruby:not([data-kw]) rt { display: none; }
 /* 拼音比假名长：字号 .5em、每个 ruby 留一点间距，开启时正文行高放宽 */
 html[data-reader-lang="zh"] rt { font-size: .5em; letter-spacing: 0; }
 html[data-reader-lang="zh"] ruby { margin: 0 .06em; }
@@ -474,9 +489,17 @@ body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
   border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; min-height: 32px;
 }
 .ai-foot button:hover { border-color: var(--accent); color: var(--accent); }
-.ai-set { display: none; padding: 2px 14px 14px; border-top: 1px solid var(--line); font-size: 12px;
-  max-height: 46vh; overflow: auto; }
+.ai-set { display: none; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 14px 14px;
+  border-top: 1px solid var(--line); font-size: 12px; }
 .ai-set.open { display: block; }
+/* 设置是独立视图：盖过解析正文，不再被正文挤到最底部 */
+.ai-panel.set-open .ai-target,
+.ai-panel.set-open .ai-body,
+.ai-panel.set-open .ai-foot { display: none; }
+.ai-set-back { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0 0;
+  padding: 6px 8px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-set-back:hover { background: var(--accent-weak); }
 .ai-set label { display: block; color: var(--muted); margin: 8px 0 2px; }
 .ai-mode { display: flex; gap: 6px; margin: 6px 0 2px; }
 .ai-mode button { flex: 1 1 0; min-height: 36px; border: 1px solid var(--line-strong); border-radius: 9px;
@@ -660,16 +683,21 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
 
 
 /* ---------- 精读工作台（W36） ---------- */
-.wb-panel { position: fixed; top: var(--jp-btip-h, 0px); right: 0; bottom: 0; z-index: 29;
+.wb-panel { position: fixed; top: var(--jp-btip-h, 0px); left: 0; bottom: 0; z-index: 29;
   width: clamp(360px, 42vw, 460px); display: flex; flex-direction: column;
-  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
-  box-shadow: -10px 0 34px rgba(0,0,0,.16); transform: translateX(104%);
+  background: var(--bg); color: var(--fg); border-right: 1px solid var(--line);
+  box-shadow: 10px 0 34px rgba(0,0,0,.16); transform: translateX(-104%);
   transition: transform .22s ease;
   font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
 .wb-panel.open { transform: none; }
-body.wb-open .toolbar { right: calc(clamp(360px, 42vw, 460px) + 16px); }
-body.wb-open .read-cluster { right: calc(clamp(360px, 42vw, 460px) + 18px); }
-body.wb-open .tool-gear { right: calc(clamp(360px, 42vw, 460px) + 24px); }
+/* 工作台在左边，正文让出这一段并保持居中；设置面板仍在右下，两者不再挤。
+   讲解 / 词条面板打开时工作台会被藏起来，这时正文要回到原位，别留下空白 */
+@media (min-width: 821px) and (pointer: fine) {
+  body.wb-open:not(.ai-open) {
+    margin-left: clamp(360px, 42vw, 460px);
+    max-width: min(44em, calc(100% - clamp(360px, 42vw, 460px) - 1.3em));
+  }
+}
 /* 工作台打开时，页面上小提示让位，避免压在面板头上 */
 body.wb-open .trial-chip, body.wb-open .range-chip { display: none; }
 /* 讲解面板盖上来时，工作台先收起；关掉讲解自动回来 */
@@ -684,6 +712,20 @@ body.ai-open .wb-panel { display: none; }
 .wb-x:hover { color: var(--accent); }
 .wb-range { padding: 7px 14px; border-bottom: 1px solid var(--line);
   font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+/* 译名约定：工作台里的选项面板 */
+.wb-terms { padding: 10px 14px 12px; border-bottom: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+.wb-terms[hidden] { display: none; }
+.wb-terms label { font-size: 12px; color: var(--muted); }
+.wb-terms textarea { width: 100%; min-height: 120px; resize: vertical; padding: 8px 10px;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+  color: var(--fg); font-family: inherit; font-size: 13px; line-height: 1.6; }
+.wb-terms .wb-row { gap: 8px; }
+.wb-terms .wb-row button { width: auto; min-width: 88px; height: 38px; padding: 0 14px;
+  font-size: 13px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--fg); cursor: pointer; }
+.wb-terms .wb-row button:hover { border-color: var(--accent); color: var(--accent); }
+.wb-hint { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
 .wb-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0;
   padding: 8px 12px 14px; list-style: none; }
 .wb-item { position: relative; padding: 9px 44px 9px 12px; border-radius: 10px;

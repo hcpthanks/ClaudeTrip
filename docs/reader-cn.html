@@ -219,60 +219,6 @@ document.documentElement.classList.add('jp-full');
   <button type="button" id="rcStudy" data-zh-aria-label="精读" data-ja-aria-label="精読" data-zh-title="精读这一段" data-ja-title="この段落を精読"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4.6C5 3.7 5.7 3 6.6 3H18a1 1 0 0 1 1 1v14.6a1 1 0 0 1-1 1H6.6c-.5 0-1 .2-1.3.5V4.6zm2 .4v12.2h10V5H7z"/><path fill="currentColor" d="M9 8h6v1.4H9zM9 11h6v1.4H9z"/></svg></button>
 </div>
 
-<div class="gate" id="jpGate" hidden>
-  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpGateTitle">
-    <button class="gate-x" type="button" id="jpGateX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-    <p class="gate-kicker" data-zh="通票 · 两年" data-ja="定期券・2年"></p>
-    <h2 id="jpGateTitle" data-zh="换一张通票，这趟车随便坐。" data-ja="定期券に替えると、この列車はどこまでも。"></h2>
-    <p class="gate-lead" data-zh="读书和朗读一直开着，不收费。通票把 AI 讲解与翻译的每日次数放大十倍，为期两年。" data-ja="読書と朗読はずっと開いています。無料です。定期券は AI 解説と翻訳の一日の回数を十倍にします。二年間。"></p>
-    <div class="gate-price"><b>¥100</b><span data-zh="两年 · 全站所有书" data-ja="2年・すべての本"></span></div>
-    <ul class="gate-list">
-      <li data-zh="AI 讲解：每天十次，通票一百次" data-ja="AI 解説は一日十回、定期券なら百回"></li>
-      <li data-zh="AI 翻译：每天六十次，通票六百次" data-ja="AI 翻訳は一日六十回、定期券なら六百回"></li>
-      <li data-zh="看过的句子会缓存，重看不占次数" data-ja="一度見た文はキャッシュされ、回数を消費しません"></li>
-      <li data-zh="两年之内，全站的书都一样" data-ja="二年間、すべての本が同じように"></li>
-    </ul>
-    <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay" data-zh="去开通通票" data-ja="定期券を開通する"></a>
-    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，开精读工作台" data-ja="まだ登録していない？まず登録で精読ワークベンチ"></button>
-    <button class="gate-alt" type="button" id="jpGateLater" data-zh="今天先算了" data-ja="今日はやめておく"></button>
-    <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声は含みません。"></p>
-  </div>
-</div>
-
-<div class="gate" id="jpRemind" hidden>
-  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpRemindTitle">
-    <button class="gate-x" type="button" id="jpRemindX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-    <p class="gate-kicker" data-zh="第三十分钟" data-ja="三十分経過"></p>
-    <h2 id="jpRemindTitle" data-zh="已经坐了半小时了。" data-ja="もう三十分乗っています。"></h2>
-    <p class="gate-lead" data-zh="读了半小时了。要不要把 AI 讲解和翻译的次数放大十倍。" data-ja="三十分読みました。AI 解説と翻訳の回数を十倍にしますか。"></p>
-    <button class="gate-cta cta-on" type="button" id="jpRemindPay" data-zh="看看通票" data-ja="定期券を見る"></button>
-    <button class="gate-alt" type="button" id="jpRemindLater" data-zh="再读一会儿" data-ja="もう少し読む"></button>
-  </div>
-</div>
-
-<div class="gate" id="jpAuth" hidden>
-  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
-    <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-    <p class="gate-kicker" data-zh="登记" data-ja="登録"></p>
-    <h2 id="jpAuthTitle" data-zh="登记之后，精读工作台就开出来了。" data-ja="登録すると、精読ワークベンチが使えます。"></h2>
-    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登记只是多一张精读的桌子。" data-ja="無料です。朗読も読書も時間制限なし。登録は、精読のための机がひとつ増えるだけ。"></p>
-    <p class="gate-lead gate-expired" id="jpAuthExpired" hidden data-zh="今日的额度已耗尽，唯有书卷，仍可相伴。" data-ja="今日の枠は尽きました。書物だけは、そばに残ります。"></p>
-    <div class="auth-field">
-      <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>
-      <input id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
-    </div>
-    <div class="auth-field" id="authCodeWrap" hidden>
-      <label for="authCode" data-zh="验证码" data-ja="認証コード"></label>
-      <input id="authCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-zh-placeholder="六位数字" data-ja-placeholder="六桁の数字">
-    </div>
-    <p class="auth-msg" id="authMsg" role="status"></p>
-    <button class="auth-btn" type="button" id="authSend" data-zh="发送验证码" data-ja="認証コードを送る"></button>
-    <button class="auth-btn" type="button" id="authLogin" hidden data-zh="登录" data-ja="ログイン"></button>
-    <p class="gate-note" data-zh="收不到的话，先看垃圾邮件。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。" data-ja="届かないときは迷惑メールも見てください。携帯キャリアのメールは海外メールを弾くことがあります。Gmailかパソコンのメールがおすすめです。"></p>
-    <button class="auth-quiet" type="button" id="authSkip" data-zh="先不登记，继续读" data-ja="登録せずに読む"></button>
-  </div>
-</div>
-
 <div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
   <div class="tool-sheet-head"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b><button type="button" class="tool-sheet-x" data-zh-aria-label="收起设置" data-ja-aria-label="設定を閉じる">×</button></div>
   <div class="tts-panel" id="ttsPanel">
@@ -334,8 +280,9 @@ document.documentElement.classList.add('jp-full');
     <div class="tts-field tts-wide tts-inline" id="rubyField">
       <label for="rubyMode" data-zh="拼音标注" data-ja="ピンイン"></label>
       <select id="rubyMode">
-        <option value="on" data-zh="显示" data-ja="表示"></option>
-        <option value="off" data-zh="隐藏（自测）" data-ja="非表示（自己テスト）"></option>
+        <option value="on" data-zh="显示全篇" data-ja="全体に表示"></option>
+        <option value="chapter" data-zh="只显示本章" data-ja="この章だけ表示"></option>
+        <option value="off" data-zh="隐藏" data-ja="非表示"></option>
       </select>
     </div>
     <div class="tts-field tts-wide">
@@ -351,13 +298,6 @@ document.documentElement.classList.add('jp-full');
         </div>
         <button class="tts-mini" type="button" onclick="TTS.clearRange()" data-zh="清除范围" data-ja="範囲を消す"></button>
       </div>
-    </div>
-    <div class="tts-field tts-wide" id="payField">
-      <label data-zh="通票" data-ja="定期券"></label>
-      <div class="tts-pick">
-        <a class="tts-mini" id="ttsPay" href="./pay.html"><span data-zh>两年 ¥100 · 开通</span><span data-ja>2年 ¥100</span></a>
-      </div>
-      <p class="tts-tip" data-zh="朗读不限时，也不用开通。通票把 AI 讲解与翻译的次数放大十倍。" data-ja="朗読は時間制限なし、開通も不要です。定期券は AI 解説と翻訳の回数を十倍にします。"></p>
     </div>
     <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
   </div>

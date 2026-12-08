@@ -148,8 +148,14 @@ function setFont(px) {
 // 注音叫什么，按页面语言决定：日文是假名，中文是拼音；标签语言跟 uiLang
 const RUBY_ZH = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? '拼音' : '假名';
 const RUBY_JA = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'ピンイン' : 'ふりがな';
+function rubyMode() {
+  const h = document.documentElement;
+  if (h.classList.contains('no-ruby') || document.body.classList.contains('no-ruby')) return 'off';
+  return h.classList.contains('ruby-chapter') ? 'chapter' : 'on';
+}
 function syncRubyUI() {
-  const off = document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
+  const mode = rubyMode();
+  const off = mode === 'off';
   const btn = document.getElementById('rubyBtn');
   if (btn) {
     const label = off
@@ -161,17 +167,43 @@ function syncRubyUI() {
     btn.setAttribute('title', label);
   }
   const sel = document.getElementById('rubyMode');
-  if (sel) sel.value = off ? 'off' : 'on';
+  if (sel) sel.value = mode;
 }
+/* 仅本章：按视口所在章给块打 rb-cur；读屏 / 滚动都会重建一次 */
+let rubyChTimer = null;
+function markRubyChapter() {
+  if (rubyMode() !== 'chapter') return;
+  const blocks = (document.querySelector('main') || document.body).querySelectorAll('[data-chap]');
+  if (!blocks.length) return;
+  const top = (window.scrollY || 0) + 60;
+  let cur = blocks[0].getAttribute('data-chap');
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].getBoundingClientRect().top + (window.scrollY || 0) <= top) {
+      cur = blocks[i].getAttribute('data-chap');
+    } else break;
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    blocks[i].classList.toggle('rb-cur', blocks[i].getAttribute('data-chap') === cur);
+  }
+}
+window.addEventListener('scroll', () => {
+  if (rubyMode() !== 'chapter') return;
+  clearTimeout(rubyChTimer);
+  rubyChTimer = setTimeout(markRubyChapter, 150);
+}, { passive: true });
 function setRuby(mode) {
   if (document.documentElement.classList.contains('jp-limited')) return;
-  const off = mode === 'off';
+  const m = mode === 'chapter' ? 'chapter' : (mode === 'off' ? 'off' : 'on');
+  const off = m === 'off';
   document.documentElement.classList.toggle('no-ruby', off);
   document.body.classList.toggle('no-ruby', off);
-  try { JP_LS.setItem('jp-ruby', off ? 'off' : 'on'); } catch (e) {}
+  document.documentElement.classList.toggle('ruby-chapter', m === 'chapter');
+  document.body.classList.toggle('ruby-chapter', m === 'chapter');
+  try { JP_LS.setItem('jp-ruby', m); } catch (e) {}
   // 中文的拼音 / 日文上传书的假名都是运行时生成的，跟着开关一起装 / 卸
   const rt = window.RUBY_RUNTIME || window.PINYIN;
   if (rt) { try { rt.setEnabled(!off); } catch (e) {} }
+  if (m === 'chapter') markRubyChapter();
   syncRubyUI();
 }
 function toggleRuby() {
@@ -388,6 +420,7 @@ function toggleTheme() {
   const sel = document.getElementById('rubyMode');
   if (sel) sel.addEventListener('change', () => setRuby(sel.value));
   syncRubyUI();
+  markRubyChapter();
   if (window.UI) UI.onChange(syncRubyUI);
   // 中文拼音 / 日文上传书假名：按当前开关状态装载（没有运行时注音的页面直接跳过）
   const rt = window.RUBY_RUNTIME || window.PINYIN;
@@ -632,27 +665,44 @@ const TTS = (() => {
   function loadAiVoices() {
     if (aiVoicesTried || !window.JP_API) return;
     aiVoicesTried = true;
+    const CACHE_KEY = 'jp-voices:' + TTS_LANG;
+    function apply(d) {
+      if (!d || !Array.isArray(d.voices) || !d.voices.length) return;
+      const byLang = {};
+      for (const v of d.voices) {
+        const langs = v.langs || [v.lang || TTS_LANG];
+        for (const l of langs) {
+          (byLang[l] = byLang[l] || []).push({
+            id: v.id,
+            labelZh: v.labelZh || v.id,
+            labelJa: v.labelJa || v.labelZh || v.id,
+            sample: (v.samples && v.samples[l]) || ('tts-samples/' + l + '-' + v.id + '.mp3'),
+            supported: v.supported !== false
+          });
+        }
+      }
+      if (byLang[TTS_LANG] && byLang[TTS_LANG].length) {
+        aiVoices = byLang;
+        loadVoices();
+      }
+    }
+    /* 十分钟内复用上次的音色清单，别每次进页面都等一个请求 */
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && o.at && Date.now() - o.at < 600000 && Array.isArray(o.voices)) {
+          apply({ ok: true, voices: o.voices });
+          return;
+        }
+      }
+    } catch (e) {}
     fetch(String(window.JP_API).replace(/\/+$/, '') + '/tts/voices?lang=' + TTS_LANG)
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d || !d.ok || !Array.isArray(d.voices) || !d.voices.length) return;
-        const byLang = {};
-        for (const v of d.voices) {
-          const langs = v.langs || [v.lang || TTS_LANG];
-          for (const l of langs) {
-            (byLang[l] = byLang[l] || []).push({
-              id: v.id,
-              labelZh: v.labelZh || v.id,
-              labelJa: v.labelJa || v.labelZh || v.id,
-              sample: (v.samples && v.samples[l]) || ('tts-samples/' + l + '-' + v.id + '.mp3'),
-              supported: v.supported !== false
-            });
-          }
-        }
-        if (byLang[TTS_LANG] && byLang[TTS_LANG].length) {
-          aiVoices = byLang;
-          loadVoices();
-        }
+        if (!d || !d.ok) return;
+        apply(d);
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), voices: d.voices })); } catch (e) {}
       })
       .catch(function () { });
   }
@@ -1022,8 +1072,7 @@ const TTS = (() => {
     }
   }
 
-  function aiActive() {
-    if (aiFailed || !window.JP_API || !hasToken()) return false;
+  function aiActive() {    if (aiFailed || !window.JP_API || !hasToken()) return false;
     if ((voiceSel.value || '').indexOf(AI_PREFIX) !== 0) return false;
     if (aiRemain != null && aiRemain <= 0) return false;
     return true;
@@ -1058,6 +1107,7 @@ const TTS = (() => {
   }
 
   function cleanupAiAudio() {
+    document.body.classList.remove('tts-preparing');
     if (aiAudio) { try { aiAudio.pause(); } catch (e) { } aiAudio = null; }
     if (aiAudioUrl) { try { URL.revokeObjectURL(aiAudioUrl); } catch (e) { } aiAudioUrl = ''; }
   }
@@ -1074,6 +1124,7 @@ const TTS = (() => {
   }
 
   function aiSpeak(text, g, onend, onerror) {
+    document.body.classList.add('tts-preparing');
     aiFetch(text).then(function (blob) {
       if (g !== gen || (getState() !== 'playing' && getState() !== 'paused')) return;
       cleanupAiAudio();
@@ -1093,6 +1144,7 @@ const TTS = (() => {
         if (g === gen) browserSpeak(text, g, onend, onerror);
       });
     }).catch(function (err) {
+      document.body.classList.remove('tts-preparing');
       if (g !== gen) return;
       if (err && err.quota) {
         aiFailed = true;
@@ -1232,6 +1284,22 @@ const TTS = (() => {
     updateBtn();
   }
 
+  /* 浏览器把语音列表异步交给页面；点播放时先等一小会儿，避免误报没有日语语音 */
+  function waitJaVoice(timeout) {
+    return new Promise(resolve => {
+      if (typeof speechSynthesis === 'undefined') { resolve(false); return; }
+      if (typeof BROWSER_TIP !== 'undefined' && BROWSER_TIP.hasJaVoice()) { resolve(true); return; }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        try { speechSynthesis.removeEventListener('voiceschanged', finish); } catch (e) {}
+        resolve(typeof BROWSER_TIP === 'undefined' || BROWSER_TIP.hasJaVoice());
+      };
+      try { speechSynthesis.addEventListener('voiceschanged', finish); } catch (e) {}
+      setTimeout(finish, timeout);
+    });
+  }
   function playPause() {
     if (getState() === 'playing') {
       pauseSpeaking();
@@ -1259,10 +1327,14 @@ const TTS = (() => {
       resumeSpeaking();
     } else {
       if (hlIdx < 0 && startIdx == null) idx = indexAtViewport();
-      if (!aiActive() && typeof BROWSER_TIP !== 'undefined' && !BROWSER_TIP.hasJaVoice()) {
-        BROWSER_TIP.warnNoVoice(() => startFrom(idx));
-      } else {
+      /* 浏览器语音是异步装载的：先等一会儿 voiceschanged，别一上来就弹「没有日语语音」 */
+      if (aiActive() || typeof BROWSER_TIP === 'undefined' || BROWSER_TIP.hasJaVoice()) {
         startFrom(idx);
+      } else {
+        waitJaVoice(800).then(ok => {
+          if (ok) startFrom(idx);
+          else if (typeof BROWSER_TIP !== 'undefined') BROWSER_TIP.warnNoVoice(() => startFrom(idx));
+        });
       }
       return;
     }
@@ -1866,8 +1938,11 @@ const TTS = (() => {
   updateBtn();
   setTimeout(restoreTrack, 600);
   // W26：音色列表由 Worker 下发；AUTH_SCRIPT 在本脚本之后才设 window.JP_API
-  if (window.JP_API) loadAiVoices();
-  else document.addEventListener('DOMContentLoaded', loadAiVoices);
+  // 放到空闲时再取，别和首屏抢网络
+  const voicesIdle = window.requestIdleCallback || (function (fn) { return setTimeout(fn, 1500); });
+  const loadVoicesLazy = function () { voicesIdle(loadAiVoices); };
+  if (window.JP_API) loadVoicesLazy();
+  else document.addEventListener('DOMContentLoaded', loadVoicesLazy);
   // 切界面语言只重画文字与音色组标签，不动朗读状态、不改 TTS_LANG
   if (window.UI) UI.onChange(function () {
     loadVoices();
@@ -3290,8 +3365,6 @@ const SONG = (() => {
   }
   var payLink = document.getElementById('jpGatePay');
   if (payLink) payLink.setAttribute('href', payHref());
-  var panelPay = document.getElementById('ttsPay');
-  if (panelPay) panelPay.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
   if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 

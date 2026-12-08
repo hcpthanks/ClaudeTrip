@@ -14,7 +14,7 @@
   box-shadow: 0 18px 50px rgba(36,31,24,.08); padding: clamp(18px, 3vw, 28px); }
 .ls-title { font-family: var(--serif); font-weight: 600; font-size: clamp(19px, 2.6vw, 24px);
   line-height: 1.5; margin: 0 0 4px; word-break: break-all; }
-.ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
+.ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12px; }
 .ls-patsum { margin: -10px 0 16px; color: var(--accent); font-size: 12px; }
 .ls-pats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .ls-pat { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
@@ -95,37 +95,42 @@
 .ls-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 44px; margin: 4px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ls-list-head[hidden] { display: none; }
-.ls-list-count { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ls-export { display: flex; align-items: center; gap: 8px; margin: 0;
-  color: var(--muted); font-size: 12.5px; }
+.ls-list-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-export { position: relative; display: flex; align-items: center; gap: 8px; margin: 0;
+  color: var(--muted); font-size: 12px; }
 .ls-export[hidden] { display: none; }
-.ls-export-lab { white-space: nowrap; }
-.ls-seg { display: inline-flex; align-items: stretch; border: 1px solid var(--line);
-  border-radius: 9px; overflow: hidden; background: var(--paper-2); }
-.ls-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1px; min-width: 68px; height: 44px; padding: 0 10px; border: 0;
-  border-left: 1px solid var(--line); background: transparent; color: var(--ink-soft);
-  font: inherit; line-height: 1.15; cursor: pointer; }
-.ls-seg button:first-child { border-left: 0; }
-.ls-seg button:hover { background: var(--accent-soft); color: var(--accent); }
-.ls-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ls-seg-main { font-size: 13px; white-space: nowrap; }
-.ls-seg-ext { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-.ls-seg button:hover .ls-seg-ext { color: inherit; opacity: .8; }
-.ls-export-tip { font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; }
-/* 全屏字幕抽屉：导出行紧跟抽屉头部，深色一套 */
-.ls-export-fs { flex-direction: column; align-items: stretch; gap: 8px;
-  margin: 0; padding: 10px 14px 12px; border-bottom: 1px solid rgba(255,255,255,.14); color: #bbb; }
-.ls-export-fs .ls-seg { width: 100%; background: transparent; border-color: rgba(255,255,255,.2); }
-.ls-export-fs .ls-seg button { flex: 1 1 0; min-width: 0; padding: 0 4px;
-  border-left-color: rgba(255,255,255,.16); color: #ddd; }
-.ls-export-fs .ls-seg button:hover { background: rgba(255,255,255,.08); color: #fff; }
-.ls-export-fs .ls-seg-ext { color: #9a948a; }
-.ls-export-fs .ls-export-tip { display: none; }
-@media (max-width: 820px) {
-  .ls-export-tip { display: none; }
-  .ls-seg button { min-width: 44px; padding: 0 8px; }
-  .ls-seg-ext { display: none; }
+/* 一个按钮 + 下拉：三种格式收进菜单，表头不再被三个按钮铺满 */
+.ls-export-btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--paper-2);
+  color: var(--ink-soft); font: inherit; font-size: 14px; cursor: pointer; }
+.ls-export-btn:hover, .ls-export-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.ls-export-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ls-export-btn svg { width: 11px; height: 11px; transition: transform .15s ease; }
+.ls-export-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ls-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 12;
+  min-width: 200px; padding: 5px; background: var(--paper-2); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 14px 32px rgba(36,31,24,.16); }
+.ls-export-menu[hidden] { display: none; }
+.ls-export-menu button { display: flex; align-items: baseline; gap: 10px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
+.ls-export-menu button:hover, .ls-export-menu button:focus-visible {
+  background: var(--accent-soft); color: var(--accent); outline: none; }
+.ls-export-ext { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
+/* 全屏字幕抽屉：同一个组件，深色一套 */
+.ls-export-fs { align-items: stretch; margin: 0; padding: 10px 14px 12px;
+  border-bottom: 1px solid rgba(255,255,255,.14); color: #bbb; }
+.ls-export-fs .ls-export-btn { width: 100%; justify-content: space-between;
+  background: transparent; border-color: rgba(255,255,255,.2); color: #ddd; }
+.ls-export-fs .ls-export-btn:hover, .ls-export-fs .ls-export-btn[aria-expanded="true"] {
+  color: #fff; border-color: rgba(255,255,255,.45); }
+.ls-export-fs .ls-export-menu { left: 0; right: 0; background: #242220; border-color: rgba(255,255,255,.18); }
+.ls-export-fs .ls-export-menu button { color: #eee; }
+.ls-export-fs .ls-export-menu button:hover, .ls-export-fs .ls-export-menu button:focus-visible {
+  background: rgba(255,255,255,.08); color: #fff; }
+.ls-export-fs .ls-export-ext { color: #9a948a; }
+@media (hover: none), (max-width: 820px) {
+  .ls-export-btn { height: 44px; }
 }
 .ls-stage:fullscreen { width: 100vw; height: 100vh; border-radius: 0; display: flex;
   align-items: center; justify-content: center; background: #000; }
@@ -149,7 +154,7 @@ body.ls-lock { overflow: hidden; }
   margin: 16px 0 0; padding: 10px 0; background: var(--paper-2); border-bottom: 1px solid transparent;
   transition: box-shadow .15s ease, border-color .15s ease; }
 .ls-bar.stuck { border-bottom-color: var(--line); box-shadow: 0 8px 18px rgba(36,31,24,.07); }
-.ls-pos { margin-left: auto; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-pos { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ls-btn { height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
 .ls-btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -166,7 +171,7 @@ body.ls-lock { overflow: hidden; }
 [data-playing="1"] .ls-ico-pause { display: block; }
 .ls-speed { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--paper); color: var(--ink); font-family: inherit; font-size: 14px; }
-.ls-loop-info { min-width: 0; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ls-loop-info { min-width: 0; font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* 选中字幕文字后的浮动条：和阅读页同一套外观，放「读 · 译 · 解」 */
 .sel-bar { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 4px;
   background: var(--paper-2); border: 1px solid var(--line); border-radius: 999px;
@@ -184,19 +189,19 @@ body.ls-lock { overflow: hidden; }
   bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
 .sel-bar.touch button { min-height: 44px; padding: 0 16px; font-size: 15px; }
 .sel-bar.touch button.primary { font-size: 16px; }
-.ls-msg { margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.8; }
+.ls-msg { margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.8; }
 .ls-msg[data-tone="err"] { color: var(--accent); }
 .ls-list { margin: 0; padding: 0; list-style: none; counter-reset: ls; }
-.ls-list li { padding: 10px 12px 10px 44px; border-radius: 10px; cursor: pointer; position: relative;
-  font-size: 16px; line-height: 1.85; color: var(--ink-soft); transition: background .12s ease, color .12s ease; }
+.ls-list li { padding: 10px 84px 10px 44px; border-radius: 10px; cursor: pointer; position: relative;
+  font-size: 17px; line-height: 1.85; color: var(--ink-soft); transition: background .12s ease, color .12s ease; }
 .ls-list li:hover { background: var(--paper); }
 .ls-list li::before { counter-increment: ls; content: counter(ls); position: absolute; left: 12px; top: 13px;
-  font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ls-list li.on { background: var(--accent-soft); color: var(--ink); }
 .ls-list li.on::before { color: var(--accent); }
-.ls-list li time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ls-list li time { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .ls-list rt { font-size: .55em; color: var(--accent); }
-.ls-empty { margin: 16px 0 0; font-size: 13.5px; color: var(--muted); }
+.ls-empty { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
 /* 首页嵌入的演示：去掉导航和外层留白，只留播放器、控制条和字幕表 */
 body.is-embed header.nav { display: none; }
 body.is-embed .ls-main { max-width: none; padding: 0; }
@@ -227,18 +232,25 @@ body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
 .ls-tr-info { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ls-tr-info[hidden] { display: none; }
 .ls-edit { position: absolute; right: 8px; top: 8px; height: 26px; padding: 0 8px; border: 1px solid var(--line);
-  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 11.5px;
+  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 12px;
   cursor: pointer; opacity: .55; transition: opacity .12s ease; }
 .ls-list li:hover .ls-edit, .ls-edit:focus { opacity: 1; }
 @media (hover: none) { .ls-edit { opacity: .85; } }
 body.is-embed .ls-edit { display: none; }
 .ls-save { position: absolute; right: 48px; top: 8px; height: 26px; padding: 0 8px; border: 1px solid var(--line);
-  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 11.5px;
+  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 12px;
   cursor: pointer; opacity: .55; transition: opacity .12s ease; }
 .ls-list li:hover .ls-save, .ls-save:focus { opacity: 1; }
 .ls-save.on { color: var(--accent); border-color: var(--accent); opacity: 1; }
 @media (hover: none) { .ls-save { opacity: .85; } }
 body.is-embed .ls-save { display: none; }
+/* 触屏：收 / 改做成 44×44，句子行右侧留足空间，不再压住日文 */
+@media (hover: none) {
+  .ls-list li { padding-right: 96px; }
+  .ls-edit, .ls-save { width: 44px; height: 44px; padding: 0; top: 3px; font-size: 12px; }
+  .ls-edit { right: 6px; }
+  .ls-save { right: 54px; }
+}
 .ls-edit-row { margin-top: 10px; cursor: auto; }
 .ls-edit-ta { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line-strong);
   border-radius: 8px; font: inherit; font-size: 15px; line-height: 1.7; background: var(--paper-2);
@@ -253,6 +265,16 @@ body.is-embed .ls-save { display: none; }
   line-height: 1; cursor: pointer; padding: 0 4px; }
 .ls-explain pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word;
   font-family: inherit; font-size: 14px; line-height: 1.75; max-height: 46vh; overflow: auto; }
+/* 上传媒体的译名编辑：只改本机约定，不写服务端 */
+.ls-terms { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
+.ls-terms summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.ls-terms-tip { margin: 8px 0 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.ls-terms textarea { width: 100%; min-height: 88px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--paper-2); color: var(--ink);
+  font: 12px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
+.ls-terms button { margin-top: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--paper-2); color: var(--ink); font: inherit; cursor: pointer; }
+.ls-terms button:hover { border-color: var(--accent); color: var(--accent); }
 /* 窄屏 / 触屏：讲解从底部升起，和阅读页同一个手感；桌面仍是页内卡片。 */
 @media (max-width: 820px), (pointer: coarse) {
   .ls-explain { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; margin: 0;
@@ -461,6 +483,12 @@ body.is-embed .ls-save { display: none; }
         <button type="button" id="lsExplainClose" aria-label="关闭">×</button>
       </div>
       <pre id="lsExplainBody"></pre>
+      <details class="ls-terms" id="lsTermsBox" hidden>
+        <summary>译名</summary>
+        <p class="ls-terms-tip">每行「原文=译文」。改完再点「译」，只重译含这个词的句子。</p>
+        <textarea id="lsTermsInput" rows="5" spellcheck="false"></textarea>
+        <button type="button" id="lsTermsSave">保存译名</button>
+      </details>
     </section>
     <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
     <p class="ls-msg" id="lsMsg" role="status"></p>
@@ -629,6 +657,7 @@ body.is-embed .ls-save { display: none; }
   var trOn = false, trRun = null, trPending = {};
   /* 跨块译名约定：公共材料来自 cue JSON 的 terms，上传内容由 /translate-glossary 生成 */
   var trackTerms = '';
+  var TERMS_LS = 'jp-ls-terms:' + id;
   /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
   var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
   var cueEdits = {};
@@ -1003,7 +1032,7 @@ body.is-embed .ls-save { display: none; }
   /* 改过句子之后，旧译文按原句存的；先找现句，再退回原句 */
   function transOf(i) {
     var c = cues[i], v = aiCache[trKey(i)] || '';
-    if (!v && c.orig !== c.text) v = aiCache[aiCacheKey('tr', c.orig)] || '';
+    if (!v && c.orig !== c.text) v = aiCache[trCacheKey(c.orig)] || '';
     return v;
   }
   function exportBody(kind) {
@@ -1047,39 +1076,83 @@ body.is-embed .ls-save { display: none; }
     else if (kind === 'duo') saveFile(base + '_对照.txt', exportBody('duo'));
     else saveFile(base + '.txt', exportBody('txt'));
   }
+  var exportMenus = [];
+  function closeExportMenus() {
+    exportMenus.forEach(function (m) {
+      m.menu.hidden = true;
+      m.btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function openExportMenu(pair) {
+    closeExportMenus();
+    pair.menu.hidden = false;
+    pair.btn.setAttribute('aria-expanded', 'true');
+    var first = pair.menu.querySelector('button');
+    if (first && first.focus) first.focus();
+  }
   function paintExport() {
+    exportMenus = [];
     exportBars.forEach(function (bar) {
       bar.textContent = '';
-      var lab = document.createElement('span');
-      lab.className = 'ls-export-lab';
-      lab.textContent = T('导出', '書き出し');
-      bar.appendChild(lab);
-      var seg = document.createElement('div');
-      seg.className = 'ls-seg';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ls-export-btn';
+      btn.setAttribute('aria-haspopup', 'menu');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', T('导出字幕', '字幕を書き出す'));
+      var label = document.createElement('span');
+      label.textContent = T('导出', '書き出し');
+      btn.appendChild(label);
+      btn.insertAdjacentHTML('beforeend',
+        '<svg viewBox="0 0 12 12" aria-hidden="true"><path fill="none" stroke="currentColor"' +
+        ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4.5 6 8l3.5-3.5"/></svg>');
+      var menu = document.createElement('div');
+      menu.className = 'ls-export-menu';
+      menu.setAttribute('role', 'menu');
+      menu.hidden = true;
       [['txt', T('纯文本', '本文'), '.txt'],
-       ['duo', T('对照', '対訳'), '_对照.txt'],
+       ['duo', T('原文 + 译文', '原文＋訳'), '_对照.txt'],
        ['vtt', T('字幕', '字幕'), '.vtt']].forEach(function (p) {
         var b = document.createElement('button');
         b.type = 'button';
         b.dataset.export = p[0];
-        b.title = p[1] + ' ' + p[2];
+        b.setAttribute('role', 'menuitem');
         b.setAttribute('aria-label', p[1] + ' ' + p[2]);
-        var main = document.createElement('span');
-        main.className = 'ls-seg-main';
-        main.textContent = p[1];
-        var ext = document.createElement('span');
-        ext.className = 'ls-seg-ext';
+        var name = document.createElement('span');
+        name.textContent = p[1];
+        var ext = document.createElement('em');
+        ext.className = 'ls-export-ext';
         ext.textContent = p[2];
-        b.appendChild(main);
+        b.appendChild(name);
         b.appendChild(ext);
-        b.addEventListener('click', function (e) { e.stopPropagation(); doExport(p[0]); });
-        seg.appendChild(b);
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeExportMenus();
+          doExport(p[0]);
+        });
+        menu.appendChild(b);
       });
-      bar.appendChild(seg);
-      var tip = document.createElement('em');
-      tip.className = 'ls-export-tip';
-      tip.textContent = T('只存到你的电脑', 'お手元に保存だけ');
-      bar.appendChild(tip);
+      var pair = { btn: btn, menu: menu };
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (menu.hidden) openExportMenu(pair);
+        else closeExportMenus();
+      });
+      btn.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeExportMenus(); btn.focus(); }
+      });
+      menu.addEventListener('click', function (e) { e.stopPropagation(); });
+      menu.addEventListener('keydown', function (e) {
+        var items = Array.prototype.slice.call(menu.querySelectorAll('button'));
+        var i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeExportMenus(); btn.focus(); }
+        else if (e.key === 'Tab') { closeExportMenus(); }
+      });
+      bar.appendChild(btn);
+      bar.appendChild(menu);
+      exportMenus.push(pair);
     });
   }
   function syncExport() {
@@ -1094,9 +1167,30 @@ body.is-embed .ls-save { display: none; }
     exportBars = [document.getElementById('lsExportBar'),
                   document.getElementById('lsExportDrawer')].filter(Boolean);
     paintExport();
+    document.addEventListener('click', closeExportMenus);
     if (window.UI) UI.onChange(paintExport);
   }
   initExport();
+  /* 上传媒体：译名在本机改，改完只重译含这个词的句子（上传书页面还没有译文明细，这里先给媒体） */
+  (function initTermsEditor() {
+    var box = document.getElementById('lsTermsBox');
+    if (!box || !id || POOL_ID || TOPIC_ID || DEMO) return;
+    box.hidden = false;
+    var input = document.getElementById('lsTermsInput');
+    var save = document.getElementById('lsTermsSave');
+    function savedTerms() {
+      try { return localStorage.getItem(TERMS_LS) || ''; } catch (e) { return ''; }
+    }
+    if (input) input.addEventListener('focus', function () {
+      if (!input.value) input.value = trackTerms || savedTerms();
+    });
+    if (save) save.addEventListener('click', function () {
+      trackTerms = ((input && input.value) || '').trim();
+      try { localStorage.setItem(TERMS_LS, trackTerms); } catch (e) { }
+      msg(T('译名已保存。再点一次「译」，只重译含这些词的句子。',
+            '訳名を保存しました。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
+    });
+  })();
 
   /* ---------- 句子本（W43）：收进 jp-cards-v1，只存本机 ---------- */
   var CARDS_LS = 'jp-cards-v1', CARDS_MAX = 2000;
@@ -1670,7 +1764,21 @@ body.is-embed .ls-save { display: none; }
       localStorage.setItem(AI_LS, raw);
     } catch (e) { }
   }
-  function trKey(i) { return aiCacheKey('tr', cues[i] ? cues[i].text : ''); }
+  function trKey(i) { return trCacheKey(cues[i] ? cues[i].text : ''); }
+  /* 本句命中的术语；缓存键只带这一句用得到的译名，改别的词不会让它重译 */
+  function termsTag(text) {
+    var s = trackTerms || '';
+    if (!s) return '';
+    var lines = s.split('\n'), hit = [], i;
+    for (i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (!ln) continue;
+      var k = ln.indexOf('=') >= 0 ? ln.split('=')[0] : ln.split('|')[0];
+      if (k && text.indexOf(k) >= 0) hit.push(ln);
+    }
+    return hit.join('\n');
+  }
+  function trCacheKey(text) { return aiCacheKey('tr', termsTag(text) + '|' + text); }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
     if (!fsTrEl || !capEl) return;
@@ -1913,24 +2021,41 @@ body.is-embed .ls-save { display: none; }
         next();
       });
     }
-    /* 首次整片译前整理一次译名：首尾各取 2000 字，结果按采样文本缓存，第二次不再调模型 */
+    /* 全书等距 6 段 × 450 字 + 候选上下文；不再只取首尾 2000 字 */
+    function glossarySample(texts) {
+      var all = texts.join('\n'), out = [], i;
+      if (all.length <= 2700) out.push(all);
+      else {
+        var step = (all.length - 450) / 5;
+        for (i = 0; i < 6; i++) out.push(all.substr(Math.floor(step * i), 450));
+      }
+      var re = /[ァ-ヶー]{2,10}|[一-龥]{2,8}(?=さん|君|ちゃん|氏|先生|様|殿)|[一-龥]{2,8}(?=市|町|村|県|駅|山|川|寺|神社|公園|海岸)/g;
+      var seen = {}, ctx = [], used = 0, m;
+      while ((m = re.exec(all)) && ctx.length < 24) {
+        var w = m[0];
+        if (seen[w]) continue;
+        seen[w] = 1;
+        var s = Math.max(0, m.index - 40), e = Math.min(all.length, m.index + w.length + 40);
+        var c = all.slice(s, e).replace(/\s+/g, ' ');
+        if (used + c.length + 1 > 1200) break;
+        ctx.push(c); used += c.length + 1;
+      }
+      if (ctx.length) out.push('【候选上下文】' + ctx.join('\n'));
+      return out.join('\n').slice(0, 4000);
+    }
+    /* 首次整片译前整理一次译名，结果按采样文本缓存，第二次不再调模型 */
     function ensureTerms(then) {
       if (trackTerms) { then(); return; }
       if (POOL_ID || TOPIC_ID) { then(); return; }
       var hasTok = false;
       try { hasTok = !!localStorage.getItem('jp-token'); } catch (e) { }
       if (DEMO && !hasTok) { then(); return; }
-      var head = [], hlen = 0, i;
-      for (i = 0; i < cues.length && hlen < 2000; i++) {
-        var t1 = stripRubyMark(cues[i].text);
-        head.push(t1); hlen += t1.length;
-      }
-      var tail = [], tlen = 0;
-      for (i = cues.length - 1; i >= 0 && tlen < 2000; i--) {
-        var t2 = stripRubyMark(cues[i].text);
-        tail.unshift(t2); tlen += t2.length;
-      }
-      var sample = head.concat(tail).join('\n');
+      var saved = '';
+      try { saved = localStorage.getItem(TERMS_LS) || ''; } catch (e) { }
+      if (saved) { trackTerms = saved; then(); return; }
+      var texts = [], i;
+      for (i = 0; i < cues.length; i++) texts.push(stripRubyMark(cues[i].text));
+      var sample = glossarySample(texts);
       if (!sample) { then(); return; }
       var gkey = aiCacheKey('gl', sample);
       if (aiCache[gkey]) { trackTerms = aiCache[gkey]; then(); return; }

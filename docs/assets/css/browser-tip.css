@@ -8,13 +8,13 @@
   background:#c9645a;color:#fff;font-weight:700;font-size:14px;
   display:flex;align-items:center;justify-content:center}
 .jp-btip-text{flex:1 1 auto;min-width:0}
-.jp-btip-text b{display:block;font-size:13.5px;letter-spacing:.01em}
+.jp-btip-text b{display:block;font-size:14px;letter-spacing:.01em}
 .jp-btip-text span{display:block;color:#c9c2b6;font-size:12px;margin-top:2px}
 .jp-btip-acts{flex:none;display:flex;gap:8px;align-items:center;margin-top:1px}
-.jp-btip button{font:inherit;font-size:12.5px;cursor:pointer;border-radius:999px;padding:5px 12px;
+.jp-btip button{font:inherit;font-size:12px;cursor:pointer;border-radius:999px;padding:5px 12px;
   border:1px solid rgba(255,255,255,.28);background:transparent;color:#f6f1e6}
 .jp-btip button:hover{border-color:#fff}
-.jp-btip .jp-btip-primary{background:#c9645a;border-color:#c9645a;color:#fff;font-weight:600}
+.jp-btip .jp-btip-primary{background:#a8443a;border-color:#a8443a;color:#fff;font-weight:600}
 .jp-btip .jp-btip-primary:hover{filter:brightness(1.08)}
 .jp-btip.jp-btip-alarm{background:#4a1f1a;border-bottom-color:rgba(255,150,130,.25)}
 .jp-btip.jp-btip-alarm .jp-btip-badge{background:#ff7a63;color:#3a120e}

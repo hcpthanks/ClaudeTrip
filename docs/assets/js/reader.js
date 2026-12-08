@@ -61,8 +61,14 @@ function setFont(px) {
 // 注音叫什么，按页面语言决定：日文是假名，中文是拼音；标签语言跟 uiLang
 const RUBY_ZH = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? '拼音' : '假名';
 const RUBY_JA = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'ピンイン' : 'ふりがな';
+function rubyMode() {
+  const h = document.documentElement;
+  if (h.classList.contains('no-ruby') || document.body.classList.contains('no-ruby')) return 'off';
+  return h.classList.contains('ruby-chapter') ? 'chapter' : 'on';
+}
 function syncRubyUI() {
-  const off = document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
+  const mode = rubyMode();
+  const off = mode === 'off';
   const btn = document.getElementById('rubyBtn');
   if (btn) {
     const label = off
@@ -74,17 +80,43 @@ function syncRubyUI() {
     btn.setAttribute('title', label);
   }
   const sel = document.getElementById('rubyMode');
-  if (sel) sel.value = off ? 'off' : 'on';
+  if (sel) sel.value = mode;
 }
+/* 仅本章：按视口所在章给块打 rb-cur；读屏 / 滚动都会重建一次 */
+let rubyChTimer = null;
+function markRubyChapter() {
+  if (rubyMode() !== 'chapter') return;
+  const blocks = (document.querySelector('main') || document.body).querySelectorAll('[data-chap]');
+  if (!blocks.length) return;
+  const top = (window.scrollY || 0) + 60;
+  let cur = blocks[0].getAttribute('data-chap');
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].getBoundingClientRect().top + (window.scrollY || 0) <= top) {
+      cur = blocks[i].getAttribute('data-chap');
+    } else break;
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    blocks[i].classList.toggle('rb-cur', blocks[i].getAttribute('data-chap') === cur);
+  }
+}
+window.addEventListener('scroll', () => {
+  if (rubyMode() !== 'chapter') return;
+  clearTimeout(rubyChTimer);
+  rubyChTimer = setTimeout(markRubyChapter, 150);
+}, { passive: true });
 function setRuby(mode) {
   if (document.documentElement.classList.contains('jp-limited')) return;
-  const off = mode === 'off';
+  const m = mode === 'chapter' ? 'chapter' : (mode === 'off' ? 'off' : 'on');
+  const off = m === 'off';
   document.documentElement.classList.toggle('no-ruby', off);
   document.body.classList.toggle('no-ruby', off);
-  try { JP_LS.setItem('jp-ruby', off ? 'off' : 'on'); } catch (e) {}
+  document.documentElement.classList.toggle('ruby-chapter', m === 'chapter');
+  document.body.classList.toggle('ruby-chapter', m === 'chapter');
+  try { JP_LS.setItem('jp-ruby', m); } catch (e) {}
   // 中文的拼音 / 日文上传书的假名都是运行时生成的，跟着开关一起装 / 卸
   const rt = window.RUBY_RUNTIME || window.PINYIN;
   if (rt) { try { rt.setEnabled(!off); } catch (e) {} }
+  if (m === 'chapter') markRubyChapter();
   syncRubyUI();
 }
 function toggleRuby() {
@@ -301,6 +333,7 @@ function toggleTheme() {
   const sel = document.getElementById('rubyMode');
   if (sel) sel.addEventListener('change', () => setRuby(sel.value));
   syncRubyUI();
+  markRubyChapter();
   if (window.UI) UI.onChange(syncRubyUI);
   // 中文拼音 / 日文上传书假名：按当前开关状态装载（没有运行时注音的页面直接跳过）
   const rt = window.RUBY_RUNTIME || window.PINYIN;
@@ -545,27 +578,44 @@ const TTS = (() => {
   function loadAiVoices() {
     if (aiVoicesTried || !window.JP_API) return;
     aiVoicesTried = true;
+    const CACHE_KEY = 'jp-voices:' + TTS_LANG;
+    function apply(d) {
+      if (!d || !Array.isArray(d.voices) || !d.voices.length) return;
+      const byLang = {};
+      for (const v of d.voices) {
+        const langs = v.langs || [v.lang || TTS_LANG];
+        for (const l of langs) {
+          (byLang[l] = byLang[l] || []).push({
+            id: v.id,
+            labelZh: v.labelZh || v.id,
+            labelJa: v.labelJa || v.labelZh || v.id,
+            sample: (v.samples && v.samples[l]) || ('tts-samples/' + l + '-' + v.id + '.mp3'),
+            supported: v.supported !== false
+          });
+        }
+      }
+      if (byLang[TTS_LANG] && byLang[TTS_LANG].length) {
+        aiVoices = byLang;
+        loadVoices();
+      }
+    }
+    /* 十分钟内复用上次的音色清单，别每次进页面都等一个请求 */
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && o.at && Date.now() - o.at < 600000 && Array.isArray(o.voices)) {
+          apply({ ok: true, voices: o.voices });
+          return;
+        }
+      }
+    } catch (e) {}
     fetch(String(window.JP_API).replace(/\/+$/, '') + '/tts/voices?lang=' + TTS_LANG)
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d || !d.ok || !Array.isArray(d.voices) || !d.voices.length) return;
-        const byLang = {};
-        for (const v of d.voices) {
-          const langs = v.langs || [v.lang || TTS_LANG];
-          for (const l of langs) {
-            (byLang[l] = byLang[l] || []).push({
-              id: v.id,
-              labelZh: v.labelZh || v.id,
-              labelJa: v.labelJa || v.labelZh || v.id,
-              sample: (v.samples && v.samples[l]) || ('tts-samples/' + l + '-' + v.id + '.mp3'),
-              supported: v.supported !== false
-            });
-          }
-        }
-        if (byLang[TTS_LANG] && byLang[TTS_LANG].length) {
-          aiVoices = byLang;
-          loadVoices();
-        }
+        if (!d || !d.ok) return;
+        apply(d);
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), voices: d.voices })); } catch (e) {}
       })
       .catch(function () { });
   }
@@ -935,8 +985,7 @@ const TTS = (() => {
     }
   }
 
-  function aiActive() {
-    if (aiFailed || !window.JP_API || !hasToken()) return false;
+  function aiActive() {    if (aiFailed || !window.JP_API || !hasToken()) return false;
     if ((voiceSel.value || '').indexOf(AI_PREFIX) !== 0) return false;
     if (aiRemain != null && aiRemain <= 0) return false;
     return true;
@@ -971,6 +1020,7 @@ const TTS = (() => {
   }
 
   function cleanupAiAudio() {
+    document.body.classList.remove('tts-preparing');
     if (aiAudio) { try { aiAudio.pause(); } catch (e) { } aiAudio = null; }
     if (aiAudioUrl) { try { URL.revokeObjectURL(aiAudioUrl); } catch (e) { } aiAudioUrl = ''; }
   }
@@ -987,6 +1037,7 @@ const TTS = (() => {
   }
 
   function aiSpeak(text, g, onend, onerror) {
+    document.body.classList.add('tts-preparing');
     aiFetch(text).then(function (blob) {
       if (g !== gen || (getState() !== 'playing' && getState() !== 'paused')) return;
       cleanupAiAudio();
@@ -1006,6 +1057,7 @@ const TTS = (() => {
         if (g === gen) browserSpeak(text, g, onend, onerror);
       });
     }).catch(function (err) {
+      document.body.classList.remove('tts-preparing');
       if (g !== gen) return;
       if (err && err.quota) {
         aiFailed = true;
@@ -1145,6 +1197,22 @@ const TTS = (() => {
     updateBtn();
   }
 
+  /* 浏览器把语音列表异步交给页面；点播放时先等一小会儿，避免误报没有日语语音 */
+  function waitJaVoice(timeout) {
+    return new Promise(resolve => {
+      if (typeof speechSynthesis === 'undefined') { resolve(false); return; }
+      if (typeof BROWSER_TIP !== 'undefined' && BROWSER_TIP.hasJaVoice()) { resolve(true); return; }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        try { speechSynthesis.removeEventListener('voiceschanged', finish); } catch (e) {}
+        resolve(typeof BROWSER_TIP === 'undefined' || BROWSER_TIP.hasJaVoice());
+      };
+      try { speechSynthesis.addEventListener('voiceschanged', finish); } catch (e) {}
+      setTimeout(finish, timeout);
+    });
+  }
   function playPause() {
     if (getState() === 'playing') {
       pauseSpeaking();
@@ -1172,10 +1240,14 @@ const TTS = (() => {
       resumeSpeaking();
     } else {
       if (hlIdx < 0 && startIdx == null) idx = indexAtViewport();
-      if (!aiActive() && typeof BROWSER_TIP !== 'undefined' && !BROWSER_TIP.hasJaVoice()) {
-        BROWSER_TIP.warnNoVoice(() => startFrom(idx));
-      } else {
+      /* 浏览器语音是异步装载的：先等一会儿 voiceschanged，别一上来就弹「没有日语语音」 */
+      if (aiActive() || typeof BROWSER_TIP === 'undefined' || BROWSER_TIP.hasJaVoice()) {
         startFrom(idx);
+      } else {
+        waitJaVoice(800).then(ok => {
+          if (ok) startFrom(idx);
+          else if (typeof BROWSER_TIP !== 'undefined') BROWSER_TIP.warnNoVoice(() => startFrom(idx));
+        });
       }
       return;
     }
@@ -1779,8 +1851,11 @@ const TTS = (() => {
   updateBtn();
   setTimeout(restoreTrack, 600);
   // W26：音色列表由 Worker 下发；AUTH_SCRIPT 在本脚本之后才设 window.JP_API
-  if (window.JP_API) loadAiVoices();
-  else document.addEventListener('DOMContentLoaded', loadAiVoices);
+  // 放到空闲时再取，别和首屏抢网络
+  const voicesIdle = window.requestIdleCallback || (function (fn) { return setTimeout(fn, 1500); });
+  const loadVoicesLazy = function () { voicesIdle(loadAiVoices); };
+  if (window.JP_API) loadVoicesLazy();
+  else document.addEventListener('DOMContentLoaded', loadVoicesLazy);
   // 切界面语言只重画文字与音色组标签，不动朗读状态、不改 TTS_LANG
   if (window.UI) UI.onChange(function () {
     loadVoices();
@@ -3024,6 +3099,7 @@ const DICT = (() => {
   const enabled = () => JP_LS.getItem(STORE_KEY) !== '0';
   const readonly = () => document.documentElement.classList.contains('jp-limited');
 
+  let pending = null;
   function load() {
     if (data) return data;
     data = { s: {}, w: {} };
@@ -3033,6 +3109,25 @@ const DICT = (() => {
     }
     for (const k in data.w) { if (k.length > maxLen) maxLen = k.length; }
     return data;
+  }
+  /* 站内书页把词库放在 assets/dict/<slug>.json：空闲预取，双击时若还没到就等它 */
+  function metaUrl() {
+    const m = document.getElementById('dictMeta');
+    if (!m) return '';
+    try { return (JSON.parse(m.textContent) || {}).url || ''; } catch (e) { return ''; }
+  }
+  function ensure() {
+    if (data) return Promise.resolve(data);
+    if (pending) return pending;
+    const url = metaUrl();
+    if (!url) return Promise.resolve(load());
+    pending = fetch(url).then(r => r.json()).then(j => {
+      data = j || { s: {}, w: {} };
+      for (const k in data.w) { if (k.length > maxLen) maxLen = k.length; }
+      pending = null;
+      return data;
+    }).catch(() => { data = { s: {}, w: {} }; pending = null; return data; });
+    return pending;
   }
 
   /* ---- 文本偏移工具：跳过 rt，口径与朗读/位置记忆一致 ---- */
@@ -3309,7 +3404,8 @@ const DICT = (() => {
   document.addEventListener('dblclick', ev => {
     if (!textBlock(ev)) return;
     if (typeof TTS !== 'undefined' && TTS.cancelTap) TTS.cancelTap();
-    lookupAt(ev);
+    if (data) { lookupAt(ev); return; }
+    ensure().then(() => lookupAt(ev));
   }, true);
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && panel && panel.classList.contains('open')) close();
@@ -3326,8 +3422,11 @@ const DICT = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSetting);
   else bindSetting();
+  /* 词库放到空闲时再取，不影响首屏；双击时若还没到会等同一个请求 */
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1500));
+  idle(() => { ensure(); });
 
-  return { open, close, jump, askAI, enabled, load };
+  return { open, close, jump, askAI, enabled, load, ensure };
 })();
 
 /* ---------- 句子解析：选中或点击句子，调用本机 Ollama 讲解意思和语法 ---------- */
@@ -3495,19 +3594,12 @@ const EXPLAIN = (() => {
       <div class="ai-head">
         <b>句子解析</b><span class="ai-status" id="aiStatus"></span>
         <span class="ai-quota" id="aiQuota"></span>
-        <button class="ai-gear" type="button" id="aiGear" title="设置" aria-label="设置">⚙</button>
+        <button class="ai-gear" type="button" id="aiGear" title="使用方式与设置" aria-label="使用方式与设置">⚙</button>
         <button class="ai-x" type="button" id="aiClose" title="关闭（Esc）">✕</button>
       </div>
       <div class="ai-target" id="aiTarget"></div>
-      <div class="ai-body" id="aiBody"></div>
-      <div class="ai-foot">
-        <button type="button" id="aiCopy" title="复制这段讲解">复制</button>
-        <button type="button" id="aiCopyQ" title="复制这段话，贴到任意 AI 网页">提问</button>
-        <button type="button" id="aiLink" title="复制这一句的网址。打开就停在这里。">链接</button>
-        <button type="button" id="aiStop" style="display:none">停止</button>
-        <button type="button" id="aiRetry">重新解析</button>
-      </div>
       <div class="ai-set" id="aiSet">
+        <button type="button" class="ai-set-back" id="aiSetBack">← 返回解析</button>
         <label>使用方式</label>
         <div class="ai-mode" id="aiMode" role="group" aria-label="使用方式">
           <button type="button" data-mode="server" aria-pressed="true">本站服务</button>
@@ -3526,6 +3618,14 @@ const EXPLAIN = (() => {
           <div class="ai-hint">Key 只存在你自己的浏览器里，随请求直接发给你选的服务商，本站不经手。改完点「重新解析」生效。</div>
         </div>
         <div class="ai-hint" id="aiHint"></div>
+      </div>
+      <div class="ai-body" id="aiBody"></div>
+      <div class="ai-foot">
+        <button type="button" id="aiCopy" title="复制这段讲解">复制</button>
+        <button type="button" id="aiCopyQ" title="复制这段话，贴到任意 AI 网页">提问</button>
+        <button type="button" id="aiLink" title="复制这一句的网址。打开就停在这里。">链接</button>
+        <button type="button" id="aiStop" style="display:none">停止</button>
+        <button type="button" id="aiRetry">重新解析</button>
       </div>`;
     document.body.appendChild(panel);
 
@@ -3567,12 +3667,16 @@ const EXPLAIN = (() => {
     panel.querySelector('#aiLink').addEventListener('click', copyLink);
     ui.stopBtn.addEventListener('click', stop);
     const gearBtn = panel.querySelector('#aiGear');
+    const setBack = panel.querySelector('#aiSetBack');
     gearBtn.setAttribute('aria-expanded', 'false');
-    gearBtn.addEventListener('click', () => {
-      const open = ui.setBox.classList.toggle('open');
+    function setSettingsOpen(open) {
+      ui.setBox.classList.toggle('open', open);
+      ui.panel.classList.toggle('set-open', open);
       gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) { syncMode(); updateHint(); }
-    });
+    }
+    gearBtn.addEventListener('click', () => setSettingsOpen(!ui.setBox.classList.contains('open')));
+    setBack.addEventListener('click', () => { setSettingsOpen(false); gearBtn.focus(); });
     ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
       JP_LS.setItem(modeKey, btn.dataset.mode);
       ui.byokBox.hidden = useServer();
@@ -3873,7 +3977,11 @@ const EXPLAIN = (() => {
         if (btn) btn.focus();
       }
       ui.panel.classList.remove('open');
+      ui.panel.classList.remove('set-open');
       ui.panel.setAttribute('aria-hidden', 'true');
+      if (ui.setBox) ui.setBox.classList.remove('open');
+      const gear = ui.panel.querySelector('#aiGear');
+      if (gear) gear.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -3892,7 +4000,15 @@ const EXPLAIN = (() => {
     if (sel) lastSel = sel;
   });
   document.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape' && ui && ui.panel.classList.contains('open')) closePanel();
+    if (ev.key !== 'Escape' || !ui || !ui.panel.classList.contains('open')) return;
+    if (ui.setBox.classList.contains('open')) {
+      ui.setBox.classList.remove('open');
+      ui.panel.classList.remove('set-open');
+      const gear = ui.panel.querySelector('#aiGear');
+      if (gear) { gear.setAttribute('aria-expanded', 'false'); gear.focus(); }
+      return;
+    }
+    closePanel();
   });
 
   return {
@@ -4055,7 +4171,19 @@ const WB = (() => {
   }
 
   /* ---- 译文本机缓存 ---- */
-  const trKey = t => fnv('tr|' + getTerms() + '|' + t);
+  /* 缓存键只带这一句命中的术语：改一个译名，只失效含这个词的句子 */
+  function termsTag(text) {
+    const s = getTerms();
+    if (!s) return '';
+    const hit = [];
+    for (const line of s.split('\n')) {
+      if (!line) continue;
+      const k = line.indexOf('=') >= 0 ? line.split('=')[0] : line.split('|')[0];
+      if (k && text.indexOf(k) >= 0) hit.push(line);
+    }
+    return hit.join('\n');
+  }
+  const trKey = t => fnv('tr|' + termsTag(t) + '|' + t);
 
   function fnv(s) {
     let h = 2166136261;
@@ -4186,16 +4314,24 @@ const WB = (() => {
     paint();
     /* 重新渲染出的是新节点，注音引擎的观测要补一遍。 */
     if (window.RUBY_RUNTIME && RUBY_RUNTIME.isOn() && RUBY_RUNTIME.refresh) RUBY_RUNTIME.refresh();
+    kwFallback();
   }
 
+  /* 上传书没有构建期的 data-kw，运行期注音也没有级别信息：整页找不到标记就全按重点词处理 */
+  function kwFallback() {
+    if (document.querySelector('main ruby[data-kw]')) return;
+    Array.prototype.forEach.call(panel.querySelectorAll('ruby'), r => {
+      if (!r.hasAttribute('data-kw')) r.setAttribute('data-kw', '1');
+    });
+  }
+
+  const KW_KEY = 'jp-wb-kw';
   function syncRubyBtn() {
     if (!panel) return;
     const b = panel.querySelector('#wbRuby');
     if (!b) return;
-    /* 公共书的假名是构建期写好的，运行期引擎不存在，只能看 no-ruby 这个开关类。 */
-    const off = document.documentElement.classList.contains('no-ruby')
-      || document.body.classList.contains('no-ruby');
-    b.setAttribute('aria-pressed', off ? 'false' : 'true');
+    /* 工作台的假名只管面板里的重点词，不动全局注音开关。 */
+    b.setAttribute('aria-pressed', document.body.classList.contains('wb-kw') ? 'true' : 'false');
   }
 
   function askItem(li) {
@@ -4226,19 +4362,73 @@ const WB = (() => {
   let termsMem = '';
   function getTerms() {
     if (termsMem) return termsMem;
-    /* 公共书在构建期就把术语表写进页面（window.JP_TERMS），不用再抽一次 */
-    if (window.JP_TERMS) termsMem = String(window.JP_TERMS);
-    else try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    /* 本机改过的译名优先于构建期术语表（jp-terms:<书名>），没有再读 window.JP_TERMS */
+    try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    if (!termsMem && window.JP_TERMS) termsMem = String(window.JP_TERMS);
     return termsMem;
+  }
+  /* 采样随书长放大：≤6000 字整篇送，长篇按八分之一给预算、封顶 12000 字；
+     候选词按全书分成若干段各挑一个，按分数排序（与 translate_public.py 一致） */
+  function samplePlan(n) {
+    const text = n <= 6000 ? n : Math.min(12000, Math.max(4000, Math.floor(n / 8)));
+    const windows = Math.max(1, Math.min(24, Math.round(text / 300)));
+    const size = Math.max(200, Math.floor(text / windows));
+    const rows = Math.max(12, Math.min(60, Math.round(text / 250)));
+    return { windows: windows, size: size, rows: rows };
+  }
+  function glossarySample(texts) {
+    const all = texts.join('\n');
+    const plan = samplePlan(all.length);
+    const spans = [];
+    if (all.length <= plan.size || plan.windows <= 1) spans.push([0, all.length]);
+    else {
+      const step = (all.length - plan.size) / (plan.windows - 1);
+      for (let i = 0; i < plan.windows; i++) {
+        const a = Math.floor(step * i);
+        spans.push([a, a + plan.size]);
+      }
+    }
+    const out = ['【正文摘录】' + '\n' + spans.map(s => all.slice(s[0], s[1])).join('\n')];
+    const found = {};
+    [[3, /[一-龥]{2,8}(?=さん|君|ちゃん|氏|先生|様|殿)/g],
+     [2, /[一-龥]{2,8}(?=市|町|村|県|駅|山|川|寺|神社|公園|海岸)/g],
+     [1, /[ァ-ヶー]{2,10}/g]].forEach(function (p) {
+      let m;
+      while ((m = p[1].exec(all))) {
+        const w = m[0];
+        if (/^(.)\1+$/.test(w)) continue;
+        const c = found[w];
+        if (c) { c.n++; c.first = Math.min(c.first, m.index); c.w = Math.max(c.w, p[0]); }
+        else found[w] = { first: m.index, n: 1, w: p[0] };
+      }
+    });
+    const names = Object.keys(found);
+    const score = c => c.w * 2 + Math.min(c.n, 30) / 3;
+    const keep = names.filter(function (w) {
+      const c = found[w];
+      if (!(c.w === 3 && c.n >= 2) && !(c.w === 2 && c.n >= 2) && !(c.w === 1 && c.n >= 3)) return false;
+      return !names.some(o => o !== w && o.length < w.length && w.slice(-o.length) === o);
+    });
+    const buckets = new Array(plan.rows).fill(null);
+    keep.forEach(function (w) {
+      const c = found[w];
+      const b = Math.min(plan.rows - 1, Math.floor(c.first * plan.rows / Math.max(1, all.length)));
+      if (!buckets[b] || score(c) > score(buckets[b].c)) buckets[b] = { w: w, c: c };
+    });
+    const words = buckets.filter(Boolean)
+      .sort((a, b) => score(b.c) - score(a.c))
+      .map(r => r.w);
+    if (words.length) out.push('【候选词】' + '\n' + words.join('、'));
+    return out.join('\n');
   }
   function ensureTerms() {
     const had = getTerms();
     if (had) return Promise.resolve(had);
-    const all = Array.prototype.slice
+    const texts = Array.prototype.slice
       .call(document.querySelectorAll('main p, main h2'))
-      .map(el => (el.textContent || '').trim()).filter(Boolean).join('\n');
-    if (!all) return Promise.resolve('');
-    const sample = (all.slice(0, 2000) + '\n' + all.slice(-2000)).slice(0, 4000);
+      .map(el => (el.textContent || '').trim()).filter(Boolean);
+    if (!texts.length) return Promise.resolve('');
+    const sample = glossarySample(texts);
     return post('/translate-glossary', { texts: [sample] }).then(d => {
       if (d && d.ok && d.terms) {
         termsMem = String(d.terms);
@@ -4342,6 +4532,17 @@ const WB = (() => {
     runTranslate(missing);
   }
 
+  /* 译名改了：旧键不再命中，清掉面板里的译文再按新键取；没变的句子在服务端命中缓存 */
+  function retranslate() {
+    if (LANG !== 'ja') return;
+    Array.prototype.forEach.call(listEl.querySelectorAll('.wb-zh'), el => { el.textContent = ''; });
+    const missing = items.filter(it => !trGet(trKey(it.text)));
+    if (!missing.length) return;
+    if (!trOn) { setStatus(T('已保存，开「译」后生效', '保存しました。「訳」で反映されます')); return; }
+    if (!JP_LS.getItem('jp-token')) { setStatus(T('译需要先登录', '訳にはログインが必要です')); return; }
+    runTranslate(missing);
+  }
+
   function makeUI() {
     panel = document.createElement('aside');
     panel.className = 'wb-panel';
@@ -4352,8 +4553,17 @@ const WB = (() => {
     panel.innerHTML =
       '<div class="wb-head"><b>' + T('精读工作台', '精読ワークベンチ') + '</b>' +
       '<span class="wb-status" id="wbStatus"></span>' +
+      (LANG === 'ja' ? '<button class="wb-x" type="button" id="wbTermsBtn" aria-label="' + T('译名约定', '訳名の取り決め') + '" title="' + T('译名约定', '訳名の取り決め') + '">名</button>' : '') +
       '<button class="wb-x" type="button" id="wbClose" aria-label="' + T('关闭', '閉じる') + '">✕</button></div>' +
       '<div class="wb-range" id="wbRange"></div>' +
+      (LANG === 'ja'
+        ? '<div class="wb-terms" id="wbTerms" hidden>' +
+          '<label for="wbTermsInput">' + T('译名约定（只存本机）', '訳名の取り決め（この端末のみ）') + '</label>' +
+          '<textarea id="wbTermsInput" rows="7" spellcheck="false" placeholder="' + T('原文=译文，一行一条', '原文=訳，一行ずつ') + '"></textarea>' +
+          '<div class="wb-row"><button type="button" id="wbTermsSave">' + T('保存', '保存') + '</button>' +
+          '<button type="button" id="wbTermsReset">' + T('恢复默认', '既定に戻す') + '</button></div>' +
+          '<p class="wb-hint">' + T('改完只重译含这些词的句子，其余命中缓存。', '変えた語を含む文だけ訳し直します。') + '</p>' +
+        '</div>' : '') +
       '<ol class="wb-list" id="wbList"></ol>' +
       '<div class="wb-foot">' +
       '<div class="wb-row">' +
@@ -4401,9 +4611,40 @@ const WB = (() => {
     if (transBtn) transBtn.addEventListener('click', toggleTrans);
     const rubyBtn = panel.querySelector('#wbRuby');
     if (rubyBtn) rubyBtn.addEventListener('click', () => {
-      if (typeof toggleRuby === 'function') toggleRuby();
+      const on = document.body.classList.toggle('wb-kw');
+      try { JP_LS.setItem(KW_KEY, on ? '1' : '0'); } catch (e) {}
       syncRubyBtn();
-      if (window.RUBY_RUNTIME && RUBY_RUNTIME.isOn() && RUBY_RUNTIME.refresh) RUBY_RUNTIME.refresh();
+      setTimeout(kwFallback, 250);
+    });
+    /* 译名约定：工作台里的选项，改完只重译集里含这些词的句子 */
+    const termsBtn = panel.querySelector('#wbTermsBtn');
+    if (termsBtn) termsBtn.addEventListener('click', () => {
+      const box = panel.querySelector('#wbTerms');
+      if (!box) return;
+      box.hidden = !box.hidden;
+      termsBtn.setAttribute('aria-pressed', String(!box.hidden));
+      if (!box.hidden) {
+        const ta = panel.querySelector('#wbTermsInput');
+        ta.value = getTerms() || '';
+        ta.focus();
+      }
+    });
+    const termsSave = panel.querySelector('#wbTermsSave');
+    if (termsSave) termsSave.addEventListener('click', () => {
+      const ta = panel.querySelector('#wbTermsInput');
+      const v = ((ta && ta.value) || '').trim();
+      try { if (v) JP_LS.setItem(TERMS_KEY, v); else JP_LS.removeItem(TERMS_KEY); } catch (e) {}
+      termsMem = v || (window.JP_TERMS ? String(window.JP_TERMS) : '');
+      panel.querySelector('#wbTerms').hidden = true;
+      retranslate();
+    });
+    const termsReset = panel.querySelector('#wbTermsReset');
+    if (termsReset) termsReset.addEventListener('click', () => {
+      try { JP_LS.removeItem(TERMS_KEY); } catch (e) {}
+      termsMem = window.JP_TERMS ? String(window.JP_TERMS) : '';
+      const ta = panel.querySelector('#wbTermsInput');
+      if (ta) ta.value = termsMem;
+      retranslate();
     });
 
     /* 解：和精听页一样，讲当前这一句（工作台里正在播或第一句） */
@@ -4484,6 +4725,7 @@ const WB = (() => {
     }
     TTS.setCursor(r.start);
     render();
+    try { document.body.classList.toggle('wb-kw', JP_LS.getItem(KW_KEY) === '1'); } catch (e) {}
     syncRubyBtn();
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
@@ -4585,7 +4827,19 @@ const READER_ZH = (() => {
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(36);
   }
-  const trKey = t => fnv('tr|' + getTerms() + '|' + t);
+  /* 缓存键只带这一句命中的术语：改一个译名，只失效含这个词的句子 */
+  function termsTag(text) {
+    const s = getTerms();
+    if (!s) return '';
+    const hit = [];
+    for (const line of s.split('\n')) {
+      if (!line) continue;
+      const k = line.indexOf('=') >= 0 ? line.split('=')[0] : line.split('|')[0];
+      if (k && text.indexOf(k) >= 0) hit.push(line);
+    }
+    return hit.join('\n');
+  }
+  const trKey = t => fnv('tr|' + termsTag(t) + '|' + t);
   function cacheAll() { try { return JSON.parse(JP_LS.getItem(CACHE_KEY) || '{}'); } catch (e) { return {}; } }
   function cget(k) { const v = cacheAll()[k]; return v && v.v ? v.v : ''; }
   function cput(k, v) {
@@ -4721,17 +4975,71 @@ const READER_ZH = (() => {
   let termsMem = '';
   function getTerms() {
     if (termsMem) return termsMem;
-    /* 公共书在构建期就把术语表写进页面（window.JP_TERMS），不用再抽一次 */
-    if (window.JP_TERMS) termsMem = String(window.JP_TERMS);
-    else try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    /* 本机改过的译名优先于构建期术语表（jp-terms:<书名>），没有再读 window.JP_TERMS */
+    try { termsMem = JP_LS.getItem(TERMS_KEY) || ''; } catch (e) { termsMem = ''; }
+    if (!termsMem && window.JP_TERMS) termsMem = String(window.JP_TERMS);
     return termsMem;
+  }
+  /* 采样随书长放大：≤6000 字整篇送，长篇按八分之一给预算、封顶 12000 字；
+     候选词按全书分成若干段各挑一个，按分数排序（与 translate_public.py 一致） */
+  function samplePlan(n) {
+    const text = n <= 6000 ? n : Math.min(12000, Math.max(4000, Math.floor(n / 8)));
+    const windows = Math.max(1, Math.min(24, Math.round(text / 300)));
+    const size = Math.max(200, Math.floor(text / windows));
+    const rows = Math.max(12, Math.min(60, Math.round(text / 250)));
+    return { windows: windows, size: size, rows: rows };
+  }
+  function glossarySample(texts) {
+    const all = texts.join('\n');
+    const plan = samplePlan(all.length);
+    const spans = [];
+    if (all.length <= plan.size || plan.windows <= 1) spans.push([0, all.length]);
+    else {
+      const step = (all.length - plan.size) / (plan.windows - 1);
+      for (let i = 0; i < plan.windows; i++) {
+        const a = Math.floor(step * i);
+        spans.push([a, a + plan.size]);
+      }
+    }
+    const out = ['【正文摘录】' + '\n' + spans.map(s => all.slice(s[0], s[1])).join('\n')];
+    const found = {};
+    [[3, /[一-龥]{2,8}(?=さん|君|ちゃん|氏|先生|様|殿)/g],
+     [2, /[一-龥]{2,8}(?=市|町|村|県|駅|山|川|寺|神社|公園|海岸)/g],
+     [1, /[ァ-ヶー]{2,10}/g]].forEach(function (p) {
+      let m;
+      while ((m = p[1].exec(all))) {
+        const w = m[0];
+        if (/^(.)\1+$/.test(w)) continue;
+        const c = found[w];
+        if (c) { c.n++; c.first = Math.min(c.first, m.index); c.w = Math.max(c.w, p[0]); }
+        else found[w] = { first: m.index, n: 1, w: p[0] };
+      }
+    });
+    const names = Object.keys(found);
+    const score = c => c.w * 2 + Math.min(c.n, 30) / 3;
+    const keep = names.filter(function (w) {
+      const c = found[w];
+      if (!(c.w === 3 && c.n >= 2) && !(c.w === 2 && c.n >= 2) && !(c.w === 1 && c.n >= 3)) return false;
+      return !names.some(o => o !== w && o.length < w.length && w.slice(-o.length) === o);
+    });
+    const buckets = new Array(plan.rows).fill(null);
+    keep.forEach(function (w) {
+      const c = found[w];
+      const b = Math.min(plan.rows - 1, Math.floor(c.first * plan.rows / Math.max(1, all.length)));
+      if (!buckets[b] || score(c) > score(buckets[b].c)) buckets[b] = { w: w, c: c };
+    });
+    const words = buckets.filter(Boolean)
+      .sort((a, b) => score(b.c) - score(a.c))
+      .map(r => r.w);
+    if (words.length) out.push('【候选词】' + '\n' + words.join('、'));
+    return out.join('\n');
   }
   function ensureTerms() {
     const had = getTerms();
     if (had) return Promise.resolve(had);
-    const all = blocks().map(b => blockText(b)).filter(Boolean).join('\n');
-    if (!all) return Promise.resolve('');
-    const sample = (all.slice(0, 2000) + '\n' + all.slice(-2000)).slice(0, 4000);
+    const texts = blocks().map(b => blockText(b)).filter(Boolean);
+    if (!texts.length) return Promise.resolve('');
+    const sample = glossarySample(texts);
     return fetch(apiBase() + '/translate-glossary', {
       method: 'POST',
       headers: {
@@ -5105,8 +5413,6 @@ const READER_ZH = (() => {
   }
   var payLink = document.getElementById('jpGatePay');
   if (payLink) payLink.setAttribute('href', payHref());
-  var panelPay = document.getElementById('ttsPay');
-  if (panelPay) panelPay.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
   if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 
