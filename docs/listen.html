@@ -206,12 +206,8 @@ body.is-embed .ls-speed { padding: 0 5px; font-size: 13px; }
 body.is-embed .ls-pos { display: none; }
 body.is-embed .ls-list { max-height: 140px; overflow: auto; margin-top: 8px; }
 body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
-/* 首页展示：只留字幕舞台 + 控制条 + 句子表，视频、导出、句子数都不出现 */
-body.is-embed #lsMediaBox { display: none; }
+/* 首页展示：视频照常出画面，只隐藏表头（导出、句子数在那里面） */
 body.is-embed .ls-list-head { display: none; }
-body.is-embed .ls-stage { height: clamp(260px, 40vh, 340px);
-  background: radial-gradient(120% 90% at 50% 0%, #241d18 0%, #0d0b0a 70%); }
-body.is-embed .ls-cap { bottom: 14%; }
 /* 点词 / 句译 / 讲解（P2） */
 .ls-w { cursor: pointer; }
 .ls-list li .ls-w:hover, .ls-drawer li .ls-w:hover { border-bottom: 1px dotted currentColor; }
