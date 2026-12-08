@@ -116,22 +116,20 @@ html.jp-limited rt { display: none !important; }
   user-select: none;
 }
 .read-cluster.dragged { right: auto; bottom: auto; }
-/* 触屏拖动把手：只在这条窄条上按下才算拖，按钮区和页面滑动互不打扰 */
-.rc-grip { display: none; }
-@media (pointer: coarse), (max-width: 719px) {
-  .rc-grip {
-    display: block; position: absolute; left: 50%; top: -14px;
-    width: 64px; height: 15px; margin-left: -32px;
-    border-radius: 8px 8px 0 0; border: 1px solid var(--line); border-bottom: 0;
-    background: var(--surface); box-shadow: 0 -3px 8px rgba(0,0,0,.06);
-    touch-action: none; cursor: grab;
-  }
-  .rc-grip::before {
-    content: ''; position: absolute; left: 50%; top: 5px; width: 26px; height: 3px;
-    margin-left: -13px; border-radius: 2px; background: var(--line-strong); opacity: .7;
-  }
-  .rc-grip:active { cursor: grabbing; }
+/* 拖动把手：桌面和触屏都显示，按住它就能拖；桌面也可以直接按住控制台空白处 */
+.rc-grip {
+  display: block; position: absolute; left: 50%; top: -18px;
+  width: 84px; height: 26px; margin-left: -42px;
+  border-radius: 12px 12px 0 0; border: 1px solid var(--line-strong); border-bottom: 0;
+  background: var(--surface); box-shadow: 0 -4px 12px rgba(0,0,0,.10);
+  touch-action: none; cursor: grab;
 }
+.rc-grip::before {
+  content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px;
+  margin-left: -20px; border-radius: 3px; background: var(--fg); opacity: .45;
+}
+.rc-grip:active { cursor: grabbing; background: var(--accent-weak); }
+.rc-grip:active::before { opacity: .8; }
 .read-cluster button {
   width: 60px; height: 44px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--surface); color: var(--fg); display: grid; place-items: center; cursor: pointer;
@@ -792,8 +790,8 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
 .wb-foot { display: flex; flex-direction: column; gap: 6px;
   padding: 9px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; }
 .wb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-/* 底部控制条：每行三个，两行（上一句 / 播放 / 下一句、停止 / 译 / 解） */
-.wb-grid { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; justify-content: center; }
+/* 底部控制条：六个按钮一排（上一句 / 播放 / 下一句 / 停止 / 译 / 解），窄屏也放得下 */
+.wb-grid { display: grid; grid-template-columns: repeat(6, 44px); gap: 5px; justify-content: center; }
 .wb-foot button { width: 44px; min-width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center; border: 1px solid var(--line-strong);
   border-radius: 10px; background: var(--surface); color: var(--fg);

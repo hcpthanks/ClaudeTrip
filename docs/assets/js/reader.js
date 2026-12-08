@@ -298,19 +298,41 @@ function toggleTheme() {
     const r = cluster.getBoundingClientRect();
     const w = r.width || 200, h = r.height || 160;
     const px = Math.max(8, Math.min(x, innerWidth - w - 8));
-    // 触屏的把手伸出控制台顶部 14px，别让它被拖到屏幕外
-    const py = Math.max(clusterNarrow() ? 22 : 8, Math.min(y, innerHeight - h - 8));
+    // 把手伸出控制台顶部 18px，别让它被拖到屏幕外
+    const py = Math.max(24, Math.min(y, innerHeight - h - 8));
     cluster.style.left = px + 'px';
     cluster.style.top = py + 'px';
     cluster.style.right = 'auto';
     cluster.style.bottom = 'auto';
     cluster.classList.add('dragged');
+    placeGear();
     return { x: px, y: py };
   }
   function resetCluster() {
     try { JP_LS.removeItem(CPOS); } catch (e) { }
     cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
     cluster.classList.remove('dragged');
+    placeGear();
+  }
+  /* 小齿轮跟着控制台走：控制台拖到哪，齿轮就贴在它右上方；复位时交还给 CSS 默认位置 */
+  function placeGear() {
+    const g = document.querySelector('.tool-gear');
+    if (!g || !cluster) return;
+    if (!cluster.classList.contains('dragged')) {
+      g.style.left = g.style.top = g.style.right = g.style.bottom = '';
+      return;
+    }
+    const r = cluster.getBoundingClientRect();
+    const gw = g.offsetWidth || 40, gh = g.offsetHeight || 40;
+    // 默认贴右上；控制台拖到顶部时改贴左侧；左也没位置就放下面，避免压住按钮
+    let gl, gt;
+    if (r.top >= gh + 20) { gl = r.right - gw - 10; gt = r.top - gh - 12; }
+    else if (r.left >= gw + 18) { gl = r.left - gw - 10; gt = r.top; }
+    else { gl = r.right - gw - 10; gt = r.bottom + 12; }
+    g.style.left = Math.max(8, Math.min(gl, innerWidth - gw - 8)) + 'px';
+    g.style.top = Math.max(8, Math.min(gt, innerHeight - gh - 8)) + 'px';
+    g.style.right = 'auto';
+    g.style.bottom = 'auto';
   }
   if (cluster) {
     try {
