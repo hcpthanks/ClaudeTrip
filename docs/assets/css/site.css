@@ -41,10 +41,10 @@ main{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 80px}
 .hero-alt{margin:18px 0 0;font-size:18px;line-height:1.6}
 .hero-alt a{display:inline-block;color:var(--ink);font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:12px 20px;background:var(--paper-2);transition:border-color .15s,color .15s}
 .hero-alt a:hover{color:var(--accent);border-color:var(--accent)}
-.listen-promo{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(22px,4vw,52px);align-items:stretch;
+.listen-promo{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(22px,4vw,52px);align-items:start;
   padding:clamp(30px,5vw,58px) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-/* 左边文字比右边的播放器矮，用一张同高的卡片兜住，视觉上不再一高一低 */
-.lp-copy{align-self:stretch;display:flex;flex-direction:column;justify-content:center;
+/* 左边文字与右边播放器顶部对齐；卡片只包住内容，不再被拉高后把文字垂直居中 */
+.lp-copy{align-self:start;display:flex;flex-direction:column;justify-content:flex-start;
   padding:clamp(24px,3vw,36px);border:1px solid var(--line);border-radius:16px;background:var(--paper-2)}
 .lp-copy .cta{margin-top:18px}
 .listen-promo + .hero{padding-top:clamp(24px,3.4vw,44px)}
