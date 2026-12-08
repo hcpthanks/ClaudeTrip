@@ -1386,6 +1386,8 @@ const TTS = (() => {
   }
 
   function showRangeAction() {
+    // 日文书阅读页有选中浮动条（#selBar），「设为范围」并在那条里，别再浮一层
+    if (window.__JP_SELBAR) { hideRangeAction(); return; }
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
     const r = sel.getRangeAt(0);
@@ -2036,6 +2038,8 @@ const TTS = (() => {
     setPick,
     isPicking() { return !!pickMode; },
     jumpToPoint,
+    /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
+    applySelection: applySelectionRange,
     cancelTap() { clearTimeout(tapTimer); },
     /* W36：精读工作台只读接口 */
     blockRange: blockRangeOf,
@@ -3261,12 +3265,13 @@ const DICT = (() => {
     if (!panel) return;
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('ai-open');
+    document.body.classList.add('ai-open', 'dict-open');
   }
   function close() {
     if (!panel) return;
     panel.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('dict-open');
     if (!document.querySelector('.ai-panel.open:not(.song-panel)')) document.body.classList.remove('ai-open');
   }
 
@@ -3943,7 +3948,7 @@ const EXPLAIN = (() => {
     if (!ui) makeUI();
     ui.panel.classList.add('open');
     ui.panel.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('ai-open');
+    document.body.classList.add('ai-open', 'explain-open');
     const t = target || resolveTarget();
     if (!t) {
       current = null;
@@ -3959,7 +3964,7 @@ const EXPLAIN = (() => {
   }
   function closePanel() {
     stop();
-    document.body.classList.remove('ai-open');
+    document.body.classList.remove('ai-open', 'explain-open');
     if (ui) {
       if (ui.panel.contains(document.activeElement)) {
         const btn = document.getElementById('aiBtn');
@@ -4027,6 +4032,7 @@ const EXPLAIN = (() => {
   bar.hidden = true;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', '选中文字');
+  window.__JP_SELBAR = true;  // TTS 看到它就不再单独浮「设为朗读范围」
   var canStudy = false;
   try { canStudy = !!JP_LS.getItem('jp-token'); } catch (e) { }
   bar.innerHTML =
@@ -4034,25 +4040,15 @@ const EXPLAIN = (() => {
     '<button type="button" data-act="translate">译</button>' +
     '<button type="button" data-act="explain">解</button>' +
     '<button type="button" data-act="read">读</button>' +
+    '<button type="button" data-act="range" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>' +
     '<button type="button" data-act="more" aria-label="更多">⋯</button>';
   document.body.appendChild(bar);
 
   let timer = 0;
   let lastRange = null;  // iPad 点浮条时选区可能先被收掉，先存一份
-  // iPad / 触屏：系统自带的拷贝 / 翻译气泡就浮在选区上方，我们的条改停屏幕底部
-  const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  if (TOUCH) bar.classList.add('touch');
+  // 统一停屏幕底部：不跟选区飘在正文中间，也不会和「设为朗读范围」叠在一起
+  bar.classList.add('touch');
   const hide = () => { bar.hidden = true; document.body.classList.remove('sel-open'); };
-  function place(rect) {
-    if (TOUCH) return;
-    const w = bar.offsetWidth || 150, h = bar.offsetHeight || 42;
-    let x = rect.left + rect.width / 2 - w / 2;
-    let y = rect.top - h - 8;
-    x = Math.max(8, Math.min(x, innerWidth - w - 8));
-    if (y < 8) y = Math.min(innerHeight - h - 8, rect.bottom + 8);
-    bar.style.left = x + 'px';
-    bar.style.top = y + 'px';
-  }
   function check() {
     // 双击查词会开词条面板：让位给它，不叠两个浮层
     if (document.querySelector('.dict-panel.open')) { hide(); return; }
@@ -4070,9 +4066,8 @@ const EXPLAIN = (() => {
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     if (!rect || (!rect.width && !rect.height)) { hide(); return; }
     lastRange = sel.getRangeAt(0).cloneRange();
-    if (TOUCH) document.body.classList.add('sel-open');
+    document.body.classList.add('sel-open');
     bar.hidden = false;
-    place(rect);
   }
   document.addEventListener('selectionchange', () => {
     clearTimeout(timer);
@@ -4099,6 +4094,8 @@ const EXPLAIN = (() => {
       if (typeof EXPLAIN !== 'undefined') EXPLAIN.toggle();
     } else if (act === 'read') {
       if (typeof TTS !== 'undefined') TTS.playPause();
+    } else if (act === 'range') {
+      if (typeof TTS !== 'undefined' && TTS.applySelection) TTS.applySelection();
     } else {
       document.body.classList.add('tools-open');
     }
@@ -5267,6 +5264,7 @@ const READER_ZH = (() => {
   function closeUpgradePanels() {
     document.body.classList.remove('tools-open');
     document.body.classList.remove('ai-open');
+    document.body.classList.remove('explain-open');
     var gateOpen = gate && !gate.hidden;
     var authOpen = auth && !auth.hidden;
     var remindOpen = remind && !remind.hidden;

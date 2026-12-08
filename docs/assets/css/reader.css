@@ -146,15 +146,18 @@ body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
   font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
 .sel-bar[hidden] { display: none; }
 .sel-bar button { border: 0; background: none; color: var(--fg); min-height: 40px; min-width: 44px;
+  white-space: nowrap;
   padding: 0 14px; border-radius: 999px; font-size: 14px; cursor: pointer; }
 .sel-bar button:hover { background: var(--accent-weak); color: var(--accent); }
 .sel-bar button.primary { background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
 .sel-bar button.primary:hover { background: var(--accent-strong); color: #fff; }
-/* 触屏：不跟选区走，固定停在底部，避开系统拷贝 / 翻译气泡；朗读按钮暂时让位 */
+/* 触屏 / 统一停底：固定底部居中，不跟选区走，也不会被左侧 50% 的可用宽度压扁 */
 .sel-bar.touch { left: 50%; right: auto; top: auto; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 16px);
+  overflow-x: auto; scrollbar-width: none;
   gap: 4px; padding: 6px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); }
-.sel-bar.touch button { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.sel-bar.touch button { min-height: 44px; padding: 0 12px; font-size: 15px; }
 .sel-bar.touch button.primary { font-size: 16px; }
 body.sel-open .read-cluster { opacity: 0; pointer-events: none; }
 .read-cluster { transition: opacity .15s ease, right .22s ease; }
@@ -482,10 +485,24 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   }
   .ai-panel.open { transform: none; }
 }
+/* 讲解面板与精读工作台同侧：都从左边出，正文阅读流不在左右两边跳 */
+#aiPanel {
+  left: 0; right: auto; border-left: 0; border-right: 1px solid var(--line);
+  box-shadow: 8px 0 30px rgba(0,0,0,.14); transform: translateX(-104%);
+}
+#aiPanel.open { transform: none; }
+@media (pointer: coarse), (max-width: 820px) {
+  #aiPanel { left: 0; right: 0; border-right: 0; transform: translateY(104%); }
+  #aiPanel.open { transform: none; }
+}
 .toolbar, .read-cluster { transition: right .22s ease; }
-body.ai-open .toolbar { right: calc(clamp(320px, 42vw, 420px) + 16px); }
-body.ai-open .read-cluster { right: calc(clamp(320px, 42vw, 420px) + 18px); }
-body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
+/* 查词是右侧抽屉：开着时才把右下角控件让开；讲解已经搬到左侧，不再需要位移。
+   窄屏下查词也是底部抽屉，这几条不生效（下面的窄屏规则管左右 8px）。 */
+@media (pointer: fine) and (min-width: 821px) {
+  body.dict-open .toolbar { right: calc(clamp(320px, 42vw, 420px) + 16px); }
+  body.dict-open .read-cluster { right: calc(clamp(320px, 42vw, 420px) + 18px); }
+  body.dict-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
+}
 .ai-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .ai-head b { font-size: 14px; font-weight: 600; }
 .ai-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -704,6 +721,11 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
   body.wb-open:not(.ai-open) {
     margin-left: clamp(360px, 42vw, 460px);
     max-width: min(44em, calc(100% - clamp(360px, 42vw, 460px) - 1.3em));
+  }
+  /* 讲解面板也在左边：正文让出这一栏，别把刚点的那句压在面板下面 */
+  body.explain-open {
+    margin-left: clamp(320px, 42vw, 420px);
+    max-width: min(44em, calc(100% - clamp(320px, 42vw, 420px) - 1.3em));
   }
 }
 /* 工作台打开时，页面上小提示让位，避免压在面板头上 */

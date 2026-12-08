@@ -1473,6 +1473,8 @@ const TTS = (() => {
   }
 
   function showRangeAction() {
+    // 日文书阅读页有选中浮动条（#selBar），「设为范围」并在那条里，别再浮一层
+    if (window.__JP_SELBAR) { hideRangeAction(); return; }
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
     const r = sel.getRangeAt(0);
@@ -2123,6 +2125,8 @@ const TTS = (() => {
     setPick,
     isPicking() { return !!pickMode; },
     jumpToPoint,
+    /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
+    applySelection: applySelectionRange,
     cancelTap() { clearTimeout(tapTimer); },
     /* W36：精读工作台只读接口 */
     blockRange: blockRangeOf,
@@ -3251,6 +3255,7 @@ const SONG = (() => {
   function closeUpgradePanels() {
     document.body.classList.remove('tools-open');
     document.body.classList.remove('ai-open');
+    document.body.classList.remove('explain-open');
     var gateOpen = gate && !gate.hidden;
     var authOpen = auth && !auth.hidden;
     var remindOpen = remind && !remind.hidden;
