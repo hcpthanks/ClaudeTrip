@@ -215,7 +215,33 @@ document.documentElement.classList.add('jp-full');
 
 <div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
   <div class="tool-sheet-head"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b><button type="button" class="tool-sheet-x" data-zh-aria-label="收起设置" data-ja-aria-label="設定を閉じる">×</button></div>
-  <div class="tts-panel" id="ttsPanel">
+  <button type="button" class="tool-conn" id="aiConnBtn" aria-expanded="false">
+  <svg class="tool-conn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5V7zM12 14v6"/></svg>
+  <span class="tool-conn-t" data-zh>连接设置</span><span class="tool-conn-t" data-ja>接続設定</span>
+  <span class="tool-conn-v" id="aiConnMode"></span>
+  <svg class="tool-conn-chev" viewBox="0 0 12 12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+</button>
+<div class="tts-panel" id="ttsPanel">
+    <div class="ai-set tts-wide" id="aiSet">
+      <label>使用方式</label>
+      <div class="ai-mode" id="aiMode" role="group" aria-label="使用方式">
+        <button type="button" data-mode="server" aria-pressed="true">本站服务</button>
+        <button type="button" data-mode="byok" aria-pressed="false">我自己接模型</button>
+      </div>
+      <p class="ai-mode-tip" id="aiModeTip">登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。</p>
+      <div id="aiByok">
+        <label>服务商</label>
+        <select id="aiPreset"></select>
+        <label>接口地址</label>
+        <input id="aiBase" placeholder="http://127.0.0.1:11434">
+        <label>模型名</label>
+        <input id="aiModel" placeholder="qwen2.5:7b-instruct">
+        <label>API Key（本地 Ollama 可留空）</label>
+        <input id="aiKey" type="password" autocomplete="off" placeholder="sk-...">
+        <div class="ai-hint">Key 只存在你自己的浏览器里，随请求直接发给你选的服务商，本站不经手。改完点「重新解析」生效。</div>
+      </div>
+      <div class="ai-hint" id="aiHint"></div>
+    </div>
     <div class="tts-field tts-wide">
       <label for="uiLangSel" data-zh="界面语言" data-ja="表示言語"></label>
       <select id="uiLangSel">

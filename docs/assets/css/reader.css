@@ -313,7 +313,7 @@ body.tools-open .toolbar { display: flex; }
 body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
 .tool-sheet-head {
   display: flex; order: -2; width: 100%; align-items: center;
-  justify-content: space-between; margin-bottom: 2px;
+  justify-content: flex-start; margin-bottom: 2px;
 }
 @media (min-width: 720px) {
   .tool-sheet-head { cursor: move; user-select: none; touch-action: none; }
@@ -322,7 +322,28 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
 .tool-sheet-head b { font-size: 15px; letter-spacing: .08em; color: var(--ink-soft); }
 .toolbar .tool-sheet-x {
   width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1;
+  margin-left: auto;
 }
+/* 连接设置：面板顶部整行按钮，46px 高，图标 + 当前方式 + 展开箭头 */
+.toolbar .tool-conn {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: 46px; order: -1;
+  margin: 2px 0 12px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper-2); color: var(--ink-soft); font-size: 14px; text-align: left;
+  box-shadow: 0 1px 2px rgba(36,31,24,.05);
+}
+.toolbar .tool-conn:hover, .toolbar .tool-conn[aria-expanded="true"] {
+  border-color: var(--accent); color: var(--accent);
+}
+.toolbar .tool-conn-ico { width: 18px; height: 18px; flex: none; }
+.toolbar .tool-conn-v { margin-left: auto; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+.toolbar .tool-conn[aria-expanded="true"] .tool-conn-v { color: var(--accent); }
+.toolbar .tool-conn-chev { width: 11px; height: 11px; flex: none; transition: transform .15s ease; }
+.toolbar .tool-conn[aria-expanded="true"] .tool-conn-chev { transform: rotate(180deg); }
+.toolbar .ai-set {
+  margin: 0 0 6px; padding: 2px 0 6px; border-top: 0; border-bottom: 1px solid var(--line);
+}
+.toolbar .ai-mode button { width: auto; height: 36px; box-shadow: none; }
+.toolbar .ai-set input, .toolbar .ai-set select { height: 34px; }
 .toolbar button {
   width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: var(--surface); color: var(--fg); font-size: 16px; cursor: pointer;
@@ -467,10 +488,6 @@ body.ai-open .read-cluster { right: calc(clamp(320px, 42vw, 420px) + 18px); }
 body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
 .ai-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .ai-head b { font-size: 14px; font-weight: 600; }
-.ai-gear { width: 32px; height: 32px; display: grid; place-items: center; flex: 0 0 auto;
-  border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface);
-  color: var(--fg); font-size: 17px; line-height: 1; cursor: pointer; padding: 0; }
-.ai-gear:hover, .ai-gear[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
 .ai-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-quota { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ai-x { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer; color: var(--muted); padding: 2px 6px; }
@@ -489,17 +506,8 @@ body.ai-open .tool-gear { right: calc(clamp(320px, 42vw, 420px) + 24px); }
   border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; min-height: 32px;
 }
 .ai-foot button:hover { border-color: var(--accent); color: var(--accent); }
-.ai-set { display: none; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 14px 14px;
-  border-top: 1px solid var(--line); font-size: 12px; }
+.ai-set { display: none; padding: 0 14px 14px; border-top: 1px solid var(--line); font-size: 12px; }
 .ai-set.open { display: block; }
-/* 设置是独立视图：盖过解析正文，不再被正文挤到最底部 */
-.ai-panel.set-open .ai-target,
-.ai-panel.set-open .ai-body,
-.ai-panel.set-open .ai-foot { display: none; }
-.ai-set-back { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0 0;
-  padding: 6px 8px; border: 0; border-radius: 7px; background: transparent;
-  color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
-.ai-set-back:hover { background: var(--accent-weak); }
 .ai-set label { display: block; color: var(--muted); margin: 8px 0 2px; }
 .ai-mode { display: flex; gap: 6px; margin: 6px 0 2px; }
 .ai-mode button { flex: 1 1 0; min-height: 36px; border: 1px solid var(--line-strong); border-radius: 9px;

@@ -117,18 +117,7 @@
 .ls-export-menu button:hover, .ls-export-menu button:focus-visible {
   background: var(--accent-soft); color: var(--accent); outline: none; }
 .ls-export-ext { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
-/* 全屏字幕抽屉：同一个组件，深色一套 */
-.ls-export-fs { align-items: stretch; margin: 0; padding: 10px 14px 12px;
-  border-bottom: 1px solid rgba(255,255,255,.14); color: #bbb; }
-.ls-export-fs .ls-export-btn { width: 100%; justify-content: space-between;
-  background: transparent; border-color: rgba(255,255,255,.2); color: #ddd; }
-.ls-export-fs .ls-export-btn:hover, .ls-export-fs .ls-export-btn[aria-expanded="true"] {
-  color: #fff; border-color: rgba(255,255,255,.45); }
-.ls-export-fs .ls-export-menu { left: 0; right: 0; background: #242220; border-color: rgba(255,255,255,.18); }
-.ls-export-fs .ls-export-menu button { color: #eee; }
-.ls-export-fs .ls-export-menu button:hover, .ls-export-fs .ls-export-menu button:focus-visible {
-  background: rgba(255,255,255,.08); color: #fff; }
-.ls-export-fs .ls-export-ext { color: #9a948a; }
+/* 全屏字幕表不再放导出：窗口态的句子表表头已经有一个 */
 @media (hover: none), (max-width: 820px) {
   .ls-export-btn { height: 44px; }
 }
@@ -217,6 +206,12 @@ body.is-embed .ls-speed { padding: 0 5px; font-size: 13px; }
 body.is-embed .ls-pos { display: none; }
 body.is-embed .ls-list { max-height: 140px; overflow: auto; margin-top: 8px; }
 body.is-embed .ls-list li { font-size: 14px; padding: 7px 10px 7px 40px; }
+/* 首页展示：只留字幕舞台 + 控制条 + 句子表，视频、导出、句子数都不出现 */
+body.is-embed #lsMediaBox { display: none; }
+body.is-embed .ls-list-head { display: none; }
+body.is-embed .ls-stage { height: clamp(260px, 40vh, 340px);
+  background: radial-gradient(120% 90% at 50% 0%, #241d18 0%, #0d0b0a 70%); }
+body.is-embed .ls-cap { bottom: 14%; }
 /* 点词 / 句译 / 讲解（P2） */
 .ls-w { cursor: pointer; }
 .ls-list li .ls-w:hover, .ls-drawer li .ls-w:hover { border-bottom: 1px dotted currentColor; }
@@ -472,7 +467,6 @@ body.is-embed .ls-save { display: none; }
       <aside class="ls-drawer" id="lsDrawer" aria-label="字幕表" data-zh-aria="字幕表" data-ja-aria="字幕一覧">
         <div class="ls-drawer-head"><span data-zh>字幕表</span><span data-ja>字幕一覧</span>
           <button type="button" id="lsDrawerClose" aria-label="关闭">×</button></div>
-        <div class="ls-export ls-export-fs" id="lsExportDrawer" hidden></div>
         <ol id="lsDrawerList"></ol>
       </aside>
     </div>
@@ -1164,8 +1158,7 @@ body.is-embed .ls-save { display: none; }
     if (count) count.textContent = has ? T('句子 ' + cues.length, '文 ' + cues.length) : '';
   }
   function initExport() {
-    exportBars = [document.getElementById('lsExportBar'),
-                  document.getElementById('lsExportDrawer')].filter(Boolean);
+    exportBars = [document.getElementById('lsExportBar')].filter(Boolean);
     paintExport();
     document.addEventListener('click', closeExportMenus);
     if (window.UI) UI.onChange(paintExport);

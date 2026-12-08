@@ -265,7 +265,7 @@ function toggleTheme() {
     head.addEventListener('dblclick', resetPos);
     head.addEventListener('pointerdown', ev => {
       if (isNarrow() || ev.button !== 0) return;
-      if (ev.target.closest('.tool-sheet-x')) return;
+      if (ev.target.closest('.tool-sheet-x, .tool-conn')) return;
       const r = sheet.getBoundingClientRect();
       const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
       const move = e => place(e.clientX - dx, e.clientY - dy);
@@ -296,6 +296,22 @@ function toggleTheme() {
   });
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
+  const connBtn = document.getElementById('aiConnBtn');
+  const aiSet = document.getElementById('aiSet');
+  if (connBtn && aiSet) {
+    const connMode = document.getElementById('aiConnMode');
+    if (connMode) {
+      let mode = 'server';
+      try { mode = JP_LS.getItem('jp-ai-mode') || 'server'; } catch (e) { }
+      connMode.textContent = mode === 'byok' ? '我自己接模型' : '本站服务';
+    }
+    connBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (typeof EXPLAIN !== 'undefined' && EXPLAIN.settings) EXPLAIN.settings();
+      const open = aiSet.classList.toggle('open');
+      connBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
   document.addEventListener('click', ev => {
     if (!document.body.classList.contains('tools-open')) return;
     if (ev.target.closest && (ev.target.closest('.toolbar') || ev.target.closest('.tool-gear'))) return;
@@ -3594,31 +3610,9 @@ const EXPLAIN = (() => {
       <div class="ai-head">
         <b>句子解析</b><span class="ai-status" id="aiStatus"></span>
         <span class="ai-quota" id="aiQuota"></span>
-        <button class="ai-gear" type="button" id="aiGear" title="使用方式与设置" aria-label="使用方式与设置">⚙</button>
         <button class="ai-x" type="button" id="aiClose" title="关闭（Esc）">✕</button>
       </div>
       <div class="ai-target" id="aiTarget"></div>
-      <div class="ai-set" id="aiSet">
-        <button type="button" class="ai-set-back" id="aiSetBack">← 返回解析</button>
-        <label>使用方式</label>
-        <div class="ai-mode" id="aiMode" role="group" aria-label="使用方式">
-          <button type="button" data-mode="server" aria-pressed="true">本站服务</button>
-          <button type="button" data-mode="byok" aria-pressed="false">我自己接模型</button>
-        </div>
-        <p class="ai-mode-tip" id="aiModeTip">登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。</p>
-        <div id="aiByok">
-          <label>服务商</label>
-          <select id="aiPreset"></select>
-          <label>接口地址</label>
-          <input id="aiBase" placeholder="http://127.0.0.1:11434">
-          <label>模型名</label>
-          <input id="aiModel" placeholder="qwen2.5:7b-instruct">
-          <label>API Key（本地 Ollama 可留空）</label>
-          <input id="aiKey" type="password" autocomplete="off" placeholder="sk-...">
-          <div class="ai-hint">Key 只存在你自己的浏览器里，随请求直接发给你选的服务商，本站不经手。改完点「重新解析」生效。</div>
-        </div>
-        <div class="ai-hint" id="aiHint"></div>
-      </div>
       <div class="ai-body" id="aiBody"></div>
       <div class="ai-foot">
         <button type="button" id="aiCopy" title="复制这段讲解">复制</button>
@@ -3636,29 +3630,31 @@ const EXPLAIN = (() => {
       target: panel.querySelector('#aiTarget'),
       body: panel.querySelector('#aiBody'),
       stopBtn: panel.querySelector('#aiStop'),
-      setBox: panel.querySelector('#aiSet'),
-      modeBtns: Array.prototype.slice.call(panel.querySelectorAll('#aiMode button')),
-      modeTip: panel.querySelector('#aiModeTip'),
-      byokBox: panel.querySelector('#aiByok'),
-      presetSel: panel.querySelector('#aiPreset'),
-      baseInput: panel.querySelector('#aiBase'),
-      modelInput: panel.querySelector('#aiModel'),
-      keyInput: panel.querySelector('#aiKey'),
-      hint: panel.querySelector('#aiHint')
+      setBox: document.getElementById('aiSet'),
+      modeBtns: Array.prototype.slice.call(document.querySelectorAll('#aiMode button')),
+      modeTip: document.getElementById('aiModeTip'),
+      byokBox: document.getElementById('aiByok'),
+      presetSel: document.getElementById('aiPreset'),
+      baseInput: document.getElementById('aiBase'),
+      modelInput: document.getElementById('aiModel'),
+      keyInput: document.getElementById('aiKey'),
+      hint: document.getElementById('aiHint')
     };
-    for (const p of PRESETS) {
-      const o = document.createElement('option');
-      o.value = p.id;
-      o.textContent = p.name;
-      ui.presetSel.appendChild(o);
+    if (ui.presetSel) {
+      for (const p of PRESETS) {
+        const o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        ui.presetSel.appendChild(o);
+      }
+      syncMode();
+      ui.byokBox.hidden = useServer();
+      ui.presetSel.value = presetId();
+      ui.baseInput.value = base();
+      ui.modelInput.value = model();
+      ui.keyInput.value = apiKey();
+      updateHint();
     }
-    syncMode();
-    ui.byokBox.hidden = useServer();
-    ui.presetSel.value = presetId();
-    ui.baseInput.value = base();
-    ui.modelInput.value = model();
-    ui.keyInput.value = apiKey();
-    updateHint();
 
     panel.querySelector('#aiClose').addEventListener('click', closePanel);
     panel.querySelector('#aiRetry').addEventListener('click', rerun);
@@ -3666,50 +3662,43 @@ const EXPLAIN = (() => {
     panel.querySelector('#aiCopyQ').addEventListener('click', copyQuestion);
     panel.querySelector('#aiLink').addEventListener('click', copyLink);
     ui.stopBtn.addEventListener('click', stop);
-    const gearBtn = panel.querySelector('#aiGear');
-    const setBack = panel.querySelector('#aiSetBack');
-    gearBtn.setAttribute('aria-expanded', 'false');
-    function setSettingsOpen(open) {
-      ui.setBox.classList.toggle('open', open);
-      ui.panel.classList.toggle('set-open', open);
-      gearBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) { syncMode(); updateHint(); }
+    if (ui.presetSel) {
+      ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
+        JP_LS.setItem(modeKey, btn.dataset.mode);
+        ui.byokBox.hidden = useServer();
+        syncMode();
+        updateHint();
+      }));
+      ui.presetSel.addEventListener('change', () => {
+        JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
+        const p = preset();
+        if (p.id !== 'custom') {
+          ui.baseInput.value = p.base;
+          ui.modelInput.value = p.model;
+          JP_LS.setItem('jp-ai-base', p.base);
+          JP_LS.setItem('jp-ai-model', p.model);
+        }
+        updateHint();
+      });
+      ui.baseInput.addEventListener('change', () => {
+        JP_LS.setItem('jp-ai-base', ui.baseInput.value.trim());
+        updateHint();
+      });
+      ui.baseInput.addEventListener('input', updateHint);
+      ui.modelInput.addEventListener('change', () => JP_LS.setItem('jp-ai-model', ui.modelInput.value.trim()));
+      ui.keyInput.addEventListener('change', () => {
+        JP_LS.setItem('jp-ai-key', ui.keyInput.value.trim());
+        updateHint();
+      });
     }
-    gearBtn.addEventListener('click', () => setSettingsOpen(!ui.setBox.classList.contains('open')));
-    setBack.addEventListener('click', () => { setSettingsOpen(false); gearBtn.focus(); });
-    ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
-      JP_LS.setItem(modeKey, btn.dataset.mode);
-      ui.byokBox.hidden = useServer();
-      syncMode();
-      updateHint();
-    }));
-    ui.presetSel.addEventListener('change', () => {
-      JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
-      const p = preset();
-      if (p.id !== 'custom') {
-        ui.baseInput.value = p.base;
-        ui.modelInput.value = p.model;
-        JP_LS.setItem('jp-ai-base', p.base);
-        JP_LS.setItem('jp-ai-model', p.model);
-      }
-      updateHint();
-    });
-    ui.baseInput.addEventListener('change', () => {
-      JP_LS.setItem('jp-ai-base', ui.baseInput.value.trim());
-      updateHint();
-    });
-    ui.baseInput.addEventListener('input', updateHint);
-    ui.modelInput.addEventListener('change', () => JP_LS.setItem('jp-ai-model', ui.modelInput.value.trim()));
-    ui.keyInput.addEventListener('change', () => {
-      JP_LS.setItem('jp-ai-key', ui.keyInput.value.trim());
-      updateHint();
-    });
   }
 
   function syncMode() {
     if (!ui) return;
     const cur = useServer() ? 'server' : 'byok';
     ui.modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === cur ? 'true' : 'false'));
+    const connMode = document.getElementById('aiConnMode');
+    if (connMode) connMode.textContent = cur === 'server' ? '本站服务' : '我自己接模型';
     if (ui.modeTip) {
       ui.modeTip.textContent = cur === 'server'
         ? '登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。'
@@ -3977,11 +3966,7 @@ const EXPLAIN = (() => {
         if (btn) btn.focus();
       }
       ui.panel.classList.remove('open');
-      ui.panel.classList.remove('set-open');
       ui.panel.setAttribute('aria-hidden', 'true');
-      if (ui.setBox) ui.setBox.classList.remove('open');
-      const gear = ui.panel.querySelector('#aiGear');
-      if (gear) gear.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -4001,13 +3986,6 @@ const EXPLAIN = (() => {
   });
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || !ui || !ui.panel.classList.contains('open')) return;
-    if (ui.setBox.classList.contains('open')) {
-      ui.setBox.classList.remove('open');
-      ui.panel.classList.remove('set-open');
-      const gear = ui.panel.querySelector('#aiGear');
-      if (gear) { gear.setAttribute('aria-expanded', 'false'); gear.focus(); }
-      return;
-    }
     closePanel();
   });
 
@@ -4025,6 +4003,12 @@ const EXPLAIN = (() => {
       run(false);
     },
     open: openPanel,
+    /* 连接设置：入口在阅读设置面板，解析面板不再管这一块 */
+    settings() {
+      if (!ui) makeUI();
+      syncMode();
+      updateHint();
+    },
     /* W36：工作台按句讲解，直接给目标，不依赖页面选区 */
     openWith(t) {
       if (typeof t === 'string') t = { sentence: t, before: '', after: '', block: '' };

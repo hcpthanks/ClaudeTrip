@@ -352,7 +352,7 @@ function toggleTheme() {
     head.addEventListener('dblclick', resetPos);
     head.addEventListener('pointerdown', ev => {
       if (isNarrow() || ev.button !== 0) return;
-      if (ev.target.closest('.tool-sheet-x')) return;
+      if (ev.target.closest('.tool-sheet-x, .tool-conn')) return;
       const r = sheet.getBoundingClientRect();
       const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
       const move = e => place(e.clientX - dx, e.clientY - dy);
@@ -383,6 +383,22 @@ function toggleTheme() {
   });
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
+  const connBtn = document.getElementById('aiConnBtn');
+  const aiSet = document.getElementById('aiSet');
+  if (connBtn && aiSet) {
+    const connMode = document.getElementById('aiConnMode');
+    if (connMode) {
+      let mode = 'server';
+      try { mode = JP_LS.getItem('jp-ai-mode') || 'server'; } catch (e) { }
+      connMode.textContent = mode === 'byok' ? '我自己接模型' : '本站服务';
+    }
+    connBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (typeof EXPLAIN !== 'undefined' && EXPLAIN.settings) EXPLAIN.settings();
+      const open = aiSet.classList.toggle('open');
+      connBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
   document.addEventListener('click', ev => {
     if (!document.body.classList.contains('tools-open')) return;
     if (ev.target.closest && (ev.target.closest('.toolbar') || ev.target.closest('.tool-gear'))) return;
