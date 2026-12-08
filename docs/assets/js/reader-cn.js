@@ -108,7 +108,7 @@ function bookBlocks() {
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
-  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
+  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
   + ' .range-chip, .range-action, .range-toast, .sel-bar';
 function isUiTarget(el) {
@@ -374,6 +374,82 @@ function toggleTheme() {
     const r = sheet.getBoundingClientRect();
     place(r.left, r.top);
   });
+
+  /* 朗读控制台：桌面从任意空白处拖，触屏从顶部把手拖，双击空白处复位；
+     位置记在 jp-cluster-pos。桌面从按钮上按下也算起点，但移动超过 6px 才真的拖。 */
+  const cluster = document.getElementById('readCluster');
+  const CPOS = 'jp-cluster-pos';
+  let clusterMoved = false;
+  const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 719px)').matches;
+  function placeCluster(x, y) {
+    const r = cluster.getBoundingClientRect();
+    const w = r.width || 200, h = r.height || 160;
+    const px = Math.max(8, Math.min(x, innerWidth - w - 8));
+    // 触屏的把手伸出控制台顶部 14px，别让它被拖到屏幕外
+    const py = Math.max(clusterNarrow() ? 22 : 8, Math.min(y, innerHeight - h - 8));
+    cluster.style.left = px + 'px';
+    cluster.style.top = py + 'px';
+    cluster.style.right = 'auto';
+    cluster.style.bottom = 'auto';
+    cluster.classList.add('dragged');
+    return { x: px, y: py };
+  }
+  function resetCluster() {
+    try { JP_LS.removeItem(CPOS); } catch (e) { }
+    cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
+    cluster.classList.remove('dragged');
+  }
+  if (cluster) {
+    try {
+      const p = JSON.parse(JP_LS.getItem(CPOS) || 'null');
+      if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
+    } catch (e) { }
+    cluster.addEventListener('pointerdown', ev => {
+      const coarse = clusterNarrow();
+      // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
+      if (coarse && !(ev.target.closest && ev.target.closest('.rc-grip'))) return;
+      if (!coarse && ev.button !== 0) return;
+      if (ev.target.closest && ev.target.closest('select')) return;
+      if (coarse) ev.preventDefault();
+      const r = cluster.getBoundingClientRect();
+      const sx = ev.clientX, sy = ev.clientY;
+      const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      clusterMoved = false;
+      const move = e => {
+        if (!clusterMoved && Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6) return;
+        clusterMoved = true;
+        placeCluster(e.clientX - dx, e.clientY - dy);
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        if (clusterMoved) {
+          const r2 = cluster.getBoundingClientRect();
+          try { JP_LS.setItem(CPOS, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
+        }
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
+    /* 拖完浏览器还会补一次 click：吞掉它，别让按钮被误触 */
+    cluster.addEventListener('click', ev => {
+      if (!clusterMoved) return;
+      clusterMoved = false;
+      ev.stopPropagation();
+      ev.preventDefault();
+    }, true);
+    cluster.addEventListener('dblclick', ev => {
+      if (ev.target.closest('button, select')) return;
+      resetCluster();
+    });
+    addEventListener('resize', () => {
+      if (!cluster.classList.contains('dragged')) return;
+      const r = cluster.getBoundingClientRect();
+      placeCluster(r.left, r.top);
+    });
+  }
 
   gear.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -741,7 +817,6 @@ const TTS = (() => {
   const auditionBtn = document.getElementById('ttsAudition');
   const voiceNote = document.getElementById('ttsVoiceNote');
   const rateEl = document.getElementById('ttsRate');
-  const rateVal = document.getElementById('ttsRateVal');
   const repeatSel = document.getElementById('ttsRepeat');
   const modeSel = document.getElementById('ttsMode');
   const startInfo = document.getElementById('ttsStartInfo');
@@ -779,7 +854,6 @@ const TTS = (() => {
   let gapTick = null;  // 停顿倒计时刷新
   let trackLoaded = false; // 已读过持久化的选段，之后才允许写回
   let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免 320ms 后又被当成「从这句开始读」
-  let tapTimer = null;     // 单击起读的 320ms 延迟，双击时取消
   let wraps = [];
   let rubyHls = [];
   let loadingMore = false;     // 大书分批加载时，等待下一批进入队列
@@ -1360,8 +1434,6 @@ const TTS = (() => {
 
   function stop() {
     cancelGap();
-    clearTimeout(tapTimer);   // 停止后不再接受待触发的单击起读
-    tapTimer = null;
     pendingResumeTarget = null;
     setState('idle');
     gen++;
@@ -1446,8 +1518,6 @@ const TTS = (() => {
 
   function clearRange() {
     if (getState() !== 'idle') stop();
-    clearTimeout(tapTimer);
-    tapTimer = null;
     startIdx = null;
     endIdx = null;
     updateRangeInfo();
@@ -1884,11 +1954,15 @@ const TTS = (() => {
     syncVoiceNote();
   }
 
-  rateEl.value = JP_LS.getItem('jp-tts-rate') || '1';
-  const syncRate = () => { rateVal.textContent = parseFloat(rateEl.value); };
-  syncRate();
-  rateEl.addEventListener('input', () => {
-    syncRate();
+  /* 语速在朗读控制台上，7 档下拉；旧版滑杆存的值（如 0.8）取最近一档 */
+  {
+    const RATES = ['0.5', '0.75', '1', '1.25', '1.5', '1.75', '2'];
+    const v = parseFloat(JP_LS.getItem('jp-tts-rate') || '1') || 1;
+    let best = RATES[0];
+    RATES.forEach(o => { if (Math.abs(parseFloat(o) - v) < Math.abs(parseFloat(best) - v)) best = o; });
+    rateEl.value = best;
+  }
+  rateEl.addEventListener('change', () => {
     JP_LS.setItem('jp-tts-rate', rateEl.value);
     updateRepeatBadge();
   });
@@ -1939,13 +2013,16 @@ const TTS = (() => {
     auditionAudio.play().catch(() => {});
   });
   document.addEventListener('click', onDocClick);
-  // 单击正文：延后 320ms，等双击判定；双击时由查词脚本调用 TTS.cancelTap() 取消
+  /* 单击正文：立刻从这一句开始朗读，空闲时也起读。双击同义，第二下从同一句重来。
+     拖动选字（位移 >5px）、已有非空选区、点 UI 都不算。 */
   document.addEventListener('click', ev => {
-    clearTimeout(tapTimer);
     if (isUiTarget(ev.target)) return;
     // 面板开着时点正文只关面板，不顺手起读
-    const sheetWasOpen = document.body.classList.contains('tools-open');
-    tapTimer = setTimeout(() => { if (!sheetWasOpen) jumpToPoint(ev.clientX, ev.clientY); }, 320);
+    if (document.body.classList.contains('tools-open')) return;
+    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    jumpToPoint(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener('mouseup', onDocMouseUp);
   synth.onvoiceschanged = loadVoices;
@@ -2044,7 +2121,6 @@ const TTS = (() => {
     if (Date.now() - pickConsumed < 500) return false;
     if (panel.classList.contains('open') || pickMode) return false;
     const hasRange = startIdx != null || endIdx != null;
-    if (!hasRange && getState() !== 'playing' && getState() !== 'paused' && getState() !== 'gap') return false;
     if (!queue.length) buildQueue();
     if (!queue.length) return false;
     const i = queueIndexAtRange(pointRange(x, y));
@@ -2052,7 +2128,7 @@ const TTS = (() => {
     if (hasRange) {
       const s = startIdx == null ? 0 : startIdx;
       const e = endIdx == null ? queue.length - 1 : endIdx;
-      if (i < s || i > e) { flash(UI.t('这一句在选段之外，先清除或重设范围', 'この文は範囲の外です。先に範囲を消すか設定し直してください')); return false; }
+      if (i < s || i > e) return false;  // 范围外单击静默忽略
     }
     idx = i;
     startFrom(i);
@@ -2127,7 +2203,6 @@ const TTS = (() => {
     jumpToPoint,
     /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
     applySelection: applySelectionRange,
-    cancelTap() { clearTimeout(tapTimer); },
     /* W36：精读工作台只读接口 */
     blockRange: blockRangeOf,
     setBlockRange,

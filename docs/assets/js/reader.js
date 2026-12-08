@@ -21,7 +21,7 @@ function bookBlocks() {
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
-  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel, .dict-panel,'
+  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
   + ' .range-chip, .range-action, .range-toast, .sel-bar';
 function isUiTarget(el) {
@@ -287,6 +287,82 @@ function toggleTheme() {
     const r = sheet.getBoundingClientRect();
     place(r.left, r.top);
   });
+
+  /* 朗读控制台：桌面从任意空白处拖，触屏从顶部把手拖，双击空白处复位；
+     位置记在 jp-cluster-pos。桌面从按钮上按下也算起点，但移动超过 6px 才真的拖。 */
+  const cluster = document.getElementById('readCluster');
+  const CPOS = 'jp-cluster-pos';
+  let clusterMoved = false;
+  const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 719px)').matches;
+  function placeCluster(x, y) {
+    const r = cluster.getBoundingClientRect();
+    const w = r.width || 200, h = r.height || 160;
+    const px = Math.max(8, Math.min(x, innerWidth - w - 8));
+    // 触屏的把手伸出控制台顶部 14px，别让它被拖到屏幕外
+    const py = Math.max(clusterNarrow() ? 22 : 8, Math.min(y, innerHeight - h - 8));
+    cluster.style.left = px + 'px';
+    cluster.style.top = py + 'px';
+    cluster.style.right = 'auto';
+    cluster.style.bottom = 'auto';
+    cluster.classList.add('dragged');
+    return { x: px, y: py };
+  }
+  function resetCluster() {
+    try { JP_LS.removeItem(CPOS); } catch (e) { }
+    cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
+    cluster.classList.remove('dragged');
+  }
+  if (cluster) {
+    try {
+      const p = JSON.parse(JP_LS.getItem(CPOS) || 'null');
+      if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
+    } catch (e) { }
+    cluster.addEventListener('pointerdown', ev => {
+      const coarse = clusterNarrow();
+      // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
+      if (coarse && !(ev.target.closest && ev.target.closest('.rc-grip'))) return;
+      if (!coarse && ev.button !== 0) return;
+      if (ev.target.closest && ev.target.closest('select')) return;
+      if (coarse) ev.preventDefault();
+      const r = cluster.getBoundingClientRect();
+      const sx = ev.clientX, sy = ev.clientY;
+      const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      clusterMoved = false;
+      const move = e => {
+        if (!clusterMoved && Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6) return;
+        clusterMoved = true;
+        placeCluster(e.clientX - dx, e.clientY - dy);
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        if (clusterMoved) {
+          const r2 = cluster.getBoundingClientRect();
+          try { JP_LS.setItem(CPOS, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
+        }
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
+    /* 拖完浏览器还会补一次 click：吞掉它，别让按钮被误触 */
+    cluster.addEventListener('click', ev => {
+      if (!clusterMoved) return;
+      clusterMoved = false;
+      ev.stopPropagation();
+      ev.preventDefault();
+    }, true);
+    cluster.addEventListener('dblclick', ev => {
+      if (ev.target.closest('button, select')) return;
+      resetCluster();
+    });
+    addEventListener('resize', () => {
+      if (!cluster.classList.contains('dragged')) return;
+      const r = cluster.getBoundingClientRect();
+      placeCluster(r.left, r.top);
+    });
+  }
 
   gear.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -654,7 +730,6 @@ const TTS = (() => {
   const auditionBtn = document.getElementById('ttsAudition');
   const voiceNote = document.getElementById('ttsVoiceNote');
   const rateEl = document.getElementById('ttsRate');
-  const rateVal = document.getElementById('ttsRateVal');
   const repeatSel = document.getElementById('ttsRepeat');
   const modeSel = document.getElementById('ttsMode');
   const startInfo = document.getElementById('ttsStartInfo');
@@ -692,7 +767,6 @@ const TTS = (() => {
   let gapTick = null;  // 停顿倒计时刷新
   let trackLoaded = false; // 已读过持久化的选段，之后才允许写回
   let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免 320ms 后又被当成「从这句开始读」
-  let tapTimer = null;     // 单击起读的 320ms 延迟，双击时取消
   let wraps = [];
   let rubyHls = [];
   let loadingMore = false;     // 大书分批加载时，等待下一批进入队列
@@ -1273,8 +1347,6 @@ const TTS = (() => {
 
   function stop() {
     cancelGap();
-    clearTimeout(tapTimer);   // 停止后不再接受待触发的单击起读
-    tapTimer = null;
     pendingResumeTarget = null;
     setState('idle');
     gen++;
@@ -1359,8 +1431,6 @@ const TTS = (() => {
 
   function clearRange() {
     if (getState() !== 'idle') stop();
-    clearTimeout(tapTimer);
-    tapTimer = null;
     startIdx = null;
     endIdx = null;
     updateRangeInfo();
@@ -1797,11 +1867,15 @@ const TTS = (() => {
     syncVoiceNote();
   }
 
-  rateEl.value = JP_LS.getItem('jp-tts-rate') || '1';
-  const syncRate = () => { rateVal.textContent = parseFloat(rateEl.value); };
-  syncRate();
-  rateEl.addEventListener('input', () => {
-    syncRate();
+  /* 语速在朗读控制台上，7 档下拉；旧版滑杆存的值（如 0.8）取最近一档 */
+  {
+    const RATES = ['0.5', '0.75', '1', '1.25', '1.5', '1.75', '2'];
+    const v = parseFloat(JP_LS.getItem('jp-tts-rate') || '1') || 1;
+    let best = RATES[0];
+    RATES.forEach(o => { if (Math.abs(parseFloat(o) - v) < Math.abs(parseFloat(best) - v)) best = o; });
+    rateEl.value = best;
+  }
+  rateEl.addEventListener('change', () => {
     JP_LS.setItem('jp-tts-rate', rateEl.value);
     updateRepeatBadge();
   });
@@ -1852,13 +1926,16 @@ const TTS = (() => {
     auditionAudio.play().catch(() => {});
   });
   document.addEventListener('click', onDocClick);
-  // 单击正文：延后 320ms，等双击判定；双击时由查词脚本调用 TTS.cancelTap() 取消
+  /* 单击正文：立刻从这一句开始朗读，空闲时也起读。双击同义，第二下从同一句重来。
+     拖动选字（位移 >5px）、已有非空选区、点 UI 都不算。 */
   document.addEventListener('click', ev => {
-    clearTimeout(tapTimer);
     if (isUiTarget(ev.target)) return;
     // 面板开着时点正文只关面板，不顺手起读
-    const sheetWasOpen = document.body.classList.contains('tools-open');
-    tapTimer = setTimeout(() => { if (!sheetWasOpen) jumpToPoint(ev.clientX, ev.clientY); }, 320);
+    if (document.body.classList.contains('tools-open')) return;
+    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    jumpToPoint(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener('mouseup', onDocMouseUp);
   synth.onvoiceschanged = loadVoices;
@@ -1957,7 +2034,6 @@ const TTS = (() => {
     if (Date.now() - pickConsumed < 500) return false;
     if (panel.classList.contains('open') || pickMode) return false;
     const hasRange = startIdx != null || endIdx != null;
-    if (!hasRange && getState() !== 'playing' && getState() !== 'paused' && getState() !== 'gap') return false;
     if (!queue.length) buildQueue();
     if (!queue.length) return false;
     const i = queueIndexAtRange(pointRange(x, y));
@@ -1965,7 +2041,7 @@ const TTS = (() => {
     if (hasRange) {
       const s = startIdx == null ? 0 : startIdx;
       const e = endIdx == null ? queue.length - 1 : endIdx;
-      if (i < s || i > e) { flash(UI.t('这一句在选段之外，先清除或重设范围', 'この文は範囲の外です。先に範囲を消すか設定し直してください')); return false; }
+      if (i < s || i > e) return false;  // 范围外单击静默忽略
     }
     idx = i;
     startFrom(i);
@@ -2040,7 +2116,6 @@ const TTS = (() => {
     jumpToPoint,
     /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
     applySelection: applySelectionRange,
-    cancelTap() { clearTimeout(tapTimer); },
     /* W36：精读工作台只读接口 */
     blockRange: blockRangeOf,
     setBlockRange,
@@ -3106,350 +3181,6 @@ const SONG = (() => {
   return window.SONG;
 })();
 
-/* ---------- 查词：点正文里的词，右侧出词条 ---------- */
-const DICT = (() => {
-  const STORE_KEY = 'jp-dict';
-  const SKIP_POS = /^(助詞|助動詞|記号|空白|フィラー)/;
-
-  let data = null, maxLen = 1;
-  let panel = null, bodyEl = null;
-  let cur = null;
-  let downX = 0, downY = 0;
-
-  const enabled = () => JP_LS.getItem(STORE_KEY) !== '0';
-  const readonly = () => document.documentElement.classList.contains('jp-limited');
-
-  let pending = null;
-  function load() {
-    if (data) return data;
-    data = { s: {}, w: {} };
-    const el = document.getElementById('dictData');
-    if (el) {
-      try { data = JSON.parse(el.textContent); } catch (e) { data = { s: {}, w: {} }; }
-    }
-    for (const k in data.w) { if (k.length > maxLen) maxLen = k.length; }
-    return data;
-  }
-  /* 站内书页把词库放在 assets/dict/<slug>.json：空闲预取，双击时若还没到就等它 */
-  function metaUrl() {
-    const m = document.getElementById('dictMeta');
-    if (!m) return '';
-    try { return (JSON.parse(m.textContent) || {}).url || ''; } catch (e) { return ''; }
-  }
-  function ensure() {
-    if (data) return Promise.resolve(data);
-    if (pending) return pending;
-    const url = metaUrl();
-    if (!url) return Promise.resolve(load());
-    pending = fetch(url).then(r => r.json()).then(j => {
-      data = j || { s: {}, w: {} };
-      for (const k in data.w) { if (k.length > maxLen) maxLen = k.length; }
-      pending = null;
-      return data;
-    }).catch(() => { data = { s: {}, w: {} }; pending = null; return data; });
-    return pending;
-  }
-
-  /* ---- 文本偏移工具：跳过 rt，口径与朗读/位置记忆一致 ---- */
-  function textNodes(root) {
-    const out = [];
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = w.nextNode())) {
-      if (n.parentElement && n.parentElement.tagName === 'RT') continue;
-      out.push(n);
-    }
-    return out;
-  }
-  const plain = root => textNodes(root).map(n => n.nodeValue).join('');
-  function offsetOf(root, node, local) {
-    let acc = 0;
-    for (const n of textNodes(root)) {
-      if (n === node) return acc + local;
-      acc += n.nodeValue.length;
-    }
-    return null;
-  }
-  function nodeAt(root, off) {
-    let acc = 0, edge = null;
-    for (const n of textNodes(root)) {
-      const L = n.nodeValue.length;
-      if (off < acc + L) return { node: n, local: off - acc };
-      if (off === acc + L) edge = { node: n, local: L };
-      acc += L;
-    }
-    return edge;
-  }
-  function pointOffset(root, x, y) {
-    const r = document.caretRangeFromPoint(x, y);
-    if (!r) return null;
-    let node = r.startContainer;
-    if (node.nodeType === 3 && node.parentElement && node.parentElement.tagName === 'RT') {
-      node = textNodes(node.parentElement.parentElement)[0];
-      if (!node) return null;
-      return offsetOf(root, node, 0);
-    }
-    if (node.nodeType !== 3) return null;
-    return offsetOf(root, node, r.startOffset);
-  }
-
-  /* ---- 取词：包含点击位置的最长词（不是从点击处往后匹配）---- */
-  function resolve(text, off) {
-    const d = load();
-    let best = null;
-    for (let s = Math.max(0, off - 8); s <= off; s++) {
-      for (let L = Math.min(maxLen, text.length - s); L >= 1; L--) {
-        if (s + L <= off) break;
-        const cand = text.slice(s, s + L);
-        const base = d.s[cand] || cand;
-        if (d.w[base] && (!best || L > best.L)) best = { s, L, word: cand, base };
-      }
-    }
-    return best;
-  }
-
-  /* 取包含该位置的整句：以 。！？ 断句，带上成对的引号 */
-  function sentenceBounds(t, s, e) {
-    const END = '。！？!?．';
-    const CLOSE = '」』）)】〕';
-    let a = s;
-    while (a > 0 && END.indexOf(t[a - 1]) < 0 && CLOSE.indexOf(t[a - 1]) < 0) a--;
-    while (a < t.length && CLOSE.indexOf(t[a]) >= 0) a++;
-    let b = e;
-    while (b < t.length && END.indexOf(t[b]) < 0) b++;
-    if (b < t.length) b++;
-    while (b < t.length && CLOSE.indexOf(t[b]) >= 0) b++;
-    if (t[b - 1] === '」' || t[b - 1] === '』') {
-      const open = t[b - 1] === '」' ? '「' : '『';
-      const hit = t.lastIndexOf(open, a);
-      if (hit >= 0) a = hit;
-    }
-    return [a, b];
-  }
-
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  }
-  /* 从原文里切一段，保留 ruby，例句也能看到假名 */
-  function sliceFragment(root, start, end) {
-    const a = nodeAt(root, start), b = nodeAt(root, end);
-    if (!a || !b) return null;
-    const r = document.createRange();
-    r.setStart(a.node, a.local);
-    r.setEnd(b.node, b.local);
-    return r.cloneContents();
-  }
-
-  function ensurePanel() {
-    if (panel) return;
-    panel = document.createElement('aside');
-    panel.className = 'ai-panel dict-panel';
-    panel.id = 'dictPanel';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', '查词');
-    panel.setAttribute('aria-hidden', 'true');
-    panel.innerHTML =
-      '<div class="ai-head"><b>查词</b><span class="ai-status" id="dictStatus"></span>' +
-      '<button class="ai-x" type="button" id="dictClose" title="关闭（Esc）">✕</button></div>' +
-      '<div class="dict-body" id="dictBody"></div>' +
-      '<p class="dict-credit">释义来自 <a href="https://jitendex.org" target="_blank" rel="noopener">Jitendex</a>（CC BY-SA 4.0）</p>';
-    document.body.appendChild(panel);
-    bodyEl = panel.querySelector('#dictBody');
-    panel.querySelector('#dictClose').addEventListener('click', close);
-  }
-
-  function open() {
-    if (!panel) return;
-    panel.classList.add('open');
-    panel.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('ai-open', 'dict-open');
-  }
-  function close() {
-    if (!panel) return;
-    panel.classList.remove('open');
-    panel.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('dict-open');
-    if (!document.querySelector('.ai-panel.open:not(.song-panel)')) document.body.classList.remove('ai-open');
-  }
-
-  function jump(pid, off) {
-    const host = document.getElementById('b' + pid);
-    if (!host) return;
-    const at = typeof off === 'number' ? nodeAt(host, off) : null;
-    const r = at ? (() => {
-      const rg = document.createRange();
-      rg.setStart(at.node, at.local);
-      rg.setEnd(at.node, Math.min(at.local + 1, at.node.nodeValue.length));
-      return rg.getBoundingClientRect();
-    })() : null;
-    if (r && (r.top || r.height)) {
-      const top = window.scrollY + r.top - window.innerHeight * 0.35;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-    } else {
-      host.scrollIntoView({ block: 'center' });
-    }
-    host.classList.remove('dict-jump');
-    void host.offsetWidth;
-    host.classList.add('dict-jump');
-    setTimeout(() => host.classList.remove('dict-jump'), 1700);
-  }
-
-  function askAI() {
-    if (!cur) return;
-    const { paraEl, start, len } = cur;
-    const a = nodeAt(paraEl, start), b = nodeAt(paraEl, start + len);
-    let x = 0, y = 0;
-    if (a && b) {
-      const r = document.createRange();
-      r.setStart(a.node, a.local);
-      r.setEnd(b.node, b.local);
-      const rc = r.getBoundingClientRect();
-      x = rc.left + rc.width / 2;
-      y = rc.top + rc.height / 2;
-    }
-    paraEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y }));
-    close();
-    if (typeof EXPLAIN !== 'undefined' && typeof EXPLAIN.open === 'function') EXPLAIN.open();
-  }
-
-  function render(rec, word) {
-    bodyEl.textContent = '';
-
-    const head = el('div', 'dict-word');
-    head.appendChild(el('b', null, word));
-    if (rec.r) head.appendChild(el('span', 'dict-read', rec.r));
-    if (rec.p) head.appendChild(el('span', 'dict-pos', rec.p));
-    bodyEl.appendChild(head);
-
-    bodyEl.appendChild(el('p', rec.g ? 'dict-gloss' : 'dict-gloss dict-none',
-      rec.g || '词典里没有。'));
-
-    const meta = el('div', 'dict-meta');
-    meta.appendChild(el('span', 'dict-pill', '本书内'));
-    meta.appendChild(document.createTextNode('出现 ' + rec.n + ' 次'));
-    bodyEl.appendChild(meta);
-
-    const list = [];
-    for (const item of rec.e || []) {
-      const pid = item[0], s = item[1], e = item[2];
-      const host = document.getElementById('b' + pid);
-      if (!host) continue;
-      const t = plain(host);
-      const bounds = sentenceBounds(t, s, e);
-      const sa = bounds[0], sb = bounds[1];
-      const a = Math.max(sa, s - 24);
-      const b = Math.min(sb, e + 24);
-      const mid = sliceFragment(host, s, Math.min(e, b));
-      if (!mid) continue;
-      const p = el('p', 'dict-ex');
-      p.setAttribute('data-para', String(pid));
-      p.setAttribute('data-start', String(sa));
-      if (a > sa) p.appendChild(document.createTextNode('…'));
-      const before = sliceFragment(host, a, s);
-      if (before) p.appendChild(before);
-      const mark = document.createElement('mark');
-      mark.appendChild(mid);
-      p.appendChild(mark);
-      const after = sliceFragment(host, Math.min(e, b), b);
-      if (after) p.appendChild(after);
-      if (b < sb) p.appendChild(document.createTextNode('…'));
-      list.push(p);
-    }
-    if (list.length) {
-      bodyEl.appendChild(el('div', 'dict-sec', '本书例句'));
-      for (const p of list) {
-        p.addEventListener('click', () => jump(
-          Number(p.getAttribute('data-para')), Number(p.getAttribute('data-start'))));
-        bodyEl.appendChild(p);
-      }
-    }
-
-    const acts = el('div', 'dict-actions');
-    const ask = el('button', 'primary', '让 AI 讲讲这句');
-    ask.type = 'button';
-    ask.addEventListener('click', askAI);
-    acts.appendChild(ask);
-    if (list.length && cur) {
-      const go = el('button', null, '跳到该句');
-      go.type = 'button';
-      go.addEventListener('click', () => {
-        const text = plain(cur.paraEl);
-        jump(cur.paraEl.id.slice(1), sentenceBounds(text, cur.start, cur.start + cur.len)[0]);
-      });
-      acts.appendChild(go);
-    }
-    bodyEl.appendChild(acts);
-    bodyEl.scrollTop = 0;
-  }
-
-  function textBlock(ev) {
-    const t = ev.target;
-    if (!t || !t.closest) return null;
-    if (t.closest('.toolbar, .ai-panel, .dict-panel, .read-cluster, .tool-gear, .book-back, .ui-switch, .skip-link, .read-progress, .trial-chip, .jp-player')) return null;
-    if (document.body.classList.contains('tools-open')) return null;
-    if (typeof TTS !== 'undefined' && typeof TTS.isPicking === 'function' && TTS.isPicking()) return null;
-    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return null;  // 拖动选字
-    return t.closest('p, h2');
-  }
-
-  function lookupAt(ev) {
-    if (!enabled() || readonly()) return;
-    const p = textBlock(ev);
-    if (!p) return;
-    const off = pointOffset(p, ev.clientX, ev.clientY);
-    if (off === null) return;
-    const text = plain(p);
-    const hit = resolve(text, off);
-    if (!hit) return;
-    const rec = load().w[hit.base];
-    if (!rec || SKIP_POS.test(rec.p || '')) return;
-    // 单假名（の・に・で・と…）多半是助词用法，不弹
-    if (hit.word.length === 1 && /[぀-ヿ]/.test(hit.word)) return;
-    cur = { paraEl: p, start: hit.s, len: hit.L, word: hit.word };
-    ensurePanel();
-    if (typeof EXPLAIN !== 'undefined' && document.body.classList.contains('ai-open')) EXPLAIN.close();
-    render(rec, hit.word);
-    open();
-  }
-
-  /* 规则：双击 = 查词；朗读中单击 = 从该句接着读；其它情况单击不做事 */
-  document.addEventListener('mousedown', ev => {
-    downX = ev.clientX;
-    downY = ev.clientY;
-  }, true);
-
-  // 单击起读由 TTS 统一处理（中日共用），这里只负责双击查词时取消那次单击
-  document.addEventListener('dblclick', ev => {
-    if (!textBlock(ev)) return;
-    if (typeof TTS !== 'undefined' && TTS.cancelTap) TTS.cancelTap();
-    if (data) { lookupAt(ev); return; }
-    ensure().then(() => lookupAt(ev));
-  }, true);
-  document.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape' && panel && panel.classList.contains('open')) close();
-  });
-
-  function bindSetting() {
-    const mode = document.getElementById('dictMode');
-    if (!mode) return;
-    mode.value = enabled() ? 'on' : 'off';
-    mode.addEventListener('change', () => {
-      JP_LS.setItem(STORE_KEY, mode.value === 'on' ? '1' : '0');
-      if (mode.value === 'off') close();
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSetting);
-  else bindSetting();
-  /* 词库放到空闲时再取，不影响首屏；双击时若还没到会等同一个请求 */
-  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1500));
-  idle(() => { ensure(); });
-
-  return { open, close, jump, askAI, enabled, load, ensure };
-})();
-
 /* ---------- 句子解析：选中或点击句子，调用本机 Ollama 讲解意思和语法 ---------- */
 const EXPLAIN = (() => {
   const SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原版小说。
@@ -4040,7 +3771,8 @@ const EXPLAIN = (() => {
     '<button type="button" data-act="translate">译</button>' +
     '<button type="button" data-act="explain">解</button>' +
     '<button type="button" data-act="read">读</button>' +
-    '<button type="button" data-act="range" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>' +
+    // 登录用户由「精读」设范围；未登录没有工作台，保留单独的范围按钮
+    (canStudy ? '' : '<button type="button" data-act="range" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>') +
     '<button type="button" data-act="more" aria-label="更多">⋯</button>';
   document.body.appendChild(bar);
 
@@ -4051,7 +3783,6 @@ const EXPLAIN = (() => {
   const hide = () => { bar.hidden = true; document.body.classList.remove('sel-open'); };
   function check() {
     // 双击查词会开词条面板：让位给它，不叠两个浮层
-    if (document.querySelector('.dict-panel.open')) { hide(); return; }
     // 动作已经打开了讲解 / 工作台，浮条不该再飘在面板上
     if (document.body.classList.contains('ai-open')
       || document.body.classList.contains('wb-open')
@@ -4062,7 +3793,7 @@ const EXPLAIN = (() => {
     const node = sel.anchorNode;
     const el = node && (node.nodeType === 1 ? node : node.parentElement);
     if (!el || !el.closest || !el.closest('p, h2')
-      || el.closest('.toolbar, .ai-panel, .dict-panel, .jp-btip')) { hide(); return; }
+      || el.closest('.toolbar, .ai-panel, .jp-btip')) { hide(); return; }
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     if (!rect || (!rect.width && !rect.height)) { hide(); return; }
     lastRange = sel.getRangeAt(0).cloneRange();
@@ -4295,24 +4026,6 @@ const WB = (() => {
     paint();
     /* 重新渲染出的是新节点，注音引擎的观测要补一遍。 */
     if (window.RUBY_RUNTIME && RUBY_RUNTIME.isOn() && RUBY_RUNTIME.refresh) RUBY_RUNTIME.refresh();
-    kwFallback();
-  }
-
-  /* 上传书没有构建期的 data-kw，运行期注音也没有级别信息：整页找不到标记就全按重点词处理 */
-  function kwFallback() {
-    if (document.querySelector('main ruby[data-kw]')) return;
-    Array.prototype.forEach.call(panel.querySelectorAll('ruby'), r => {
-      if (!r.hasAttribute('data-kw')) r.setAttribute('data-kw', '1');
-    });
-  }
-
-  const KW_KEY = 'jp-wb-kw';
-  function syncRubyBtn() {
-    if (!panel) return;
-    const b = panel.querySelector('#wbRuby');
-    if (!b) return;
-    /* 工作台的假名只管面板里的重点词，不动全局注音开关。 */
-    b.setAttribute('aria-pressed', document.body.classList.contains('wb-kw') ? 'true' : 'false');
   }
 
   function askItem(li) {
@@ -4547,7 +4260,7 @@ const WB = (() => {
         '</div>' : '') +
       '<ol class="wb-list" id="wbList"></ol>' +
       '<div class="wb-foot">' +
-      '<div class="wb-row">' +
+      '<div class="wb-grid">' +
       '<button type="button" id="wbPrev" aria-label="' + T('上一句', '前の文') + '" title="' + T('上一句', '前の文') + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button>' +
       '<button type="button" class="wb-play" id="wbPlay" data-playing="0" aria-label="' + T('播放', '再生') + '" title="' + T('播放 / 暂停', '再生 / 一時停止') + '">' +
@@ -4561,15 +4274,6 @@ const WB = (() => {
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button>' : '') +
       '<button type="button" id="wbExplain" aria-label="' + T('解', '解') + '" title="' + T('讲解当前句', 'この文を解説') + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button>' +
-      (LANG === 'ja' ? '<button type="button" id="wbRuby" aria-pressed="false" aria-label="' + T('假名', 'ふりがな') + '" title="' + T('显示 / 隐藏假名', 'ふりがなを表示 / 隠す') + '"><span class="wb-kana" aria-hidden="true">あ</span></button>' : '') +
-      '</div>' +
-      '<div class="wb-row">' +
-      '<select id="wbLoop" aria-label="' + T('重复次数', 'くり返し') + '">' +
-      '<option value="1">1 次</option><option value="3">3 次</option><option value="5">5 次</option>' +
-      '<option value="10">10 次</option><option value="20">20 次</option><option value="-1">∞</option></select>' +
-      '<select id="wbRate" aria-label="' + T('语速', '速さ') + '">' +
-      '<option value="0.75">0.75×</option><option value="1">1×</option>' +
-      '<option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>' +
       '</div>' +
       '</div>';
     document.body.appendChild(panel);
@@ -4590,13 +4294,6 @@ const WB = (() => {
       if (st === 'playing' || st === 'gap') JPPlayer.pause(); else JPPlayer.play();
     });
     if (transBtn) transBtn.addEventListener('click', toggleTrans);
-    const rubyBtn = panel.querySelector('#wbRuby');
-    if (rubyBtn) rubyBtn.addEventListener('click', () => {
-      const on = document.body.classList.toggle('wb-kw');
-      try { JP_LS.setItem(KW_KEY, on ? '1' : '0'); } catch (e) {}
-      syncRubyBtn();
-      setTimeout(kwFallback, 250);
-    });
     /* 译名约定：工作台里的选项，改完只重译集里含这些词的句子 */
     const termsBtn = panel.querySelector('#wbTermsBtn');
     if (termsBtn) termsBtn.addEventListener('click', () => {
@@ -4643,31 +4340,6 @@ const WB = (() => {
       });
     });
 
-    /* 循环 / 语速直接驱动阅读设置里的同一组控件，保持两处一致 */
-    const loopSel = panel.querySelector('#wbLoop');
-    const rateSel = panel.querySelector('#wbRate');
-    const srcLoop = document.getElementById('ttsRepeat');
-    const srcRate = document.getElementById('ttsRate');
-    if (srcLoop) loopSel.value = srcLoop.value;
-    /* 设置面板的语速是滑杆，工作台只能给四档：显示最接近的一档 */
-    const syncRate = () => {
-      const v = srcRate ? (parseFloat(srcRate.value) || 1) : 1;
-      let best = 0.75;
-      [0.75, 1, 1.25, 1.5].forEach(o => { if (Math.abs(o - v) < Math.abs(best - v)) best = o; });
-      rateSel.value = String(best);
-    };
-    syncRate();
-    loopSel.addEventListener('change', () => {
-      if (!srcLoop) return;
-      srcLoop.value = loopSel.value;
-      srcLoop.dispatchEvent(new Event('change'));
-    });
-    rateSel.addEventListener('change', () => {
-      if (!srcRate) return;
-      srcRate.value = rateSel.value;
-      srcRate.dispatchEvent(new Event('input'));
-    });
-
     listEl.addEventListener('click', ev => {
       const ask = ev.target.closest && ev.target.closest('.wb-ask');
       if (ask) { ev.stopPropagation(); askItem(Number(ask.dataset.li) || 0); return; }
@@ -4695,19 +4367,8 @@ const WB = (() => {
     items = r.items;
     lastA = a;
     lastB = b;
-    /* 设置面板的语速是滑杆，工作台只能给四档：显示最接近的一档 */
-    const rs = document.getElementById('wbRate');
-    const sr = document.getElementById('ttsRate');
-    if (rs && sr) {
-      const v = parseFloat(sr.value) || 1;
-      let best = 0.75;
-      [0.75, 1, 1.25, 1.5].forEach(o => { if (Math.abs(o - v) < Math.abs(best - v)) best = o; });
-      rs.value = String(best);
-    }
     TTS.setCursor(r.start);
     render();
-    try { document.body.classList.toggle('wb-kw', JP_LS.getItem(KW_KEY) === '1'); } catch (e) {}
-    syncRubyBtn();
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('wb-open');
