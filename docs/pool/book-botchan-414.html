@@ -85,6 +85,26 @@ a.pattern-ex:hover{background:var(--paper);}
 .pool-level[open]>summary::before{content:"▾"}
 @media (max-width:860px){.pool-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.pool-grid,.item-grid{grid-template-columns:1fr}.item-line{font-size:16px}}
+/* 入口宫格：四扇门 */
+.pool-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:26px 0 0}
+@media (max-width:680px){.pool-hub{grid-template-columns:1fr}}
+.pool-tile{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;
+  padding:20px 20px 18px 22px;border:1px solid var(--line);border-radius:14px;background:var(--paper-2);
+  font:inherit;color:var(--ink);cursor:pointer;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.pool-tile::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:3px;border-radius:3px;background:var(--accent);opacity:.85}
+.pool-tile:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 22px rgba(0,0,0,.06)}
+.pool-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pool-tile-k{font-size:10.5px;letter-spacing:.16em;color:var(--accent)}
+.pool-tile strong{font-family:var(--serif);font-size:20px;font-weight:600;line-height:1.3}
+.pool-tile-n{font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
+.pool-tile-d{font-size:12px;line-height:1.7;color:var(--muted);margin-top:2px}
+.pool-view{margin:22px 0 0}
+.pool-vh{margin:4px 0 18px}
+.pool-vh h2{margin:0;font-family:var(--serif);font-size:23px}
+.pool-vh p{margin:6px 0 0;font-size:13px;line-height:1.8;color:var(--muted)}
+button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
+.pool-view .pool-back{display:inline-block;margin:0 0 14px}
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script><script>

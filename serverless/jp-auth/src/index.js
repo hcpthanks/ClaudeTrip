@@ -273,23 +273,25 @@ async function sendResend(env, email, code) {
   return sendResendRaw(env, email, '登录验证码 · ' + code, mailText(code), mailHtml(code));
 }
 
-async function sendResendRaw(env, email, subject, text, html) {
+async function sendResendRaw(env, email, subject, text, html, attachments) {
   if (!env.RESEND_KEY) return { ok: false, reason: '缺 RESEND_KEY' };
   const from = env.RESEND_FROM || env.MAIL_FROM;
   if (!from) return { ok: false, reason: '缺 RESEND_FROM' };
+  const payload = {
+    from: from,
+    to: [email],
+    subject: subject,
+    text: text,
+    html: html
+  };
+  if (attachments && attachments.length) payload.attachments = attachments;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + env.RESEND_KEY,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      from: from,
-      to: [email],
-      subject: subject,
-      text: text,
-      html: html
-    })
+    body: JSON.stringify(payload)
   });
   if (res.ok) return { ok: true };
   const raw = await res.text();
@@ -842,12 +844,24 @@ export default {
       if (request.method === 'GET' && path === '/cards') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return json({ ok: true, items: await listCards(env, uid) }, 200, cors);
+        return json(Object.assign({ ok: true }, await listCards(env, uid, url)), 200, cors);
       }
       if (request.method === 'POST' && path === '/cards') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return json(await saveCards(env, uid, body), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/feedback') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await sendFeedback(env, uid, body, cors);
+      }
+      if (request.method === 'GET' && path === '/admin/feedback') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const rows = await env.DB.prepare(
+          'SELECT id, user_id, email, kind, page, text, images, created_at FROM feedback ORDER BY created_at DESC LIMIT 200'
+        ).all();
+        return json({ ok: true, items: rows.results || [] }, 200, cors);
       }
       if (request.method === 'POST' && path === '/tts') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -1791,6 +1805,100 @@ async function saveCues(env, id, cues) {
   }
 }
 
+/* 转写结果整理成逐句字幕。
+   fun-asr 的 sentences 偶尔会漏掉纯英文的短句，但顶层 words 里通常还有时间戳；
+   这里把「不在任何句子里、或句子文字里找不到这个词」的词补成一句，别让英文整段消失。 */
+function cuesFromTranscript(t0) {
+  const norm = s => String(s == null ? '' : s).replace(/[\s。、，,.!?！？「」『』]/g, '').toLowerCase();
+  const sentences = [];
+  for (const s of (Array.isArray(t0.sentences) ? t0.sentences : [])) {
+    const text = String(s.text || '').trim();
+    const start = Number(s.begin_time);
+    const end = Number(s.end_time);
+    if (!text || !isFinite(start) || !isFinite(end) || end <= start) continue;
+    sentences.push({ start_ms: start, end_ms: end, text: text.slice(0, 800), norm: norm(text) });
+  }
+  sentences.sort((a, b) => a.start_ms - b.start_ms);
+
+  const words = (Array.isArray(t0.words) ? t0.words : [])
+    .map(w => ({
+      text: String(w.text || ''),
+      punct: String(w.punctuation || ''),
+      start: Number(w.begin_time),
+      end: Number(w.end_time)
+    }))
+    .filter(w => w.text.trim() && isFinite(w.start) && isFinite(w.end) && w.end > w.start)
+    .sort((a, b) => a.start - b.start);
+
+  /* 单词和句子都按时间排序，用一个推进的指针判断覆盖，长片也不会退化成 O(句×词) */
+  let si = 0;
+  const covered = w => {
+    while (si < sentences.length && sentences[si].end_ms < w.start - 120) si++;
+    const want = norm(w.text);
+    for (let j = si; j < sentences.length && sentences[j].start_ms <= w.end + 120; j++) {
+      const s = sentences[j];
+      if (s.start_ms - 120 <= w.start && w.end <= s.end_ms + 120) {
+        if (!want || s.norm.indexOf(want) >= 0) return true;
+      }
+    }
+    return false;
+  };
+
+  const extra = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    let text = '';
+    for (const w of run) {
+      const piece = w.text + w.punct;
+      /* 英文词之间补空格；日语汉字 / 假名之间不补 */
+      if (text && /[A-Za-z0-9]$/.test(text) && /^[A-Za-z0-9]/.test(piece)) text += ' ';
+      text += piece;
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    /* 只补英文 / 拉丁字母：日语句子之间的分词差异不该再生成一条重复字幕 */
+    if (text.length >= 2 && /[A-Za-z]/.test(text)) {
+      extra.push({ start_ms: run[0].start, end_ms: run[run.length - 1].end, text: text.slice(0, 800) });
+    }
+    run = [];
+  };
+  for (const w of words) {
+    if (covered(w)) { flush(); continue; }
+    if (run.length && w.start - run[run.length - 1].end > 500) flush();
+    run.push(w);
+    if (w.end - run[0].start > 9000) flush();
+    if (/[。！？.!?]$/.test(String(w.punct || '').trim())) flush();
+  }
+  flush();
+
+  const all = sentences.concat(extra).sort((a, b) => a.start_ms - b.start_ms);
+  /* 个别结果只有整段 transcript，没有 sentences；至少留一句，别让整条媒体看不见字幕 */
+  if (!all.length && String(t0.transcript || '').trim()) {
+    const end = Number(t0.content_duration) || Number(t0.original_duration_in_milliseconds) || 0;
+    all.push({ start_ms: 0, end_ms: Math.max(1000, end), text: String(t0.transcript).trim().slice(0, 800) });
+  }
+  const out = [];
+  for (const c of all) {
+    if (!c.text) continue;
+    const prev = out[out.length - 1];
+    /* 时间重叠且文字互相包含时并成一句，避免补出来的英文和原句重复。 */
+    if (prev && c.start_ms < prev.end_ms - 150) {
+      const a = norm(prev.text), b = norm(c.text);
+      if (a && b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) {
+        if (c.text.length > prev.text.length) prev.text = c.text;
+        prev.end_ms = Math.max(prev.end_ms, c.end_ms);
+        continue;
+      }
+    }
+    if (prev && c.start_ms < prev.end_ms) c.start_ms = prev.end_ms;
+    if (c.end_ms <= c.start_ms) continue;
+    out.push({ start_ms: Math.round(c.start_ms), end_ms: Math.round(c.end_ms), text: c.text });
+    if (out.length >= ASR_MAX_CUES) break;
+  }
+  out.forEach((c, i) => { c.idx = i; });
+  return out;
+}
+
 async function ingestPoll(env, uid, url, cors) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
@@ -1824,16 +1932,7 @@ async function ingestPoll(env, uid, url, cors) {
   }
   const tr = await (await fetch(tu)).json().catch(() => ({}));
   const t0 = ((tr.transcripts || [])[0]) || {};
-  const sentences = t0.sentences || [];
-  const cues = [];
-  for (const s of sentences) {
-    const text = String(s.text || '').trim();
-    const start = Number(s.begin_time);
-    const end = Number(s.end_time);
-    if (!text || !isFinite(start) || !isFinite(end) || end <= start) continue;
-    cues.push({ idx: cues.length, start_ms: start, end_ms: end, text: text.slice(0, 800) });
-    if (cues.length >= ASR_MAX_CUES) break;
-  }
+  const cues = cuesFromTranscript(t0);
   if (!cues.length) {
     await markIngest(env, id, 'failed', '转写结果里没有句子');
     return json({ ok: false, id, status: 'failed', error: '转写结果里没有句子' }, 200, cors);
@@ -2833,7 +2932,7 @@ async function songAssist(env, uid, body, cors) {
    缓存 key 带 prompt 版本与模型名，换模型后旧缓存自然失效。
    阅读页的「我自己接模型」仍然保留，但只是进阶选项。 */
 
-const AI_PROMPT_VERSION = 2;
+const AI_PROMPT_VERSION = 3;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
@@ -2878,6 +2977,7 @@ const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语�
 
 const TRANSLATE_SYS = `你是日译中译者。把用户给的一句日语译成自然、口语化的中文。
 只输出译文本身，不要解释，不要加引号，不要保留日语原文。
+原文里夹着的英文单词、短语，以及纯英文的句子，也要译成中文，不要原样照抄英文。
 人名地名照译；没有把握的词按字面译，不要编造背景。`;
 
 const TRANSLATE_SYS_ZH = `你是中日译者。把用户给的一句中文译成自然的日语。
@@ -2890,7 +2990,8 @@ const TRACK_SYS = `你是日译中译者。把用户给的一整段带编号的�
 1. 严格按输入的行数与顺序输出，每行「序号. 译文」，不要合并、拆行、增删或改写序号。
 2. 只输出译文，不要解释，不要加引号，不要保留日语原文。
 3. 人名、地名、同一个词在同一段里保持同一种译法。
-4. 没有把握的词按字面译，不要编造背景。`;
+4. 原文里夹着的英文单词、短语，以及纯英文的行，也要译成中文，不要原样保留英文。
+5. 没有把握的词按字面译，不要编造背景。`;
 
 /* 译名整理：术语段 + 人物段，不翻译整句。 */
 const GLOSSARY_SYS = `你是日语材料的译名整理员。用户给两段：【正文摘录】和【候选词】。
@@ -2938,16 +3039,36 @@ async function aiQuota(env, uid, tier) {
 /* ---------- 句子本同步（W43）：只存精听页收的句子 ---------- */
 function clipText(s, n) { return String(s == null ? '' : s).slice(0, n); }
 
-async function listCards(env, uid) {
+/* 句子本列表：分页 + 关键词。limit 最大 200；q 同时搜日文、中文和原文。
+   返回 total，个人中心据此显示「已加载 / 全部」。 */
+async function listCards(env, uid, url) {
+  const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 50));
+  const offset = Math.max(0, parseInt(url.searchParams.get('offset'), 10) || 0);
+  const q = String(url.searchParams.get('q') || '').replace(/[%_]/g, ' ').trim().slice(0, 80);
+  let where = 'user_id = ? AND deleted = 0';
+  const params = [uid];
+  if (q) {
+    where += ' AND (text LIKE ? OR zh LIKE ? OR orig LIKE ?)';
+    const like = '%' + q + '%';
+    params.push(like, like, like);
+  }
+  const countRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM user_cards WHERE ' + where
+  ).bind(...params).first();
   const rows = await env.DB.prepare(
     'SELECT id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at '
-    + 'FROM user_cards WHERE user_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT 1000'
-  ).bind(uid).all();
-  return (rows.results || []).map(r => ({
-    id: r.id, text: r.text, orig: r.orig, zh: r.zh, ruby: r.ruby,
-    src: { kind: r.src_kind, id: r.src_id, name: r.src_name },
-    at: r.at_ms, end: r.end_ms, audio: r.audio, added: r.added, updated: r.updated_at
-  }));
+    + 'FROM user_cards WHERE ' + where + ' ORDER BY added DESC, updated_at DESC LIMIT ? OFFSET ?'
+  ).bind(...params, limit, offset).all();
+  return {
+    items: (rows.results || []).map(r => ({
+      id: r.id, text: r.text, orig: r.orig, zh: r.zh, ruby: r.ruby,
+      src: { kind: r.src_kind, id: r.src_id, name: r.src_name },
+      at: r.at_ms, end: r.end_ms, audio: r.audio, added: r.added, updated: r.updated_at
+    })),
+    total: Number(countRow && countRow.n) || 0,
+    limit: limit,
+    offset: offset
+  };
 }
 
 /* 单次最多 100 条；updated_at 大的赢，删除也用时间戳，避免本机删了又拉回来 */
@@ -2975,6 +3096,94 @@ async function saveCards(env, uid, body) {
     n++;
   }
   return { ok: true, n };
+}
+
+/* 站内反馈：登录用户提交，图片随 Resend 邮件发给站长。不落 R2，避免截图外泄。 */
+const FEEDBACK_KINDS = { bug: '问题', idea: '建议', content: '内容错误', other: '其他' };
+
+function feedbackKind(kind) {
+  return Object.prototype.hasOwnProperty.call(FEEDBACK_KINDS, kind) ? kind : 'other';
+}
+
+async function sendFeedback(env, uid, body, cors) {
+  const text = String((body && body.text) || '').trim();
+  if (!text) return json({ ok: false, error: '写一点内容再发' }, 400, cors);
+  if (text.length > 5000) return json({ ok: false, error: '反馈太长了，5000 字以内' }, 400, cors);
+
+  const kind = feedbackKind(String((body && body.kind) || 'other'));
+  const page = String((body && body.page) || '').slice(0, 500);
+  const ua = String((body && body.ua) || '').slice(0, 500);
+  const contact = String((body && body.contact) || '').slice(0, 120);
+  const user = await loadUser(env, uid);
+  const email = String((user && user.email) || contact || '');
+  const imgs = Array.isArray(body && body.images) ? body.images.slice(0, 3) : [];
+
+  const atts = [];
+  let total = 0;
+  for (const im of imgs) {
+    const raw = String((im && im.data) || '');
+    const m = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,/i.exec(raw);
+    const b64 = (m ? raw.slice(m[0].length) : raw).replace(/\s+/g, '');
+    const type = String((m ? m[1] : (im && im.type) || '')).toLowerCase();
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(type) || !b64) continue;
+    if (!/^[A-Za-z0-9+/=]+$/.test(b64.slice(0, 400))) continue;
+    const size = Math.floor(b64.length * 3 / 4);
+    if (size > 3.5 * 1024 * 1024) {
+      return json({ ok: false, error: '单张图片超过 3.5MB，压缩后再发' }, 413, cors);
+    }
+    total += size;
+    if (total > 8 * 1024 * 1024) {
+      return json({ ok: false, error: '图片合计太大，最多 8MB' }, 413, cors);
+    }
+    const ext = type.indexOf('png') >= 0 ? 'png' : type.indexOf('webp') >= 0 ? 'webp'
+      : type.indexOf('gif') >= 0 ? 'gif' : 'jpg';
+    atts.push({
+      filename: '截图-' + (atts.length + 1) + '.' + ext,
+      content: b64
+    });
+  }
+
+  const now = Date.now();
+  try {
+    const cnt = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND created_at > ?'
+    ).bind(uid, now - 86400000).first();
+    if ((Number(cnt && cnt.n) || 0) >= 10) {
+      return json({ ok: false, error: '今天发得有点多，明天再发' }, 429, cors);
+    }
+  } catch (e) { /* 表还没建也照常发信 */ }
+
+  try {
+    await env.DB.prepare(
+      'INSERT INTO feedback (user_id, email, kind, page, text, images, created_at) VALUES (?,?,?,?,?,?,?)'
+    ).bind(uid, email, kind, page, text.slice(0, 5000), atts.length, now).run();
+  } catch (e) { /* 记录失败不挡发信 */ }
+
+  const to = env.FEEDBACK_EMAIL || 'hcpthanks@163.com';
+  const subject = '站内反馈 · ' + FEEDBACK_KINDS[kind] + ' · ' + (email || uid);
+  const lines = [
+    '类型：' + FEEDBACK_KINDS[kind],
+    '账号：' + (email || '（未登记邮箱）') + ' / ' + uid,
+    '页面：' + (page || '（没带）'),
+    '浏览器：' + (ua || '（没带）'),
+    '时间：' + new Date(now).toISOString(),
+    '',
+    text,
+    '',
+    atts.length ? '图片见附件（' + atts.length + ' 张）' : '没有图片'
+  ];
+  const html = '<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.8;color:#1c1a17">'
+    + '<p><b>' + escHtml(FEEDBACK_KINDS[kind]) + '</b> · ' + escHtml(email || uid) + '</p>'
+    + '<p style="color:#6b645b;font-size:13px">页面：' + escHtml(page || '（没带）')
+    + '<br>浏览器：' + escHtml(ua || '（没带）')
+    + '<br>时间：' + escHtml(new Date(now).toISOString()) + '</p>'
+    + '<p style="white-space:pre-wrap;border-top:1px dashed #d8d2c8;padding-top:12px">' + escHtml(text) + '</p>'
+    + '<p style="color:#6b645b;font-size:13px">' + (atts.length ? '图片见附件（' + atts.length + ' 张）' : '没有图片') + '</p>'
+    + '</div>';
+
+  const r = await sendResendRaw(env, to, subject, lines.join('\n'), html, atts);
+  if (!r.ok) console.error('feedback mail failed', r.reason || 'unknown');
+  return json({ ok: true, mailed: !!r.ok }, 200, cors);
 }
 
 function aiPrices(env) {

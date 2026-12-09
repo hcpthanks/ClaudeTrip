@@ -304,3 +304,18 @@ CREATE TABLE IF NOT EXISTS user_cards (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_cards_updated ON user_cards (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_cards_added ON user_cards (user_id, added DESC);
+
+-- 站内反馈（W47）：正文和图片数量留档；图片随邮件发，不落 R2。
+CREATE TABLE IF NOT EXISTS feedback (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL,
+  email      TEXT NOT NULL DEFAULT '',
+  kind       TEXT NOT NULL DEFAULT 'other',
+  page       TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL,
+  images     INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback (user_id, created_at DESC);

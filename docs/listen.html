@@ -56,6 +56,23 @@
 .ls-stage.fs.tr-solo .ls-fstr { bottom: 168px; font-size: calc(clamp(18px, 3vh, 34px) * var(--ls-cap-scale)); }
 .ls-stage.drawer-on .ls-fstr { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
+/* 窗口态字幕栏：把当前句和译文放到播放器下面，用户可展开 / 收起。
+   全屏仍用舞台里的浮层，两者不会同时出现。 */
+.ls-dock { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--paper); }
+.ls-dock[hidden] { display: none; }
+.ls-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--muted); font-size: 12.5px; }
+.ls-dock-head button { border: 0; background: transparent; color: var(--muted);
+  font: inherit; cursor: pointer; padding: 4px 2px; }
+.ls-dock-head button:hover { color: var(--accent); }
+.ls-dock-cap { margin: 8px 0 0; font-size: clamp(15px, 2.2vw, 18px); line-height: 1.85; }
+.ls-dock-cap rt { font-size: .5em; color: var(--accent); }
+.ls-dock-tr { margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.75; }
+.ls-dock-tr[hidden] { display: none; }
+.ls-dock-empty { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.ls-stage.dock-on:not(.fs):not(:fullscreen) .ls-cap,
+.ls-stage.dock-on:not(.fs):not(:fullscreen) .ls-fstr { display: none; }
 /* 全屏时看不到页外状态条，译文的进度和错误在舞台里再显示一份 */
 .ls-fs-note { display: none; position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
   max-width: 80%; padding: 5px 10px; border-radius: 8px; background: rgba(0,0,0,.6); color: #ffd9a0;
@@ -126,10 +143,11 @@
 .ls-stage:fullscreen .ls-media { width: 100%; height: 100%; object-fit: contain; }
 .ls-stage:fullscreen .ls-cap { bottom: 168px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 .ls-stage.pseudo-fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
-  border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  height: 100dvh; border-radius: 0; display: flex; align-items: center; justify-content: center;
+  background: #000; overscroll-behavior: contain; }
 .ls-stage.pseudo-fs .ls-media { width: 100%; height: 100%; object-fit: contain; }
 .ls-stage.pseudo-fs .ls-cap { bottom: 168px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
-body.ls-lock { overflow: hidden; }
+body.ls-lock { overflow: hidden; overscroll-behavior: none; }
 /* 矮窗口（用户常见 1366×657、1280×600）：按视口封顶视频舞台，保证控制条在首屏 */
 @media (max-height: 760px) and (min-width: 821px) {
   .ls-main { padding-top: 20px; }
@@ -466,6 +484,13 @@ body.is-embed .ls-save { display: none; }
         <ol id="lsDrawerList"></ol>
       </aside>
     </div>
+    <div class="ls-dock" id="lsDock" hidden>
+      <div class="ls-dock-head"><span data-zh>字幕栏</span><span data-ja>字幕パネル</span>
+        <button type="button" id="lsDockFold" data-zh="收起" data-ja="たたむ">收起</button></div>
+      <p class="ls-dock-cap" id="lsDockCap"></p>
+      <p class="ls-dock-tr" id="lsDockTr" hidden></p>
+      <p class="ls-dock-empty" id="lsDockEmpty" hidden></p>
+    </div>
     <section class="ls-explain" id="lsExplainBox" hidden aria-label="句子讲解" data-zh-aria="句子讲解" data-ja-aria="文の解説">
       <div class="ls-explain-head">
         <span data-zh>句子讲解</span><span data-ja>文の解説</span>
@@ -480,7 +505,7 @@ body.is-embed .ls-save { display: none; }
         <button type="button" id="lsTermsSave">保存译名</button>
       </details>
     </section>
-    <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
+    <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div>
     <p class="ls-msg" id="lsMsg" role="status"></p>
     <p class="ls-empty" id="lsEmpty" hidden></p>
     <div class="ls-list-head" id="lsListHead" hidden>
@@ -637,6 +662,14 @@ body.is-embed .ls-save { display: none; }
   var trInfoEl = document.getElementById('lsTrInfo');
   var fsTrEl = document.getElementById('lsFsTr');
   var fsNoteEl = document.getElementById('lsFsNote');
+  var dockEl = document.getElementById('lsDock');
+  var dockCapEl = document.getElementById('lsDockCap');
+  var dockTrEl = document.getElementById('lsDockTr');
+  var dockEmptyEl = document.getElementById('lsDockEmpty');
+  var dockBtn = document.getElementById('lsDockBtn');
+  var dockFold = document.getElementById('lsDockFold');
+  var dockOn = false;
+  try { dockOn = localStorage.getItem('jp-ls-dock') === '1'; } catch (e) { }
   var explainBox = document.getElementById('lsExplainBox');
   var explainBody = document.getElementById('lsExplainBody');
   var explainClose = document.getElementById('lsExplainClose');
@@ -653,8 +686,14 @@ body.is-embed .ls-save { display: none; }
   var cueEdits = {};
   try { cueEdits = JSON.parse(localStorage.getItem(CUE_LS) || '{}') || {}; } catch (e) { cueEdits = {}; }
   var editOpen = -1;
+  function hideSelBar() {
+    var b = document.getElementById('selBar');
+    if (b) b.hidden = true;
+    var s = window.getSelection && window.getSelection();
+    if (s && s.isCollapsed === false && s.rangeCount) { try { s.removeAllRanges(); } catch (e) { } }
+  }
   var loopScope = 'cue', loopTimes = 0;
-  var pseudoFs = false;
+  var pseudoFs = false, pseudoScroll = 0;
   var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
   /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词 */
   var RUBY_LS = 'jp-ls-ruby-cache-v2';
@@ -671,6 +710,8 @@ body.is-embed .ls-save { display: none; }
   var aiCache = {};
   var aiSaveTimer = null;
   try { aiCache = JSON.parse(localStorage.getItem(AI_LS) || '{}') || {}; } catch (e) { aiCache = {}; }
+  /* 翻译提示词改过（英文也要译成中文）：旧的 tr: 缓存不再可信，清掉重译 */
+  Object.keys(aiCache).forEach(function (k) { if (k.indexOf('tr:') === 0) delete aiCache[k]; });
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
   try {
@@ -772,6 +813,11 @@ body.is-embed .ls-save { display: none; }
       },
       openEdit: startEdit,
       showExplain: showExplain,
+      toggleFullscreen: toggleFullscreen,
+      setDock: function (on) { dockOn = !!on; applyDock(); return dockOn; },
+      dockText: function () {
+        return { on: dockOn, cap: dockCapEl ? dockCapEl.textContent : '', tr: dockTrEl ? dockTrEl.textContent : '' };
+      },
       setCur: function (i) { setCur(i); },
       rubyMarkup: function (t) { return rubyMarkup(String(t || '')); },
       setTokenizer: function (tk) { tokenizer = tk; },
@@ -918,6 +964,7 @@ body.is-embed .ls-save { display: none; }
       return -1;
     }
     function check() {
+      if (editOpen >= 0) { hide(); return; }
       if (document.querySelector('.ls-word')) { hide(); return; }
       if (explainBox && !explainBox.hidden) { hide(); return; }
       var sel = window.getSelection();
@@ -925,7 +972,8 @@ body.is-embed .ls-save { display: none; }
       if (String(sel.toString() || '').trim().length < 2) { hide(); return; }
       var node = sel.anchorNode;
       var el = node && (node.nodeType === 1 ? node : node.parentElement);
-      if (!el || !el.closest || !el.closest('.ls-cap, .ls-list, .ls-drawer')) { hide(); return; }
+      /* 编辑字幕时的光标 / 选区不算：否则保存后「读 · 译 · 解」会盖在编辑框上 */
+      if (!el || !el.closest || el.closest('.ls-edit-row') || !el.closest('.ls-cap, .ls-list, .ls-drawer')) { hide(); return; }
       var idx = cueAt(node);
       if (idx < 0) { hide(); return; }
       var rect = sel.getRangeAt(0).getBoundingClientRect();
@@ -1183,16 +1231,23 @@ body.is-embed .ls-save { display: none; }
 
   /* ---------- 句子本（W43）：收进 jp-cards-v1，只存本机 ---------- */
   var CARDS_LS = 'jp-cards-v1', CARDS_MAX = 2000;
+  var cardsCache = null, cardSetCache = null;
   function cardsAll() {
+    if (cardsCache) return cardsCache;
     try {
       var db = JSON.parse(localStorage.getItem(CARDS_LS) || '{}');
-      if (db && db.items) return db;
+      if (db && db.items) { cardsCache = db; return db; }
     } catch (e) { }
-    return { v: 1, items: [] };
+    cardsCache = { v: 1, items: [] };
+    return cardsCache;
   }
   function cardsSave(db) {
-    try { localStorage.setItem(CARDS_LS, JSON.stringify(db)); return true; }
-    catch (e) { return false; }
+    try {
+      localStorage.setItem(CARDS_LS, JSON.stringify(db));
+      cardsCache = db;
+      cardSetCache = null;
+      return true;
+    } catch (e) { return false; }
   }
   function h32(s) {
     var h = 5381;
@@ -1206,17 +1261,29 @@ body.is-embed .ls-save { display: none; }
     return -1;
   }
   function hasCard(text) {
-    var db = cardsAll(), k = cardIndex(db, cardIdOf(text));
-    return k >= 0 && !db.items[k].deleted;
+    if (!cardSetCache) {
+      var db = cardsAll();
+      cardSetCache = {};
+      for (var i = 0; i < db.items.length; i++) {
+        if (!db.items[i].deleted) cardSetCache[db.items[i].id] = 1;
+      }
+    }
+    return !!cardSetCache[cardIdOf(text)];
   }
-  /* 单条推到服务端；失败不影响本机，下次打开个人中心会再合一次 */
+  /* 单条推到服务端；失败留着 dirty，下次打开个人中心会再推一次 */
   function syncCard(it) {
     if (!tok) return;
     fetch(API + '/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
       body: JSON.stringify({ items: [it] })
-    }).catch(function () { });
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (!(d && d.ok)) return;
+        var db = cardsAll(), k = cardIndex(db, it.id);
+        if (k >= 0 && db.items[k].dirty) { db.items[k].dirty = 0; cardsSave(db); }
+      })
+      .catch(function () { });
   }
   /* 收的时候把读音一起存下来：词表加载过才有，没加载就留空，复习页照常显示日文 */
   function rubyFlat(text) {
@@ -1231,6 +1298,17 @@ body.is-embed .ls-save { display: none; }
       return out;
     } catch (e) { return ''; }
   }
+  function updateSaveButton(i) {
+    var li = listEl.children[i];
+    if (!li || !cues[i]) return;
+    var sb = li.querySelector('.ls-save');
+    if (!sb) return;
+    var saved = hasCard(cues[i].text);
+    sb.classList.toggle('on', saved);
+    sb.textContent = saved ? T('已收', '収めた') : T('收', '収める');
+    sb.title = saved ? T('再点一次移出句子本', 'もう一度押すと文庫から外します')
+                     : T('收进句子本，之后在个人中心复习', '文庫に入れて、マイページで復習');
+  }
   function toggleCard(i) {
     var c = cues[i];
     if (!c) return;
@@ -1238,6 +1316,7 @@ body.is-embed .ls-save { display: none; }
     if (k >= 0 && !db.items[k].deleted) {
       db.items[k].deleted = 1;
       db.items[k].updated = Date.now();
+      db.items[k].dirty = 1;
       if (!cardsSave(db)) { msg(T('句子本没写进浏览器，存储可能满了。', '保存できませんでした。'), 'err'); return; }
       syncCard({ id: idc, text: db.items[k].text, updated: db.items[k].updated, deleted: 1 });
       msg(T('已从句子本移出', '文庫から外しました'), 'ok');
@@ -1255,14 +1334,17 @@ body.is-embed .ls-save { display: none; }
       db.items.unshift({
         id: idc, text: c.text, orig: c.orig, zh: transOf(i) || '',
         ruby: rubyFlat(c.text),
-        src: { kind: 'listen', id: cardSrcId(), name: (titleEl.textContent || '').trim() },
-        at: c.start || 0, end: cueEnd(i), audio: u, added: Date.now(), updated: Date.now()
+        src: { kind: TOPIC_ID ? 'topic' : POOL_ID ? 'pool' : 'listen', id: cardSrcId(), name: (titleEl.textContent || '').trim() },
+        at: c.start || 0, end: cueEnd(i), audio: u, added: Date.now(), updated: Date.now(), dirty: 1
       });
       if (!cardsSave(db)) { msg(T('句子本没写进浏览器，存储可能满了。', '保存できませんでした。'), 'err'); return; }
       syncCard(db.items[0]);
       msg(T('已收进句子本，个人中心能看到', '文庫に入れました。マイページで見られます'), 'ok');
     }
-    renderList();
+    /* 同一句可能出现两次：两行的「收 / 已收」一起更新 */
+    for (var k = 0; k < cues.length; k++) {
+      if (cues[k].text === c.text) updateSaveButton(k);
+    }
   }
   if (POOL_ID) {
     fetch('./assets/pool/' + encodeURIComponent(POOL_ID) + '.json')
@@ -1350,6 +1432,15 @@ body.is-embed .ls-save { display: none; }
     if (TOPIC) { try { if (TOPIC.poster) media.poster = TOPIC.poster; media.src = TOPIC.src; } catch (e) { } }
     else if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
     if (!DEMO) try {
+      /* 从「我的句子」点进来：?t=毫秒 直接落到那一句 */
+      var qat = Math.max(0, Number(qs.get('t')) || 0);
+      if (qat > 0) media.addEventListener('loadedmetadata', function () {
+        var lastEnd = cues[cues.length - 1].end / 1000;
+        media.currentTime = Math.min(qat / 1000, Math.max(0, lastEnd - 0.2));
+        var qi = findCue(qat);
+        if (qi >= 0) setCur(qi);
+        msg('');
+      }, { once: true });
       /* 去句型页再回来：恢复打开时的那一句和播放位置，而不是片头或句首 */
       var back = null;
       try { back = JSON.parse(sessionStorage.getItem('jp-ls-return:' + id) || 'null'); } catch (eb) { }
@@ -1365,7 +1456,7 @@ body.is-embed .ls-save { display: none; }
         if (!TOPIC) media.src = API + '/song-audio/' + key;
         return;
       }
-      var saved = Number(localStorage.getItem('jp-listen:' + id) || 0);
+      var saved = qat > 0 ? 0 : Number(localStorage.getItem('jp-listen:' + id) || 0);
       if (saved > 0) media.addEventListener('loadedmetadata', function () {
         var si = findCue(saved);
         var finished = saved >= cues[cues.length - 1].end;
@@ -1414,7 +1505,8 @@ body.is-embed .ls-save { display: none; }
        截住它，改用页面内全屏。 */
     media.addEventListener('webkitbeginfullscreen', function () {
       try { media.webkitExitFullscreen(); } catch (e) { }
-      if (!pseudoFs) enterPseudo();
+      /* 等原生全屏退干净再进页面内全屏，否则 iOS 会把页面滚回视频位置 */
+      setTimeout(function () { if (!pseudoFs) enterPseudo(); }, 60);
     });
     media.addEventListener('play', function () { setPlayLabel(true); });
     media.addEventListener('pause', function () { setPlayLabel(false); });
@@ -1430,6 +1522,10 @@ body.is-embed .ls-save { display: none; }
       bufferNote = false;
       clearTimeout(bufTimer);
       if (msgEl.textContent === T('缓冲中……', '読み込み中……')) msg('');
+    });
+    media.addEventListener('error', function () {
+      msg(T('这个文件读不出来，可能已经过了保存期。句子还在，可以继续看字幕。',
+        'このファイルを読み込めません。保存期間が過ぎたかもしれません。文は残っています。'), 'err');
     });
   }
 
@@ -1476,7 +1572,7 @@ body.is-embed .ls-save { display: none; }
     if (i >= 0) {
       if (items[i]) {
         items[i].classList.add('on');
-        if (stick) {
+        if (stick && !pseudoFs && !stageEl.classList.contains('fs')) {
           var box = window.innerHeight;
           var rect = items[i].getBoundingClientRect();
           if (rect.top < 80 || rect.bottom > box - 80) {
@@ -1501,12 +1597,12 @@ body.is-embed .ls-save { display: none; }
   function saveRubyCache() {
     if (!rubyDirty) return;
     try {
-      if (Object.keys(rubyCache).length > 600) {
-        /* 只留当前这批句子的注音，避免 localStorage 越攒越大 */
-        var keep = {};
+      if (Object.keys(rubyCache).length > 1200) {
+        /* 只留当前这批句子的注音，最多 1200 条，避免 localStorage 越攒越大 */
+        var keep = {}, n = 0;
         cues.forEach(function (c) {
           var k = rubyKey(c.text);
-          if (rubyCache[k]) keep[k] = rubyCache[k];
+          if (rubyCache[k] && n < 1200) { keep[k] = rubyCache[k]; n++; }
         });
         rubyCache = keep;
       }
@@ -1548,19 +1644,29 @@ body.is-embed .ls-save { display: none; }
     if (!studyOn()) return;
     window.JPStudy.load().then(function () {
       if (!studyOn()) return;
-      renderList();
-      var seen = {}, n = 0;
-      for (var i = 0; i < cues.length; i++) {
-        var ps = window.JPStudy.analyze(cues[i].text).patterns;
-        for (var j = 0; j < ps.length; j++) {
-          if (!seen[ps[j].id]) { seen[ps[j].id] = 1; n++; }
+      var seen = {}, n = 0, at = 0, N = cues.length;
+      function step() {
+        var end = Math.min(N, at + 100);
+        for (; at < end; at++) {
+          var c = cues[at];
+          var li = listEl.children[at];
+          if (li && !li.querySelector('.ls-pats')) {
+            var html = patternChips(stripRubyMark(c.text));
+            if (html) li.insertAdjacentHTML('beforeend', html);
+          }
+          var ps = window.JPStudy.analyze(c.text).patterns;
+          for (var j = 0; j < ps.length; j++) {
+            if (!seen[ps[j].id]) { seen[ps[j].id] = 1; n++; }
+          }
+        }
+        if (at < N) { setTimeout(step, 0); return; }
+        patSumEl.hidden = !n;
+        if (n) {
+          patSumEl.textContent = T('这篇里出现 ' + n + ' 个句型，点句子下面的标签去看。',
+            'この資料に ' + n + ' 個の文型。文の下のタグから見られます。');
         }
       }
-      patSumEl.hidden = !n;
-      if (n) {
-        patSumEl.textContent = T('这篇里出现 ' + n + ' 个句型，点句子下面的标签去看。',
-          'この資料に ' + n + ' 個の文型。文の下のタグから見られます。');
-      }
+      step();
     });
   }
   /* 没有词典也能点：先按浏览器自带的分词切，再拿 3000 词小词典查读音和释义 */
@@ -1719,7 +1825,7 @@ body.is-embed .ls-save { display: none; }
       });
     }).catch(function () { return { ok: false, error: 'network' }; });
   }
-  function aiCacheKey(kind, text) { return kind + ':' + text; }
+  function aiCacheKey(kind, text) { return (kind === 'tr' ? 'tr2:' : kind + ':') + text; }
   /* 今日剩余次数：只显示，额度判定在服务端 */
   var aiQuota = null;
   function paintQuota() {
@@ -1774,8 +1880,12 @@ body.is-embed .ls-save { display: none; }
     if (capOff) { fsTrEl.style.bottom = ''; return; }
     var stage = stageEl.getBoundingClientRect();
     var cap = capEl.getBoundingClientRect();
-    var bottom = cap.height ? (stage.bottom - cap.top + 10) : 190;
-    fsTrEl.style.bottom = Math.round(Math.min(stage.height - 60, Math.max(160, bottom))) + 'px';
+    var h = fsTrEl.offsetHeight || 56;
+    var bottom = cap.height ? (stage.bottom - cap.top + 10) : 90;
+    /* 音频舞台只有 200px 高：别再用 160px 的下限把译文顶出画面 */
+    var maxBottom = Math.max(20, stage.height - h - 12);
+    bottom = Math.min(maxBottom, Math.max(20, bottom));
+    fsTrEl.style.bottom = Math.round(bottom) + 'px';
   }
   function fillTr(el, i, text) {
     if (!el) return;
@@ -1802,11 +1912,52 @@ body.is-embed .ls-save { display: none; }
   /* 舞台上的译文跟着当前句走：有缓存就显示，正在翻就提示，不自动为单句发请求 */
   function mirrorForCur() {
     if (!fsTrEl) return;
-    if (!trOn || cur < 0) { fillTr(fsTrEl, -1, ''); return; }
+    if (!trOn || cur < 0) { fillTr(fsTrEl, -1, ''); fillDockTr(); return; }
     var text = aiCache[trKey(cur)];
-    if (text) { fillTr(fsTrEl, cur, text); return; }
-    if (trPending[cur]) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); return; }
+    if (text) { fillTr(fsTrEl, cur, text); fillDockTr(); return; }
+    if (trPending[cur]) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); fillDockTr(); return; }
     fillTr(fsTrEl, -1, '');
+    fillDockTr();
+  }
+  /* 窗口态字幕栏：当前句 + 译文；全屏时收起来，回到舞台浮层 */
+  function fillDockEmpty() {
+    var empty = '';
+    if (cur < 0) empty = T('点播放，字幕会出现在这里。', '再生すると、ここに字幕が出ます。');
+    else if (capOff && !trOn) empty = T('字幕和译文都关着，点上面的「字幕」或「译」打开。', '字幕も訳も閉じています。上の「字幕」か「訳」で開けます。');
+    dockEmptyEl.textContent = empty;
+    dockEmptyEl.hidden = !empty;
+  }
+  function fillDockCap(html) {
+    if (!dockEl || !dockOn) return;
+    if (html === undefined) html = (cur >= 0 && !capOff) ? cueHtml(cues[cur]) : '';
+    dockCapEl.innerHTML = html;
+    fillDockEmpty();
+    setTimeout(postHeight, 40);
+  }
+  function fillDockTr() {
+    if (!dockEl || !dockOn) return;
+    var trText = '';
+    if (trOn && cur >= 0) trText = aiCache[trKey(cur)] || (trPending[cur] ? T('翻译中……', '翻訳しています……') : '');
+    dockTrEl.textContent = trText;
+    dockTrEl.hidden = !trText;
+    fillDockEmpty();
+    setTimeout(postHeight, 40);
+  }
+  function fillDock() {
+    if (!dockEl || !dockOn) return;
+    fillDockCap();
+    fillDockTr();
+  }
+  function applyDock() {
+    if (dockBtn) dockBtn.setAttribute('aria-pressed', String(dockOn));
+    if (dockEl) dockEl.hidden = !dockOn || pseudoFs || !!fsElement();
+    if (stageEl) stageEl.classList.toggle('dock-on', dockOn);
+    fillDock();
+  }
+  function toggleDock() {
+    dockOn = !dockOn;
+    try { localStorage.setItem('jp-ls-dock', dockOn ? '1' : '0'); } catch (e) { }
+    applyDock();
   }
   /* 字幕 × 译文两路开关；都关就是纯听力模式 */
   function applyView() {
@@ -1821,6 +1972,7 @@ body.is-embed .ls-save { display: none; }
     if (fsTrans) fsTrans.setAttribute('aria-pressed', String(trOn));
     mirrorForCur();
     placeFsTr();
+    applyDock();
   }
   function toggleCap() {
     capOff = !capOff;
@@ -2081,9 +2233,11 @@ body.is-embed .ls-save { display: none; }
   }
 
   function updateCaption() {
-    if (cur < 0) { capEl.innerHTML = ''; placeFsTr(); return; }
-    capEl.innerHTML = cueHtml(cues[cur]);
+    if (cur < 0) { capEl.innerHTML = ''; placeFsTr(); fillDockCap(''); return; }
+    var html = cueHtml(cues[cur]);
+    capEl.innerHTML = html;
     placeFsTr();
+    fillDockCap(html);
   }
 
   /* ---------- 字幕 / 歌词纠错：只存本机，不上传 ---------- */
@@ -2112,7 +2266,8 @@ body.is-embed .ls-save { display: none; }
     c.text = c.orig;
     delete cueEdits[i];
     persistCueEdits();
-    renderList();
+    patchCueRow(i);
+    msg(T('已恢复原文。', '原文に戻しました。'));
   }
 
   function startEdit(i) {
@@ -2120,6 +2275,7 @@ body.is-embed .ls-save { display: none; }
     var li = listEl.children[i];
     if (!c || !li) return;
     if (editOpen >= 0 && editOpen !== i) renderList();
+    hideSelBar();
     editOpen = i;
     var row = document.createElement('div');
     row.className = 'ls-edit-row';
@@ -2149,19 +2305,22 @@ body.is-embed .ls-save { display: none; }
       c.text = v;
       saveCueEdit(i);
       editOpen = -1;
-      renderList();
+      patchCueRow(i);
+      hideSelBar();
       msg(T('这一句改好了。', 'この文を直しました。'));
     });
     rs.addEventListener('click', function (e) {
       e.stopPropagation();
       editOpen = -1;
       restoreCueEdit(i);
+      hideSelBar();
       msg(T('已恢复原文。', '原文に戻しました。'));
     });
     cx.addEventListener('click', function (e) {
       e.stopPropagation();
       editOpen = -1;
-      renderList();
+      patchCueRow(i);
+      hideSelBar();
     });
     bar.appendChild(sv); bar.appendChild(rs); bar.appendChild(cx);
     row.appendChild(ta); row.appendChild(tip); row.appendChild(bar);
@@ -2169,55 +2328,111 @@ body.is-embed .ls-save { display: none; }
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
-  function renderList() {
-    listEl.textContent = '';
-    drawerList.textContent = '';
-    editOpen = -1;
-    var frag = document.createDocumentFragment();
-    var dfrag = document.createDocumentFragment();
-    cues.forEach(function (c, i) {
-      var li = document.createElement('li');
-      li.dataset.idx = String(i);
-      li.innerHTML = cueHtml(c);
-      var tm = document.createElement('time');
-      tm.textContent = mmss(c.start);
-      li.appendChild(tm);
-      li.insertAdjacentHTML('beforeend', patternChips(stripRubyMark(c.text)));
-      var eb = document.createElement('button');
-      eb.type = 'button';
-      eb.className = 'ls-edit';
-      eb.textContent = T('改', '直す');
-      eb.title = T('改正这一句的文字或读音', 'この文の文字・読みを直す');
-      eb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-      eb.addEventListener('click', function (e) { e.stopPropagation(); startEdit(i); });
-      li.appendChild(eb);
-      var sb = document.createElement('button');
-      sb.type = 'button';
-      sb.className = 'ls-save';
-      var saved = hasCard(c.text);
-      if (saved) sb.classList.add('on');
-      sb.textContent = saved ? T('已收', '収めた') : T('收', '収める');
-      sb.title = saved ? T('再点一次移出句子本', 'もう一度押すと文庫から外します')
-                       : T('收进句子本，之后在个人中心复习', '文庫に入れて、マイページで復習');
-      sb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-      sb.addEventListener('click', function (e) { e.stopPropagation(); toggleCard(i); });
-      li.appendChild(sb);
-      if (i === cur) li.classList.add('on');
-      frag.appendChild(li);
-
-      var di = document.createElement('li');
-      di.dataset.idx = String(i);
-      di.innerHTML = cueHtml(c);
-      if (i === cur) di.classList.add('on');
-      dfrag.appendChild(di);
-    });
-    listEl.appendChild(frag);
-    drawerList.appendChild(dfrag);
-    saveRubyCache();
-    syncExport();
+  function fillRow(li, c, i) {
+    li.dataset.idx = String(i);
+    li.innerHTML = cueHtml(c);
+    var tm = document.createElement('time');
+    tm.textContent = mmss(c.start);
+    li.appendChild(tm);
+    li.insertAdjacentHTML('beforeend', patternChips(stripRubyMark(c.text)));
+    var eb = document.createElement('button');
+    eb.type = 'button';
+    eb.className = 'ls-edit';
+    eb.textContent = T('改', '直す');
+    eb.title = T('改正这一句的文字或读音', 'この文の文字・読みを直す');
+    eb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    eb.addEventListener('click', function (e) { e.stopPropagation(); startEdit(i); });
+    li.appendChild(eb);
+    var sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'ls-save';
+    var saved = hasCard(c.text);
+    if (saved) sb.classList.add('on');
+    sb.textContent = saved ? T('已收', '収めた') : T('收', '収める');
+    sb.title = saved ? T('再点一次移出句子本', 'もう一度押すと文庫から外します')
+                     : T('收进句子本，之后在个人中心复习', '文庫に入れて、マイページで復習');
+    sb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    sb.addEventListener('click', function (e) { e.stopPropagation(); toggleCard(i); });
+    li.appendChild(sb);
+    li.classList.toggle('on', i === cur);
+  }
+  function fillDrawerRow(di, c, i) {
+    di.dataset.idx = String(i);
+    di.innerHTML = cueHtml(c);
+    di.classList.toggle('on', i === cur);
+  }
+  /* 只改一句时不要重画整张字幕表：长片有几千句，重画会卡住播放 */
+  function patchCueRow(i) {
+    var c = cues[i];
+    if (!c) return;
+    var li = listEl.children[i];
+    if (li) fillRow(li, c, i);
+    var di = drawerList.children[i];
+    if (di) fillDrawerRow(di, c, i);
     updateCaption();
     mirrorForCur();
-    setTimeout(postHeight, 60);
+  }
+  var renderSeq = 0, drawerBuilt = false;
+  function buildDrawerAll() {
+    var frag = document.createDocumentFragment();
+    cues.forEach(function (c, i) {
+      var di = document.createElement('li');
+      fillDrawerRow(di, c, i);
+      frag.appendChild(di);
+    });
+    drawerList.textContent = '';
+    drawerList.appendChild(frag);
+    drawerBuilt = true;
+  }
+  function ensureDrawer() {
+    if (!drawerBuilt) buildDrawerAll();
+  }
+  function renderList() {
+    renderSeq = (renderSeq || 0) + 1;
+    var seq = renderSeq;
+    listEl.textContent = '';
+    drawerList.textContent = '';
+    drawerBuilt = false;
+    editOpen = -1;
+    var N = cues.length;
+    /* 短列表直接画；长列表分帧画，播放和滚动不会被一次几千个节点卡住 */
+    if (N <= 300) {
+      var frag = document.createDocumentFragment();
+      cues.forEach(function (c, i) {
+        var li = document.createElement('li');
+        fillRow(li, c, i);
+        frag.appendChild(li);
+      });
+      listEl.appendChild(frag);
+      buildDrawerAll();
+      saveRubyCache();
+      syncExport();
+      updateCaption();
+      mirrorForCur();
+      setTimeout(postHeight, 60);
+      return;
+    }
+    var at = 0;
+    function step() {
+      if (seq !== renderSeq) return;
+      var end = Math.min(N, at + 80);
+      var f = document.createDocumentFragment();
+      for (; at < end; at++) {
+        var li = document.createElement('li');
+        fillRow(li, cues[at], at);
+        f.appendChild(li);
+      }
+      listEl.appendChild(f);
+      if (at < N) setTimeout(step, 0);
+      else {
+        saveRubyCache();
+        syncExport();
+        updateCaption();
+        mirrorForCur();
+        setTimeout(postHeight, 60);
+      }
+    }
+    step();
   }
 
   function seek(i) {
@@ -2329,10 +2544,17 @@ body.is-embed .ls-save { display: none; }
     });
     capToggle.addEventListener('click', toggleCap);
     if (fsCapToggle) fsCapToggle.addEventListener('click', toggleCap);
+    if (dockBtn) dockBtn.addEventListener('click', toggleDock);
+    if (dockFold) dockFold.addEventListener('click', function () {
+      dockOn = false;
+      try { localStorage.setItem('jp-ls-dock', '0'); } catch (e) { }
+      applyDock();
+    });
     if (fsTrans) fsTrans.addEventListener('click', toggleTrans);
     fsBtn.addEventListener('click', toggleFullscreen);
     fsExit.addEventListener('click', function () { if (pseudoFs) exitPseudo(); else exitFullscreen(); });
     fsList.addEventListener('click', function () {
+      ensureDrawer();
       drawer.classList.toggle('on');
       stageEl.classList.toggle('drawer-on', drawer.classList.contains('on'));
     });
@@ -2410,8 +2632,11 @@ body.is-embed .ls-save { display: none; }
   function toggleFullscreen() {
     if (pseudoFs) { exitPseudo(); return; }
     if (fsElement()) { exitFullscreen(); return; }
+    /* iPad / iPhone：元素全屏 API 有的版本有、有的没有，还会把页面滚走；
+       统一走页面内全屏，字幕和字幕表才跟得过去。 */
+    if (isIOS()) { enterPseudo(); return; }
     var can = !!(stageEl.requestFullscreen || stageEl.webkitRequestFullscreen);
-    if (isIOS() || !can) { enterPseudo(); return; }
+    if (!can) { enterPseudo(); return; }
     var p = null;
     try {
       p = stageEl.requestFullscreen ? stageEl.requestFullscreen() : stageEl.webkitRequestFullscreen();
@@ -2426,11 +2651,14 @@ body.is-embed .ls-save { display: none; }
   }
   function enterPseudo() {
     pseudoFs = true;
+    pseudoScroll = window.scrollY || window.pageYOffset || 0;
+    stick = false;
     stageEl.classList.add('pseudo-fs', 'fs');
     document.body.classList.add('ls-lock');
     notifyFs(true);
     showFsUi();
     setPlayLabel(media && !media.paused);
+    applyDock();
     setTimeout(placeFsTr, 50);
   }
   function exitPseudo() {
@@ -2440,6 +2668,8 @@ body.is-embed .ls-save { display: none; }
     drawer.classList.remove('on');
     stageEl.classList.remove('drawer-on');
     notifyFs(false);
+    applyDock();
+    window.scrollTo(0, pseudoScroll);
     setTimeout(postHeight, 120);
     setTimeout(placeFsTr, 50);
   }
@@ -2453,13 +2683,14 @@ body.is-embed .ls-save { display: none; }
        一旦发现全屏元素不是舞台，就退出来走页面内全屏。 */
     if (el && el !== stageEl && el.tagName === 'VIDEO') {
       try { media.webkitExitFullscreen(); } catch (e) { }
-      if (!pseudoFs) enterPseudo();
+      setTimeout(function () { if (!pseudoFs) enterPseudo(); }, 60);
       return;
     }
     var on = !!el;
     stageEl.classList.toggle('fs', on);
-    if (on) { showFsUi(); setPlayLabel(media && !media.paused); }
+    if (on) { stick = false; showFsUi(); setPlayLabel(media && !media.paused); }
     else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
+    applyDock();
     setTimeout(placeFsTr, 120);
   }
 

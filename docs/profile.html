@@ -39,11 +39,19 @@
 .pf-msg li.read { cursor: default; }
 .pf-msg li.read h3 i { display: none; }
 .pf-msg li.read h3 { color: var(--muted); }
-.pf-sent-act { margin-left: 10px; border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; padding: 0; }
-.pf-sent-del { margin-left: 10px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; }
-.pf-sent-del:hover { color: var(--accent); }
-.pf-sent-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.pf-sent-actions[hidden] { display: none; }
+/* 反馈问题 */
+.pf-fb select, .pf-fb textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
+.pf-fb select { height: 42px; padding: 0 10px; margin-bottom: 10px; }
+.pf-fb textarea { padding: 10px 12px; line-height: 1.7; resize: vertical; min-height: 108px; }
+.pf-fb-files { margin: 10px 0; color: var(--muted); font-size: 12.5px; }
+.pf-fb-files .pf-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.pf-fb-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.pf-fb-thumb { position: relative; width: 78px; height: 78px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.pf-fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-fb-thumb button { position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0,0,0,.58); color: #fff; font-size: 13px; line-height: 22px; padding: 0; cursor: pointer; }
+.pf-fb-msg { color: var(--muted); font-size: 12.5px; min-height: 1.4em; margin: 6px 0 0; }
+.pf-fb-msg.err { color: var(--accent); }
+.pf-fb-msg.ok { color: #2f7d4f; }
 .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .pf-btn { height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; font-size: 13.5px; cursor: pointer; }
 .pf-btn:hover { color: var(--ink); border-color: var(--ink); }
@@ -251,16 +259,24 @@
     <a class="pf-link" href="./upload-any.html" data-zh="放一本书进来 →" data-ja="本を一冊入れる →"></a>
   </section>
 
-  <section class="pf-card">
-    <h2 data-zh="我的句子" data-ja="マイ文庫"></h2>
-    <p class="pf-note" data-zh="在精听页点「收」的句子会到这里。跟着账号走，换设备登录就能看到；媒体文件过了保留期会删，句子不会。" data-ja="精聴ページで「収める」を押した文がここに来ます。この端末に保存され、別のパソコンには引き継がれません。メディアは保存期間を過ぎると消えますが、文は残ります。"></p>
-    <ul class="pf-msg" id="pfSents"></ul>
-    <p class="pf-empty" id="pfSentsEmpty" hidden data-zh="句子本还是空的。去精听页，选一句点「收」。" data-ja="文庫はまだ空です。精聴ページで文を選んで「収める」を押してください。"></p>
-    <div class="pf-sent-actions" id="pfSentActions" hidden>
-      <button class="pf-btn" id="pfSentTxt" type="button" data-zh="导出文本" data-ja="本文を書き出す"></button>
-      <button class="pf-btn" id="pfSentDuo" type="button" data-zh="导出对照" data-ja="対訳を書き出す"></button>
-      <a class="pf-link" href="./pool.html#review" data-zh="去复习 →" data-ja="復習へ →"></a>
+
+  <section class="pf-card pf-fb" id="pfFeedback">
+    <h2 data-zh="反馈问题" data-ja="不具合の報告"></h2>
+    <p class="pf-note" data-zh="遇到异常、想提建议，写在这里。可以附最多 3 张截图，直接发到站长邮箱。我们会带上你的账号和当前页面地址。" data-ja="不具合や提案があればここへ。スクリーンショットを 3 枚まで添付できます。アカウントと開いていたページの住所も一緒に送られます。"></p>
+    <select id="pfFbKind" aria-label="反馈类型" data-zh-aria="反馈类型" data-ja-aria="種類">
+      <option value="bug" data-zh="使用问题" data-ja="不具合">使用问题</option>
+      <option value="idea" data-zh="功能建议" data-ja="提案">功能建议</option>
+      <option value="content" data-zh="内容错误" data-ja="内容の誤り">内容错误</option>
+      <option value="other" data-zh="其他" data-ja="その他">其他</option>
+    </select>
+    <textarea id="pfFbText" rows="4" maxlength="5000" data-zh-placeholder="发生了什么？在哪个页面、点了什么、期望是什么…" data-ja-placeholder="何が起きましたか。どのページで、何を押して、どうなってほしいか…" placeholder="发生了什么？在哪个页面、点了什么、期望是什么…"></textarea>
+    <div class="pf-fb-files">
+      <label class="pf-btn" for="pfFbFiles" data-zh="加截图（最多 3 张）" data-ja="画像を追加（3 枚まで）"></label>
+      <input id="pfFbFiles" type="file" accept="image/*" multiple hidden>
     </div>
+    <div class="pf-fb-thumbs" id="pfFbThumbs"></div>
+    <p class="pf-fb-msg" id="pfFbMsg" role="status"></p>
+    <button class="pf-btn" id="pfFbSend" type="button" data-zh="发送反馈" data-ja="送信"></button>
   </section>
 
   <section class="pf-card">
@@ -462,148 +478,120 @@
       });
   }
 
-  /* ---------- 我的句子（W43）：jp-cards-v1，只存本机 ---------- */
-  var sentList = document.getElementById('pfSents');
-  var sentEmpty = document.getElementById('pfSentsEmpty');
-  var sentActions = document.getElementById('pfSentActions');
-  function sentAll() {
-    try {
-      var db = JSON.parse(ls('jp-cards-v1') || '{}');
-      if (db && db.items) return db;
-    } catch (e) { }
-    return { v: 1, items: [] };
+
+  /* ---------- 反馈问题：图片压缩后随邮件发给站长 ---------- */
+  var fbImages = [];
+  var fbKind = document.getElementById('pfFbKind');
+  var fbText = document.getElementById('pfFbText');
+  var fbFiles = document.getElementById('pfFbFiles');
+  var fbThumbs = document.getElementById('pfFbThumbs');
+  var fbMsg = document.getElementById('pfFbMsg');
+  var fbSend = document.getElementById('pfFbSend');
+  function fbPaint() {
+    fbThumbs.innerHTML = '';
+    fbImages.forEach(function (im, i) {
+      var box = document.createElement('div');
+      box.className = 'pf-fb-thumb';
+      var img = document.createElement('img');
+      img.src = im.data;
+      img.alt = '';
+      box.appendChild(img);
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.setAttribute('aria-label', '移除');
+      x.addEventListener('click', function () { fbImages.splice(i, 1); fbPaint(); });
+      box.appendChild(x);
+      fbThumbs.appendChild(box);
+    });
   }
-  function sentSave(db) { lset('jp-cards-v1', JSON.stringify(db)); }
-  function sentWhen(ms) {
-    var d = new Date(Number(ms) || 0);
-    if (!d.getTime()) return '';
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function fbCompress(file, done) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var max = 1600;
+        if (w > max || h > max) {
+          var k = Math.min(max / w, max / h);
+          w = Math.round(w * k); h = Math.round(h * k);
+        }
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        done(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { done(''); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { done(''); };
+    reader.readAsDataURL(file);
   }
-  function sentReplay(it) {
-    if (!it.audio) return;
-    try {
-      var a = new Audio(it.audio);
-      a.currentTime = (Number(it.at) || 0) / 1000;
-      a.play();
-      var end = (Number(it.end) || 0) / 1000;
-      if (end > a.currentTime) {
-        var t = setInterval(function () {
-          if (a.paused || a.currentTime >= end) { clearInterval(t); a.pause(); }
-        }, 80);
-      }
-    } catch (e) { }
-  }
-  function pushCards(list) {
-    if (!list || !list.length || !token) return;
-    fetch(API + '/cards', {
+  if (fbFiles) fbFiles.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(fbFiles.files || []);
+    fbFiles.value = '';
+    var room = 3 - fbImages.length;
+    files.slice(0, room).forEach(function (f) {
+      if (!/^image\//.test(f.type)) return;
+      fbCompress(f, function (data) {
+        if (!data) return;
+        if (data.length > 4 * 1024 * 1024) {
+          fbMsg.textContent = T('这张图太大，换一张或先裁剪。', 'この画像は大きすぎます。切り取ってから送ってください。');
+          fbMsg.className = 'pf-fb-msg err';
+          return;
+        }
+        fbImages.push({ name: f.name || 'screenshot.jpg', type: 'image/jpeg', data: data });
+        fbPaint();
+      });
+    });
+  });
+  if (fbSend) fbSend.addEventListener('click', function () {
+    var text = (fbText.value || '').trim();
+    fbMsg.className = 'pf-fb-msg';
+    if (!text) {
+      fbMsg.textContent = T('写一点内容再发。', '内容を書いてから送ってください。');
+      fbMsg.className = 'pf-fb-msg err';
+      fbText.focus();
+      return;
+    }
+    fbSend.disabled = true;
+    fbMsg.textContent = T('正在发送……', '送信中……');
+    fetch(API + '/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ items: list.slice(0, 100) })
-    }).catch(function () { });
-  }
-  /* 和服务端合一次：按 updated 大的赢；本机有、云端没有的推上去 */
-  function syncSentences() {
-    if (!token) return;
-    fetch(API + '/cards', { headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }); })
-      .then(function (res) {
-        if (res.s === 401 || !(res.d && res.d.ok)) return;
-        var remote = {};
-        (res.d.items || []).forEach(function (r) { remote[r.id] = r; });
-        var db = sentAll();
-        var byId = {};
-        db.items.forEach(function (x) { byId[x.id] = x; });
-        Object.keys(remote).forEach(function (id) {
-          var r = remote[id], l = byId[id];
-          var ru = r.updated || 0, lu = l ? (l.updated || l.added || 0) : -1;
-          if (!l || ru > lu) byId[id] = r;
-        });
-        var push = [];
-        Object.keys(byId).forEach(function (id) {
-          var l = byId[id], r = remote[id];
-          var su = r ? (r.updated || 0) : -1, lu = l.updated || l.added || 0;
-          if (!r || lu > su) push.push(l);
-        });
-        db.items = Object.keys(byId).map(function (k) { return byId[k]; });
-        sentSave(db);
-        renderSentences();
-        pushCards(push);
+      body: JSON.stringify({
+        kind: fbKind ? fbKind.value : 'other',
+        text: text,
+        page: location.href,
+        ua: navigator.userAgent,
+        images: fbImages
       })
-      .catch(function () { });
-  }
-  function renderSentences() {
-    if (!sentList) return;
-    var items = sentAll().items.filter(function (x) { return !x.deleted; }).sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
-    sentList.innerHTML = '';
-    sentEmpty.hidden = items.length > 0;
-    sentActions.hidden = items.length === 0;
-    items.forEach(function (it) {
-      var li = document.createElement('li');
-      var h = document.createElement('h3');
-      h.textContent = it.text || '';
-      li.appendChild(h);
-      if (it.zh) {
-        var p = document.createElement('p');
-        p.textContent = it.zh;
-        li.appendChild(p);
-      }
-      var meta = document.createElement('time');
-      meta.textContent = (it.src && it.src.name ? it.src.name + ' · ' : '') + sentWhen(it.added);
-      li.appendChild(meta);
-      if (it.audio) {
-        var pb = document.createElement('button');
-        pb.type = 'button';
-        pb.className = 'pf-sent-act';
-        pb.textContent = T('听这一句', 'この文を聴く');
-        pb.addEventListener('click', function (e) { e.stopPropagation(); sentReplay(it); });
-        li.appendChild(pb);
-      }
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'pf-sent-del';
-      del.textContent = T('删', '削除');
-      del.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var db = sentAll();
-        db.items.forEach(function (x) {
-          if (x.id === it.id) { x.deleted = 1; x.updated = Date.now(); }
-        });
-        sentSave(db);
-        pushCards([{ id: it.id, text: it.text || '', updated: Date.now(), deleted: 1 }]);
-        renderSentences();
+    }).then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
+      .then(function (res) {
+        fbSend.disabled = false;
+        if (res.s === 401) { loggedOut(); return; }
+        if (!(res.d && res.d.ok)) {
+          fbMsg.textContent = (res.d && res.d.error) || T('没发出去，稍后再试。', '送れませんでした。あとで試してください。');
+          fbMsg.className = 'pf-fb-msg err';
+          return;
+        }
+        fbMsg.textContent = res.d.mailed
+          ? T('收到了，谢谢你。', '受け取りました。ありがとうございます。')
+          : T('已经记下来了，邮件稍后补发。', '記録しました。メールはあとで送ります。');
+        fbMsg.className = 'pf-fb-msg ok';
+        fbText.value = '';
+        fbImages = [];
+        fbPaint();
+      })
+      .catch(function () {
+        fbSend.disabled = false;
+        fbMsg.textContent = T('没连上服务，稍后再试。', 'サービスに接続できません。あとで試してください。');
+        fbMsg.className = 'pf-fb-msg err';
       });
-      li.appendChild(del);
-      sentList.appendChild(li);
-    });
-  }
-  function sentExport(kind) {
-    var items = sentAll().items.filter(function (x) { return !x.deleted; });
-    if (!items.length) return;
-    var NL = String.fromCharCode(10), rows = [];
-    items.forEach(function (it) {
-      rows.push(it.text || '');
-      if (kind === 'duo') rows.push(it.zh || '');
-      rows.push('');
-    });
-    rows.push('— https://www.hcpthanks.com');
-    try {
-      var blob = new Blob([rows.join(NL) + NL], { type: 'text/plain;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = kind === 'duo' ? '我的句子_对照.txt' : '我的句子.txt';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    } catch (e) { }
-  }
-  var sentTxt = document.getElementById('pfSentTxt');
-  var sentDuo = document.getElementById('pfSentDuo');
-  if (sentTxt) sentTxt.addEventListener('click', function () { sentExport('txt'); });
-  if (sentDuo) sentDuo.addEventListener('click', function () { sentExport('duo'); });
-  renderSentences();
-  syncSentences();
+  });
 
   var cached = null;
   try { cached = JSON.parse(ls('jp-ent') || 'null'); } catch (e) { }  if (cached && cached.email) {
@@ -636,7 +624,6 @@
     if (lastSnap) renderStatus(lastSnap);
     if (lastMsgs) renderMessages(lastMsgs);
     renderShelf();
-    renderSentences();
   });
 
   document.getElementById('pfHome').addEventListener('click', function () {
