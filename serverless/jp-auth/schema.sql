@@ -319,3 +319,22 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 
 CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback (user_id, created_at DESC);
+
+-- 验证码失败记录（W55）：按邮箱 / IP 限流，防止 6 位码被爆破。
+CREATE TABLE IF NOT EXISTS verify_fails (
+  email      TEXT NOT NULL,
+  ip         TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_verify_fails_email ON verify_fails (email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_verify_fails_ip ON verify_fails (ip, created_at DESC);
+
+-- 下单尝试记录（W55）：订单接口免登录，按 IP 限频，防止刷单和刷站长通知。
+CREATE TABLE IF NOT EXISTS pay_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip         TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pay_log_ip ON pay_log (ip, created_at DESC);

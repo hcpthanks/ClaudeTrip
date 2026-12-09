@@ -461,6 +461,9 @@
         renderQuota();
       }).catch(function () { });
   }
+  function quotaStop() {
+    return !!(quota && (quota.asrStop98 || Number(quota.asrUsedPercent) >= 98));
+  }
   function renderQuota() {
     if (!quotaEl) return;
     if (!quota) { quotaEl.hidden = true; return; }
@@ -476,6 +479,10 @@
     var fileMb = Math.round((Number(quota.fileBytes) || 0) / mb);
     var usedMin = Math.round((Number(quota.asrUsedSeconds) || 0) / 60);
     var limMin = Math.round((Number(quota.asrLimitSeconds) || 0) / 60);
+    var pct = Number(quota.asrUsedPercent);
+    if (!isFinite(pct)) pct = limMin ? Math.round(usedMin * 100 / limMin) : 0;
+    var warn = quota.asrWarn95 || (pct >= 95 && pct < 98);
+    var stop = quotaStop();
     var head = quota.tier === 'paid'
       ? T('付费档', '有料枠')
       : (quota.freeOn === false ? T('免费档未开放', '無料枠は未開放')
@@ -483,14 +490,19 @@
     quotaEl.hidden = false;
     quotaEl.textContent = head + ' · ' +
       T('空间 ' + usedMb.toFixed(1) + ' / ' + totalMb + ' MB', '容量 ' + usedMb.toFixed(1) + ' / ' + totalMb + ' MB') +
-      ' · ' + T('转写 ' + usedMin + ' / ' + limMin + ' 分钟', '転写 ' + usedMin + ' / ' + limMin + ' 分') +
+      ' · ' + T('转写 ' + usedMin + ' / ' + limMin + ' 分钟（' + pct + '%）', '転写 ' + usedMin + ' / ' + limMin + ' 分（' + pct + '%）') +
       ' · ' + T('单文件 ≤ ' + fileMb + ' MB', '1 ファイル ≤ ' + fileMb + ' MB') +
-      ' · ' + T('保留 ' + quota.days + ' 天', quota.days + ' 日保存');
+      ' · ' + T('保留 ' + quota.days + ' 天', quota.days + ' 日保存') +
+      (stop
+        ? ' · ' + T('新的转写已停止，续费后继续', '新しい転写は停止中です。更新後に再開します')
+        : (warn ? ' · ' + T('快到上限了，到 98% 会停止新的转写', '上限が近いです。98% で新しい転写を停止します') : ''));
+    if (sendBtn) sendBtn.disabled = stop ? true : (!file || busy);
     if (payEl) {
       payEl.hidden = !(quota.tier !== 'paid' && (
         quota.freeOn === false ||
         usedMb >= totalMb ||
-        usedMin >= limMin
+        usedMin >= limMin ||
+        warn || stop
       ));
     }
   }
@@ -517,7 +529,12 @@
     if (lenEl) {
       lenEl.textContent = fileSeconds ? T('约 ' + Math.ceil(fileSeconds / 60) + ' 分钟', '約 ' + Math.ceil(fileSeconds / 60) + ' 分') : '';
     }
-    if (tooLong(fileSeconds)) {
+    if (quotaStop()) {
+      msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
+        '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
+      sendBtn.disabled = true;
+      showPay();
+    } else if (tooLong(fileSeconds)) {
       msg(tooLongMsg(fileSeconds), 'err');
       sendBtn.disabled = true;
       if (quota && quota.tier !== 'paid') showPay();
@@ -616,7 +633,10 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401) { goLogin(); throw { status: 401 }; }
-        if (!r.ok || j.ok === false) throw { status: r.status, error: j.error || ('HTTP ' + r.status) };
+        if (!r.ok || j.ok === false) throw {
+          status: r.status, error: j.error || ('HTTP ' + r.status),
+          code: j.code || '', usedPercent: j.usedPercent, remainingSeconds: j.remainingSeconds
+        };
         return j;
       });
     });
@@ -674,9 +694,21 @@
       return;
     }
     msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
-    api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function () { pollAsr(id); }).catch(function (e) {
+    api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function (r) {
+      if (r && r.quotaWarn) {
+        if (quota) {
+          quota.asrWarn95 = true;
+          quota.asrUsedPercent = r.usedPercent;
+          renderQuota();
+        }
+        msg(T('转写额度已用到 ' + (r.usedPercent || 95) + '%，到 98% 会停止新的转写。建议先续费。',
+          '転写枠を ' + (r.usedPercent || 95) + '% 使用しました。98% で新しい転写を停止します。先に更新をおすすめします。'));
+      }
+      pollAsr(id);
+    }).catch(function (e) {
       msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
-      if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
+      if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
+      else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
     });
   }
 
@@ -723,12 +755,19 @@
   function fail(e) {
     if (e && e.status === 401) return;
     var text = T('没传成功，再点一次。', '送信できませんでした。もう一度押してください。');
-    if (e && e.error) text = e.error;
+    if (e && e.code === 'quota_stop_98') {
+      text = T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
+        '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。');
+    } else if (e && e.code === 'quota_stop_100') {
+      text = T('转写额度已到 100%，已强制停止。续费后再继续。',
+        '転写枠が 100% に達したため強制停止しました。更新後に再開できます。');
+    } else if (e && e.error) text = e.error;
     else if (e && e.status === 413) text = T('文件太大，服务端没收。先切一段短的。', 'ファイルが大きすぎます。短く切ってから送ってください。');
     else if (e && e.status === 415) text = T('服务端不认这个格式，换 mp4 或 mp3 再试。', 'この形式は受け付けられません。mp4 か mp3 で試してください。');
     else if (e && e.status === 403) text = T('上传地址过期了（15 分钟有效），再点一次。', '送信先の期限が切れました（15 分）。もう一度押してください。');
     else if (e && e.status === 0) text = T('网络断了，检查一下再点一次。', '通信が切れました。確認してもう一度押してください。');
-    if (e && e.error && /额度|空间|付费|升级|上限|开放|领取/.test(e.error)) showPay();
+    if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
+    else if (e && e.error && /额度|空间|付费|升级|上限|开放|领取/.test(e.error)) showPay();
     msg(text, 'err');
     sendBtn.disabled = !file;
   }
@@ -862,6 +901,12 @@
 
   sendBtn.addEventListener('click', function () {
     if (!file || busy) return;
+    if (quotaStop()) {
+      msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
+        '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
+      showPay();
+      return;
+    }
     if (tooLong(fileSeconds)) {
       msg(tooLongMsg(fileSeconds), 'err');
       if (quota && quota.tier !== 'paid') showPay();

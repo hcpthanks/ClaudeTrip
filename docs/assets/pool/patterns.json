@@ -81,19 +81,7 @@
      "start_ms": 7920
     }
    ],
-   "classic": [
-    {
-     "text": "ふいと答えてしまいました。",
-     "source": "ningen-shikkaku#b373",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b373",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.0,
-      "chars": 13
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p010",
@@ -371,19 +359,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "私は、その男の写真を三葉、見たことがある。",
-     "source": "ningen-shikkaku#b1",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b1",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.0,
-      "chars": 21
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p022",
@@ -404,19 +380,7 @@
      "href": "listen.html?topic=night-shift"
     }
    ],
-   "classic": [
-    {
-     "text": "奥さんは笑いながら先生の顔を見た。",
-     "source": "kokoro#b589",
-     "source_type": "book",
-     "href": "books/kokoro.html#b589",
-     "difficulty": {
-      "max_word": "N4",
-      "unknown_ratio": 0.0,
-      "chars": 17
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p023",
@@ -479,19 +443,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "そんなことがあってから、二三日すると、急に夏が衰え出した。",
-     "source": "kaze-tachinu#b195",
-     "source_type": "book",
-     "href": "books/kaze-tachinu.html#b195",
-     "difficulty": {
-      "max_word": "N4",
-      "unknown_ratio": 0.12,
-      "chars": 29
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p026",
@@ -1167,19 +1119,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "答え方がいろいろあるので、三四郎は返事をせずに少しのあいだ歩いた。",
-     "source": "sanshiro#b1727",
-     "source_type": "book",
-     "href": "books/sanshiro.html#b1727",
-     "difficulty": {
-      "max_word": "N4",
-      "unknown_ratio": 0.11,
-      "chars": 33
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p062",
@@ -1200,19 +1140,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "やがて女二人のあいだに用談が始まった。",
-     "source": "sanshiro#b1069",
-     "source_type": "book",
-     "href": "books/sanshiro.html#b1069",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.17,
-      "chars": 19
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p063",
@@ -1233,19 +1161,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "五、六間行くか行かないうちに、また一人土手から飛び降りた者がある。――",
-     "source": "sanshiro#b244",
-     "source_type": "book",
-     "href": "books/sanshiro.html#b244",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.22,
-      "chars": 35
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p064",
@@ -1481,19 +1397,7 @@
      "href": "listen.html?topic=birthday-gift"
     }
    ],
-   "classic": [
-    {
-     "text": "ただ、一さいは過ぎて行きます。",
-     "source": "ningen-shikkaku#b779",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b779",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.0,
-      "chars": 15
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p076",
@@ -1666,19 +1570,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "二人は笑って別れた。帰りがけに与次郎が、近所の医者に来てもらう手続きをした。",
-     "source": "sanshiro#b1993",
-     "source_type": "book",
-     "href": "books/sanshiro.html#b1993",
-     "difficulty": {
-      "max_word": "N4",
-      "unknown_ratio": 0.3,
-      "chars": 38
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p084",
@@ -1784,19 +1676,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "無経験な私は気味を悪がりながらも、にやにやしていた。",
-     "source": "kokoro#b610",
-     "source_type": "book",
-     "href": "books/kokoro.html#b610",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.14,
-      "chars": 26
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p089",
@@ -1903,19 +1783,7 @@
      "href": "listen.html?topic=birthday-gift"
     }
    ],
-   "classic": [
-    {
-     "text": "代助は門野を相手にするのが面倒になった。",
-     "source": "sorekara#b1381",
-     "source_type": "book",
-     "href": "books/sorekara.html#b1381",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.29,
-      "chars": 20
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p094",
@@ -1957,19 +1825,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "兄弟はまだ父の死なない前から、父の死んだ後について、こんな風に語り合った。",
-     "source": "kokoro#b934",
-     "source_type": "book",
-     "href": "books/kokoro.html#b934",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.1,
-      "chars": 37
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p096",
@@ -2011,19 +1867,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "私はこういう覚悟をもっている先生に対して、いうべき言葉を知らなかった。",
-     "source": "kokoro#b230",
-     "source_type": "book",
-     "href": "books/kokoro.html#b230",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.12,
-      "chars": 35
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p098",
@@ -2044,19 +1888,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "この知識は私にとって新しいものであった。私は不思議に思った。",
-     "source": "kokoro#b639",
-     "source_type": "book",
-     "href": "books/kokoro.html#b639",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.14,
-      "chars": 30
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p099",
@@ -2119,19 +1951,7 @@
      "href": "listen.html?topic=birthday-gift"
     }
    ],
-   "classic": [
-    {
-     "text": "そればかり自分に言っているのでした。",
-     "source": "ningen-shikkaku#b295",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b295",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.0,
-      "chars": 18
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p102",
@@ -2237,19 +2057,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "父は時々囈語をいうようになった。",
-     "source": "kokoro#b936",
-     "source_type": "book",
-     "href": "books/kokoro.html#b936",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.2,
-      "chars": 16
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p107",
@@ -2271,19 +2079,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "青年はぞくっとしてからだをふるうようにしました。",
-     "source": "ginga-tetsudo-no-yoru#b296",
-     "source_type": "book",
-     "href": "books/ginga-tetsudo-no-yoru.html#b296",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.2,
-      "chars": 24
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p108",
@@ -2305,19 +2101,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "父は時々囈語をいうようになった。",
-     "source": "kokoro#b936",
-     "source_type": "book",
-     "href": "books/kokoro.html#b936",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.2,
-      "chars": 16
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p109",
@@ -2951,19 +2735,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "余は心のうちに是非見て行こうと決心した。婆さんは、そのあとを語りつづける。",
-     "source": "kusamakura#b141",
-     "source_type": "book",
-     "href": "books/kusamakura.html#b141",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.2,
-      "chars": 37
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p140",
@@ -3026,19 +2798,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "その社では、子供相手のあまり名前を知られていない月刊の雑誌を発行していたのでした。",
-     "source": "ningen-shikkaku#b394",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b394",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.27,
-      "chars": 41
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p143",
@@ -3333,19 +3093,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "ほとんど生れてはじめてと言っていいくらいの、烈しい怒りの声が出ました。",
-     "source": "ningen-shikkaku#b645",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b645",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.29,
-      "chars": 35
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p158",
@@ -3389,19 +3137,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "私は、その男の写真を三葉、見たことがある。",
-     "source": "ningen-shikkaku#b1",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b1",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.0,
-      "chars": 21
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p160",
@@ -3443,19 +3179,7 @@
      "href": "listen.html?topic=birthday-gift"
     }
    ],
-   "classic": [
-    {
-     "text": "三四郎は貸さないことにするむねを答えて、挨拶をして、立ちかけると、よし子も、もう帰ろうと言い出した。",
-     "source": "sanshiro#b1577",
-     "source_type": "book",
-     "href": "books/sanshiro.html#b1577",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.17,
-      "chars": 50
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p162",
@@ -3604,19 +3328,7 @@
      "href": "listen.html?topic=clinic-waiting"
     }
    ],
-   "classic": [
-    {
-     "text": "母は私の言葉を聞いて当惑そうな顔をした。",
-     "source": "kokoro#b735",
-     "source_type": "book",
-     "href": "books/kokoro.html#b735",
-     "difficulty": {
-      "max_word": "N5",
-      "unknown_ratio": 0.14,
-      "chars": 20
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p169",
@@ -3784,19 +3496,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "ほとんど生れてはじめてと言っていいくらいの、烈しい怒りの声が出ました。",
-     "source": "ningen-shikkaku#b645",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b645",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.29,
-      "chars": 35
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p177",
@@ -4259,19 +3959,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "こういった奥さんの様子に、別段困ったものだという風も見えなかったので、私はつい大胆になった。",
-     "source": "kokoro#b253",
-     "source_type": "book",
-     "href": "books/kokoro.html#b253",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.25,
-      "chars": 46
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p199",
@@ -4292,19 +3980,7 @@
      "href": ""
     }
    ],
-   "classic": [
-    {
-     "text": "死にしものの復讐に備えんと",
-     "source": "ningen-shikkaku#b484",
-     "source_type": "book",
-     "href": "books/ningen-shikkaku.html#b484",
-     "difficulty": {
-      "max_word": "N3",
-      "unknown_ratio": 0.33,
-      "chars": 13
-     }
-    }
-   ]
+   "classic": []
   },
   {
    "id": "p200",

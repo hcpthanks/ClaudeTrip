@@ -49,3 +49,19 @@ The Feature Implementation Workflow describes the development pipeline: research
    - Resolve any merge conflicts
    - Ensure branch is up to date with target branch
    - Only request review after these checks pass
+
+## Skills For Real Engineers（所有项目）
+
+> 完整技能在 `E:\WorkBuddy\CLAW\skills-main\skills-main\skills\`（engineering / productivity）。
+> 用到时先读对应 `SKILL.md`；项目 `CLAUDE.md` 与本规则冲突时，以项目为准。
+
+1. **先对齐再动手**：非琐碎改动先让 agent 反问需求，直到设计树的每个分支都有答案（grill）。不要默默假设。
+2. **共享语言**：术语写进项目的 `GLOSSARY.md`；变量、函数、文件名统一用术语，既省 token 也少歧义。
+3. **小步可验证**：写测试 → 红 → 实现 → 绿（TDD）；每个改动都给出可执行的验证命令，不凭感觉说「好了」。
+4. **难 bug 走诊断循环**：先造一个能红的反馈回路 → 最小化 → 假设 → 加观测 → 修复 → 回归测试。
+5. **设计深模块**：小接口后面藏大量行为；接口就是测试面；用删除测试判断模块是否只是直通。
+6. **流程链**：需求 → `to-spec` → `to-tickets` → `implement`（内含 TDD）→ `code-review` → `pr`。
+7. **提交前双轴审查**：Standards（项目规范 + Fowler 坏味道）与 Spec（是否实现需求）分开报告，不互相掩盖。
+8. **定期架构审视**：每几天跑一次 `improve-codebase-architecture`，只列候选，不顺手重构。
+9. **会话收尾**：`handoff` 记录状态供下一个会话接手；`retro` 提出环境改进（导航、检查、标准、工具）。
+10. **不做**：不为单次使用写抽象，不提前泛化，不顺手改无关代码；每一行改动都要能追溯到请求。

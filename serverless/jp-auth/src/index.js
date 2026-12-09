@@ -17,6 +17,11 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_MAX_PER_HOUR = 5;
 const IP_MAX_PER_DAY = 5;
 const SEND_MAX_PER_DAY = 500;
+const VERIFY_FAIL_PER_EMAIL = 8;       // 同一邮箱 1 小时内最多错 8 次
+const VERIFY_FAIL_PER_IP = 30;         // 同一 IP 1 小时内最多错 30 次
+const VERIFY_FAIL_WINDOW_MS = 3600 * 1000;
+const CARD_MAX = 2000;                 // 句子本每账号上限（服务端判定）
+const PAY_ORDER_IP_DAILY = 20;         // 同一 IP 每天最多下单次数
 const PING_STEP_SEC = 15;
 const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
@@ -562,7 +567,7 @@ async function sendTencentSes(env, email, code) {
   return { ok: true };
 }
 
-async function verifyCode(env, body) {
+async function verifyCode(env, body, request) {
   const email = normalizeEmail(body.email);
   const code = String(body.code || '').trim();
   if (!isEmail(email) || !/^\d{6}$/.test(code)) {
@@ -570,13 +575,37 @@ async function verifyCode(env, body) {
   }
 
   const now = Date.now();
+  const ip = clientIp(request);
+  const since = now - VERIFY_FAIL_WINDOW_MS;
+  const [byEmail, byIp] = await Promise.all([
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM verify_fails WHERE email = ? AND created_at >= ?'
+    ).bind(email, since).first(),
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM verify_fails WHERE ip = ? AND created_at >= ?'
+    ).bind(ip, since).first()
+  ]);
+  if (((byEmail && byEmail.n) || 0) >= VERIFY_FAIL_PER_EMAIL
+      || ((byIp && byIp.n) || 0) >= VERIFY_FAIL_PER_IP) {
+    return rateLimited('验证码错误次数太多，过一小时再来', 3600);
+  }
+
   const hash = await sha256Hex(email + ':' + code + ':' + env.AUTH_SECRET);
   const row = await env.DB.prepare(
     'SELECT rowid FROM login_codes WHERE email = ? AND code_hash = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1'
   ).bind(email, hash, now).first();
-  if (!row) return json({ ok: false, error: '验证码不正确或已过期' }, 401);
+  if (!row) {
+    /* 失败也记账：按邮箱和 IP 双维度限流，6 位码才不会被慢慢试出来。 */
+    await env.DB.prepare(
+      'INSERT INTO verify_fails (email, ip, created_at) VALUES (?, ?, ?)'
+    ).bind(email, ip, now).run();
+    await env.DB.prepare('DELETE FROM verify_fails WHERE created_at < ?')
+      .bind(now - 2 * 86400 * 1000).run();
+    return json({ ok: false, error: '验证码不正确或已过期' }, 401);
+  }
 
   await env.DB.prepare('DELETE FROM login_codes WHERE email = ?').bind(email).run();
+  await env.DB.prepare('DELETE FROM verify_fails WHERE email = ?').bind(email).run();
 
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   if (!user) {
@@ -716,7 +745,7 @@ export default {
         return withCors(res, cors);
       }
       if (request.method === 'POST' && path === '/auth/verify') {
-        return withCors(await verifyCode(env, body), cors);
+        return withCors(await verifyCode(env, body, request), cors);
       }
       if (request.method === 'POST' && path === '/heartbeat') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -806,7 +835,10 @@ export default {
         const file = await getSongFile(env, key, request);
         if (!file) return json({ ok: false, error: '没有这个音频' }, 404, cors);
         const headers = new Headers(cors);
-        headers.set('Content-Type', file.contentType);
+        const shown = mediaTypeFor(key, file.contentType);
+        headers.set('Content-Type', shown.type);
+        headers.set('X-Content-Type-Options', 'nosniff');
+        if (!shown.inline) headers.set('Content-Disposition', 'attachment');
         headers.set('Accept-Ranges', 'bytes');
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
         if (file.range) {
@@ -820,13 +852,13 @@ export default {
         return new Response(file.body, { status: 200, headers });
       }
       if (request.method === 'GET' && path === '/song-requests') {
-        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+        if (!isAdmin(env, request)) {
           return json({ ok: false, error: '没有权限' }, 403, cors);
         }
         return json(await listSongRequests(env, url.searchParams.get('status') || 'pending'), 200, cors);
       }
       if (request.method === 'POST' && path === '/song-request-done') {
-        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+        if (!isAdmin(env, request)) {
           return json({ ok: false, error: '没有权限' }, 403, cors);
         }
         return json(await markSongRequest(env, body), 200, cors);
@@ -849,7 +881,8 @@ export default {
       if (request.method === 'POST' && path === '/cards') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return json(await saveCards(env, uid, body), 200, cors);
+        const out = await saveCards(env, uid, body);
+        return json(out, out.ok ? 200 : 409, cors);
       }
       if (request.method === 'POST' && path === '/feedback') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -897,13 +930,13 @@ export default {
         return json(await createPayOrder(env, body, request), 200, cors);
       }
       if (request.method === 'GET' && path === '/pay-orders') {
-        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+        if (!isAdmin(env, request)) {
           return json({ ok: false, error: '没有权限' }, 403, cors);
         }
         return json(await listPayOrders(env, url.searchParams.get('status') || 'pending'), 200, cors);
       }
       if (request.method === 'POST' && path === '/pay-order-done') {
-        if ((request.headers.get('X-Admin-Key') || '') !== (env.ADMIN_KEY || '-')) {
+        if (!isAdmin(env, request)) {
           return json({ ok: false, error: '没有权限' }, 403, cors);
         }
         return json(await completePayOrder(env, body), 200, cors);
@@ -1281,6 +1314,27 @@ async function putSongFile(env, key, bytes, contentType) {
   }));
 }
 
+/* 媒体响应头：只内联音视频和常见位图；其它类型（尤其 text/html、svg）
+   一律按附件返回，避免上传的文件在 API 域里被执行。扩展名只作兜底，
+   因为客户端声明的 Content-Type 不一定可信。 */
+const MEDIA_TYPE_EXT = {
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  ogg: 'audio/ogg', opus: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm',
+  mov: 'video/quicktime', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  webp: 'image/webp', gif: 'image/gif'
+};
+
+function mediaTypeFor(key, contentType) {
+  const raw = String(contentType || '').split(';')[0].trim().toLowerCase();
+  const safe = /^(audio|video)\/[a-z0-9.+-]+$/.test(raw)
+    || /^image\/(png|jpeg|jpg|webp|gif)$/.test(raw);
+  if (safe) return { type: raw, inline: true };
+  const ext = String(key || '').split('.').pop().toLowerCase();
+  const guess = MEDIA_TYPE_EXT[ext];
+  if (guess) return { type: guess, inline: true };
+  return { type: 'application/octet-stream', inline: false };
+}
+
 async function getSongFile(env, key, request) {
   if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.indexOf('..') >= 0) return null;
   const want = request ? parseRange(request.headers.get('Range')) : null;
@@ -1592,6 +1646,35 @@ async function ingestAdjustFree(env, uid, delta) {
   ).bind(d, d, uid).run();
 }
 
+/* 转写额度分级（W55）：95% 提示续费，98% 拒绝新任务，100% 终止。
+   只用于「是否还能开始新任务」；已完成任务的实际时长在 ingestPoll 里校正。 */
+const INGEST_WARN_RATIO = 0.95;
+const INGEST_STOP_RATIO = 0.98;
+
+function ingestQuotaState(usedSec, capSec) {
+  const cap = Math.max(1, Number(capSec) || 0);
+  const used = Math.max(0, Number(usedSec) || 0);
+  const ratio = used / cap;
+  return {
+    used: used,
+    cap: cap,
+    ratio: ratio,
+    percent: Math.min(100, Math.round(ratio * 100)),
+    remaining: Math.max(0, cap - used),
+    warn: ratio >= INGEST_WARN_RATIO && ratio < INGEST_STOP_RATIO,
+    stop: ratio >= INGEST_STOP_RATIO
+  };
+}
+
+/* 任务失败时把提交时预占的免费时长退回，避免额度白扣。付费档不预占。 */
+async function ingestReleaseReserved(env, uid, jobId, row) {
+  const reserved = Math.max(0, Number(row && row.reserved_seconds) || 0);
+  if (!reserved) return;
+  await ingestAdjustFree(env, uid, -reserved);
+  await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?')
+    .bind(jobId).run();
+}
+
 function ingestMb(bytes) {
   return Math.round(bytes / INGEST_MB * 10) / 10;
 }
@@ -1603,6 +1686,8 @@ async function ingestQuota(env, uid, request, cors) {
   const freeUsed = ingestFreeUsed(user);
   /* 通票赠送的额度跟账号走，不受 IP / 设备限制。 */
   const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp);
+  const asrCap = paid ? limits.asrMin * 60 : freeCap;
+  const qs = ingestQuotaState(paid ? used.seconds : freeUsed, asrCap);
   return json({
     ok: true,
     tier: paid ? 'paid' : 'free',
@@ -1613,8 +1698,11 @@ async function ingestQuota(env, uid, request, cors) {
     fileBytes: limits.fileMb * INGEST_MB,
     totalBytes: limits.totalMb * INGEST_MB,
     usedBytes: used.bytes,
-    asrLimitSeconds: paid ? limits.asrMin * 60 : freeCap,
-    asrUsedSeconds: paid ? used.seconds : freeUsed,
+    asrLimitSeconds: asrCap,
+    asrUsedSeconds: qs.used,
+    asrUsedPercent: qs.percent,
+    asrWarn95: qs.warn,
+    asrStop98: qs.stop,
     days: limits.days
   }, 200, cors);
 }
@@ -1635,8 +1723,18 @@ async function ingestSign(env, uid, body, request, cors) {
   const used = await ingestUsed(env, uid, limits.days);
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
   const cap = paid ? limits.asrMin * 60 : freeCap;
-  if (asrUsed >= cap) {
-    return json({ ok: false, error: '转写额度已用完，新的上传需要开通精听包' }, 413, cors);
+  const qs = ingestQuotaState(asrUsed, cap);
+  if (qs.stop) {
+    const full = qs.ratio >= 1;
+    return json({
+      ok: false,
+      error: full
+        ? '转写额度已到 100%，已强制停止。续费后再继续'
+        : '转写额度已用到 ' + qs.percent + '%，新的转写已停止。续费未成功，请开通精听包后再试',
+      code: full ? 'quota_stop_100' : 'quota_stop_98',
+      usedPercent: qs.percent,
+      remainingSeconds: qs.remaining
+    }, 403, cors);
   }
   if (used.bytes + size > limits.totalMb * INGEST_MB) {
     return json({
@@ -1659,7 +1757,10 @@ async function ingestSign(env, uid, body, request, cors) {
   await env.DB.prepare(
     'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).bind(id, uid, key, cleanName(body.name), 'pending_upload', now, now).run();
-  return json({ ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type }, 200, cors);
+  return json({
+    ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type,
+    quotaWarn: qs.warn, usedPercent: qs.percent, remainingSeconds: qs.remaining
+  }, 200, cors);
 }
 
 async function ingestDone(env, uid, body, cors) {
@@ -1741,16 +1842,29 @@ async function ingestAsr(env, uid, body, request, cors) {
   const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
   const used = await ingestUsed(env, uid, limits.days);
   const cap = paid ? limits.asrMin * 60 : freeCap;
-  const remain = cap - (paid ? used.seconds : ingestFreeUsed(user));
-  if (remain <= 0) {
-    return json({ ok: false, error: '转写额度已用完（' + limits.asrMin + ' 分钟）' }, 403, cors);
+  const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
+  const qs = ingestQuotaState(asrUsed, cap);
+  if (qs.stop) {
+    const full = qs.ratio >= 1;
+    return json({
+      ok: false,
+      error: full
+        ? '转写额度已到 100%，已强制停止。续费后再继续'
+        : '转写额度已用到 ' + qs.percent + '%，新的转写已停止。续费未成功，请开通精听包后再试',
+      code: full ? 'quota_stop_100' : 'quota_stop_98',
+      usedPercent: qs.percent,
+      remainingSeconds: qs.remaining
+    }, 403, cors);
   }
   /* 客户端报的时长不可全信：免费档先占位、出结果后按实际时长校正；付费档超了才作废。 */
   const est = Number(body.seconds) || Number(row.audio_seconds) || 0;
-  if (est > remain) {
+  if (est > qs.remaining) {
     return json({
       ok: false,
-      error: '剩余转写额度 ' + Math.ceil(remain / 60) + ' 分钟，不够这个文件'
+      error: '剩余转写额度 ' + Math.ceil(qs.remaining / 60) + ' 分钟，不够这个文件；到 100% 会强制停止',
+      code: 'quota_stop_100',
+      usedPercent: qs.percent,
+      remainingSeconds: qs.remaining
     }, 403, cors);
   }
   if (!paid) {
@@ -1788,7 +1902,13 @@ async function ingestAsr(env, uid, body, request, cors) {
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('asr', taskId, ASR_MODEL, Date.now(), id).run();
-  return json({ ok: true, id, status: 'asr' }, 200, cors);
+  const projected = ingestQuotaState(asrUsed + est, cap);
+  return json({
+    ok: true, id, status: 'asr',
+    quotaWarn: projected.warn || qs.warn,
+    usedPercent: projected.percent,
+    remainingSeconds: projected.remaining
+  }, 200, cors);
 }
 
 async function saveCues(env, id, cues) {
@@ -1920,6 +2040,7 @@ async function ingestPoll(env, uid, url, cors) {
   }
   if (st !== 'SUCCEEDED') {
     const err = (d && (d.output && (d.output.message || d.output.task_status))) || '转写失败';
+    await ingestReleaseReserved(env, uid, id, row);
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: String(err) }, 200, cors);
   }
@@ -1927,6 +2048,7 @@ async function ingestPoll(env, uid, url, cors) {
   const results = (d.output && d.output.results) || [];
   const tu = results[0] && results[0].transcription_url;
   if (!tu) {
+    await ingestReleaseReserved(env, uid, id, row);
     await markIngest(env, id, 'failed', '没有拿到转写结果');
     return json({ ok: false, id, status: 'failed', error: '没有拿到转写结果' }, 200, cors);
   }
@@ -1934,25 +2056,44 @@ async function ingestPoll(env, uid, url, cors) {
   const t0 = ((tr.transcripts || [])[0]) || {};
   const cues = cuesFromTranscript(t0);
   if (!cues.length) {
+    await ingestReleaseReserved(env, uid, id, row);
     await markIngest(env, id, 'failed', '转写结果里没有句子');
     return json({ ok: false, id, status: 'failed', error: '转写结果里没有句子' }, 200, cors);
   }
 
   const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000) ||
     Math.round((Number(cues[cues.length - 1].end_ms) || 0) / 1000);
-  const { paid, limits } = await ingestAccount(env, uid);
+  const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
+  const cap = paid ? limits.asrMin * 60 : freeCap;
+  let usedNow = 0;
   if (paid) {
     const used = await ingestUsed(env, uid, limits.days, id);
-    if (used.seconds + seconds > limits.asrMin * 60) {
+    usedNow = used.seconds + seconds;
+    if (usedNow > cap) {
       /* 钱已经花了，但结果不交付；把时长记下来，后续再提交会被额度拦住。 */
       await env.DB.prepare(
         'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
-      ).bind('failed', seconds, '转写超出额度', Date.now(), id).run();
-      return json({ ok: false, id, status: 'failed', error: '这个文件超出剩余转写额度' }, 200, cors);
+      ).bind('failed', seconds, '转写额度到 100%，已强制停止', Date.now(), id).run();
+      return json({
+        ok: false, id, status: 'failed', code: 'quota_stop_100',
+        error: '转写额度到 100%，已强制停止，结果不交付', usedPercent: 100
+      }, 200, cors);
     }
   } else {
-    /* 免费档按实际时长校正：提交时占的是估算值，这里换成真实值。 */
-    await ingestAdjustFree(env, uid, seconds - (Number(row.reserved_seconds) || 0));
+    /* 免费档按实际时长校正。实际用量会到 100% 时强制停止：
+       保留提交时预占的额度，不把超出部分再记进去，结果不交付。 */
+    const reserved = Math.max(0, Number(row.reserved_seconds) || 0);
+    usedNow = ingestFreeUsed(user) - reserved + seconds;
+    if (ingestQuotaState(usedNow, cap).ratio >= 1) {
+      await env.DB.prepare(
+        'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
+      ).bind('failed', seconds, '转写额度到 100%，已强制停止', Date.now(), id).run();
+      return json({
+        ok: false, id, status: 'failed', code: 'quota_stop_100',
+        error: '转写额度到 100%，已强制停止，结果不交付', usedPercent: 100
+      }, 200, cors);
+    }
+    await ingestAdjustFree(env, uid, seconds - reserved);
     await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
       .bind(seconds, id).run();
   }
@@ -1960,13 +2101,22 @@ async function ingestPoll(env, uid, url, cors) {
     await saveCues(env, id, cues);
   } catch (e) {
     const err = '写入字幕失败：' + String((e && e.message) || e).slice(0, 200);
+    if (!paid) {
+      await ingestAdjustFree(env, uid, -seconds);
+      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?')
+        .bind(id).run();
+    }
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
   }
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('ready', cues.length, seconds, Date.now(), id).run();
-  return json({ ok: true, id, status: 'ready', cues: cues.length, seconds }, 200, cors);
+  const qsNow = ingestQuotaState(usedNow, cap);
+  return json({
+    ok: true, id, status: 'ready', cues: cues.length, seconds,
+    quotaWarn: qsNow.warn, usedPercent: qsNow.percent, remainingSeconds: qsNow.remaining
+  }, 200, cors);
 }
 
 async function ingestCues(env, uid, url, cors) {
@@ -2416,9 +2566,19 @@ const TTS_TEST_TEXTS = [
   '一、二、三、四、五、六、七、八、九、十。'
 ];
 
+function safeEqual(a, b) {
+  a = String(a == null ? '' : a);
+  b = String(b == null ? '' : b);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 function isAdmin(env, request) {
   const key = request.headers.get('X-Admin-Key') || '';
-  return !!env.ADMIN_KEY && key === env.ADMIN_KEY;
+  /* 没配 ADMIN_KEY 时一律拒绝；绝不能退回某个默认值，否则漏配即放行。 */
+  return !!env.ADMIN_KEY && safeEqual(key, env.ADMIN_KEY);
 }
 
 async function logModelEvent(env, key, fromModel, toModel, action, actor, detail) {
@@ -2741,6 +2901,25 @@ async function tts(env, uid, body, cors) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
 
+  /* 先原子占位：并发请求都看到同一个余额时，只有扣减成功的那些继续合成。 */
+  const charge = text.length;
+  const paid = await env.DB.prepare(
+    'UPDATE tts_wallet SET chars_balance = chars_balance - ?, updated_at = ? '
+    + 'WHERE user_id = ? AND chars_balance >= ? AND (expires_at = 0 OR expires_at > ?)'
+  ).bind(charge, now, uid, charge, now).run();
+  if (!(paid && paid.meta && Number(paid.meta.changes) > 0)) {
+    return json({ ok: false, error: 'AI 音色余额不足', remaining: 0 }, 402, cors);
+  }
+  const refundTts = async () => {
+    try {
+      await env.DB.prepare(
+        'UPDATE tts_wallet SET chars_balance = chars_balance + ?, updated_at = ? WHERE user_id = ?'
+      ).bind(charge, Date.now(), uid).run();
+    } catch (e) {
+      console.error('tts refund failed', e && (e.message || e));
+    }
+  };
+
   const autoBreak = !(body && body.break === false);
   const ssml = autoBreak ? buildTtsSsml(text, lang) : null;
   const input = {
@@ -2761,27 +2940,27 @@ async function tts(env, uid, body, cors) {
     const fm = cfg.fallback;
     const fk = await keysFor(fm);
     const fhit = await cacheGetTts(fk);
-    if (fhit) return audioResponse(await fhit.arrayBuffer(), cors, balance, 'cache', fm);
+    if (fhit) { await refundTts(); return audioResponse(await fhit.arrayBuffer(), cors, balance, 'cache', fm); }
     up = await synthTts(apiKey, fm, input);
     if (up.ok) { usedModel = fm; cacheKey = fk; }
   }
   if (!up.ok) {
     console.error('tts upstream', up.status, up.text);
+    await refundTts();
     return json({ ok: false, error: '合成服务暂时不可用' }, 502, cors);
   }
   let audioRes;
   try {
     audioRes = await fetchWithTimeout(up.url);
   } catch (e) {
+    await refundTts();
     return json({ ok: false, error: '音频下载失败' }, 502, cors);
   }
-  if (!audioRes.ok) return json({ ok: false, error: '音频下载失败' }, 502, cors);
+  if (!audioRes.ok) { await refundTts(); return json({ ok: false, error: '音频下载失败' }, 502, cors); }
   const buf = await audioRes.arrayBuffer();
 
-  const remaining = Math.max(0, balance - text.length);
-  await env.DB.prepare(
-    'UPDATE tts_wallet SET chars_balance = ?, updated_at = ? WHERE user_id = ?'
-  ).bind(remaining, now, uid).run();
+  const walletAfter = await loadWallet(env, uid);
+  const remaining = Math.max(0, (walletAfter && walletAfter.chars_balance) || 0);
   // 迁移前的库没有 model 列 / 新表：退回旧写法，不能因为记账失败让合成白做
   try {
     const day = dayInShanghai(now);
@@ -3071,10 +3250,34 @@ async function listCards(env, uid, url) {
   };
 }
 
-/* 单次最多 100 条；updated_at 大的赢，删除也用时间戳，避免本机删了又拉回来 */
+/* 单次最多 100 条；updated_at 大的赢，删除也用时间戳，避免本机删了又拉回来。
+   总量由服务端判定：只把「本批新增的 id」计入上限，更新已有句子不占新额度。 */
 async function saveCards(env, uid, body) {
   const list = Array.isArray(body && body.items) ? body.items.slice(0, 100) : [];
   const now = Date.now();
+  const ids = Array.from(new Set(
+    list
+      .filter(it => clipText(it && it.id, 40) && clipText(it && it.text, 2000))
+      .map(it => clipText(it && it.id, 40))
+  ));
+  let existing = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const ph = chunk.map(() => '?').join(',');
+    const row = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM user_cards WHERE user_id = ? AND deleted = 0 AND id IN (' + ph + ')'
+    ).bind(uid, ...chunk).first();
+    existing += Number(row && row.n) || 0;
+  }
+  if (ids.length > existing) {
+    const totalRow = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM user_cards WHERE user_id = ? AND deleted = 0'
+    ).bind(uid).first();
+    const current = Number(totalRow && totalRow.n) || 0;
+    if (current + (ids.length - existing) > CARD_MAX) {
+      return { ok: false, error: '句子本最多存 ' + CARD_MAX + ' 句，先删一些再加', code: 'cards_full' };
+    }
+  }
   let n = 0;
   for (const it of list) {
     const id = clipText(it && it.id, 40);
@@ -3228,6 +3431,59 @@ async function aiBump(env, uid, day, kind, opt) {
       ).bind(uid, day, kind, hit ? 0 : n).run();
     } catch (e2) { /* 记账失败不影响返回 */ }
     return false;
+  }
+}
+
+/* 配额预留（W55）：上限判断下沉到数据库，INSERT 和 UPDATE 两条分支共用同一套校验。
+   - INSERT ... SELECT ... WHERE：新用户首次插入也走 WHERE，不再依赖应用层兜底。
+   - ON CONFLICT ... WHERE n + excluded.n <= ?6：累加已有行同样受约束。
+   返回 { ok, reason }：reason=limit 是正常超限，reason=db 是数据库异常，调用方分开处理。 */
+async function aiReserve(env, uid, day, kind, limit, tier, units) {
+  const add = Math.max(1, Math.round(Number(units) || 1));
+  if (add > limit) return { ok: false, reason: 'limit' };
+  try {
+    const r = await env.DB.prepare(
+      'INSERT INTO ai_usage (user_id, day, kind, n, hits, pt, ct, cost_micro, tier) '
+      + 'SELECT ?1, ?2, ?3, ?4, 0, 0, 0, 0, ?5 '
+      + 'WHERE ?4 <= ?6 '
+      + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET '
+      + 'n = n + excluded.n, '
+      + "tier = CASE WHEN excluded.tier <> '' THEN excluded.tier ELSE tier END "
+      + 'WHERE n + excluded.n <= ?6'
+    ).bind(uid, day, kind, add, String(tier || '').slice(0, 16), limit).run();
+    if (r && r.meta && Number(r.meta.changes) > 0) return { ok: true };
+    return { ok: false, reason: 'limit' };
+  } catch (e) {
+    console.error('ai reserve failed', kind, e && (e.message || e));
+    return { ok: false, reason: 'db' };
+  }
+}
+
+async function aiRelease(env, uid, day, kind, units) {
+  const sub = Math.max(1, Math.round(Number(units) || 1));
+  try {
+    await env.DB.prepare(
+      'UPDATE ai_usage SET n = CASE WHEN n - ? < 0 THEN 0 ELSE n - ? END '
+      + 'WHERE user_id = ? AND day = ? AND kind = ?'
+    ).bind(sub, sub, uid, day, kind).run();
+  } catch (e) {
+    console.error('ai release failed', kind, e && (e.message || e));
+  }
+}
+
+async function aiSettle(env, uid, day, kind, opt) {
+  const o = opt || {};
+  const pt = Math.max(0, Math.round(o.pt || 0));
+  const ct = Math.max(0, Math.round(o.ct || 0));
+  const cost = Math.max(0, Math.round(o.cost || 0));
+  if (!pt && !ct && !cost) return;
+  try {
+    await env.DB.prepare(
+      'UPDATE ai_usage SET pt = pt + ?, ct = ct + ?, cost_micro = cost_micro + ? '
+      + 'WHERE user_id = ? AND day = ? AND kind = ?'
+    ).bind(pt, ct, cost, uid, day, kind).run();
+  } catch (e) {
+    console.error('ai settle failed', kind, e && (e.message || e));
   }
 }
 
@@ -3509,6 +3765,13 @@ async function aiExplain(env, uid, body, cors, request) {
   if (!(await aiBudgetOpen(env, day))) {
     return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
   }
+  const rsv = await aiReserve(env, uid, day, 'explain', max, tier);
+  if (!rsv.ok) {
+    if (rsv.reason === 'db') {
+      return json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+    }
+    return withCors(rateLimited('今天的解析次数用完了', 3600), cors);
+  }
 
   const fragment = !/[。！？!?」』]$/.test(text);
   const prompt = '<<<前一句>>>\n' + (before || '（无）')
@@ -3516,12 +3779,15 @@ async function aiExplain(env, uid, body, cors, request) {
     + '\n\n<<<后一句>>>\n' + (after || '（无）')
     + (fragment ? '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）' : '');
   const up = await aiChat(env, 'ai.explain', cfg, EXPLAIN_SYS, prompt, 700);
-  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+  if (!up.ok) {
+    await aiRelease(env, uid, day, 'explain');
+    return json({ ok: false, error: up.error }, up.status, cors);
+  }
 
   const pt = up.pt || AI_EST_IN;
   const ct = up.ct || AI_EST_OUT;
-  await aiBump(env, uid, day, 'explain', {
-    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  await aiSettle(env, uid, day, 'explain', {
+    pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
   if (ipKey) await aiBump(env, ipKey, day, 'explain_ip', {});
   await aiCachePut(env, hash, 'explain', up.model || model, up.reply);
@@ -3550,19 +3816,38 @@ async function aiTranslate(env, uid, body, cors, request) {
     return json({ ok: true, translation: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
   }
   if (used >= max) return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
+  const ipKey = await aiIpKey(env, aiClientIp(request));
+  if (ipKey && tier !== 'paid') {
+    const ipMax = parseInt(env.AI_IP_DAILY, 10) || AI_IP_DAILY;
+    const ipUsed = await aiUsed(env, ipKey, day, 'translate_ip');
+    if (aiIpOn(env) && ipUsed >= ipMax) {
+      return json({ ok: false, error: '这个网络今天的翻译次数用完了，明天再来' }, 429, cors);
+    }
+  }
   if (!(await aiBudgetOpen(env, day))) {
     return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+  const rsv = await aiReserve(env, uid, day, 'translate', max, tier);
+  if (!rsv.ok) {
+    if (rsv.reason === 'db') {
+      return json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+    }
+    return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
   }
 
   const sys = to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS;
   const up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
-  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+  if (!up.ok) {
+    await aiRelease(env, uid, day, 'translate');
+    return json({ ok: false, error: up.error }, up.status, cors);
+  }
 
   const pt = up.pt || Math.round(text.length * 1.2);
   const ct = up.ct || Math.round(text.length * 1.2);
-  await aiBump(env, uid, day, 'translate', {
-    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  await aiSettle(env, uid, day, 'translate', {
+    pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
+  if (ipKey) await aiBump(env, ipKey, day, 'translate_ip', {});
   await aiCachePut(env, hash, 'translate:' + to, up.model || model, up.reply);
   await aiAfterSpend(env, day);
   return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
@@ -3597,15 +3882,25 @@ async function aiGlossary(env, uid, body, cors) {
   if (!(await aiBudgetOpen(env, day))) {
     return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
   }
+  const rsv = await aiReserve(env, uid, day, 'translate', max, tier);
+  if (!rsv.ok) {
+    if (rsv.reason === 'db') {
+      return json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+    }
+    return json({ ok: false, error: '今天的翻译次数用完了', remaining: 0 }, 429, cors);
+  }
 
   const up = await aiChat(env, 'ai.translate', cfg, GLOSSARY_SYS, sample, 1200);
-  if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+  if (!up.ok) {
+    await aiRelease(env, uid, day, 'translate');
+    return json({ ok: false, error: up.error }, up.status, cors);
+  }
 
   const terms = parseGlossary(up.reply, sample);
   const pt = up.pt || Math.round(sample.length * 1.2);
   const ct = up.ct || Math.round((up.reply || '').length * 1.2);
-  await aiBump(env, uid, day, 'translate', {
-    tier: tier, pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
+  await aiSettle(env, uid, day, 'translate', {
+    pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
   await aiCachePut(env, hash, 'glossary', model, terms);
   await aiAfterSpend(env, day);
@@ -3721,7 +4016,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
   const used = await aiUsed(env, uid, day, 'translate');
   const units = Math.max(1, Math.ceil(misses.length / AI_TRACK_CUES_PER_UNIT));
 
-  /* 全命中不扣额度 */
+  /* 全命中不扣额度；有未命中时先原子占位 units，失败退回。 */
   if (misses.length) {
     if (used + units > max) {
       return json({
@@ -3730,6 +4025,13 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     if (!(await aiBudgetOpen(env, day))) {
       return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+    }
+    const rsv = await aiReserve(env, uid, day, 'translate', max, tier, units);
+    if (!rsv.ok) {
+      if (rsv.reason === 'db') {
+        return json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+      }
+      return json({ ok: false, error: '今天的翻译次数用完了', remaining: 0 }, 429, cors);
     }
   }
 
@@ -3742,7 +4044,10 @@ async function aiTranslateTrack(env, uid, body, cors) {
         : '\n\n上一次的输出行数不对。请严格输出 ' + misses.length + ' 行，序号从 1 到 ' + misses.length + '。';
       const up = await aiChat(env, 'ai.translate', cfg, sys + extra, lines,
         Math.min(4000, misses.length * 80 + 300));
-      if (!up.ok) return json({ ok: false, error: up.error }, up.status, cors);
+      if (!up.ok) {
+        await aiRelease(env, uid, day, 'translate', units);
+        return json({ ok: false, error: up.error }, up.status, cors);
+      }
       pt += up.pt || 0;
       ct += up.ct || 0;
       const got = parseTrackReply(up.reply, misses.length);
@@ -3774,8 +4079,8 @@ async function finishTrack(env, items, out, units, missCount, missChars, pt, ct,
   if (missCount) {
     const ptAll = pt || Math.round(missChars * 1.2);
     const ctAll = ct || Math.round(missChars * 1.2);
-    await aiBump(env, uid, day, 'translate', {
-      tier: tier, pt: ptAll, ct: ctAll, cost: aiCostMicro(env, ptAll, ctAll), n: units
+    await aiSettle(env, uid, day, 'translate', {
+      pt: ptAll, ct: ctAll, cost: aiCostMicro(env, ptAll, ctAll)
     });
     await aiAfterSpend(env, day);
   } else {
@@ -3847,6 +4152,18 @@ async function createPayOrder(env, body, request) {
   ).bind(email, sku, channel, note, 'pending', now - 10 * 60 * 1000).first();
   if (dup) return { ok: true, id: dup.id, sku, channel, currency, amount, duplicate: true };
 
+  /* 订单接口免登录：按 IP 再兜一层，防止换邮箱绕开 5 单/日。 */
+  const ip = clientIp(request);
+  const ipCnt = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM pay_log WHERE ip = ? AND created_at >= ?'
+  ).bind(ip, dayStart).first();
+  if (((ipCnt && ipCnt.n) || 0) >= PAY_ORDER_IP_DAILY) {
+    return { ok: false, error: '这个网络今天的下单次数太多了，明天再来或联系站长' };
+  }
+  await env.DB.prepare('INSERT INTO pay_log (ip, created_at) VALUES (?, ?)').bind(ip, now).run();
+  await env.DB.prepare('DELETE FROM pay_log WHERE created_at < ?')
+    .bind(now - 2 * 86400 * 1000).run();
+
   const tokenUser = await readToken(env, request.headers.get('Authorization'));
   const user = tokenUser
     ? await loadUser(env, tokenUser)
@@ -3862,12 +4179,18 @@ async function createPayOrder(env, body, request) {
       '收到你的「' + def.label + '」订单，金额 ' + (currency === 'USD' ? '$' + amount : '¥' + amount) +
       '。站长核对付款后会开通，通常 24 小时内；开通后这里会再收到一条消息。', now).run();
   }
-  try {
-    await notifyOwnerNewOrder(env, {
-      id, label: def.label, email, sku, channel, currency, amount, note
-    });
-  } catch (e) {
-    console.error('owner notify error', e && (e.message || e));
+  /* 同邮箱 + 同 SKU 10 分钟内只提醒一次：换备注重下单也不会刷站长通知。 */
+  const recent = await env.DB.prepare(
+    'SELECT id FROM pay_orders WHERE email = ? AND sku = ? AND id <> ? AND created_at >= ? LIMIT 1'
+  ).bind(email, sku, id || 0, now - 10 * 60 * 1000).first();
+  if (!recent) {
+    try {
+      await notifyOwnerNewOrder(env, {
+        id, label: def.label, email, sku, channel, currency, amount, note
+      });
+    } catch (e) {
+      console.error('owner notify error', e && (e.message || e));
+    }
   }
   return { ok: true, id, sku, channel, currency, amount, email };
 }

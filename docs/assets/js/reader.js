@@ -416,9 +416,6 @@ function toggleTheme() {
     // 延后关闭：让「点句子设起点 / 终点」先执行
     setTimeout(closeSheet, 0);
   });
-  // 只有「解」会切到解析面板；其余设置改完面板保持打开，免得反复重开
-  const aiOpenBtn = sheet.querySelector('#aiBtn');
-  if (aiOpenBtn) aiOpenBtn.addEventListener('click', closeSheet);
 })();
 /* ---------- 阅读进度线 ---------- */
 (function () {
@@ -788,7 +785,7 @@ const TTS = (() => {
   let gapCb = null;    // 停顿结束后要执行的步骤
   let gapTick = null;  // 停顿倒计时刷新
   let trackLoaded = false; // 已读过持久化的选段，之后才允许写回
-  let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免 320ms 后又被当成「从这句开始读」
+  let pickConsumed = 0;    // 刚因设范围消费掉的点击，避免随后又被当成「从这句开始读」
   let wraps = [];
   let rubyHls = [];
   let loadingMore = false;     // 大书分批加载时，等待下一批进入队列
@@ -1785,7 +1782,7 @@ const TTS = (() => {
       if (getState() !== 'idle') stop();
       updateRangeInfo();
     }
-    // 普通单击：不改范围。单击起读由 TTS 的 320ms 单击处理器统一负责（中日同一套）。
+    // 普通单击：不改范围。单击起读由正文 click 处理器即时处理，没有 320ms 延迟。
   }
 
   function assetBase() {
@@ -3719,10 +3716,6 @@ const EXPLAIN = (() => {
     stop();
     document.body.classList.remove('ai-open', 'explain-open');
     if (ui) {
-      if (ui.panel.contains(document.activeElement)) {
-        const btn = document.getElementById('aiBtn');
-        if (btn) btn.focus();
-      }
       ui.panel.classList.remove('open');
       ui.panel.setAttribute('aria-hidden', 'true');
     }
@@ -4633,7 +4626,8 @@ const READER_ZH = (() => {
   }
 
   /* ---- 译名约定（W41）----
-     首次翻译前按这本书采样首尾各 2000 字，抽一次人名 / 称谓，存 jp-terms:<书名>。
+     首次翻译前按书长定采样预算：≤6000 字整篇送，长篇取全书八分之一、封顶 12000 字，
+     按 24 段等距窗口取样，抽一次人名 / 称谓，存 jp-terms:<书名>。
      之后每块翻译都带上，和精听页同一套做法。 */
   const TERMS_KEY = 'jp-terms:' + BOOK;
   let termsMem = '';
@@ -5155,12 +5149,8 @@ const READER_ZH = (() => {
     lastTick = now;
     sessionSec += delta / 1000;
     if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; open(remind); }
-    if (snap && !snap.unlimited && snap.full && remainOf(snap) <= 0) {
-      snap.full = false;
-      snap.state = 'limited';
-      snap.remaining = 0;
-      setFull(false);
-    }
+    /* 权限只由服务端判定（铁律 4）。本机时钟只用于展示剩余时间，
+       不再按 remainOf 撤权，也不再恢复每日 / 72 小时倒计时。 */
     renderChip();
   }
 
