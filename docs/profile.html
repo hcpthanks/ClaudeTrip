@@ -50,6 +50,11 @@
 .pf-fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-fb-thumb button { position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0,0,0,.58); color: #fff; font-size: 13px; line-height: 22px; padding: 0; cursor: pointer; }
 .pf-fb-msg { color: var(--muted); font-size: 12.5px; min-height: 1.4em; margin: 6px 0 0; }
+.pf-fb-video { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 12.5px; color: var(--ink-soft); }
+.pf-fb-video[hidden] { display: none; }
+.pf-fb-video span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-fb-video button { border: 0; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; padding: 0 4px; }
 .pf-fb-msg.err { color: var(--accent); }
 .pf-fb-msg.ok { color: #2f7d4f; }
 .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
@@ -262,7 +267,7 @@
 
   <section class="pf-card pf-fb" id="pfFeedback">
     <h2 data-zh="反馈问题" data-ja="不具合の報告"></h2>
-    <p class="pf-note" data-zh="遇到异常、想提建议，写在这里。可以附最多 3 张截图，直接发到站长邮箱。我们会带上你的账号和当前页面地址。" data-ja="不具合や提案があればここへ。スクリーンショットを 3 枚まで添付できます。アカウントと開いていたページの住所も一緒に送られます。"></p>
+    <p class="pf-note" data-zh="遇到异常、想提建议，写在这里。可以附最多 3 张截图和 1 个短视频（10MB 以内），直接发到站长邮箱。我们会带上你的账号和当前页面地址。" data-ja="不具合や提案があればここへ。スクリーンショットを 3 枚まで、短い動画を 1 本（10MB 以内）添付できます。アカウントと開いていたページの住所も一緒に送られます。"></p>
     <select id="pfFbKind" aria-label="反馈类型" data-zh-aria="反馈类型" data-ja-aria="種類">
       <option value="bug" data-zh="使用问题" data-ja="不具合">使用问题</option>
       <option value="idea" data-zh="功能建议" data-ja="提案">功能建议</option>
@@ -273,6 +278,12 @@
     <div class="pf-fb-files">
       <label class="pf-btn" for="pfFbFiles" data-zh="加截图（最多 3 张）" data-ja="画像を追加（3 枚まで）"></label>
       <input id="pfFbFiles" type="file" accept="image/*" multiple hidden>
+      <label class="pf-btn" for="pfFbVideo" data-zh="加视频（1 个，≤10MB）" data-ja="動画を追加（1 本・10MB まで）"></label>
+      <input id="pfFbVideo" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
+    </div>
+    <div class="pf-fb-video" id="pfFbVideoBox" hidden>
+      <span id="pfFbVideoName"></span>
+      <button type="button" id="pfFbVideoDel" aria-label="移除视频">✕</button>
     </div>
     <div class="pf-fb-thumbs" id="pfFbThumbs"></div>
     <p class="pf-fb-msg" id="pfFbMsg" role="status"></p>
@@ -479,14 +490,24 @@
   }
 
 
-  /* ---------- 反馈问题：图片压缩后随邮件发给站长 ---------- */
+  /* ---------- 反馈问题：图片压缩、短视频随邮件发给站长 ---------- */
   var fbImages = [];
+  var fbVideo = null;
   var fbKind = document.getElementById('pfFbKind');
   var fbText = document.getElementById('pfFbText');
   var fbFiles = document.getElementById('pfFbFiles');
   var fbThumbs = document.getElementById('pfFbThumbs');
   var fbMsg = document.getElementById('pfFbMsg');
   var fbSend = document.getElementById('pfFbSend');
+  var fbVideoInput = document.getElementById('pfFbVideo');
+  var fbVideoBox = document.getElementById('pfFbVideoBox');
+  var fbVideoName = document.getElementById('pfFbVideoName');
+  var fbVideoDel = document.getElementById('pfFbVideoDel');
+  function fbVideoPaint() {
+    if (!fbVideoBox) return;
+    fbVideoBox.hidden = !fbVideo;
+    if (fbVideo && fbVideoName) fbVideoName.textContent = fbVideo.name + '（' + (fbVideo.size / 1048576).toFixed(1) + ' MB）';
+  }
   function fbPaint() {
     fbThumbs.innerHTML = '';
     fbImages.forEach(function (im, i) {
@@ -548,6 +569,33 @@
       });
     });
   });
+  if (fbVideoInput) fbVideoInput.addEventListener('change', function () {
+    var f = (fbVideoInput.files || [])[0];
+    fbVideoInput.value = '';
+    if (!f) return;
+    fbMsg.className = 'pf-fb-msg';
+    if (!/^video\/(mp4|webm|quicktime|x-m4v)$/.test(f.type)) {
+      fbMsg.textContent = T('视频请用 mp4 / mov / webm。', '動画は mp4 / mov / webm にしてください。');
+      fbMsg.className = 'pf-fb-msg err';
+      return;
+    }
+    if (f.size > 10 * 1024 * 1024) {
+      fbMsg.textContent = T('视频超过 10MB，录短一点再发。', '動画が 10MB を超えています。短く録り直してください。');
+      fbMsg.className = 'pf-fb-msg err';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      fbVideo = { name: f.name || 'clip.mp4', type: f.type, size: f.size, data: String(reader.result || '') };
+      fbVideoPaint();
+    };
+    reader.onerror = function () {
+      fbMsg.textContent = T('这个视频读不出来，换一个再试。', 'この動画を読み込めませんでした。別のものを試してください。');
+      fbMsg.className = 'pf-fb-msg err';
+    };
+    reader.readAsDataURL(f);
+  });
+  if (fbVideoDel) fbVideoDel.addEventListener('click', function () { fbVideo = null; fbVideoPaint(); });
   if (fbSend) fbSend.addEventListener('click', function () {
     var text = (fbText.value || '').trim();
     fbMsg.className = 'pf-fb-msg';
@@ -567,7 +615,8 @@
         text: text,
         page: location.href,
         ua: navigator.userAgent,
-        images: fbImages
+        images: fbImages,
+        videos: fbVideo ? [fbVideo] : []
       })
     }).then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
       .then(function (res) {
@@ -584,7 +633,9 @@
         fbMsg.className = 'pf-fb-msg ok';
         fbText.value = '';
         fbImages = [];
+        fbVideo = null;
         fbPaint();
+        fbVideoPaint();
       })
       .catch(function () {
         fbSend.disabled = false;

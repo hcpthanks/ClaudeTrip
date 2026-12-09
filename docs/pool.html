@@ -135,6 +135,33 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pf-sent-actions .pf-export-label { color: var(--muted); font-size: 12.5px; }
 .pf-sent-actions .pf-btn { height: 36px; padding: 0 14px; font-size: 13px; }
 .pf-sent-tip { flex: 1 1 100%; color: var(--muted); font-size: 12px; line-height: 1.7; }
+/* 导出收成一个下拉，和精听页一致 */
+.pf-export { position: relative; }
+.pf-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 168px;
+  padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 10px 26px rgba(36,31,24,.14); }
+.pf-export-menu[hidden] { display: none; }
+.pf-export-menu button { display: flex; justify-content: space-between; gap: 14px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pf-export-menu button:hover, .pf-export-menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.pf-export-ext { color: var(--muted); font-size: 12px; font-style: normal; }
+/* 精简播放条：上一句 / 播放 / 下一句 / 循环，跟着当前句子走 */
+.pf-sent-msg { margin: 0 0 10px; color: var(--accent); font-size: 12.5px; line-height: 1.7; }
+.pf-sent-msg[hidden] { display: none; }
+.pf-mini { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+  z-index: 40; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  width: min(680px, calc(100vw - 24px)); margin: 0; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(36,31,24,.16); }
+.pf-mini[hidden] { display: none; }
+.pf-mini-text { flex: 1 1 180px; min-width: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mini button { height: 38px; min-width: 40px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pf-mini button:hover { border-color: var(--accent); color: var(--accent); }
+.pf-mini button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pf-mini button.pri:hover { opacity: .9; color: #fff; }
+.pf-mini button.on { border-color: var(--accent); color: var(--accent); }
+.pf-mini .pf-mini-close { min-width: 34px; padding: 0 8px; color: var(--muted); font-size: 16px; }
 /* 我的句子：搜索、日期分组、复习、反馈 */
 .pf-sent-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
 .pf-sent-bar input { flex: 1 1 220px; min-width: 0; height: 42px; padding: 0 12px;
@@ -382,21 +409,34 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       <button class="pf-btn" id="pfSentPick" type="button" aria-pressed="false" data-zh="挑几句" data-ja="文を選ぶ"></button>
     </div>
     <p class="pf-sent-meta" id="pfSentMeta" hidden></p>
+    <p class="pf-sent-msg" id="pfSentMsg" hidden></p>
     <div id="pfSents"></div>
+    <div class="pf-mini" id="pfMini" hidden>
+      <span class="pf-mini-text" id="pfMiniText"></span>
+      <button type="button" id="pfMiniPrev" data-zh="上一句" data-ja="前の文"></button>
+      <button type="button" class="pri" id="pfMiniPlay" data-zh="播放" data-ja="再生"></button>
+      <button type="button" id="pfMiniNext" data-zh="下一句" data-ja="次の文"></button>
+      <button type="button" id="pfMiniLoop" aria-pressed="false"></button>
+      <button type="button" class="pf-mini-close" id="pfMiniClose" data-zh-aria="收起播放条" data-ja-aria="プレーヤーを閉じる">✕</button>
+    </div>
     <p class="pf-empty" id="pfSentsEmpty" hidden data-zh="句子本还是空的。去精听页，选一句点「收」。" data-ja="文庫はまだ空です。精聴ページで文を選んで「収める」を押してください。"></p>
     <div class="pf-sent-more" id="pfSentMoreWrap" hidden>
       <button class="pf-btn" id="pfSentMore" type="button" data-zh="加载更多" data-ja="もっと読み込む"></button>
     </div>
     <div class="pf-sent-actions" id="pfSentActions" hidden>
-      <span class="pf-export-label" data-zh="导出" data-ja="書き出し"></span>
-      <button class="pf-btn" id="pfSentTxt" type="button" data-zh="纯文本" data-ja="本文"></button>
-      <button class="pf-btn" id="pfSentDuo" type="button" data-zh="对照" data-ja="対訳"></button>
+      <div class="pf-export">
+        <button class="pf-btn" id="pfSentExportBtn" type="button" aria-haspopup="menu" aria-expanded="false" data-zh="导出 ▾" data-ja="書き出し ▾"></button>
+        <div class="pf-export-menu" id="pfSentExportMenu" role="menu" hidden>
+          <button type="button" role="menuitem" id="pfSentTxt"><span data-zh="纯文本" data-ja="本文"></span><i class="pf-export-ext">.txt</i></button>
+          <button type="button" role="menuitem" id="pfSentDuo"><span data-zh="原文 + 译文" data-ja="原文＋訳"></span><i class="pf-export-ext">_对照.txt</i></button>
+        </div>
+      </div>
       <span class="pf-sent-tip" data-zh="导出是把句子带走：纯文本方便贴进笔记，对照带中文，方便打印或发给别人。只导出已加载的句子。" data-ja="書き出しは文を持ち出すためのものです。本文はメモに貼りやすく、対訳は印刷や共有に向いています。読み込んだ文だけを書き出します。"></span>
     </div>
   </div>
 </section><section class="pool-view" id="viewPatterns" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>句型</h2><p>185 条可判定句型，每条给一条现代例句；能找到旧书例句的，单独标在后面。</p></div><p><a class="pool-back" href="./patterns.html">打开句型页 →</a></p></section><section class="pool-view" id="viewMaterials" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>材料</h2><p>5 条材料，点开一篇看它覆盖了哪些单元。</p></div><div class="pool-filters"><button class="pool-filter is-on" data-type="all">全部</button><button class="pool-filter" data-type="news">新闻</button><button class="pool-filter" data-type="audio">音频</button><button class="pool-filter" data-type="video">视频</button><button class="pool-filter" data-type="book">书页</button><button class="pool-filter" data-type="unit">单元</button></div><div class="pool-grid" id="poolGrid"><a class="pool-card" data-type="audio" href="./pool/audio-bus-stop.html"><span class="pool-type">音频 · <span class="pool-lv">N5</span></span><strong>雨のバス停・音声</strong><span class="pool-zh">雨天的公交站 · 音频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频（MVP 复用）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="unit" href="./pool/unit-bus-stop.html"><span class="pool-type">单元 · <span class="pool-lv">N5</span></span><strong>雨のバス停・原文</strong><span class="pool-zh">雨天的公交站 · 原文</span><span class="pool-meta">12 句 · 现代 · P3 原创单元</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="news" href="./pool/news-library-hours.html"><span class="pool-type">新闻 · <span class="pool-lv">N4</span></span><strong>図書館の夜</strong><span class="pool-zh">图书馆的夜晚</span><span class="pool-meta">8 句 · 现代 · 原创示例（新闻体）</span><span class="pool-units">覆盖 4 个单元</span></a><a class="pool-card" data-type="video" href="./pool/video-birthday.html"><span class="pool-type">视频 · <span class="pool-lv">N4</span></span><strong>誕生日の贈り物・映像</strong><span class="pool-zh">生日礼物 · 视频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频 + 静帧（MVP 示例）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="book" href="./pool/book-botchan-414.html"><span class="pool-type">书页 · <span class="pool-lv">N2</span></span><strong>坊っちゃん・学校へ</strong><span class="pool-zh">《哥儿》去学校</span><span class="pool-meta">1 句 · 旧书 · 青空文库《坊っちゃん》</span><span class="pool-units">覆盖 1 个单元</span></a></div></section>
 <script>
-window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "雨が止まりました。", "word": "雨", "reading": "あめ", "gloss": "雨；雨天；下雨的天气", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 0, "end_ms": 1584, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-01", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "空は少し暗いです。", "word": "暗い", "reading": "くらい", "gloss": "昏暗；阴郁；沮丧", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 1584, "end_ms": 3552, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-02", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "私はバスを待っています。", "word": "私", "reading": "わたし", "gloss": "我", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 3552, "end_ms": 6096, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-03", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "隣に老人がいます。", "word": "居る", "reading": "いる", "gloss": "存在（用于有生命的事物）；存在；待在某处", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 6096, "end_ms": 7920, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-04", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "彼は駅で友達を待ちました。", "word": "友達", "reading": "ともだち", "gloss": "朋友；同伴", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 7920, "end_ms": 10608, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-05", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "風が寒いですね。", "word": "風", "reading": "かぜ", "gloss": "风；微风；穿堂风", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 10608, "end_ms": 12504, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-06", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "窓の外を見てください。", "word": "外", "reading": "そと", "gloss": "外面；外部；户外", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 12504, "end_ms": 14400, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-07", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスが遠くに見えます。", "word": "見える", "reading": "みえる", "gloss": "被看见；可见；在视野中", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 14400, "end_ms": 16368, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-08", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "老人は帰る時間です。", "word": "時間", "reading": "じかん", "gloss": "时间；小时；时段", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 16368, "end_ms": 18264, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-09", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスがゆっくり止まります。", "word": "ゆっくりと", "reading": "ゆっくりと", "gloss": "慢慢地、不慌不忙地", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 18264, "end_ms": 20232, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-10", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "ドアが開いています。", "word": "ドア", "reading": "ドア", "gloss": "门", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 20232, "end_ms": 21648, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-11", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "二人は静かに乗りました。", "word": "乗る", "reading": "のる", "gloss": "乘坐（火车、飞机、公交车、轮船等）；上车；登船", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 21648, "end_ms": 23544, "source": "P3 单元音频（MVP 复用）"}, {"id": "book-botchan-414-00", "item": "book-botchan-414", "type": "book", "register": "classic", "level": "N2", "text": "翌日おれは学校へ出て校長室へ入って談判を始めた。", "word": "学校", "reading": "がっこう", "gloss": "学校", "audio": "", "start_ms": null, "end_ms": null, "source": "青空文库《坊っちゃん》"}, {"id": "news-library-hours-00", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。", "word": "来月", "reading": "らいげつ", "gloss": "下个月", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-01", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "仕事帰りにも利用しやすくするためだ。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-02", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "延長は火曜日から金曜日までで、土日はこれまで通り五時まで。", "word": "火曜日", "reading": "かようび", "gloss": "星期二", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-03", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "図書館の担当者は「勉強や調べ物に使う人が増えている」と話す。", "word": "勉強", "reading": "べんきょう (する)", "gloss": "学习；勤奋；努力", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-04", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "去年の利用者数は前の年より一割多かった。", "word": "利用", "reading": "りよう", "gloss": "使用；利用；应用", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-05", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "夜の時間帯は、静かに読書をしたい人向けに席を増やす。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-06", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "駐車場の閉門も八時半に変更する。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-07", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "詳しい日程は市のホームページで確認できる。", "word": "詳しい", "reading": "くわしい", "gloss": "详细的；详尽的；细致的", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "video-birthday-00", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "友達の誕生日が近い。", "word": "誕生", "reading": "たんじょう", "gloss": "出生；降生；诞生", "audio": "assets/pool/video-birthday.mp3", "start_ms": 0, "end_ms": 1824, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-01", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "贈り物を買いに店へ行った。", "word": "贈り物", "reading": "おくりもの", "gloss": "礼物", "audio": "assets/pool/video-birthday.mp3", "start_ms": 1824, "end_ms": 4368, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-02", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "予算は三千円までに決めた。", "word": "予算", "reading": "よさん", "gloss": "（费用）估算；预算", "audio": "assets/pool/video-birthday.mp3", "start_ms": 4368, "end_ms": 7056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-03", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "安いし、かわいいから、これにする。", "word": "これ", "reading": "これ", "gloss": "这；这个；这个人", "audio": "assets/pool/video-birthday.mp3", "start_ms": 7056, "end_ms": 10152, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-04", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "でも、高すぎるものばかりだ。", "word": "高い", "reading": "たかい", "gloss": "高；昂贵；高（程度）", "audio": "assets/pool/video-birthday.mp3", "start_ms": 10152, "end_ms": 12696, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-05", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "結局、何も買わずに帰った。", "word": "結局", "reading": "けっきょく", "gloss": "终究；到头来；最终", "audio": "assets/pool/video-birthday.mp3", "start_ms": 12696, "end_ms": 15792, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-06", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "別の店に入ることにした。", "word": "別", "reading": "べつ", "gloss": "区别；差异；歧视", "audio": "assets/pool/video-birthday.mp3", "start_ms": 15792, "end_ms": 17856, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-07", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "そこでいい箱を見つけた。", "word": "箱", "reading": "はこ", "gloss": "箱子；盒子；箱", "audio": "assets/pool/video-birthday.mp3", "start_ms": 17856, "end_ms": 19752, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-08", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "値段も安くて助かった。", "word": "助かる", "reading": "たすかる", "gloss": "获救；被救；幸存", "audio": "assets/pool/video-birthday.mp3", "start_ms": 19752, "end_ms": 22056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-09", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "家に帰って丁寧に包んだ。", "word": "帰る", "reading": "かえる", "gloss": "返回；回家；回去", "audio": "assets/pool/video-birthday.mp3", "start_ms": 22056, "end_ms": 24432, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-10", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "明日のパーティーで渡すつもりだ。", "word": "渡す", "reading": "わたす", "gloss": "渡河（如渡河）；运送（过河）；横渡", "audio": "assets/pool/video-birthday.mp3", "start_ms": 24432, "end_ms": 26880, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-11", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "きっと友達も喜ぶだろう。", "word": "きっと", "reading": "きっと", "gloss": "必定；毫无疑问；几乎确定", "audio": "assets/pool/video-birthday.mp3", "start_ms": 26880, "end_ms": 29016, "source": "P3 单元音频 + 静帧（MVP 示例）"}];
+window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "雨が止まりました。", "word": "雨", "reading": "あめ", "gloss": "雨；雨天；下雨的天气", "zh": "雨停了。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 0, "end_ms": 1584, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-01", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "空は少し暗いです。", "word": "暗い", "reading": "くらい", "gloss": "昏暗；阴郁；沮丧", "zh": "天空有点暗。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 1584, "end_ms": 3552, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-02", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "私はバスを待っています。", "word": "私", "reading": "わたし", "gloss": "我", "zh": "我在等公交车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 3552, "end_ms": 6096, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-03", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "隣に老人がいます。", "word": "居る", "reading": "いる", "gloss": "存在（用于有生命的事物）；存在；待在某处", "zh": "旁边有一位老人。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 6096, "end_ms": 7920, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-04", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "彼は駅で友達を待ちました。", "word": "友達", "reading": "ともだち", "gloss": "朋友；同伴", "zh": "他在车站等了朋友。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 7920, "end_ms": 10608, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-05", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "風が寒いですね。", "word": "風", "reading": "かぜ", "gloss": "风；微风；穿堂风", "zh": "风挺冷的呢。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 10608, "end_ms": 12504, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-06", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "窓の外を見てください。", "word": "外", "reading": "そと", "gloss": "外面；外部；户外", "zh": "请看看窗外。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 12504, "end_ms": 14400, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-07", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスが遠くに見えます。", "word": "見える", "reading": "みえる", "gloss": "被看见；可见；在视野中", "zh": "远处能看到公交车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 14400, "end_ms": 16368, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-08", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "老人は帰る時間です。", "word": "時間", "reading": "じかん", "gloss": "时间；小时；时段", "zh": "该是老人回家的时间了。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 16368, "end_ms": 18264, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-09", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスがゆっくり止まります。", "word": "ゆっくりと", "reading": "ゆっくりと", "gloss": "慢慢地、不慌不忙地", "zh": "公交车缓缓停下。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 18264, "end_ms": 20232, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-10", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "ドアが開いています。", "word": "ドア", "reading": "ドア", "gloss": "门", "zh": "车门开着。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 20232, "end_ms": 21648, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-11", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "二人は静かに乗りました。", "word": "乗る", "reading": "のる", "gloss": "乘坐（火车、飞机、公交车、轮船等）；上车；登船", "zh": "两人安静地上了车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 21648, "end_ms": 23544, "source": "P3 单元音频（MVP 复用）"}, {"id": "book-botchan-414-00", "item": "book-botchan-414", "type": "book", "register": "classic", "level": "N2", "text": "翌日おれは学校へ出て校長室へ入って談判を始めた。", "word": "学校", "reading": "がっこう", "gloss": "学校", "zh": "第二天，我去学校进了校长室，开始跟他谈判。", "audio": "", "start_ms": null, "end_ms": null, "source": "青空文库《坊っちゃん》"}, {"id": "news-library-hours-00", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。", "word": "来月", "reading": "らいげつ", "gloss": "下个月", "zh": "市立图书馆从下个月起，将工作日的闭馆时间延长至晚上八点。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-01", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "仕事帰りにも利用しやすくするためだ。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "这是为了方便大家下班后也能使用。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-02", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "延長は火曜日から金曜日までで、土日はこれまで通り五時まで。", "word": "火曜日", "reading": "かようび", "gloss": "星期二", "zh": "延长时间为周二至周五，周六和周日仍维持原样，到五点为止。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-03", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "図書館の担当者は「勉強や調べ物に使う人が増えている」と話す。", "word": "勉強", "reading": "べんきょう (する)", "gloss": "学习；勤奋；努力", "zh": "图书馆负责人说：“用来学习和查资料的人越来越多了。”", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-04", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "去年の利用者数は前の年より一割多かった。", "word": "利用", "reading": "りよう", "gloss": "使用；利用；应用", "zh": "去年的读者人数比前年增加了一成。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-05", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "夜の時間帯は、静かに読書をしたい人向けに席を増やす。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "夜间时段会增加座位，供想安静阅读的人使用。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-06", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "駐車場の閉門も八時半に変更する。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "停车场的关门时间也改为八点半。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-07", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "詳しい日程は市のホームページで確認できる。", "word": "詳しい", "reading": "くわしい", "gloss": "详细的；详尽的；细致的", "zh": "具体日程可在市政府官方网站上查询。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "video-birthday-00", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "友達の誕生日が近い。", "word": "誕生", "reading": "たんじょう", "gloss": "出生；降生；诞生", "zh": "朋友的生日快到了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 0, "end_ms": 1824, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-01", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "贈り物を買いに店へ行った。", "word": "贈り物", "reading": "おくりもの", "gloss": "礼物", "zh": "我去店里买礼物。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 1824, "end_ms": 4368, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-02", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "予算は三千円までに決めた。", "word": "予算", "reading": "よさん", "gloss": "（费用）估算；预算", "zh": "预算定在三千日元以内。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 4368, "end_ms": 7056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-03", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "安いし、かわいいから、これにする。", "word": "これ", "reading": "これ", "gloss": "这；这个；这个人", "zh": "这个又便宜又可爱，就选它了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 7056, "end_ms": 10152, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-04", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "でも、高すぎるものばかりだ。", "word": "高い", "reading": "たかい", "gloss": "高；昂贵；高（程度）", "zh": "可是，东西都太贵了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 10152, "end_ms": 12696, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-05", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "結局、何も買わずに帰った。", "word": "結局", "reading": "けっきょく", "gloss": "终究；到头来；最终", "zh": "结果，我什么都没买就回家了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 12696, "end_ms": 15792, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-06", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "別の店に入ることにした。", "word": "別", "reading": "べつ", "gloss": "区别；差异；歧视", "zh": "我决定去另一家店看看。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 15792, "end_ms": 17856, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-07", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "そこでいい箱を見つけた。", "word": "箱", "reading": "はこ", "gloss": "箱子；盒子；箱", "zh": "在那里我发现了一个不错的盒子。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 17856, "end_ms": 19752, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-08", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "値段も安くて助かった。", "word": "助かる", "reading": "たすかる", "gloss": "获救；被救；幸存", "zh": "价格也很便宜，真是帮大忙了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 19752, "end_ms": 22056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-09", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "家に帰って丁寧に包んだ。", "word": "帰る", "reading": "かえる", "gloss": "返回；回家；回去", "zh": "回家后我把它精心包装好。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 22056, "end_ms": 24432, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-10", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "明日のパーティーで渡すつもりだ。", "word": "渡す", "reading": "わたす", "gloss": "渡河（如渡河）；运送（过河）；横渡", "zh": "打算在明天的派对上送给他/她。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 24432, "end_ms": 26880, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-11", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "きっと友達も喜ぶだろう。", "word": "きっと", "reading": "きっと", "gloss": "必定；毫无疑问；几乎确定", "zh": "朋友一定会很高兴的。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 26880, "end_ms": 29016, "source": "P3 单元音频 + 静帧（MVP 示例）"}];
 (function(){
   var VIEWS = {review: 'viewReview', mine: 'viewMine', patterns: 'viewPatterns', materials: 'viewMaterials'};
   function show(name) {
@@ -505,6 +545,14 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   }
   /* ---------- 我的句子（W43 / W47）：本机缓存 + 服务端分页 ---------- */
   var sentList = document.getElementById('pfSents');
+  var sentMsg = document.getElementById('pfSentMsg');
+  var miniEl = document.getElementById('pfMini');
+  var miniText = document.getElementById('pfMiniText');
+  var miniPrev = document.getElementById('pfMiniPrev');
+  var miniPlay = document.getElementById('pfMiniPlay');
+  var miniNext = document.getElementById('pfMiniNext');
+  var miniLoop = document.getElementById('pfMiniLoop');
+  var miniClose = document.getElementById('pfMiniClose');
   var sentEmpty = document.getElementById('pfSentsEmpty');
   var sentActions = document.getElementById('pfSentActions');
   var sentMeta = document.getElementById('pfSentMeta');
@@ -611,6 +659,38 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     if (sentState.q) return T('搜索「' + sentState.q + '」· ' + total + ' 句', '「' + sentState.q + '」の検索 · ' + total + ' 文');
     return T('已收藏 ' + total + ' 句 · 已加载 ' + n + ' 句', '保存 ' + total + ' 文 · 表示中 ' + n + ' 文');
   }
+  /* 旧卡片里的译文可能是错的（早期把别的材料的译法按同文本串了过来）：
+     小单元材料的正确译文就在 assets/topics/<id>.json 里，打开时按原文对一次，改了就同步。 */
+  function sentRepairTopics() {
+    var db = sentAll(), need = {};
+    db.items.forEach(function (x) {
+      if (x && !x.deleted && x.text && x.text === x.orig && x.src && x.src.kind === 'topic' && x.src.id) {
+        need[x.src.id] = 1;
+      }
+    });
+    Object.keys(need).forEach(function (sid) {
+      fetch('./assets/topics/' + encodeURIComponent(sid) + '.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.cues)) return;
+          var map = {};
+          d.cues.forEach(function (c) { if (c && c.text && c.zh) map[c.text] = c.zh; });
+          var cur = sentAll(), now = Date.now(), dirty = [];
+          cur.items.forEach(function (x) {
+            if (!x || x.deleted || x.text !== x.orig) return;
+            if (!x.src || x.src.kind !== 'topic' || x.src.id !== sid) return;
+            var zh = map[x.text];
+            if (zh && zh !== x.zh) { x.zh = zh; x.updated = now; x.dirty = 1; dirty.push(x); }
+          });
+          if (dirty.length) {
+            sentSave(cur);
+            sentPushDirty(dirty);
+            renderSentences();
+          }
+        })
+        .catch(function () { });
+    });
+  }
   function sentLoadMore() {
     if (sentState.localMode) {
       sentState.localLimit += 50;
@@ -699,6 +779,26 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       });
   }
   var replayAudio = null;
+  /* 句子列表里的提示条：播放失败时写在这里；复习面板打开时同时写进面板 */
+  function sentFlash(text) {
+    if (!sentMsg) return;
+    sentMsg.textContent = text || '';
+    sentMsg.hidden = !text;
+    clearTimeout(sentFlash.t);
+    if (text) sentFlash.t = setTimeout(function () { sentMsg.hidden = true; }, 9000);
+  }
+  /* 站点自己的素材（/assets/topics/、/assets/pool/）跟着当前域名走：
+     本地预览时收的句子存的是 127.0.0.1 绝对地址，线上打开要能自动纠正。
+     R2 上的用户媒体保持原地址，过期就是过期。 */
+  function audioUrlOf(it) {
+    var u = String((it && it.audio) || '');
+    if (!u) return '';
+    try {
+      var abs = new URL(u, location.href);
+      if (abs.pathname.indexOf('/assets/') === 0) return location.origin + abs.pathname + abs.search;
+      return abs.href;
+    } catch (e) { return u; }
+  }
   /* 手机 / iPad 上 currentTime 要在 loadedmetadata 之后设，否则会被忽略，
      播到一半就停。这里同时兼容「能立刻设」和「必须等元数据」两种情况。 */
   function playSentence(it, onErr) {
@@ -728,10 +828,165 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     a.addEventListener('error', function () {
       if (onErr) onErr(T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。'));
     });
-    a.src = it.audio;
+    a.src = audioUrlOf(it);
     var p = a.play();
-    if (p && p.catch) p.catch(function () { });
+    if (p && p.catch) p.catch(function () {
+      if (onErr) onErr(T('播放没有开始。再点一下播放键；iPad 还要看侧边静音开关和音量。', '再生が始まりませんでした。もう一度押してください。iPad はマナースイッチと音量も確認してください。'));
+    });
   }
+  /* ---------- 精简播放条：上一句 / 播放 / 下一句 / 循环 ---------- */
+  var miniState = { queue: [], idx: -1, cur: null, loop: 0, loops: 0, playing: false, a: null };
+  function miniStop() {
+    var a = miniState.a;
+    miniState.a = null;
+    miniState.playing = false;
+    if (a) { try { a.pause(); } catch (e) { } }
+  }
+  function miniQueue() {
+    return sentState.items.filter(function (x) { return x && !x.deleted; })
+      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); })
+      .filter(function (x) { return !!x.audio; });
+  }
+  function miniPaint() {
+    if (!miniEl) return;
+    var it = miniState.cur;
+    miniEl.hidden = !it;
+    if (!it) return;
+    var n = miniState.queue.length ? (miniState.idx + 1) + ' / ' + miniState.queue.length : '';
+    miniText.textContent = n + '　' + (it.text || '');
+    miniPlay.textContent = miniState.playing ? T('暂停', '一時停止') : T('播放', '再生');
+    miniPlay.setAttribute('aria-pressed', miniState.playing ? 'true' : 'false');
+    var lv = miniState.loop;
+    miniLoop.textContent = lv === 0 ? T('不循环', 'リピートなし')
+      : lv === -1 ? T('循环', 'くり返し')
+        : T(lv + ' 次', lv + ' 回');
+    miniLoop.setAttribute('aria-pressed', lv === 0 ? 'false' : 'true');
+    miniLoop.className = lv === 0 ? '' : 'on';
+    miniPrev.disabled = miniState.idx <= 0;
+    miniNext.disabled = miniState.idx >= miniState.queue.length - 1;
+  }
+  function miniError() {
+    miniState.playing = false;
+    miniPaint();
+    sentFlash(T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。'));
+    if (!rvPanel.hidden) message(T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。'), 'err');
+  }
+  function miniPlayIndex(i, autoplay) {
+    var it = miniState.queue[i];
+    if (!it) return;
+    miniStop();
+    miniState.idx = i;
+    miniState.cur = it;
+    miniState.loops = 0;
+    if (miniEl) miniEl.hidden = false;
+    var a = new Audio();
+    miniState.a = a;
+    a.preload = 'auto';
+    a._start = (Number(it.at) || 0) / 1000;
+    a._end = (Number(it.end) || 0) / 1000;
+    a._done = false;
+    function seek() {
+      try { if (a._start > 0) a.currentTime = a._start; } catch (e) { }
+    }
+    a.addEventListener('loadedmetadata', seek);
+    a.addEventListener('canplay', function () {
+      if (a._start > 0 && a.currentTime < a._start - 0.15) seek();
+    });
+    a.addEventListener('timeupdate', function () {
+      if (miniState.a !== a || a._done) return;
+      if (a._end > a._start && a.currentTime >= a._end - 0.04) {
+        a._done = true;
+        try { a.pause(); } catch (e) { }
+        miniNextPass(a);
+      }
+    });
+    a.addEventListener('error', function () { if (miniState.a === a) miniError(); });
+    a.addEventListener('pause', function () {
+      if (miniState.a !== a || a._done) return;
+      miniState.playing = false;
+      miniPaint();
+    });
+    a.addEventListener('play', function () { miniState.playing = true; miniPaint(); });
+    a.src = audioUrlOf(it);
+    miniPaint();
+    if (autoplay === false) return;
+    var p = a.play();
+    if (p && p.catch) p.catch(function () {
+      miniState.playing = false;
+      miniPaint();
+      sentFlash(T('播放没有开始。再点一下播放键；iPad 还要看侧边静音开关和音量。', '再生が始まりませんでした。もう一度押してください。iPad はマナースイッチと音量も確認してください。'));
+    });
+  }
+  function miniNextPass(a) {
+    if (miniState.a !== a) return;
+    var lv = miniState.loop;
+    if (lv === -1 || (lv > 0 && miniState.loops + 1 < lv)) {
+      miniState.loops++;
+      setTimeout(function () {
+        if (miniState.a !== a) return;
+        try { a.currentTime = a._start || 0; } catch (e) { }
+        a._done = false;
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { });
+        miniPaint();
+      }, 80);
+      return;
+    }
+    if (miniState.idx + 1 < miniState.queue.length) miniPlayIndex(miniState.idx + 1, true);
+    else {
+      miniState.playing = false;
+      miniPaint();
+    }
+  }
+  function miniStartFor(it) {
+    var list = miniQueue(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === it.id) { idx = i; break; }
+    if (idx < 0) {
+      if (!it.audio) { sentFlash(T('这一句没有保存到音频，回精听页可以再听。', 'この文には音声がありません。精聴ページで聴けます。')); return; }
+      list = [it];
+      idx = 0;
+    }
+    miniState.queue = list;
+    miniPlayIndex(idx, true);
+  }
+  if (miniPlay) miniPlay.addEventListener('click', function () {
+    if (!miniState.a) return;
+    if (miniState.playing) { try { miniState.a.pause(); } catch (e) { } }
+    else { var p = miniState.a.play(); if (p && p.catch) p.catch(function () { }); }
+  });
+  if (miniPrev) miniPrev.addEventListener('click', function () { if (miniState.idx > 0) miniPlayIndex(miniState.idx - 1, true); });
+  if (miniNext) miniNext.addEventListener('click', function () {
+    if (miniState.idx + 1 < miniState.queue.length) miniPlayIndex(miniState.idx + 1, true);
+  });
+  if (miniLoop) miniLoop.addEventListener('click', function () {
+    var order = [0, 3, 5, -1], i = order.indexOf(miniState.loop);
+    miniState.loop = order[(i + 1) % order.length];
+    miniState.loops = 0;
+    miniPaint();
+  });
+  if (miniClose) miniClose.addEventListener('click', function () {
+    miniStop();
+    miniState.cur = null;
+    miniState.queue = [];
+    miniState.idx = -1;
+    miniPaint();
+  });
+  if (miniPrev) miniPrev.textContent = T('上一句', '前の文');
+  if (miniNext) miniNext.textContent = T('下一句', '次の文');
+  if (miniPlay) miniPlay.textContent = T('播放', '再生');
+  if (miniLoop) miniLoop.textContent = T('不循环', 'リピートなし');
+  if (sentExportBtn) sentExportBtn.textContent = T('导出 ▾', '書き出し ▾');
+  /* 离开「我的句子」或进复习时停掉，别让声音跟着页面走 */
+  window.addEventListener('hashchange', function () {
+    var h = String(location.hash || '').replace('#', '');
+    if (h === 'mine') return;
+    miniStop();
+    try { if (replayAudio) replayAudio.pause(); } catch (e) { }
+    miniState.cur = null;
+    miniState.queue = [];
+    miniState.idx = -1;
+    miniPaint();
+  });
   function sentDelete(it) {
     var db = sentAll(), now = Date.now();
     db.items.forEach(function (x) {
@@ -746,12 +1001,34 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     renderSentences();
     if (rvState.cur && rvState.cur.id === it.id) rvState.queue = rvState.queue.filter(function (x) { return x.id !== it.id; });
   }
+  /* 旧卡片可能没记 src.kind：从保存的音频路径反推来源，别拼成 listen.html?id=<slug> */
+  function sentSrcKind(it) {
+    var src = it.src || {}, k = String(src.kind || '');
+    if (k) return k;
+    var a = String(it.audio || '');
+    if (/\/assets\/topics\//i.test(a)) return 'topic';
+    if (/\/assets\/pool\//i.test(a)) return 'pool';
+    if (/\/song-audio\//i.test(a)) return 'listen';
+    return '';
+  }
+  function sentSrcId(it) {
+    var src = it.src || {}, k = sentSrcKind(it), id = String(src.id || '');
+    if (k === 'topic') {
+      var mt = String(it.audio || '').match(/\/assets\/topics\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
+      if (mt) return decodeURIComponent(mt[1]);
+    }
+    if (k === 'pool') {
+      var mp = String(it.audio || '').match(/\/assets\/pool\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
+      if (mp) return decodeURIComponent(mp[1]);
+    }
+    return id;
+  }
   function sentSourceUrl(it) {
-    var src = it.src || {};
-    if (!src.id || src.id === 'demo' || src.id === 'listen') return '';
-    var base = src.kind === 'topic' ? './listen.html?topic='
-      : src.kind === 'pool' ? './listen.html?pool=' : './listen.html?id=';
-    var u = base + encodeURIComponent(src.id);
+    var kind = sentSrcKind(it), srcId = sentSrcId(it);
+    if (!srcId || srcId === 'demo' || srcId === 'listen') return '';
+    var base = kind === 'topic' ? './listen.html?topic='
+      : kind === 'pool' ? './listen.html?pool=' : './listen.html?id=';
+    var u = base + encodeURIComponent(srcId);
     if (it.at) u += '&t=' + Math.round(it.at);
     return u;
   }
@@ -799,7 +1076,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       pb.textContent = T('听这一句', 'この文を聴く');
       pb.addEventListener('click', function (e) {
         e.stopPropagation();
-        playSentence(it, function (m) { message(m); });
+        miniStartFor(it);
       });
       acts.appendChild(pb);
     }
@@ -984,7 +1261,8 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   function rvPoolCard(c) {
     var kind = POOL_KIND[c.type] || '材料';
     var meta = [kind, c.level || '', c.source || ''].filter(Boolean).join(' · ');
-    return { id: c.id, text: c.text || '', zh: c.gloss || '', audio: c.audio || '',
+    /* 只认整句译文；没有就留空，别拿单词释义（gloss）冒充译文 */
+    return { id: c.id, text: c.text || '', zh: c.zh || '', audio: c.audio || '',
       at: c.start_ms || 0, end: c.end_ms || 0, added: 0, pool: 1, src: { name: meta } };
   }
   function rvUniverse() {
@@ -1138,9 +1416,29 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   }
   var sentTxt = document.getElementById('pfSentTxt');
   var sentDuo = document.getElementById('pfSentDuo');
-  if (sentTxt) sentTxt.addEventListener('click', function () { sentExport('txt'); });
-  if (sentDuo) sentDuo.addEventListener('click', function () { sentExport('duo'); });
+  var sentExportBtn = document.getElementById('pfSentExportBtn');
+  var sentExportMenu = document.getElementById('pfSentExportMenu');
+  function sentExportClose() {
+    if (!sentExportMenu) return;
+    sentExportMenu.hidden = true;
+    sentExportBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (sentExportBtn && sentExportMenu) {
+    sentExportBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = sentExportMenu.hidden;
+      sentExportMenu.hidden = !open;
+      sentExportBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!sentExportMenu.hidden && !sentExportMenu.parentNode.contains(e.target)) sentExportClose();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sentExportClose(); });
+  }
+  if (sentTxt) sentTxt.addEventListener('click', function () { sentExportClose(); sentExport('txt'); });
+  if (sentDuo) sentDuo.addEventListener('click', function () { sentExportClose(); sentExport('duo'); });
   sentLoad(true);
+  sentRepairTopics();
   /* 资料池的入口用这两个口子：ensure 只在还没开始时起一轮，start 负责按自选句子开 */
   window.JPReview = {
     start: reviewStart,

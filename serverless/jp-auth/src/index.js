@@ -3320,6 +3320,7 @@ async function sendFeedback(env, uid, body, cors) {
   const user = await loadUser(env, uid);
   const email = String((user && user.email) || contact || '');
   const imgs = Array.isArray(body && body.images) ? body.images.slice(0, 3) : [];
+  const vids = Array.isArray(body && body.videos) ? body.videos.slice(0, 1) : [];
 
   const atts = [];
   let total = 0;
@@ -3346,6 +3347,24 @@ async function sendFeedback(env, uid, body, cors) {
     });
   }
 
+  /* 短视频（≤10MB）随反馈邮件作为附件；超过 10MB 由前端先拦，这里再判一次 */
+  let videoCount = 0;
+  for (const vd of vids) {
+    const raw = String((vd && vd.data) || '');
+    const m = /^data:(video\/(?:mp4|webm|quicktime|x-m4v));base64,/i.exec(raw);
+    const b64 = (m ? raw.slice(m[0].length) : raw).replace(/\s+/g, '');
+    const type = String((m ? m[1] : (vd && vd.type) || '')).toLowerCase();
+    const size = Math.max(Number(vd && vd.size) || 0, Math.floor(b64.length * 3 / 4));
+    if (!/^video\/(mp4|webm|quicktime|x-m4v)$/.test(type) || !b64) continue;
+    if (!/^[A-Za-z0-9+/=]+$/.test(b64.slice(0, 400))) continue;
+    if (size > 10 * 1024 * 1024) {
+      return json({ ok: false, error: '视频超过 10MB，录短一点再发' }, 413, cors);
+    }
+    const ext = type.indexOf('webm') >= 0 ? 'webm' : type.indexOf('quicktime') >= 0 ? 'mov' : 'mp4';
+    atts.push({ filename: '录屏-' + (videoCount + 1) + '.' + ext, content: b64 });
+    videoCount++;
+  }
+
   const now = Date.now();
   try {
     const cnt = await env.DB.prepare(
@@ -3359,7 +3378,7 @@ async function sendFeedback(env, uid, body, cors) {
   try {
     await env.DB.prepare(
       'INSERT INTO feedback (user_id, email, kind, page, text, images, created_at) VALUES (?,?,?,?,?,?,?)'
-    ).bind(uid, email, kind, page, text.slice(0, 5000), atts.length, now).run();
+    ).bind(uid, email, kind, page, text.slice(0, 5000), atts.length - videoCount, now).run();
   } catch (e) { /* 记录失败不挡发信 */ }
 
   const to = env.FEEDBACK_EMAIL || 'hcpthanks@163.com';
@@ -3373,7 +3392,9 @@ async function sendFeedback(env, uid, body, cors) {
     '',
     text,
     '',
-    atts.length ? '图片见附件（' + atts.length + ' 张）' : '没有图片'
+    atts.length
+      ? '附件：图片 ' + (atts.length - videoCount) + ' 张' + (videoCount ? '、视频 ' + videoCount + ' 个' : '')
+      : '没有附件'
   ];
   const html = '<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.8;color:#1c1a17">'
     + '<p><b>' + escHtml(FEEDBACK_KINDS[kind]) + '</b> · ' + escHtml(email || uid) + '</p>'
@@ -3381,7 +3402,9 @@ async function sendFeedback(env, uid, body, cors) {
     + '<br>浏览器：' + escHtml(ua || '（没带）')
     + '<br>时间：' + escHtml(new Date(now).toISOString()) + '</p>'
     + '<p style="white-space:pre-wrap;border-top:1px dashed #d8d2c8;padding-top:12px">' + escHtml(text) + '</p>'
-    + '<p style="color:#6b645b;font-size:13px">' + (atts.length ? '图片见附件（' + atts.length + ' 张）' : '没有图片') + '</p>'
+    + '<p style="color:#6b645b;font-size:13px">' + (atts.length
+      ? '附件：图片 ' + (atts.length - videoCount) + ' 张' + (videoCount ? '、视频 ' + videoCount + ' 个' : '')
+      : '没有附件') + '</p>'
     + '</div>';
 
   const r = await sendResendRaw(env, to, subject, lines.join('\n'), html, atts);
@@ -3808,7 +3831,11 @@ async function aiTranslate(env, uid, body, cors, request) {
   const day = dayInShanghai(Date.now());
   const max = aiLimit(env, 'translate', tier);
   const used = await aiUsed(env, uid, day, 'translate');
-  const hash = await sha256Hex(['translate', to, model, AI_PROMPT_VERSION, text].join('|'));
+  const srcTag = String((body && body.src) || '').trim().slice(0, 80);
+  const hash = await sha256Hex(
+    ['translate', to, model, AI_PROMPT_VERSION]
+      .concat(srcTag ? ['src:' + srcTag] : []).concat([text]).join('|')
+  );
 
   const cached = await aiCacheGet(env, hash);
   if (cached) {
@@ -3955,6 +3982,9 @@ async function aiTranslateTrack(env, uid, body, cors) {
   /* terms：跨块译名约定，每行「原文=译文」，人物行「名字|译名|...」。
      缓存键只带「这一句命中的术语」——改一个译名只失效含这个词的句子。 */
   const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  /* 来源隔离：同一句可能同时出现在歌曲和单元里，译文按材料各存一份缓存，
+     避免把一首歌词的译法带进另一条材料。 */
+  const srcTag = String((body && body.src) || '').trim().slice(0, 80);
   const termLines = terms ? terms.split('\n').filter(Boolean) : [];
   function matchedTerms(text) {
     if (!termLines.length) return '';
@@ -3972,7 +4002,9 @@ async function aiTranslateTrack(env, uid, body, cors) {
     const matched = matchedTerms(text);
     const tag = matched ? (await sha256Hex('terms|' + matched)).slice(0, 16) : '';
     return sha256Hex(
-      ['translate', to, model, AI_PROMPT_VERSION].concat(tag ? [tag] : []).concat([text]).join('|')
+      ['translate', to, model, AI_PROMPT_VERSION]
+        .concat(srcTag ? ['src:' + srcTag] : [])
+        .concat(tag ? [tag] : []).concat([text]).join('|')
     );
   };
 
