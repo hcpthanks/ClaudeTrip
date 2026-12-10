@@ -63,7 +63,7 @@ function corsHeaders(env, request) {
   const ok = ALLOWED_ORIGINS.has(origin) || (devLike && (origin === 'null' || origin === ''));
   return {
     'Access-Control-Allow-Origin': ok ? origin || '*' : 'https://hcpthanks.com',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
     'Access-Control-Expose-Headers': 'X-TTS-Remaining-Chars, X-TTS-Remaining-Minutes, X-TTS-Source, X-TTS-Model',
     'Access-Control-Max-Age': '86400',
@@ -830,8 +830,9 @@ export default {
         const id = parseInt(url.searchParams.get('id'), 10) || 0;
         return json(await songStatus(env, uid, id), 200, cors);
       }
-      if (request.method === 'GET' && path.indexOf('/song-audio/') === 0) {
+      if ((request.method === 'GET' || request.method === 'HEAD') && path.indexOf('/song-audio/') === 0) {
         const key = decodeURIComponent(path.slice('/song-audio/'.length));
+        const isHead = request.method === 'HEAD';
         const file = await getSongFile(env, key, request);
         if (!file) return json({ ok: false, error: '没有这个音频' }, 404, cors);
         const headers = new Headers(cors);
@@ -841,15 +842,17 @@ export default {
         if (!shown.inline) headers.set('Content-Disposition', 'attachment');
         headers.set('Accept-Ranges', 'bytes');
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        if (file.etag) headers.set('ETag', file.etag);
+        if (file.lastModified) headers.set('Last-Modified', file.lastModified);
         if (file.range) {
           const start = file.range.start;
           const length = file.range.length;
           headers.set('Content-Range', 'bytes ' + start + '-' + (start + length - 1) + '/' + file.range.total);
           headers.set('Content-Length', String(length));
-          return new Response(file.body, { status: 206, headers });
+          return new Response(isHead ? null : file.body, { status: 206, headers });
         }
         if (file.total) headers.set('Content-Length', String(file.total));
-        return new Response(file.body, { status: 200, headers });
+        return new Response(isHead ? null : file.body, { status: 200, headers });
       }
       if (request.method === 'GET' && path === '/song-requests') {
         if (!isAdmin(env, request)) {
@@ -1349,7 +1352,9 @@ async function getSongFile(env, key, request) {
       body: obj.body,
       contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream',
       total,
-      range: info
+      range: info,
+      etag: obj.httpEtag || (obj.etag ? '"' + obj.etag + '"' : ''),
+      lastModified: obj.uploaded ? new Date(obj.uploaded).toUTCString() : ''
     };
   }
   const res = await caches.default.match(new Request('https://song-cache.local/' + key));
@@ -1358,7 +1363,9 @@ async function getSongFile(env, key, request) {
     body: res.body,
     contentType: res.headers.get('Content-Type') || 'application/octet-stream',
     total: Number(res.headers.get('Content-Length') || 0),
-    range: null
+    range: null,
+    etag: res.headers.get('ETag') || '',
+    lastModified: res.headers.get('Last-Modified') || ''
   };
 }
 
