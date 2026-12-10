@@ -26,16 +26,17 @@ Before requesting review, ensure:
 
 Before marking code complete:
 
+- [ ] 先跑项目自带的规则检查（如 `python build\check_rules.py`）；脚本能覆盖的项不再手工重复
 - [ ] Code is readable and well-named
 - [ ] Functions are focused (<50 lines)
 - [ ] Files are cohesive (<800 lines)
 - [ ] No deep nesting (>4 levels)
 - [ ] Errors are handled explicitly
-- [ ] No hardcoded secrets or credentials
-- [ ] No console.log or debug statements
+- [ ] No hardcoded secrets or credentials (run the project's secret scan where available)
+- [ ] No console.log or debug statements (checked by the project's rule script where available)
 - [ ] No drive-by changes (see [karpathy-guidelines.md](karpathy-guidelines.md) — Surgical Changes)
 - [ ] Tests exist for new functionality
-- [ ] Test coverage meets 80% minimum
+- [ ] Coverage meets the project's gate (target 80% for unit-testable modules)
 
 ## Security Review Triggers
 

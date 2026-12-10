@@ -1,6 +1,8 @@
 # Testing Requirements
 
-## Minimum Test Coverage: 80%
+## Test Coverage
+
+Target 80% for modules that have unit tests. Browser / subprocess / CLI pipelines use the critical-path suite as the gate; new code must add tests even when a single percentage would be misleading.
 
 Test Types (ALL required):
 1. **Unit Tests** - Individual functions, utilities, components
@@ -15,7 +17,7 @@ MANDATORY workflow:
 3. Write minimal implementation (GREEN)
 4. Run test - it should PASS
 5. Refactor (IMPROVE)
-6. Verify coverage (80%+)
+6. Verify the project's test gate (coverage target 80% for unit-testable modules)
 
 ## Troubleshooting Test Failures
 
