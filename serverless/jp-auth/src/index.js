@@ -833,6 +833,9 @@ export default {
       if ((request.method === 'GET' || request.method === 'HEAD') && path.indexOf('/song-audio/') === 0) {
         const key = decodeURIComponent(path.slice('/song-audio/'.length));
         const isHead = request.method === 'HEAD';
+        /* 状态码看客户端有没有要 Range，不看 R2 是否回了 range：
+           整段取时 R2 也会带 offset 0 的 range，按它判断会把 200 误发成 206。 */
+        const hasRange = !!parseRange(request.headers.get('Range'));
         const file = await getSongFile(env, key, request);
         if (!file) return json({ ok: false, error: '没有这个音频' }, 404, cors);
         const headers = new Headers(cors);
@@ -844,7 +847,7 @@ export default {
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
         if (file.etag) headers.set('ETag', file.etag);
         if (file.lastModified) headers.set('Last-Modified', file.lastModified);
-        if (file.range) {
+        if (hasRange && file.range) {
           const start = file.range.start;
           const length = file.range.length;
           headers.set('Content-Range', 'bytes ' + start + '-' + (start + length - 1) + '/' + file.range.total);
