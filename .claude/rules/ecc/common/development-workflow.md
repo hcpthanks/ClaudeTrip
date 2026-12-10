@@ -64,4 +64,5 @@ The Feature Implementation Workflow describes the development pipeline: research
 7. **提交前双轴审查**：Standards（项目规范 + Fowler 坏味道）与 Spec（是否实现需求）分开报告，不互相掩盖。
 8. **定期架构审视**：每几天跑一次 `improve-codebase-architecture`，只列候选，不顺手重构。
 9. **会话收尾**：`handoff` 记录状态供下一个会话接手；`retro` 提出环境改进（导航、检查、标准、工具）。
-10. **不做**：不为单次使用写抽象，不提前泛化，不顺手改无关代码；每一行改动都要能追溯到请求。
+10. **仓库文本清债**：`AGENTS.md` / `CLAUDE.md` / rules / skills / 计划文档按 [text-debt.md](text-debt.md) 审计——能转成代码、lint、测试、hook 的先下沉，剩下的用盲法消融验证是否值得占上下文；反复出现的失败模式写成检查，不新写散文。新项目接入、根指令变长、同类错误反复出现时执行。
+11. **不做**：不为单次使用写抽象，不提前泛化，不顺手改无关代码；每一行改动都要能追溯到请求。

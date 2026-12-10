@@ -13,7 +13,8 @@ rules/
 │   ├── patterns.md
 │   ├── hooks.md
 │   ├── agents.md
-│   └── security.md
+│   ├── security.md
+│   └── text-debt.md
 ├── typescript/      # TypeScript/JavaScript specific
 ├── angular/         # Angular specific
 ├── python/          # Python specific
