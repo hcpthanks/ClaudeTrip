@@ -140,7 +140,7 @@
 
 基于以上积累，自动生成 HTML 学习卡文件。模板在 `E:\WorkBuddy\CLAW\.claude\skills\planning-with-files-zh\templates\project-learning-card.html`。
 
-**命名规则**：`YYYY-MM-DD-<项目简称>-learning-card.html`
+**命名规则**：`YYYY-MM-DD-HHMM-<项目简称>-learning-card.html`（24 小时制时间，取生成时刻）。同一天不止一张时必须带 HHMM，不能只写到日期；同日重名说明这一天开过多次会话，时间就是区分键。
 **存储位置**：`E:\WorkBuddy\learning-cards\`（不要放在项目根目录或 C 盘）
 **内容来源**：
 - 决策表 → "踩过的坑"板块
