@@ -225,8 +225,11 @@ function toggleTheme() {
   const panel = document.getElementById('ttsPanel');
   if (!gear || !sheet) return;
   function closeSheet() {
+    const was = document.body.classList.contains('tools-open');
     document.body.classList.remove('tools-open');
     if (panel) panel.classList.remove('open');
+    /* 别在理解 / 精读还开着时把它们的停靠也解掉 */
+    if (was && typeof window.__undockCluster === 'function') window.__undockCluster();
   }
   window.closeToolSheet = closeSheet;
 
@@ -293,7 +296,82 @@ function toggleTheme() {
   const cluster = document.getElementById('readCluster');
   const CPOS = 'jp-cluster-pos';
   let clusterMoved = false;
-  const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 719px)').matches;
+  const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 820px)').matches;
+  /* 面板打开时把控制台停到面板左侧；用户拖过的位置不覆盖 */
+  let autoDocked = false, dockedPanel = null;
+  function hasUserPos() {
+    try { return !!JP_LS.getItem(CPOS); } catch (e) { return false; }
+  }
+  function dockCluster(panel) {
+    if (!cluster || !panel || hasUserPos()) return;
+    if (clusterNarrow()) return;
+    const r = panel.getBoundingClientRect();
+    if (!r.width) return;
+    /* 设置抽屉离右边还有 16px，多让这一截；右栏面板贴边，留 12px 就够 */
+    const pad = panel.classList.contains('toolbar') ? 28 : 12;
+    /* 面板是右侧滑入的，过渡期间 left 还在屏幕外；用宽度算最终位置。
+       控制台的 right 有过渡，量 rect 前先关掉，否则齿轮会按旧位置摆。 */
+    const prev = cluster.style.transition;
+    cluster.style.transition = 'none';
+    cluster.style.left = cluster.style.top = cluster.style.bottom = '';
+    cluster.style.right = Math.round(r.width + pad) + 'px';
+    autoDocked = true;
+    dockedPanel = panel;
+    placeGear();
+    requestAnimationFrame(() => { cluster.style.transition = prev; });
+  }
+  function undockCluster() {
+    if (!cluster || !autoDocked) return;
+    autoDocked = false;
+    dockedPanel = null;
+    const prev = cluster.style.transition;
+    cluster.style.transition = 'none';
+    cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
+    placeGear();
+    requestAnimationFrame(() => { cluster.style.transition = prev; });
+  }
+  window.__dockCluster = dockCluster;
+  window.__undockCluster = undockCluster;
+
+  /* 窄屏：设置 / 理解 / 选段 / 精读占住底部时控制台不消失，自动浮到右上角；
+     用户仍可自己拖走，关掉后回到原来的位置。桌面靠停靠解决，不走这里。 */
+  let narrowFloated = false, floatPrev = '', floatMoved = false;
+  function narrowBusy() {
+    const b = document.body.classList;
+    return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
+      || b.contains('song-open') || b.contains('sel-open');
+  }
+  function syncNarrowFloat() {
+    if (!cluster) return;
+    const want = clusterNarrow() && !autoDocked && narrowBusy();
+    if (want === narrowFloated) return;
+    narrowFloated = want;
+    const prev = cluster.style.transition;
+    cluster.style.transition = 'none';
+    if (want) {
+      floatPrev = cluster.getAttribute('style') || '';
+      floatMoved = false;
+      cluster.style.left = 'auto';
+      cluster.style.right = '10px';
+      cluster.style.top = 'calc(env(safe-area-inset-top, 0px) + 8px)';
+      cluster.style.bottom = 'auto';
+      cluster.style.zIndex = '70';
+    } else if (floatMoved) {
+      cluster.style.zIndex = '';
+    } else if (floatPrev) {
+      cluster.setAttribute('style', floatPrev);
+    } else {
+      cluster.removeAttribute('style');
+    }
+    if (!want) floatPrev = '';
+    requestAnimationFrame(() => { cluster.style.transition = prev; });
+  }
+  window.__syncNarrowFloat = syncNarrowFloat;
+  if (document.body) {
+    new MutationObserver(syncNarrowFloat)
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
   function placeCluster(x, y) {
     const r = cluster.getBoundingClientRect();
     const w = r.width || 200, h = r.height || 160;
@@ -310,15 +388,19 @@ function toggleTheme() {
   }
   function resetCluster() {
     try { JP_LS.removeItem(CPOS); } catch (e) { }
+    autoDocked = false;
+    dockedPanel = null;
     cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
     cluster.classList.remove('dragged');
     placeGear();
+    /* 浮在右上角时复位：交回默认位置，再按当前状态重新浮 */
+    if (narrowFloated) { narrowFloated = false; syncNarrowFloat(); }
   }
-  /* 小齿轮跟着控制台走：控制台拖到哪，齿轮就贴在它右上方；复位时交还给 CSS 默认位置 */
+  /* 小齿轮跟着控制台走：控制台拖到哪，齿轮就贴在它旁边；复位时交还给 CSS 默认位置 */
   function placeGear() {
     const g = document.querySelector('.tool-gear');
     if (!g || !cluster) return;
-    if (!cluster.classList.contains('dragged')) {
+    if (!cluster.classList.contains('dragged') && !autoDocked) {
       g.style.left = g.style.top = g.style.right = g.style.bottom = '';
       return;
     }
@@ -339,6 +421,12 @@ function toggleTheme() {
       const p = JSON.parse(JP_LS.getItem(CPOS) || 'null');
       if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
     } catch (e) { }
+    /* 选区还在时点控制台（尤其「精读」）不要让浏览器把选区收掉 */
+    cluster.addEventListener('mousedown', ev => {
+      if (!(ev.target.closest && ev.target.closest('button'))) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) ev.preventDefault();
+    });
     cluster.addEventListener('pointerdown', ev => {
       const coarse = clusterNarrow();
       // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
@@ -353,6 +441,8 @@ function toggleTheme() {
       const move = e => {
         if (!clusterMoved && Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6) return;
         clusterMoved = true;
+        autoDocked = false;
+        if (narrowFloated) floatMoved = true;
         placeCluster(e.clientX - dx, e.clientY - dy);
       };
       const up = () => {
@@ -380,6 +470,11 @@ function toggleTheme() {
       resetCluster();
     });
     addEventListener('resize', () => {
+      /* 从桌面缩到窄屏：先解除停靠，交给右上角浮层 */
+      if (clusterNarrow() && autoDocked) undockCluster();
+      syncNarrowFloat();
+      if (autoDocked) { dockCluster(dockedPanel); return; }
+      if (narrowFloated) { syncNarrowFloat(); return; }
       if (!cluster.classList.contains('dragged')) return;
       const r = cluster.getBoundingClientRect();
       placeCluster(r.left, r.top);
@@ -388,9 +483,14 @@ function toggleTheme() {
 
   gear.addEventListener('click', ev => {
     ev.stopPropagation();
+    /* 三图层互斥：设置打开前关掉理解与精读，避免面板叠在一起 */
+    if (typeof EXPLAIN !== 'undefined' && EXPLAIN.close) EXPLAIN.close();
+    if (typeof window.__wbClose === 'function') window.__wbClose();
     restorePos();
     document.body.classList.add('tools-open');
     if (panel) panel.classList.add('open');
+    /* 桌面：控制台停到抽屉左侧，不跟抽屉拖动走 */
+    if (typeof window.__dockCluster === 'function') window.__dockCluster(sheet);
   });
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
@@ -883,6 +983,8 @@ const TTS = (() => {
   }
 
   function buildQueue() {
+    /* 整本切句很贵（几千句）；内容分批追加时由 refreshQueue() 清空后重建 */
+    if (queue.length) return;
     queue = [];
     let g = 0;
     bookBlocks().forEach(el => {
@@ -1552,6 +1654,8 @@ const TTS = (() => {
     Promise.resolve(L.loadMore()).then(function () {
       loadingMore = false;
       if (g !== gen) return;
+      /* 内容追加后必须整本重切：buildQueue() 有「已有队列就返回」的快路径 */
+      queue = [];
       buildQueue();
       if (getState() === 'paused') {
         pendingResumeTarget = target;
@@ -3701,12 +3805,15 @@ const EXPLAIN = (() => {
 
   function openPanel(target) {
     if (!ui) makeUI();
+    if (typeof window.closeToolSheet === 'function') window.closeToolSheet();
     if (document.body.classList.contains('wb-open') && typeof window.__wbClose === 'function') {
       window.__wbClose();
     }
     ui.panel.classList.add('open');
     ui.panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('ai-open', 'explain-open');
+    /* 桌面：控制台停到理解面板左侧 */
+    if (typeof window.__dockCluster === 'function') window.__dockCluster(ui.panel);
     const t = target || resolveTarget();
     if (!t) {
       current = null;
@@ -3723,6 +3830,7 @@ const EXPLAIN = (() => {
   function closePanel() {
     stop();
     document.body.classList.remove('ai-open', 'explain-open');
+    if (typeof window.__undockCluster === 'function') window.__undockCluster();
     if (ui) {
       ui.panel.classList.remove('open');
       ui.panel.setAttribute('aria-hidden', 'true');
@@ -3790,12 +3898,14 @@ const EXPLAIN = (() => {
   var canStudy = false;
   try { canStudy = !!JP_LS.getItem('jp-token'); } catch (e) { }
   bar.innerHTML =
-    (canStudy ? '<button type="button" data-act="workbench" class="primary">精读</button>' : '') +
     '<button type="button" data-act="translate">译</button>' +
-    '<button type="button" data-act="explain">解</button>' +
+    /* 2026-12-11：精读只留在浮动控制台，浮条不再重复；登录用户「解」升为实心主操作 */
+    (canStudy
+      ? '<button type="button" data-act="explain" class="primary">解</button>'
+      : '<button type="button" data-act="explain">解</button>') +
     '<button type="button" data-act="read">读</button>' +
-    // 登录用户由「精读」设范围；未登录没有工作台，保留单独的范围按钮
-    (canStudy ? '' : '<button type="button" data-act="range" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>') +
+    // 未登录没有工作台，保留单独的范围按钮，并作为主操作
+    (canStudy ? '' : '<button type="button" data-act="range" class="primary" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>') +
     '<button type="button" data-act="more" aria-label="更多">⋯</button>';
   document.body.appendChild(bar);
 
@@ -3804,6 +3914,8 @@ const EXPLAIN = (() => {
   // 统一停屏幕底部：不跟选区飘在正文中间，也不会和「设为朗读范围」叠在一起
   bar.classList.add('touch');
   const hide = () => { bar.hidden = true; document.body.classList.remove('sel-open'); };
+  /* 控制台上的「精读」不再经过浮条，打开工作台时由 WB 主动收掉浮条 */
+  window.__selBarHide = hide;
   function check() {
     // 双击查词会开词条面板：让位给它，不叠两个浮层
     // 动作已经打开了讲解 / 工作台，浮条不该再飘在面板上
@@ -3840,9 +3952,7 @@ const EXPLAIN = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const act = b.getAttribute('data-act');
-    if (act === 'workbench') {
-      if (typeof WB !== 'undefined') WB.openSelection();
-    } else if (act === 'translate') {
+    if (act === 'translate') {
       if (typeof READER_ZH !== 'undefined' && READER_ZH.translateSelection) READER_ZH.translateSelection();
     } else if (act === 'explain') {
       if (typeof EXPLAIN !== 'undefined') EXPLAIN.toggle();
@@ -3852,6 +3962,10 @@ const EXPLAIN = (() => {
       if (typeof TTS !== 'undefined' && TTS.applySelection) TTS.applySelection();
     } else {
       document.body.classList.add('tools-open');
+      /* 「⋯」打开的是同一个设置抽屉：桌面同样把控制台停到它左侧 */
+      if (typeof window.__dockCluster === 'function') {
+        window.__dockCluster(document.querySelector('.toolbar'));
+      }
     }
     hide();
   });
@@ -3872,6 +3986,10 @@ const WB = (() => {
   let panel = null, listEl = null, statusEl = null, rangeEl = null;
   let playBtn = null, transBtn = null;
   let items = [], trOn = false, busy = false, lastA = 0, lastB = 0;
+  /* 进精读前用户的三档选择；退出时恢复（不写 jp-read-mode） */
+  let modeBeforeWb = '';
+  /* 当前标了 .wb-in-range 的段落，退出时只清这一小段，不遍历整本书 */
+  let markedBlocks = [];
 
   const T = (zh, ja) => document.documentElement.getAttribute('data-ui-lang') === 'ja' ? ja : zh;
   const setStatus = t => { if (statusEl) statusEl.textContent = t || ''; };
@@ -4387,19 +4505,47 @@ const WB = (() => {
   function openRange(a, b) {
     if (typeof TTS === 'undefined' || !TTS.setBlockRange) return false;
     if (!panel) makeUI();
+    if (typeof window.closeToolSheet === 'function') window.closeToolSheet();
     if (typeof EXPLAIN !== 'undefined' && EXPLAIN.close) EXPLAIN.close();
     const r = TTS.setBlockRange(a, b);
     if (!r || !r.items.length) { setStatus(T('这几段取不到句子，换一段试试', 'この段落から文が取れません')); return false; }
     items = r.items;
     lastA = a;
     lastB = b;
-    TTS.setCursor(r.start);
+    /* 2026-12-11：进工作面先停住声音。正在读的句子在选段里就留在原句，不在才移到段首，
+       避免「声音在别处、高亮在段首」的错位。 */
+    let at = r.start;
+    if (window.JPPlayer) {
+      const st = JPPlayer.snapshot();
+      if (st.status === 'playing' || st.status === 'gap') JPPlayer.pause();
+      if (st.idx >= r.start && st.idx <= r.end) at = st.idx;
+    }
+    TTS.setCursor(at);
     render();
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('wb-open');
-    rangeEl.textContent = T('第 ' + (a + 1) + '–' + (b + 1) + ' 段 · ' + items.length + ' 句',
-                             '第 ' + (a + 1) + '–' + (b + 1) + ' 段落・' + items.length + ' 文');
+    /* 从选区进工作台：把底部浮条收起来，别留一条过期的「译 / 解 / 读」 */
+    if (typeof window.__selBarHide === 'function') window.__selBarHide();
+    /* 2026-12-11：精读默认落在读档，退出恢复原档；只改本机当前态，不写默认值 */
+    if (window.__readMode && window.__readMode.get() !== 'read') {
+      modeBeforeWb = window.__readMode.get();
+      window.__readMode.apply('read', false);
+    }
+    /* 非选段正文退到背景，选段保持原样；只标选段内的几个块，不遍历整本书 */
+    markedBlocks.forEach(el => el.classList.remove('wb-in-range'));
+    markedBlocks = [];
+    const allBlocks = bookBlocks();
+    for (let i = Math.max(0, a); i <= b && i < allBlocks.length; i++) {
+      allBlocks[i].classList.add('wb-in-range');
+      markedBlocks.push(allBlocks[i]);
+    }
+    /* 浮动控制台没被用户拖过时，停到面板左侧 */
+    if (typeof window.__dockCluster === 'function') window.__dockCluster(panel);
+    const rcBtn = document.getElementById('rcStudy');
+    if (rcBtn) rcBtn.setAttribute('aria-pressed', 'true');
+    rangeEl.textContent = T('精读 · 第 ' + (a + 1) + '–' + (b + 1) + ' 段 · ' + items.length + ' 句',
+                             '精読・第 ' + (a + 1) + '–' + (b + 1) + ' 段落・' + items.length + ' 文');
     if (trOn) applyTr();
     setStatus('');
     paint();
@@ -4447,7 +4593,14 @@ const WB = (() => {
     let hasToken = false;
     try { hasToken = !!JP_LS.getItem('jp-token'); } catch (e) { }
     if (!hasToken) rcStudy.hidden = true;
-    else rcStudy.addEventListener('click', openHere);
+    else rcStudy.addEventListener('click', () => {
+      /* 2026-12-11：控制台上的「精读」是开 / 关，不是每次重开 */
+      if (document.body.classList.contains('wb-open')) {
+        if (typeof WB !== 'undefined' && WB.close) WB.close();
+        return;
+      }
+      openHere();
+    });
   }
 
   function close() {
@@ -4455,6 +4608,15 @@ const WB = (() => {
     panel.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('wb-open');
+    markedBlocks.forEach(el => el.classList.remove('wb-in-range'));
+    markedBlocks = [];
+    if (modeBeforeWb && window.__readMode) {
+      window.__readMode.apply(modeBeforeWb, false);
+      modeBeforeWb = '';
+    }
+    if (typeof window.__undockCluster === 'function') window.__undockCluster();
+    const rcBtn = document.getElementById('rcStudy');
+    if (rcBtn) rcBtn.setAttribute('aria-pressed', 'false');
   }
 
   if (window.UI && UI.onChange) UI.onChange(paint);
@@ -4495,9 +4657,11 @@ const WB = (() => {
   const btns = Array.prototype.slice.call(box.querySelectorAll('button'));
   const modeSel = document.getElementById('ttsMode');
   let prevRepeat = null;
+  let current = 'read';
 
   function apply(mode, remember) {
     const m = ['listen', 'read', 'shadow'].indexOf(mode) >= 0 ? mode : 'read';
+    current = m;
     document.body.classList.toggle('read-listen', m === 'listen');
     document.body.classList.toggle('read-shadow', m === 'shadow');
     btns.forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-read-mode') === m)));
@@ -4510,6 +4674,9 @@ const WB = (() => {
     }
     if (remember) { try { localStorage.setItem(KEY, m); } catch (e) {} }
   }
+
+  /* 精读进去 / 出来要临时切档，不覆盖用户默认值 */
+  window.__readMode = { get: () => current, apply: (m, remember) => apply(m, remember) };
 
   btns.forEach(b => b.addEventListener('click', () => apply(b.getAttribute('data-read-mode'), true)));
   let saved = 'read';

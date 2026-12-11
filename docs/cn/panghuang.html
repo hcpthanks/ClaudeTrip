@@ -1424,6 +1424,13 @@ document.documentElement.classList.add('jp-full');
 
 <div class="read-cluster" id="readCluster" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
   <span class="rc-grip" id="rcGrip" aria-hidden="true"></span>
+  <div class="rc-mode" id="readModeField">
+    <div class="tts-mode" id="readMode" role="group" data-zh-aria-label="阅读模式" data-ja-aria-label="読み方">
+      <button type="button" data-read-mode="listen" data-zh-title="听" data-ja-title="聴く" data-zh="听" data-ja="聴く"></button>
+      <button type="button" data-read-mode="read" aria-pressed="true" data-zh-title="读" data-ja-title="読む" data-zh="读" data-ja="読む"></button>
+      <button type="button" data-read-mode="shadow" data-zh-title="跟读" data-ja-title="あと読み" data-zh="跟读" data-ja="あと読み"></button>
+    </div>
+  </div>
   <button type="button" onclick="TTS.prev()" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
   <button type="button" class="rc-play" id="rcPlay" onclick="TTS.playPause()" data-zh-aria-label="朗读" data-ja-aria-label="朗読" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.4v13.2c0 .8.9 1.3 1.6.9l10.1-6.6c.6-.4.6-1.3 0-1.7L9.6 4.5c-.7-.4-1.6.1-1.6.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   <button type="button" onclick="TTS.next()" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>

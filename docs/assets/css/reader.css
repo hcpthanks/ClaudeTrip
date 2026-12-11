@@ -161,6 +161,11 @@ body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
   font-size: 14px; font-weight: 600;
 }
 .read-cluster .rc-study:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+/* 三档模式：三个按钮直接排进控制台网格，尺寸和播放键一致（60×44） */
+.read-cluster .rc-mode, .read-cluster .rc-mode .tts-mode { display: contents; }
+.read-cluster .rc-mode button { font-size: 13px; letter-spacing: .04em; }
+.read-cluster .rc-mode button[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.read-cluster .rc-study[aria-pressed="true"] { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
 /* 手机：贴右下安全区，列宽略收 */
 @media (max-width: 560px) {
   .read-cluster { right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
@@ -187,7 +192,7 @@ body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
   bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); }
 .sel-bar.touch button { min-height: 44px; padding: 0 12px; font-size: 15px; }
 .sel-bar.touch button.primary { font-size: 16px; }
-body.sel-open .read-cluster { opacity: 0; pointer-events: none; }
+/* 2026-12-11：选区出现时控制台不再淡出——用户可以直接点控制台上的「精读」处理选段 */
 .read-cluster { transition: opacity .15s ease, right .22s ease; }
 body.jp-playing .rc-stop { color: var(--accent); border-color: var(--accent); opacity: 1; }
 
@@ -328,8 +333,10 @@ html.jp-btip-on .ui-switch { top: calc(var(--jp-btip-h, 56px) + 12px); }
   font-size: 14px;
 }
 body.tools-open .toolbar { display: flex; }
+/* 2026-12-11：设置 / 理解 / 精读三图层互斥；JS 已经会关，CSS 再兜一层 */
+body.tools-open .ai-panel, body.tools-open .wb-panel { display: none; }
 .tool-gear {
-  position: fixed; right: 24px; bottom: 184px; width: 40px; height: 40px;
+  position: fixed; right: 232px; bottom: 18px; width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
   color: var(--ink-soft); z-index: 31; cursor: pointer; padding: 0;
@@ -338,7 +345,8 @@ body.tools-open .toolbar { display: flex; }
 .tool-gear:hover { color: var(--accent); border-color: var(--accent); }
 .tool-gear[hidden] { display: none; }
 .tool-gear svg { width: 20px; height: 20px; display: block; }
-body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
+/* 设置抽屉打开时控制台停靠到抽屉左侧（JS），只把齿轮收起来 */
+body.tools-open .tool-gear { display: none; }
 .tool-sheet-head {
   display: flex; order: -2; width: 100%; align-items: center;
   justify-content: flex-start; margin-bottom: 2px;
@@ -349,8 +357,6 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
 }
 .tool-sheet-head b { font-size: 15px; letter-spacing: .08em; color: var(--ink-soft); }
 /* 阅读模式：设置面板最上面一整行，先于连接设置 */
-.toolbar #readModeField { order: -2; width: 100%; margin: 2px 0 4px; }
-.toolbar #readModeField > label { display: block; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
 .toolbar .tool-sheet-x {
   width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1;
   margin-left: auto;
@@ -409,6 +415,14 @@ body.read-listen main p, body.read-listen main h2 { opacity: .38; transition: op
 body.read-listen main p:has(.tts-hl), body.read-listen main h2:has(.tts-hl) { opacity: 1; }
 body.read-listen main rt { display: none; }
 body.read-listen .tr-line, body.read-listen .provenance { display: none; }
+/* 精读工作面：用一层遮罩压暗整页，选段用背景色「挖」出来。
+   不给上千个段落逐个改 opacity——那样打开面板要卡两秒（实测 1344 段约 2s）。 */
+body.wb-open main { position: relative; }
+body.wb-open main::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--bg); opacity: .65;
+}
+body.wb-open main .wb-in-range { position: relative; z-index: 2; background: var(--bg); }
 .tts-panel .tts-inline { display: flex; align-items: center; gap: 10px; }
 .tts-panel .tts-inline label { margin: 0; white-space: nowrap; }
 .tts-panel .tts-inline select { width: auto; min-width: 140px; }
@@ -490,13 +504,13 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   }
   html.jp-btip-on .toolbar { max-height: calc(76vh - var(--jp-btip-h, 0px)); }
   body.ai-open .toolbar { right: 8px; }
-  body.ai-open .read-cluster, body.ai-open .tool-gear { display: none; }
+  body.ai-open .tool-gear { display: none; }
   body.ai-open .trial-chip { display: none; }
-  body.song-open .read-cluster, body.song-open .tool-gear { display: none; }
+  body.song-open .tool-gear { display: none; }
   body.song-open .trial-chip { display: none; }
   .ai-foot button { min-height: 40px; padding: 8px 12px; }
   .tts-panel { grid-template-columns: 1fr; }
-  .tool-gear { width: 46px; height: 46px; right: 22px; bottom: 172px; }
+  .tool-gear { width: 46px; height: 46px; right: 206px; bottom: 12px; }
   .tool-gear svg { width: 22px; height: 22px; }
 }
 
@@ -792,6 +806,12 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
 .wb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 /* 底部控制条：五个按钮一排（上一句 / 播放 / 下一句 / 停止 / 译）；解归右栏「理解」标签 */
 .wb-grid { display: grid; grid-template-columns: repeat(5, 44px); gap: 5px; justify-content: center; }
+/* 桌面：播放交给浮动控制台，精读底部只留「译」；窄屏（面板盖住控制台）保留四键 */
+@media (min-width: 821px) and (pointer: fine) {
+  .wb-grid { grid-template-columns: 44px; }
+  .wb-grid #wbPrev, .wb-grid #wbPlay, .wb-grid #wbNext, .wb-grid #wbStop { display: none; }
+  .wb-grid:empty, .wb-foot:has(.wb-grid:empty) { display: none; }
+}
 .wb-foot button { width: 44px; min-width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center; border: 1px solid var(--line-strong);
   border-radius: 10px; background: var(--surface); color: var(--fg);
@@ -810,7 +830,7 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
     transform: translateY(104%); }
   .wb-panel.open { transform: none; }
   body.wb-open .toolbar { right: 8px; }
-  body.wb-open .read-cluster, body.wb-open .tool-gear { display: none; }
+  body.wb-open .tool-gear { display: none; }
 }
 
 /* ---------- 正文译文层（W37） ---------- */
