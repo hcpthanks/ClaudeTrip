@@ -235,7 +235,15 @@ document.documentElement.classList.add('jp-full');
 
 <div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
   <div class="tool-sheet-head"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b><button type="button" class="tool-sheet-x" data-zh-aria-label="收起设置" data-ja-aria-label="設定を閉じる">×</button></div>
-  <button type="button" class="tool-conn" id="aiConnBtn" aria-expanded="false">
+      <div class="tts-field tts-wide" id="readModeField">
+      <label data-zh="阅读模式" data-ja="読み方"></label>
+      <div class="tts-mode" id="readMode" role="group" data-zh-aria-label="阅读模式" data-ja-aria-label="読み方">
+        <button type="button" data-read-mode="listen" data-zh="听" data-ja="聴く"></button>
+        <button type="button" data-read-mode="read" aria-pressed="true" data-zh="读" data-ja="読む"></button>
+        <button type="button" data-read-mode="shadow" data-zh="跟读" data-ja="あと読み"></button>
+      </div>
+    </div>
+<button type="button" class="tool-conn" id="aiConnBtn" aria-expanded="false">
   <svg class="tool-conn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5V7zM12 14v6"/></svg>
   <span class="tool-conn-t" data-zh>连接设置</span><span class="tool-conn-t" data-ja>接続設定</span>
   <span class="tool-conn-v" id="aiConnMode"></span>
@@ -342,13 +350,6 @@ document.documentElement.classList.add('jp-full');
   </div>
   <button id="rubyBtn" class="on" onclick="toggleRuby()" aria-label="显示假名" aria-pressed="true">ふ</button>
   <button id="themeBtn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐</button>
-  <div class="tts-transport" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
-    <button onclick="TTS.prev()" data-zh-title="上一句" data-ja-title="前の文" data-zh-aria-label="上一句" data-ja-aria-label="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-    <button id="ttsPlayBtn" onclick="TTS.playPause()" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" data-zh-aria-label="朗读" data-ja-aria-label="朗読" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-    <button onclick="TTS.next()" data-zh-title="下一句" data-ja-title="次の文" data-zh-aria-label="下一句" data-ja-aria-label="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-    <button onclick="TTS.replay()" data-zh-title="重读本句" data-ja-title="この文を読み直す" data-zh-aria-label="重读本句" data-ja-aria-label="この文を読み直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></svg></button>
-    <button onclick="TTS.stop()" data-zh-title="停止朗读" data-ja-title="朗読を止める" data-zh-aria-label="停止朗读" data-ja-aria-label="朗読を止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg></button>
-  </div>
   <div class="fs-toast" id="fsToast"></div>
 </div>
 <button type="button" class="tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>

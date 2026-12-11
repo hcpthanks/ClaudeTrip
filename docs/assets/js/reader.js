@@ -743,7 +743,6 @@ const TTS = (() => {
     const ent = JSON.parse(JP_LS.getItem('jp-ent') || 'null');
     if (ent && typeof ent.ttsMinutes === 'number') aiRemain = ent.ttsMinutes;
   } catch (e) { }
-  const playBtn = document.getElementById('ttsPlayBtn');
   const rcPlay = document.getElementById('rcPlay');
   const voiceSel = document.getElementById('ttsVoice');
   const auditionBtn = document.getElementById('ttsAudition');
@@ -1253,9 +1252,6 @@ const TTS = (() => {
   function updateBtn() {
     const playing = getState() === 'playing' || getState() === 'gap';
     document.body.classList.toggle('jp-playing', playing);
-    playBtn.classList.toggle('is-playing', playing);
-    playBtn.setAttribute('aria-label', playing ? UI.t('暂停朗读', '朗読を一時停止') : UI.t('朗读', '朗読'));
-    playBtn.setAttribute('aria-pressed', String(playing));
     if (rcPlay) {
       const label = playing ? UI.t('暂停朗读', '朗読を一時停止')
         : (getState() === 'paused' ? UI.t('继续朗读', '朗読を再開') : UI.t('开始朗读', '朗読を始める'));
@@ -3363,7 +3359,11 @@ const EXPLAIN = (() => {
     panel.setAttribute('aria-hidden', 'true');
     panel.innerHTML = `
       <div class="ai-head">
-        <b>句子解析</b><span class="ai-status" id="aiStatus"></span>
+        <div class="study-tabs" role="tablist" aria-label="学习面板">
+          <button type="button" data-study-tab="explain" aria-pressed="true">${UI.t('理解', '理解')}</button>
+          <button type="button" data-study-tab="wb" aria-pressed="false">${UI.t('精读', '精読')}</button>
+        </div>
+        <span class="ai-status" id="aiStatus"></span>
         <span class="ai-quota" id="aiQuota"></span>
         <button class="ai-x" type="button" id="aiClose" title="关闭（Esc）">✕</button>
       </div>
@@ -3417,6 +3417,11 @@ const EXPLAIN = (() => {
     panel.querySelector('#aiCopyQ').addEventListener('click', copyQuestion);
     panel.querySelector('#aiLink').addEventListener('click', copyLink);
     ui.stopBtn.addEventListener('click', stop);
+    const wbTab = panel.querySelector('[data-study-tab="wb"]');
+    if (wbTab) {
+      if (!JP_LS.getItem('jp-token')) wbTab.hidden = true;
+      wbTab.addEventListener('click', () => { if (window.__studyTab) window.__studyTab('wb'); });
+    }
     if (ui.presetSel) {
       ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
         JP_LS.setItem(modeKey, btn.dataset.mode);
@@ -3696,6 +3701,9 @@ const EXPLAIN = (() => {
 
   function openPanel(target) {
     if (!ui) makeUI();
+    if (document.body.classList.contains('wb-open') && typeof window.__wbClose === 'function') {
+      window.__wbClose();
+    }
     ui.panel.classList.add('open');
     ui.panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('ai-open', 'explain-open');
@@ -4260,7 +4268,10 @@ const WB = (() => {
     panel.setAttribute('aria-label', T('精读工作台', '精読ワークベンチ'));
     panel.setAttribute('aria-hidden', 'true');
     panel.innerHTML =
-      '<div class="wb-head"><b>' + T('精读工作台', '精読ワークベンチ') + '</b>' +
+      '<div class="wb-head"><div class="study-tabs" role="tablist" aria-label="' + T('学习面板', '学習パネル') + '">' +
+      '<button type="button" data-study-tab="explain" aria-pressed="false">' + T('理解', '理解') + '</button>' +
+      '<button type="button" data-study-tab="wb" aria-pressed="true">' + T('精读', '精読') + '</button>' +
+      '</div>' +
       '<span class="wb-status" id="wbStatus"></span>' +
       (LANG === 'ja' ? '<button class="wb-x" type="button" id="wbTermsBtn" aria-label="' + T('译名约定', '訳名の取り決め') + '" title="' + T('译名约定', '訳名の取り決め') + '">名</button>' : '') +
       '<button class="wb-x" type="button" id="wbClose" aria-label="' + T('关闭', '閉じる') + '">✕</button></div>' +
@@ -4287,8 +4298,6 @@ const WB = (() => {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></svg></button>' +
       (LANG === 'ja' ? '<button type="button" id="wbTrans" aria-pressed="false" aria-label="' + T('译', '訳') + '" title="' + T('译这一段', 'この段落を訳す') + '">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button>' : '') +
-      '<button type="button" id="wbExplain" aria-label="' + T('解', '解') + '" title="' + T('讲解当前句', 'この文を解説') + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button>' +
       '</div>' +
       '</div>';
     document.body.appendChild(panel);
@@ -4340,14 +4349,15 @@ const WB = (() => {
       retranslate();
     });
 
-    /* 解：和精听页一样，讲当前这一句（工作台里正在播或第一句） */
-    panel.querySelector('#wbExplain').addEventListener('click', () => {
+    /* 理解标签：把工作台当前这一句交给右侧讲解，面板由 EXPLAIN 接管 */
+    const explainTab = panel.querySelector('[data-study-tab="explain"]');
+    if (explainTab) explainTab.addEventListener('click', () => {
       if (typeof EXPLAIN === 'undefined') return;
       const row = listEl.querySelector('.wb-item.is-cur') || listEl.querySelector('.wb-item');
       const gi = row ? Number(row.dataset.i) : (items[0] ? items[0].i : 0);
       const pos = Math.max(0, items.findIndex(x => x.i === gi));
       const it = items[pos];
-      if (!it) return;
+      if (!it) { EXPLAIN.open(); return; }
       EXPLAIN.openWith({
         sentence: it.text,
         before: pos > 0 ? items[pos - 1].text : '',
@@ -4377,6 +4387,7 @@ const WB = (() => {
   function openRange(a, b) {
     if (typeof TTS === 'undefined' || !TTS.setBlockRange) return false;
     if (!panel) makeUI();
+    if (typeof EXPLAIN !== 'undefined' && EXPLAIN.close) EXPLAIN.close();
     const r = TTS.setBlockRange(a, b);
     if (!r || !r.items.length) { setStatus(T('这几段取不到句子，换一段试试', 'この段落から文が取れません')); return false; }
     items = r.items;
@@ -4462,6 +4473,48 @@ const WB = (() => {
   }
 
   return { openRange, openSelection, openHere, close };
+})();
+
+/* ---------- 学习壳：右栏标签切换 + 阅读模式 ---------- */
+(() => {
+  if (typeof WB !== 'undefined') window.__wbClose = WB.close;
+  window.__studyTab = function (tab) {
+    if (tab === 'wb') {
+      if (typeof WB === 'undefined') return;
+      WB.openHere();
+    } else if (typeof EXPLAIN !== 'undefined') {
+      EXPLAIN.open();
+    }
+  };
+})();
+
+(() => {
+  const box = document.getElementById('readMode');
+  if (!box) return;
+  const KEY = 'jp-read-mode';
+  const btns = Array.prototype.slice.call(box.querySelectorAll('button'));
+  const modeSel = document.getElementById('ttsMode');
+  let prevRepeat = null;
+
+  function apply(mode, remember) {
+    const m = ['listen', 'read', 'shadow'].indexOf(mode) >= 0 ? mode : 'read';
+    document.body.classList.toggle('read-listen', m === 'listen');
+    document.body.classList.toggle('read-shadow', m === 'shadow');
+    btns.forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-read-mode') === m)));
+    if (m === 'shadow') {
+      if (!prevRepeat) prevRepeat = modeSel ? modeSel.value : 'sentence';
+      if (modeSel && modeSel.value !== 'recall') modeSel.value = 'recall';
+    } else if (prevRepeat) {
+      if (modeSel && modeSel.value !== prevRepeat) modeSel.value = prevRepeat;
+      prevRepeat = null;
+    }
+    if (remember) { try { localStorage.setItem(KEY, m); } catch (e) {} }
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => apply(b.getAttribute('data-read-mode'), true)));
+  let saved = 'read';
+  try { saved = localStorage.getItem(KEY) || 'read'; } catch (e) {}
+  apply(saved, false);
 })();
 
 /* ---------- 正文译文层（W37）----------

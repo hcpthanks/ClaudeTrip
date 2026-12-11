@@ -348,6 +348,9 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
   .toolbar.dragged { transition: none; }
 }
 .tool-sheet-head b { font-size: 15px; letter-spacing: .08em; color: var(--ink-soft); }
+/* 阅读模式：设置面板最上面一整行，先于连接设置 */
+.toolbar #readModeField { order: -2; width: 100%; margin: 2px 0 4px; }
+.toolbar #readModeField > label { display: block; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
 .toolbar .tool-sheet-x {
   width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1;
   margin-left: auto;
@@ -396,11 +399,16 @@ body.tools-open .read-cluster, body.tools-open .tool-gear { display: none; }
   color: var(--fg); font-size: 14px;
 }
 .tts-hl { background: var(--hl); border-radius: 3px; }
-.tts-transport { display: flex; gap: 5px; }
-.tts-transport button svg { width: 18px; height: 18px; display: block; }
-.tts-transport .icon-pause { display: none; }
-.tts-transport button.is-playing .icon-play { display: none; }
-.tts-transport button.is-playing .icon-pause { display: block; }
+.tts-mode { display: flex; gap: 6px; }
+.tts-mode button { flex: 1 1 0; min-height: 38px; border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--surface); color: var(--fg); font-family: inherit; font-size: 13px; cursor: pointer; }
+.tts-mode button:hover { border-color: var(--accent); color: var(--accent); }
+.tts-mode button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+/* 听档：正文淡化，只高亮当前句；假名与译文先收起来 */
+body.read-listen main p, body.read-listen main h2 { opacity: .38; transition: opacity .18s ease; }
+body.read-listen main p:has(.tts-hl), body.read-listen main h2:has(.tts-hl) { opacity: 1; }
+body.read-listen main rt { display: none; }
+body.read-listen .tr-line, body.read-listen .provenance { display: none; }
 .tts-panel .tts-inline { display: flex; align-items: center; gap: 10px; }
 .tts-panel .tts-inline label { margin: 0; white-space: nowrap; }
 .tts-panel .tts-inline select { width: auto; min-width: 140px; }
@@ -494,7 +502,7 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
 
 /* ---------- 句子解析面板 ---------- */
 .ai-panel {
-  position: fixed; top: 0; right: 0; bottom: 0; width: clamp(320px, 42vw, 420px); z-index: 30;
+  position: fixed; top: 0; right: 0; bottom: 0; width: clamp(320px, 42vw, 440px); z-index: 30;
   display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
   border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.14);
   transform: translateX(104%); transition: transform .22s ease;
@@ -510,16 +518,14 @@ p.tts-end-mark, h2.tts-end-mark { box-shadow: inset -3px 0 0 var(--accent); }
   }
   .ai-panel.open { transform: none; }
 }
-/* 讲解面板与精读工作台同侧：都从左边出，正文阅读流不在左右两边跳 */
-#aiPanel {
-  left: 0; right: auto; border-left: 0; border-right: 1px solid var(--line);
-  box-shadow: 8px 0 30px rgba(0,0,0,.14); transform: translateX(-104%);
-}
-#aiPanel.open { transform: none; }
-@media (pointer: coarse), (max-width: 820px) {
-  #aiPanel { left: 0; right: 0; border-right: 0; transform: translateY(104%); }
-  #aiPanel.open { transform: none; }
-}
+/* 右栏学习面板的两个标签：理解 / 精读。面板各自独立，标签只负责切换 */
+.study-tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2, #f4efe4); flex: 0 0 auto; }
+.study-tabs button { border: 0; background: none; color: var(--muted);
+  font: 600 12px/1 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.study-tabs button:hover { color: var(--accent); }
+.study-tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .ai-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .ai-head b { font-size: 14px; font-weight: 600; }
 .ai-status { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -725,24 +731,18 @@ body.dark .dict-pill { background: #26332b; color: #8fc7a5; }
 
 
 /* ---------- 精读工作台（W36） ---------- */
-.wb-panel { position: fixed; top: var(--jp-btip-h, 0px); left: 0; bottom: 0; z-index: 29;
-  width: clamp(360px, 42vw, 460px); display: flex; flex-direction: column;
-  background: var(--bg); color: var(--fg); border-right: 1px solid var(--line);
-  box-shadow: 10px 0 34px rgba(0,0,0,.16); transform: translateX(-104%);
+.wb-panel { position: fixed; top: var(--jp-btip-h, 0px); right: 0; bottom: 0; z-index: 29;
+  width: clamp(320px, 42vw, 440px); display: flex; flex-direction: column;
+  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
+  box-shadow: -10px 0 34px rgba(0,0,0,.16); transform: translateX(104%);
   transition: transform .22s ease;
   font-family: system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
 .wb-panel.open { transform: none; }
-/* 工作台在左边，正文让出这一段并保持居中；设置面板仍在右下，两者不再挤。
-   讲解 / 词条面板打开时工作台会被藏起来，这时正文要回到原位，别留下空白 */
+/* 右栏学习面板打开时，正文让出右边这一栏；设置面板仍在右下 */
 @media (min-width: 821px) and (pointer: fine) {
-  body.wb-open:not(.ai-open) {
-    margin-left: clamp(360px, 42vw, 460px);
-    max-width: min(44em, calc(100% - clamp(360px, 42vw, 460px) - 1.3em));
-  }
-  /* 讲解面板也在左边：正文让出这一栏，别把刚点的那句压在面板下面 */
-  body.explain-open {
-    margin-left: clamp(320px, 42vw, 420px);
-    max-width: min(44em, calc(100% - clamp(320px, 42vw, 420px) - 1.3em));
+  body.wb-open, body.explain-open {
+    margin-right: clamp(320px, 42vw, 440px);
+    max-width: min(44em, calc(100% - clamp(320px, 42vw, 440px) - 1.3em));
   }
 }
 /* 工作台打开时，页面上小提示让位，避免压在面板头上 */
@@ -790,8 +790,8 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
 .wb-foot { display: flex; flex-direction: column; gap: 6px;
   padding: 9px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; }
 .wb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-/* 底部控制条：六个按钮一排（上一句 / 播放 / 下一句 / 停止 / 译 / 解），窄屏也放得下 */
-.wb-grid { display: grid; grid-template-columns: repeat(6, 44px); gap: 5px; justify-content: center; }
+/* 底部控制条：五个按钮一排（上一句 / 播放 / 下一句 / 停止 / 译）；解归右栏「理解」标签 */
+.wb-grid { display: grid; grid-template-columns: repeat(5, 44px); gap: 5px; justify-content: center; }
 .wb-foot button { width: 44px; min-width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center; border: 1px solid var(--line-strong);
   border-radius: 10px; background: var(--surface); color: var(--fg);

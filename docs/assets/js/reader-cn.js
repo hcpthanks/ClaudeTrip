@@ -830,7 +830,6 @@ const TTS = (() => {
     const ent = JSON.parse(JP_LS.getItem('jp-ent') || 'null');
     if (ent && typeof ent.ttsMinutes === 'number') aiRemain = ent.ttsMinutes;
   } catch (e) { }
-  const playBtn = document.getElementById('ttsPlayBtn');
   const rcPlay = document.getElementById('rcPlay');
   const voiceSel = document.getElementById('ttsVoice');
   const auditionBtn = document.getElementById('ttsAudition');
@@ -1340,9 +1339,6 @@ const TTS = (() => {
   function updateBtn() {
     const playing = getState() === 'playing' || getState() === 'gap';
     document.body.classList.toggle('jp-playing', playing);
-    playBtn.classList.toggle('is-playing', playing);
-    playBtn.setAttribute('aria-label', playing ? UI.t('暂停朗读', '朗読を一時停止') : UI.t('朗读', '朗読'));
-    playBtn.setAttribute('aria-pressed', String(playing));
     if (rcPlay) {
       const label = playing ? UI.t('暂停朗读', '朗読を一時停止')
         : (getState() === 'paused' ? UI.t('继续朗读', '朗読を再開') : UI.t('开始朗读', '朗読を始める'));
