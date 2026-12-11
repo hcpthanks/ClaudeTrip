@@ -1670,9 +1670,9 @@ body.is-embed .ls-ask { display: none; }
     if (isJa) return wordMarkup(c.text);
     return esc(c.text);
   }
-  /* ---------- 学习层：用户自己的音视频 ---------- */
+  /* ---------- 学习层：用户自己的音视频 + 预置单元（topic 用固定内容，同样标句型） ---------- */
   function studyOn() {
-    return !!(window.JPStudy && !TOPIC && !DEMO && !TOPIC_ID && !POOL_ID && id);
+    return !!(window.JPStudy && !DEMO && !POOL_ID && id);
   }
   function patternChips(text) {
     if (!studyOn() || !window.JPStudy.ready()) return '';
