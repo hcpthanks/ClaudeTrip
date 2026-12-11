@@ -110,7 +110,7 @@ function bookBlocks() {
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
   + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
-  + ' .range-chip, .range-action, .range-toast, .sel-bar';
+  + ' .range-chip, .range-action, .range-toast';
 function isUiTarget(el) {
   return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
@@ -384,13 +384,11 @@ function toggleTheme() {
   const CPOS = 'jp-cluster-pos';
   let clusterMoved = false;
   const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 820px)').matches;
-  /* 面板打开时把控制台停到面板左侧；用户拖过的位置不覆盖 */
+  /* 面板打开时把控制台停到面板左侧；用户拖过的位置先记着，面板关掉再放回去。
+     拖过的位置如果正好被右栏面板盖住，停靠优先——否则控制台会整个消失。 */
   let autoDocked = false, dockedPanel = null;
-  function hasUserPos() {
-    try { return !!JP_LS.getItem(CPOS); } catch (e) { return false; }
-  }
   function dockCluster(panel) {
-    if (!cluster || !panel || hasUserPos()) return;
+    if (!cluster || !panel) return;
     if (clusterNarrow()) return;
     const r = panel.getBoundingClientRect();
     if (!r.width) return;
@@ -400,6 +398,7 @@ function toggleTheme() {
        控制台的 right 有过渡，量 rect 前先关掉，否则齿轮会按旧位置摆。 */
     const prev = cluster.style.transition;
     cluster.style.transition = 'none';
+    cluster.classList.remove('dragged');
     cluster.style.left = cluster.style.top = cluster.style.bottom = '';
     cluster.style.right = Math.round(r.width + pad) + 'px';
     autoDocked = true;
@@ -408,13 +407,21 @@ function toggleTheme() {
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   function undockCluster() {
-    if (!cluster || !autoDocked) return;
+    if (!cluster) return;
+    /* 不只认 autoDocked：面板关闭时如果内联 right 还在，也要清掉，
+       否则偶发情况下控制台会停在停靠位置不回原位。 */
+    const right = cluster.style.right;
+    if (!autoDocked && (!right || right === 'auto')) return;
     autoDocked = false;
     dockedPanel = null;
     const prev = cluster.style.transition;
     cluster.style.transition = 'none';
     cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
-    placeGear();
+    /* 用户拖过就放回他拖到的位置，没拖过回 CSS 默认的右下角 */
+    let p = null;
+    try { p = JSON.parse(JP_LS.getItem(CPOS) || 'null'); } catch (e) { p = null; }
+    if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
+    else { cluster.classList.remove('dragged'); placeGear(); }
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   window.__dockCluster = dockCluster;
@@ -426,7 +433,7 @@ function toggleTheme() {
   function narrowBusy() {
     const b = document.body.classList;
     return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
-      || b.contains('song-open') || b.contains('sel-open');
+      || b.contains('song-open');
   }
   function syncNarrowFloat() {
     if (!cluster) return;
@@ -1660,7 +1667,7 @@ const TTS = (() => {
   }
 
   function showRangeAction() {
-    // 日文书阅读页有选中浮动条（#selBar），「设为范围」并在那条里，别再浮一层
+    // 日文书阅读页不再有选中浮条或「设为范围」浮层（2026-12-11），直接不浮
     if (window.__JP_SELBAR) { hideRangeAction(); return; }
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }

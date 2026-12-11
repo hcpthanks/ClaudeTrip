@@ -23,7 +23,7 @@ function bookBlocks() {
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
   + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
-  + ' .range-chip, .range-action, .range-toast, .sel-bar';
+  + ' .range-chip, .range-action, .range-toast';
 function isUiTarget(el) {
   return !!(el && el.closest && el.closest(UI_CLICK_SEL));
 }
@@ -297,13 +297,11 @@ function toggleTheme() {
   const CPOS = 'jp-cluster-pos';
   let clusterMoved = false;
   const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 820px)').matches;
-  /* 面板打开时把控制台停到面板左侧；用户拖过的位置不覆盖 */
+  /* 面板打开时把控制台停到面板左侧；用户拖过的位置先记着，面板关掉再放回去。
+     拖过的位置如果正好被右栏面板盖住，停靠优先——否则控制台会整个消失。 */
   let autoDocked = false, dockedPanel = null;
-  function hasUserPos() {
-    try { return !!JP_LS.getItem(CPOS); } catch (e) { return false; }
-  }
   function dockCluster(panel) {
-    if (!cluster || !panel || hasUserPos()) return;
+    if (!cluster || !panel) return;
     if (clusterNarrow()) return;
     const r = panel.getBoundingClientRect();
     if (!r.width) return;
@@ -313,6 +311,7 @@ function toggleTheme() {
        控制台的 right 有过渡，量 rect 前先关掉，否则齿轮会按旧位置摆。 */
     const prev = cluster.style.transition;
     cluster.style.transition = 'none';
+    cluster.classList.remove('dragged');
     cluster.style.left = cluster.style.top = cluster.style.bottom = '';
     cluster.style.right = Math.round(r.width + pad) + 'px';
     autoDocked = true;
@@ -321,13 +320,21 @@ function toggleTheme() {
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   function undockCluster() {
-    if (!cluster || !autoDocked) return;
+    if (!cluster) return;
+    /* 不只认 autoDocked：面板关闭时如果内联 right 还在，也要清掉，
+       否则偶发情况下控制台会停在停靠位置不回原位。 */
+    const right = cluster.style.right;
+    if (!autoDocked && (!right || right === 'auto')) return;
     autoDocked = false;
     dockedPanel = null;
     const prev = cluster.style.transition;
     cluster.style.transition = 'none';
     cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
-    placeGear();
+    /* 用户拖过就放回他拖到的位置，没拖过回 CSS 默认的右下角 */
+    let p = null;
+    try { p = JSON.parse(JP_LS.getItem(CPOS) || 'null'); } catch (e) { p = null; }
+    if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
+    else { cluster.classList.remove('dragged'); placeGear(); }
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   window.__dockCluster = dockCluster;
@@ -339,7 +346,7 @@ function toggleTheme() {
   function narrowBusy() {
     const b = document.body.classList;
     return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
-      || b.contains('song-open') || b.contains('sel-open');
+      || b.contains('song-open');
   }
   function syncNarrowFloat() {
     if (!cluster) return;
@@ -1573,7 +1580,7 @@ const TTS = (() => {
   }
 
   function showRangeAction() {
-    // 日文书阅读页有选中浮动条（#selBar），「设为范围」并在那条里，别再浮一层
+    // 日文书阅读页不再有选中浮条或「设为范围」浮层（2026-12-11），直接不浮
     if (window.__JP_SELBAR) { hideRangeAction(); return; }
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
@@ -3841,7 +3848,7 @@ const EXPLAIN = (() => {
     const t = ev.target;
     if (!t || !t.closest) return;
     // 只有点在正文块上才记录；点工具按钮 / 面板不能覆盖上一次的句子位置
-    if (t.closest('.toolbar, .ai-panel, .read-cluster, .book-back, .ui-switch, .skip-link, .read-progress, .sel-bar')) return;
+    if (t.closest('.toolbar, .ai-panel, .read-cluster, .book-back, .ui-switch, .skip-link, .read-progress')) return;
     if (!t.closest('p, h2')) return;
     lastClick = { x: ev.clientX, y: ev.clientY };
     const sel = window.getSelection();
@@ -3885,91 +3892,9 @@ const EXPLAIN = (() => {
   };
 })();
 
-/* ---------- 选中文字后的浮动条：解 / 读 / 更多 ---------- */
-(() => {
-  if (!document.body) return;
-  const bar = document.createElement('div');
-  bar.className = 'sel-bar';
-  bar.id = 'selBar';
-  bar.hidden = true;
-  bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', '选中文字');
-  window.__JP_SELBAR = true;  // TTS 看到它就不再单独浮「设为朗读范围」
-  var canStudy = false;
-  try { canStudy = !!JP_LS.getItem('jp-token'); } catch (e) { }
-  bar.innerHTML =
-    '<button type="button" data-act="translate">译</button>' +
-    /* 2026-12-11：精读只留在浮动控制台，浮条不再重复；登录用户「解」升为实心主操作 */
-    (canStudy
-      ? '<button type="button" data-act="explain" class="primary">解</button>'
-      : '<button type="button" data-act="explain">解</button>') +
-    '<button type="button" data-act="read">读</button>' +
-    // 未登录没有工作台，保留单独的范围按钮，并作为主操作
-    (canStudy ? '' : '<button type="button" data-act="range" class="primary" title="设为朗读范围" aria-label="设为朗读范围">设为范围</button>') +
-    '<button type="button" data-act="more" aria-label="更多">⋯</button>';
-  document.body.appendChild(bar);
-
-  let timer = 0;
-  let lastRange = null;  // iPad 点浮条时选区可能先被收掉，先存一份
-  // 统一停屏幕底部：不跟选区飘在正文中间，也不会和「设为朗读范围」叠在一起
-  bar.classList.add('touch');
-  const hide = () => { bar.hidden = true; document.body.classList.remove('sel-open'); };
-  /* 控制台上的「精读」不再经过浮条，打开工作台时由 WB 主动收掉浮条 */
-  window.__selBarHide = hide;
-  function check() {
-    // 双击查词会开词条面板：让位给它，不叠两个浮层
-    // 动作已经打开了讲解 / 工作台，浮条不该再飘在面板上
-    if (document.body.classList.contains('ai-open')
-      || document.body.classList.contains('wb-open')
-      || document.body.classList.contains('tools-open')) { hide(); return; }
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount) { hide(); return; }
-    if (String(sel.toString() || '').trim().length < 2) { hide(); return; }
-    const node = sel.anchorNode;
-    const el = node && (node.nodeType === 1 ? node : node.parentElement);
-    if (!el || !el.closest || !el.closest('p, h2')
-      || el.closest('.toolbar, .ai-panel, .jp-btip')) { hide(); return; }
-    const rect = sel.getRangeAt(0).getBoundingClientRect();
-    if (!rect || (!rect.width && !rect.height)) { hide(); return; }
-    lastRange = sel.getRangeAt(0).cloneRange();
-    document.body.classList.add('sel-open');
-    bar.hidden = false;
-  }
-  document.addEventListener('selectionchange', () => {
-    clearTimeout(timer);
-    timer = setTimeout(check, 380);  // 等双击判定和词条面板先走完
-  });
-  window.addEventListener('scroll', hide, { passive: true });
-  window.addEventListener('resize', hide);
-  bar.addEventListener('mousedown', e => e.preventDefault());  // 保住选区
-  bar.addEventListener('click', e => {
-    e.stopPropagation();  // 别让「点正文」的处理器把刚开的面板又关掉
-    // iPad：点浮条常会把选区收掉，用刚才存的 range 补回来
-    if (lastRange) {
-      const sel = window.getSelection() || document.getSelection();
-      if (sel && sel.isCollapsed) { sel.removeAllRanges(); sel.addRange(lastRange); }
-    }
-    const b = e.target.closest('button');
-    if (!b) return;
-    const act = b.getAttribute('data-act');
-    if (act === 'translate') {
-      if (typeof READER_ZH !== 'undefined' && READER_ZH.translateSelection) READER_ZH.translateSelection();
-    } else if (act === 'explain') {
-      if (typeof EXPLAIN !== 'undefined') EXPLAIN.toggle();
-    } else if (act === 'read') {
-      if (typeof TTS !== 'undefined') TTS.playPause();
-    } else if (act === 'range') {
-      if (typeof TTS !== 'undefined' && TTS.applySelection) TTS.applySelection();
-    } else {
-      document.body.classList.add('tools-open');
-      /* 「⋯」打开的是同一个设置抽屉：桌面同样把控制台停到它左侧 */
-      if (typeof window.__dockCluster === 'function') {
-        window.__dockCluster(document.querySelector('.toolbar'));
-      }
-    }
-    hide();
-  });
-})();
+/* 2026-12-11：阅读页不再有选中浮动条。
+   __JP_SELBAR 仍要置位：TTS 的 showRangeAction() 见到它就不再单独浮「设为朗读范围」。 */
+window.__JP_SELBAR = true;
 
 /* ---------- 精读工作台（W36）----------
    阅读页选段 → 句子队列切片 → 播放 / 循环 / 译 / 解。
@@ -4525,8 +4450,6 @@ const WB = (() => {
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('wb-open');
-    /* 从选区进工作台：把底部浮条收起来，别留一条过期的「译 / 解 / 读」 */
-    if (typeof window.__selBarHide === 'function') window.__selBarHide();
     /* 2026-12-11：精读默认落在读档，退出恢复原档；只改本机当前态，不写默认值 */
     if (window.__readMode && window.__readMode.get() !== 'read') {
       modeBeforeWb = window.__readMode.get();
@@ -4559,10 +4482,8 @@ const WB = (() => {
     return openRange(r.a, r.b);
   }
 
-  /* 公开入口：朗读控制条上的「精读」。有选区用选区，否则取当前朗读句所在段，
-     都没在朗读时取视口里第一段。 */
-  function openHere() {
-    if (openSelection()) return true;
+  /* 当前句所在段；没在朗读时取视口里第一段正文（跳过章题）。返回 -1 表示没找到。 */
+  function currentBlockIndex() {
     const all = bookBlocks();
     let i = -1;
     const hl = document.querySelector('.tts-hl');
@@ -4571,7 +4492,6 @@ const WB = (() => {
       if (el) i = all.indexOf(el);
     }
     if (i < 0) {
-      /* 没在朗读时优先取视口里的正文段，别一上来就停在章题上 */
       i = all.findIndex(el => {
         if (el.tagName !== 'P') return false;
         const r = el.getBoundingClientRect();
@@ -4584,8 +4504,15 @@ const WB = (() => {
         return r.bottom > 80 && r.top < innerHeight - 140;
       });
     }
-    if (i < 0) i = 0;
-    return openRange(i, i);
+    return i;
+  }
+
+  /* 公开入口：朗读控制条上的「精读」。有选区用选区，否则取当前朗读句所在段，
+     都没在朗读时取视口里第一段。 */
+  function openHere() {
+    if (openSelection()) return true;
+    const i = currentBlockIndex();
+    return openRange(i < 0 ? 0 : i, i < 0 ? 0 : i);
   }
   const rcStudy = document.getElementById('rcStudy');
   if (rcStudy) {
@@ -4602,6 +4529,34 @@ const WB = (() => {
       openHere();
     });
   }
+  /* 2026-12-11：控制台第四行补「译」「解」。有选区用选区，没有就作用于当前句 /
+     屏幕里第一段；和「精读」同一套目标规则。 */
+  const rcTrans = document.getElementById('rcTrans');
+  if (rcTrans) rcTrans.addEventListener('click', () => {
+    if (typeof READER_ZH === 'undefined' || !READER_ZH.translateBlock) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).trim().length >= 2) {
+      READER_ZH.translateSelection();
+      return;
+    }
+    const i = currentBlockIndex();
+    if (i >= 0) READER_ZH.translateBlock(i);
+  });
+  const rcExplain = document.getElementById('rcExplain');
+  if (rcExplain) rcExplain.addEventListener('click', () => {
+    if (typeof EXPLAIN === 'undefined' || !EXPLAIN.toggle) return;
+    /* 没选区也没高亮句时，先把游标放到当前段第一句，讲解才有目标 */
+    const sel = window.getSelection();
+    if (!(sel && !sel.isCollapsed && String(sel).trim().length >= 2)
+      && !document.querySelector('.tts-hl')) {
+      const i = currentBlockIndex();
+      if (i >= 0) {
+        const r = TTS.blockRange(i, i);
+        if (r && r.start != null) TTS.setCursor(r.start);
+      }
+    }
+    EXPLAIN.toggle();
+  });
 
   function close() {
     if (!panel) return;
@@ -5029,6 +4984,16 @@ const READER_ZH = (() => {
     }
     translateRange(r.a, r.b);
   }
+  /* 控制台「译」没有选区时：只译当前这一段，并把译文层打开 */
+  function translateBlock(i) {
+    if (LANG !== 'ja') return;
+    if (mode === 'off') {
+      mode = 'both';
+      try { JP_LS.setItem(MODE_KEY, 'both'); } catch (e) { }
+      apply();
+    }
+    translateRange(i, i);
+  }
   function translateRange(a, b) {
     if (LANG !== 'ja' || busy) return;
     if (!JP_LS.getItem('jp-token')) { msg(T('译文需要先登录', '訳にはログインが必要です')); return; }
@@ -5096,7 +5061,7 @@ const READER_ZH = (() => {
     };
   }
 
-  return { apply, render, translateSelection, translateRange };
+  return { apply, render, translateSelection, translateBlock, translateRange };
 })();
 
 /* ---------- 登记 / 权限 / 每日额度 ---------- */
