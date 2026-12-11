@@ -2786,7 +2786,7 @@ const SONG = (() => {
     const tracks = d.tracks || [];
     const timings = d.timings || [];
     if (!tracks.length) { resultBox.innerHTML = ''; audio.pause(); audio.removeAttribute('src'); curTimings = []; playerSync(); return; }
-    const mediaUrl = u => (u && u.indexOf('/song-audio/') === 0) ? ((window.JP_API || '') + u) : u;
+    const mediaUrl = u => (u && u.indexOf('/song-audio/') === 0) ? ((window.JP_MEDIA || window.JP_API || '') + u) : u;
     const lines = (d.lyrics || '').split('\n').filter(l => l.trim() && !/^\s*\[/.test(l));
     resultBox.innerHTML =
       (d.demo ? '<p class="song-hint">' + L('样片 · 不是你的选段', 'サンプル・あなたの選んだ文ではありません') + '</p>' : '') +
@@ -5067,9 +5067,11 @@ const READER_ZH = (() => {
 /* ---------- 登记 / 权限 / 每日额度 ---------- */
 (function () {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
+  var PROD_MEDIA = 'https://api.hcpthanks.ccwu.cc';
   var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   var API = localish ? 'http://127.0.0.1:8787' : PROD_API;
-  try { window.JP_API = API; } catch (e) { }
+  var MEDIA = localish ? 'http://127.0.0.1:8787' : PROD_MEDIA;
+  try { window.JP_API = API; window.JP_MEDIA = MEDIA; } catch (e) { }
 
   var de = document.documentElement;
   var chip = document.getElementById('jpChip');

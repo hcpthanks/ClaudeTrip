@@ -25,6 +25,10 @@
   border-radius: 12px; background: var(--paper); color: var(--muted); font-size: 13.5px; text-align: center; cursor: pointer; }
 .im-file.drag { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .im-file input { display: none; }
+.im-opt { margin: 12px 0 6px; }
+.im-opt-label { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.im-opt input[type=file] { display: block; margin-top: 5px; font-size: 12px; max-width: 100%; }
+.im-opt-name { margin: 5px 0 0; color: var(--accent); font-size: 12px; }
 .im-picked { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.8; word-break: break-all; }
 .im-picked b { font-family: var(--serif); font-weight: 600; }
 .im-len { margin-left: 8px; opacity: .75; }
@@ -282,6 +286,14 @@
         </label>
         <p class="im-picked" id="imPicked" hidden></p>
         <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
+        <div class="im-opt">
+          <label class="im-opt-label" for="imSubs"><span data-zh>已有字幕（可选，有就跳过转写）</span><span data-ja>字幕がある（任意・入れると転写を省略）</span></label>
+          <input type="file" id="imSubs" accept=".srt,.vtt,.lrc,.txt">
+          <p class="im-opt-name" id="imSubsName" hidden></p>
+          <label class="im-opt-label" for="imTr"><span data-zh>已有译文（可选，需与字幕逐条对齐）</span><span data-ja>訳がある（任意・字幕と行を合わせる）</span></label>
+          <input type="file" id="imTr" accept=".txt,.srt,.vtt">
+          <p class="im-opt-name" id="imTrName" hidden></p>
+        </div>
         <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
         <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
@@ -320,6 +332,11 @@
   var barFill = document.getElementById('imBarFill');
   var sendBtn = document.getElementById('imSend');
   var msgEl = document.getElementById('imMsg');
+  var subsEl = document.getElementById('imSubs');
+  var subsName = document.getElementById('imSubsName');
+  var trEl = document.getElementById('imTr');
+  var trName = document.getElementById('imTrName');
+  var subsCues = null, subsTrs = null;
   var lastItems = null;
   var readyPair = null;
   var LIST_CACHE = 'jp-ingest-list-cache';
@@ -682,6 +699,107 @@
     });
   }
 
+  /* 与精听页的 parseSubs 保持一致：SRT / VTT / LRC / 纯文本 */
+  function parseSrtTime(s) {
+    var m = String(s).trim().match(/^(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})$/);
+    if (!m) return -1;
+    var frac = m[4];
+    var ms = (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1);
+    return (+m[1]) * 3600000 + (+m[2]) * 60000 + (+m[3]) * 1000 + ms;
+  }
+  function parseLrc(t) {
+    var out = [];
+    t.split('\n').forEach(function (line) {
+      var re = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g, m, times = [], last = 0;
+      while ((m = re.exec(line))) {
+        var frac = m[3] || '';
+        var ms = frac ? (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1) : 0;
+        times.push((+m[1]) * 60000 + (+m[2]) * 1000 + ms);
+        last = re.lastIndex;
+      }
+      var text = line.slice(last).trim();
+      if (!text || !times.length) return;
+      times.forEach(function (a) { out.push({ start_ms: a, text: text }); });
+    });
+    out.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    for (var i = 0; i < out.length; i++) {
+      var nx = out[i + 1];
+      out[i].end_ms = nx && nx.start_ms > out[i].start_ms ? nx.start_ms : out[i].start_ms + 5000;
+    }
+    return out;
+  }
+  function parseSubs(txt) {
+    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    if (t.indexOf('-->') < 0 && /\[\d{1,3}:\d{1,2}/.test(t)) return parseLrc(t);
+    if (t.indexOf('-->') < 0) {
+      return t.split('\n').map(function (x) { return x.trim(); })
+        .filter(Boolean).map(function (x) { return { text: x }; });
+    }
+    var out = [];
+    t.split(/\n{2,}/).forEach(function (block) {
+      var ls = block.split('\n').filter(function (x) { return x.trim() !== ''; });
+      var ti = -1, k;
+      for (k = 0; k < ls.length; k++) { if (ls[k].indexOf('-->') >= 0) { ti = k; break; } }
+      if (ti < 0) return;
+      var bits = ls[ti].split('-->');
+      var a = parseSrtTime(bits[0]);
+      var b = parseSrtTime(String(bits[1] || '').trim().split(/\s+/)[0]);
+      var text = ls.slice(ti + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      if (a >= 0 && b > a && text) out.push({ start_ms: a, end_ms: b, text: text });
+    });
+    return out;
+  }
+  function trLines(txt) {
+    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    if (t.indexOf('-->') >= 0) return parseSubs(t).map(function (x) { return x.text; });
+    var ls = t.split('\n');
+    while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
+    return ls.map(function (x) { return x.trim(); });
+  }
+  function normalizeSubs(list, durMs) {
+    var fixed = 0, last = 0;
+    list.forEach(function (x) {
+      if (x.start_ms === undefined) return;
+      if (!(x.end_ms > x.start_ms)) { x.end_ms = x.start_ms + 200; fixed++; }
+      if (x.end_ms > last) last = x.end_ms;
+    });
+    return { list: list, fixed: fixed, last: last, tooLong: !!durMs && last > durMs + 2000 };
+  }
+  if (subsEl) subsEl.addEventListener('change', function () {
+    var f = subsEl.files && subsEl.files[0];
+    subsCues = null;
+    if (subsName) subsName.hidden = true;
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var list = parseSubs(String(r.result || ''));
+      if (!list.length) { msg(T('字幕没解析出来。', '字幕を読み取れませんでした。'), 'err'); subsEl.value = ''; return; }
+      subsCues = list;
+      if (subsName) {
+        subsName.textContent = T('已读入 ' + list.length + ' 条字幕', list.length + ' 条の字幕を読み込みました');
+        subsName.hidden = false;
+      }
+    };
+    r.readAsText(f, 'utf-8');
+  });
+  if (trEl) trEl.addEventListener('change', function () {
+    var f = trEl.files && trEl.files[0];
+    subsTrs = null;
+    if (trName) trName.hidden = true;
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var lines = trLines(String(r.result || ''));
+      if (!lines.length) { msg(T('译文没解析出来。', '訳を読み取れませんでした。'), 'err'); trEl.value = ''; return; }
+      subsTrs = lines;
+      if (trName) {
+        trName.textContent = T('已读入 ' + lines.length + ' 行译文', lines.length + ' 行の訳を読み込みました');
+        trName.hidden = false;
+      }
+    };
+    r.readAsText(f, 'utf-8');
+  });
+
   function finish(size, id) {
     barFill.style.width = '100%';
     pickedEl.appendChild(document.createTextNode(' · ' + sizeText(size || file.size)));
@@ -693,23 +811,51 @@
       msg(T('已上传到本地。本地不提交转写，线上才会。', 'ローカルに保存しました。ローカルでは転写を送りません。'), 'ok');
       return;
     }
-    msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
-    api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function (r) {
-      if (r && r.quotaWarn) {
-        if (quota) {
-          quota.asrWarn95 = true;
-          quota.asrUsedPercent = r.usedPercent;
-          renderQuota();
+    function startAsr() {
+      msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
+      api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function (r) {
+        if (r && r.quotaWarn) {
+          if (quota) {
+            quota.asrWarn95 = true;
+            quota.asrUsedPercent = r.usedPercent;
+            renderQuota();
+          }
+          msg(T('转写额度已用到 ' + (r.usedPercent || 95) + '%，到 98% 会停止新的转写。建议先续费。',
+            '転写枠を ' + (r.usedPercent || 95) + '% 使用しました。98% で新しい転写を停止します。先に更新をおすすめします。'));
         }
-        msg(T('转写额度已用到 ' + (r.usedPercent || 95) + '%，到 98% 会停止新的转写。建议先续费。',
-          '転写枠を ' + (r.usedPercent || 95) + '% 使用しました。98% で新しい転写を停止します。先に更新をおすすめします。'));
+        pollAsr(id);
+      }).catch(function (e) {
+        msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
+        if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
+        else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
+      });
+    }
+    if (subsCues && subsCues.length) {
+      var nn = normalizeSubs(subsCues, (fileSeconds || 0) * 1000);
+      if (nn.tooLong) {
+        msg(T('字幕比文件长，改用自动转写。', '字幕がファイルより長いので、自動転写に切り替えます。'), 'err');
+        subsCues = null;
+      } else {
+        var list = nn.list, i, n = list.length;
+        for (i = 0; i < n; i++) list[i].tr = subsTrs ? (subsTrs[i] || '') : '';
+        if (subsTrs && subsTrs.length !== n) {
+          msg(T('译文 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条，按顺序对齐后导入。',
+            '訳 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条。順番に合わせます。'));
+        } else {
+          msg(T('已上传，正在导入你的字幕……', '送信しました。字幕を取り込んでいます……'));
+        }
+        api('/ingest-cues', { id: id, cues: list }).then(function (d) {
+          showReady(id, (d && d.cues) || n, (file && file.name) || '');
+          msg(T('已按你的字幕导入，跳过了转写。', '字幕を取り込みました。転写は省略しました。'), 'ok');
+          loadQuota();
+        }).catch(function () {
+          msg(T('字幕导入失败，改用自动转写。', '字幕の取り込みに失敗しました。自動転写に切り替えます。'), 'err');
+          startAsr();
+        });
+        return;
       }
-      pollAsr(id);
-    }).catch(function (e) {
-      msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
-      if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
-      else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
-    });
+    }
+    startAsr();
   }
 
   function showReady(jobId, cues, name) {

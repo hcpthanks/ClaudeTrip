@@ -791,6 +791,11 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestCues(env, uid, url, cors);
       }
+      if (request.method === 'POST' && path === '/ingest-cues') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestCuesImport(env, uid, body, cors);
+      }
       if (request.method === 'GET' && path === '/ingest-list') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
@@ -1821,6 +1826,13 @@ const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
 const ASR_MODEL = 'fun-asr';
 const ASR_MAX_CUES = 20000;
 
+/* 媒体播放 / 回源地址：默认与 Worker 同源；接 CDN 时只改 env.MEDIA_BASE，
+   CDN 按同样路径 /song-audio/<key> 回源即可。 */
+function mediaBase(env, request) {
+  const custom = String(env.MEDIA_BASE || '').replace(/\/+$/, '');
+  return custom || new URL(request.url).origin;
+}
+
 async function ingestRow(env, uid, id) {
   if (!id) return null;
   return await env.DB.prepare(
@@ -1886,8 +1898,7 @@ async function ingestAsr(env, uid, body, request, cors) {
       .bind(Math.max(0, Math.round(Number(est) || 0)), id).run();
   }
 
-  const base = new URL(request.url).origin;
-  const fileUrl = base + '/song-audio/' + row.object_key;
+  const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
   const res = await fetch(ASR_SUBMIT, {
     method: 'POST',
     headers: {
@@ -1923,16 +1934,31 @@ async function ingestAsr(env, uid, body, request, cors) {
 
 async function saveCues(env, id, cues) {
   await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
-  /* D1 每条语句的绑定参数上限是 100：一行 5 个参数，所以每批 20 行 */
-  for (let i = 0; i < cues.length; i += 20) {
-    const chunk = cues.slice(i, i + 20);
-    const ph = chunk.map(() => '(?,?,?,?,?)').join(',');
+  /* D1 每条语句的绑定参数上限是 100：一行 6 个参数（含译文），所以每批 16 行 */
+  for (let i = 0; i < cues.length; i += 16) {
+    const chunk = cues.slice(i, i + 16);
+    const ph = chunk.map(() => '(?,?,?,?,?,?)').join(',');
     const vals = [];
-    for (const c of chunk) vals.push(id, c.idx, c.start_ms, c.end_ms, c.text);
+    for (const c of chunk) vals.push(id, c.idx, c.start_ms, c.end_ms, c.text, c.tr || null);
     await env.DB.prepare(
-      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text) VALUES ' + ph
+      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text, tr) VALUES ' + ph
     ).bind(...vals).run();
   }
+}
+
+/* 素材语言：优先用转写结果自带的 language，没有就按整条字幕判断。
+   只分日语 / 中文两种；其它语言留空，翻译按默认（日译中）处理。 */
+function langOfTranscript(t0, cues) {
+  const raw = String((t0 && (t0.language || t0.lang)) || '').toLowerCase();
+  if (raw.indexOf('ja') === 0) return 'ja';
+  if (raw.indexOf('zh') === 0 || raw.indexOf('cn') === 0) return 'zh';
+  let sample = '';
+  for (const c of cues) {
+    sample += String((c && c.text) || '');
+    if (sample.length >= 2000) break;
+  }
+  if (/[぀-ヿ「」]/.test(sample)) return 'ja';
+  return /[的了是我你他这那吗呢吧们个很没什怎]/.test(sample) ? 'zh' : 'ja';
 }
 
 /* 转写结果整理成逐句字幕。
@@ -2119,9 +2145,10 @@ async function ingestPoll(env, uid, url, cors) {
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
   }
+  const lang = langOfTranscript(t0, cues);
   await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('ready', cues.length, seconds, Date.now(), id).run();
+    'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
+  ).bind('ready', cues.length, seconds, lang, Date.now(), id).run();
   const qsNow = ingestQuotaState(usedNow, cap);
   return json({
     ok: true, id, status: 'ready', cues: cues.length, seconds,
@@ -2134,12 +2161,55 @@ async function ingestCues(env, uid, url, cors) {
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const rows = await env.DB.prepare(
-    'SELECT idx, start_ms, end_ms, text FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+    'SELECT idx, start_ms, end_ms, text, tr FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
   return json({
-    ok: true, id, status: row.status,
+    ok: true, id, status: row.status, lang: row.lang || '',
     key: row.object_key, cues: (rows.results || [])
   }, 200, cors);
+}
+
+/* 导入字幕：用户用 SRT/VTT 覆盖自己的转写结果。
+   只改字幕与条数，不动 audio_seconds（转写额度按它算）。 */
+async function ingestCuesImport(env, uid, body, cors) {
+  const id = String((body && body.id) || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row || row.status === 'deleted') return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  /* 只导译文：按 idx 更新，不动原文和时间轴 */
+  if (body && Array.isArray(body.trs)) {
+    const stmts = [];
+    for (const t of body.trs) {
+      const i = Number(t && t.idx);
+      if (!Number.isInteger(i) || i < 0) continue;
+      stmts.push(env.DB.prepare('UPDATE ingest_cues SET tr = ? WHERE job_id = ? AND idx = ?')
+        .bind(String((t && t.tr) || '').slice(0, 2000), id, i));
+    }
+    if (!stmts.length) return json({ ok: false, error: '没有译文' }, 400, cors);
+    for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+    return json({ ok: true, id, trs: stmts.length }, 200, cors);
+  }
+  const raw = (body && Array.isArray(body.cues)) ? body.cues : [];
+  if (!raw.length) return json({ ok: false, error: '没有字幕' }, 400, cors);
+  if (raw.length > ASR_MAX_CUES) return json({ ok: false, error: '字幕条数太多' }, 400, cors);
+  const cues = [];
+  for (const c of raw) {
+    const text = String((c && c.text) || '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (text.length > 1000) return json({ ok: false, error: '有一句太长' }, 400, cors);
+    const tr = String((c && c.tr) || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    const a = Math.max(0, Math.round(Number(c.start_ms) || 0));
+    let b = Math.round(Number(c.end_ms) || 0);
+    /* 时间轴非法不拦：结束改成 0.2 秒，保证能播、能高亮 */
+    if (!(b > a)) b = a + 200;
+    cues.push({ idx: cues.length, start_ms: a, end_ms: b, text: text, tr: tr });
+  }
+  if (!cues.length) return json({ ok: false, error: '没有可用字幕' }, 400, cors);
+  await saveCues(env, id, cues);
+  const lang = langOfTranscript(null, cues);
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, cue_count = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
+  ).bind('ready', cues.length, lang, Date.now(), id).run();
+  return json({ ok: true, id, cues: cues.length, lang: lang }, 200, cors);
 }
 
 async function ingestList(env, uid, url, cors) {
@@ -3164,6 +3234,17 @@ const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语�
 【生词】
 只列这段原文里实际出现的、影响理解的词。格式：词（平假名读音）词性 —— 释义。没有就写「无」。`;
 
+/* 中文素材的讲解：学生是日语母语的汉语学习者，输出日语。 */
+const EXPLAIN_SYS_ZH2JA = `你是汉语精读老师。学生是日语母语的汉语学习者，正在读中文原文。
+请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
+只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：不要翻译它们，不要解释它们，不要把它们的词写进【新出単語】，也不要让它们出现在【意味】【文法】【語気と文脈】里。
+如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、语气词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
+输出用日语，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
+【意味】先给自然的日语意译，再用「」给一份贴近中文语序的直译。
+【文法】逐条列出句中的语法点、句型和关键词（的・了・在・把・被・过・吧 这类）。每条一行，格式：引用原文片段 —— 接续与用法；在这句话里起什么作用。只列真正影响理解的，通常 2~6 条。
+【語気と文脈】说话人的态度、省略了什么、有什么潜台词。
+【新出単語】只列这段原文里实际出现的、影响理解的词。格式：词（拼音）词性 —— 日语释义。没有就写「なし」。`;
+
 const TRANSLATE_SYS = `你是日译中译者。把用户给的一句日语译成自然、口语化的中文。
 只输出译文本身，不要解释，不要加引号，不要保留日语原文。
 原文里夹着的英文单词、短语，以及纯英文的句子，也要译成中文，不要原样照抄英文。
@@ -3181,6 +3262,13 @@ const TRACK_SYS = `你是日译中译者。把用户给的一整段带编号的�
 3. 人名、地名、同一个词在同一段里保持同一种译法。
 4. 原文里夹着的英文单词、短语，以及纯英文的行，也要译成中文，不要原样保留英文。
 5. 没有把握的词按字面译，不要编造背景。`;
+
+/* 中文字幕：上传的中文视频 / 音频译成日文，不再「中文译中文」。 */
+const TRACK_SYS_ZH2JA = `你是中日译者。把用户给的一整段带编号的中文字幕译成自然、口语化的日语。
+规则：1. 严格按输入的行数与顺序输出，每行「序号. 译文」，不要合并、拆行、增删或改写序号。
+2. 只输出译文，不要解释，不要加引号，不要保留中文原文。
+3. 人名、地名、同一个词在同一段里保持同一种译法；原文里的英文单词、短语、纯英文行也要译成日语。
+4. 默认用「です・ます」体；原文是口语或命令句时按原语气译。没有把握的词按字面译，不要编造背景。`;
 
 /* 译名整理：术语段 + 人物段，不翻译整句。 */
 const GLOSSARY_SYS = `你是日语材料的译名整理员。用户给两段：【正文摘录】和【候选词】。
@@ -3766,6 +3854,7 @@ async function aiExplain(env, uid, body, cors, request) {
   const before = String((body && body.before) || '').slice(0, 200);
   const after = String((body && body.after) || '').slice(0, 200);
   const kind = String((body && body.kind) || 'sentence');
+  const from = body && body.from === 'zh' ? 'zh' : '';
   if (!text) return json({ ok: false, error: '没有要解析的文字' }, 400, cors);
   if (text.length > AI_MAX_TEXT) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
@@ -3776,9 +3865,9 @@ async function aiExplain(env, uid, body, cors, request) {
   const day = dayInShanghai(Date.now());
   const max = aiLimit(env, 'explain', tier);
   const used = await aiUsed(env, uid, day, 'explain');
-  const hash = await sha256Hex(
-    ['explain', model, AI_PROMPT_VERSION, kind, before, text, after].join('|')
-  );
+  /* 中文素材的讲解单独算缓存：只给它加前缀，日文素材的旧缓存保持有效。 */
+  const hash = await sha256Hex((from === 'zh' ? 'zh2ja|' : '') +
+    ['explain', model, AI_PROMPT_VERSION, kind, before, text, after].join('|'));
 
   const cached = await aiCacheGet(env, hash);
   if (cached) {
@@ -3806,12 +3895,15 @@ async function aiExplain(env, uid, body, cors, request) {
     return withCors(rateLimited('今天的解析次数用完了', 3600), cors);
   }
 
-  const fragment = !/[。！？!?」』]$/.test(text);
+  const fragment = !/[。！？!?」』””）)]$/.test(text);
+  const note = from === 'zh'
+    ? '\n\n（注意：<<<要讲解的句子>>> は文の途中です。この文だけを説明し、次の文と合わせないでください。）'
+    : '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）';
   const prompt = '<<<前一句>>>\n' + (before || '（无）')
     + '\n\n<<<要讲解的句子>>>\n' + text
-    + '\n\n<<<后一句>>>\n' + (after || '（无）')
-    + (fragment ? '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）' : '');
-  const up = await aiChat(env, 'ai.explain', cfg, EXPLAIN_SYS, prompt, 700);
+    + '\n\n<<<后一句>>>\n' + (after || '（无）') + (fragment ? note : '');
+  const up = await aiChat(env, 'ai.explain', cfg,
+    from === 'zh' ? EXPLAIN_SYS_ZH2JA : EXPLAIN_SYS, prompt, 700);
   if (!up.ok) {
     await aiRelease(env, uid, day, 'explain');
     return json({ ok: false, error: up.error }, up.status, cors);
@@ -3830,7 +3922,10 @@ async function aiExplain(env, uid, body, cors, request) {
 
 async function aiTranslate(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
-  const to = body && body.to === 'ja' ? 'ja' : 'zh';
+  const from = body && body.from === 'zh' ? 'zh' : '';
+  let to = body && body.to === 'ja' ? 'ja' : 'zh';
+  /* 源语言是中文时一律译成日文：中文译文对中文原文没有意义。 */
+  if (from === 'zh' && to === 'zh') to = 'ja';
   if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
   if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
@@ -3892,6 +3987,8 @@ async function aiTranslate(env, uid, body, cors, request) {
 
 /* 译名整理：只从字幕里抽人名 / 称谓 / 地名，供整片译做跨块约定。 */
 async function aiGlossary(env, uid, body, cors) {
+  /* 中文材料的译名约定指向日文，不适用：直接回空，不花额度。 */
+  if (body && body.from === 'zh') return json({ ok: true, terms: '', cached: true }, 200, cors);
   const list = body && Array.isArray(body.texts) ? body.texts : [body && body.text];
   // 只压空格，保留换行——【正文摘录】/【候选词】两段要靠换行分开
   const sample = list.map(function (t) { return String(t || ''); }).join('\n')
@@ -3982,8 +4079,9 @@ function parseGlossary(reply, sample) {
 
 /* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
 async function aiTranslateTrack(env, uid, body, cors) {
-  const to = body && body.to === 'ja' ? 'ja' : 'zh';
-  if (to !== 'zh') return json({ ok: false, error: '整片翻译只支持日译中' }, 400, cors);
+  const from = body && body.from === 'zh' ? 'zh' : '';
+  let to = body && body.to === 'ja' ? 'ja' : 'zh';
+  if (from === 'zh' && to === 'zh') to = 'ja';   // 中文字幕译成日文，日文字幕仍译成中文
   const raw = body && Array.isArray(body.cues) ? body.cues : [];
   if (!raw.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
   if (raw.length > AI_TRACK_BATCH) {
@@ -4005,7 +4103,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     return hit.join('\n');
   }
-  const sys = TRACK_SYS + (terms
+  const sys = (to === 'ja' ? TRACK_SYS_ZH2JA : TRACK_SYS) + (terms
     ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
     : '');
   const keyFor = async text => {

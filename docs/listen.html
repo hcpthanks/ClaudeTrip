@@ -135,6 +135,19 @@
   background: var(--accent-soft); color: var(--accent); outline: none; }
 .ls-export-ext { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
 /* 全屏字幕表不再放导出：窗口态的句子表表头已经有一个 */
+/* 导入预览：条数 + 前 5 条，确认后才写库 */
+.ls-imp-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40;
+  display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ls-imp-mask[hidden] { display: none; }
+.ls-imp-box { background: var(--panel, #fff); border-radius: 14px; width: 100%; max-width: 560px;
+  padding: 16px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+.ls-imp-box h3 { margin: 0 0 8px; font-size: 15px; }
+.ls-imp-list { font-size: 13px; line-height: 1.7; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+.ls-imp-warn { color: var(--warn, #b45309); font-size: 12px; margin-top: 8px; }
+.ls-imp-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.ls-imp-acts button { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line, #ddd);
+  background: transparent; color: inherit; cursor: pointer; }
+.ls-imp-acts .primary { border-color: var(--accent); color: var(--accent); }
 @media (hover: none), (max-width: 820px) {
   .ls-export-btn { height: 44px; }
 }
@@ -620,6 +633,8 @@ body.is-embed .sel-bar { display: none; }
 (function () {
   var LOCAL = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   var API = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  /* 媒体（原声 / 演示视频）走单独常量；换 CDN 只改 htmlgen.MEDIA_API_BASE。 */
+  var MEDIA = LOCAL ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
   var qs = new URLSearchParams(location.search);
   var id = qs.get('id') || '';
   /* 公开演示：不登录，字幕直接读同站的 vtt，媒体放 R2 */
@@ -715,6 +730,8 @@ body.is-embed .sel-bar { display: none; }
   var trOn = false, trRun = null, trPending = {};
   /* 跨块译名约定：公共材料来自 cue JSON 的 terms，上传内容由 /translate-glossary 生成 */
   var trackTerms = '';
+  /* 素材语言由转写时写进 jobs.lang；没有就按字幕文本判断 */
+  var trackLang = '';
   var TERMS_LS = 'jp-ls-terms:' + id;
   /* 字幕 / 歌词纠错：只存本机，不上传；要在 early return 之前初始化 */
   var CUE_LS = 'jp-ls-cues:' + (POOL_ID || TOPIC_ID || id || 'demo');
@@ -746,9 +763,10 @@ body.is-embed .sel-bar { display: none; }
   var aiSaveTimer = null;
   try { aiCache = JSON.parse(localStorage.getItem(AI_LS) || '{}') || {}; } catch (e) { aiCache = {}; }
   /* 翻译提示词改过（英文也要译成中文）：旧的本机译文缓存不再可信。
-     tr: 是更早的键，tr2: 是上一版；两代一起清掉，换成 tr3: 重新译。 */
+     tr: 是更早的键，tr2 / tr3: 是前两版；三代一起清掉，换成 tr4: 重新译。 */
   Object.keys(aiCache).forEach(function (k) {
-    if (k.indexOf('tr:') === 0 || k.indexOf('tr2:') === 0) delete aiCache[k];
+    if (k.indexOf('tr:') === 0 || k.indexOf('tr2:') === 0 || k.indexOf('tr3:') === 0) delete aiCache[k];
+    if (k.indexOf('ex:') === 0) delete aiCache[k];
   });
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
@@ -820,6 +838,12 @@ body.is-embed .sel-bar { display: none; }
       stripRubyMark: stripRubyMark,
       applyCueEdits: applyCueEdits,
       cues: function () { return cues; },
+      setLang: function (l) { trackLang = (l === 'ja' || l === 'zh') ? l : ''; },
+      srcLang: function () { return srcLangOf(); },
+      explain: function (i) { showExplain(i); },
+      parseSubs: parseSubs,
+      normalizeSubs: normalizeSubs,
+      trLines: trLines,
       edits: function () { return cueEdits; },
       setLoop: function (times) { loopTimes = Number(times) || 0; loopReset(); },
       setScope: function (scope) { loopScope = scope === 'track' ? 'track' : 'cue'; loopReset(); },
@@ -837,6 +861,7 @@ body.is-embed .sel-bar { display: none; }
         try { return JSON.parse(sessionStorage.getItem('jp-ls-return:' + id) || 'null'); } catch (e) { return null; }
       },
       injectCues: function (list) {
+        trackLang = '';
         cues = (list || []).map(function (t, i) {
           var o = (t && typeof t === 'object') ? t : { text: String(t) };
           var s = String(o.text || '');
@@ -922,7 +947,8 @@ body.is-embed .sel-bar { display: none; }
     /* 公共材料随构建带了译文：直接种进本机缓存，点「译」不花钱、不发请求 */
     var seeded = false;
     cues.forEach(function (c, ci) {
-      if (c.zh && c.text === c.orig) { aiCache[trKey(ci)] = c.zh; seeded = true; }
+      var seed = c.tr || c.zh;
+      if (seed && c.text === c.orig) { aiCache[trKey(ci)] = seed; seeded = true; }
     });
     if (seeded) saveAiSoon();
     if (!cues.length) {
@@ -930,7 +956,8 @@ body.is-embed .sel-bar { display: none; }
       emptyEl.textContent = T('还没有逐句字幕。', 'まだ一文ずつの字幕がありません。');
       return;
     }
-    isJa = jaRatio(cues) >= 0.3;
+    trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
+    isJa = trackLang ? trackLang === 'ja' : (jaRatio(cues) >= 0.3);
     buildMedia(DEMO ? '' : d.key);
     patSumEl.hidden = true;
     renderList();
@@ -1047,7 +1074,7 @@ body.is-embed .sel-bar { display: none; }
       if (!trOn) { trOn = true; try { localStorage.setItem('jp-ls-tr-on', '1'); } catch (e) { } }
       if (cur !== i) { if (media) seek(i); else setCur(i); }
       applyView();
-      aiPost('/translate-track', { cues: [{ i: 0, text: text }], to: 'zh', terms: trackTerms, src: cardSrcId() }).then(function (d) {
+      aiPost('/translate-track', { cues: [{ i: 0, text: text }], to: 'zh', from: srcLangOf(), terms: trackTerms, src: cardSrcId() }).then(function (d) {
         delete trPending[i];
         var got = d.ok && d.translations && d.translations[0] && d.translations[0].text;
         if (got) {
@@ -1218,6 +1245,29 @@ body.is-embed .sel-bar { display: none; }
         menu.appendChild(b);
       });
       var pair = { btn: btn, menu: menu };
+      if (canImportSubs()) {
+        [['subs', T('导入字幕', '字幕を取り込む'), '.srt / .vtt / .lrc / .txt'],
+         ['tr', T('导入译文', '訳を取り込む'), '.txt / .srt / .vtt']].forEach(function (p) {
+          var ib = document.createElement('button');
+          ib.type = 'button';
+          ib.setAttribute('role', 'menuitem');
+          ib.setAttribute('aria-label', p[1] + ' ' + p[2]);
+          var iname = document.createElement('span');
+          iname.textContent = p[1];
+          var iext = document.createElement('em');
+          iext.className = 'ls-export-ext';
+          iext.textContent = p[2];
+          ib.appendChild(iname);
+          ib.appendChild(iext);
+          ib.addEventListener('click', function (e) {
+            e.stopPropagation();
+            closeExportMenus();
+            if (p[0] === 'tr') pickFile('.txt,.srt,.vtt', importTrs);
+            else pickFile('.srt,.vtt,.lrc,.txt', importSubs);
+          });
+          menu.appendChild(ib);
+        });
+      }
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (menu.hidden) openExportMenu(pair);
@@ -1255,6 +1305,185 @@ body.is-embed .sel-bar { display: none; }
     if (window.UI) UI.onChange(paintExport);
   }
   initExport();
+  /* 导入字幕（W33）：用自己的 SRT/VTT 覆盖转写结果；TXT 只换文字、时间轴不动。
+     只对上传播主开放；写完直接刷新，整片译按新字幕走。 */
+  function canImportSubs() { return !!id && !POOL_ID && !TOPIC_ID && !DEMO; }
+  function parseSrtTime(s) {
+    var m = String(s).trim().match(/^(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})$/);
+    if (!m) return -1;
+    var frac = m[4];
+    var ms = (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1);
+    return (+m[1]) * 3600000 + (+m[2]) * 60000 + (+m[3]) * 1000 + ms;
+  }
+  function parseLrc(t) {
+    var out = [];
+    t.split('\n').forEach(function (line) {
+      var re = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g, m, times = [], last = 0;
+      while ((m = re.exec(line))) {
+        var frac = m[3] || '';
+        var ms = frac ? (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1) : 0;
+        times.push((+m[1]) * 60000 + (+m[2]) * 1000 + ms);
+        last = re.lastIndex;
+      }
+      var text = line.slice(last).trim();
+      if (!text || !times.length) return;
+      times.forEach(function (a) { out.push({ start_ms: a, text: text }); });
+    });
+    out.sort(function (a, b) { return a.start_ms - b.start_ms; });
+    for (var i = 0; i < out.length; i++) {
+      var nx = out[i + 1];
+      out[i].end_ms = nx && nx.start_ms > out[i].start_ms ? nx.start_ms : out[i].start_ms + 5000;
+    }
+    return out;
+  }
+  function parseSubs(txt) {
+    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    if (t.indexOf('-->') < 0 && /\[\d{1,3}:\d{1,2}/.test(t)) return parseLrc(t);
+    if (t.indexOf('-->') < 0) {
+      return t.split('\n').map(function (x) { return x.trim(); })
+        .filter(Boolean).map(function (x) { return { text: x }; });
+    }
+    var out = [];
+    t.split(/\n{2,}/).forEach(function (block) {
+      var ls = block.split('\n').filter(function (x) { return x.trim() !== ''; });
+      var ti = -1, k;
+      for (k = 0; k < ls.length; k++) { if (ls[k].indexOf('-->') >= 0) { ti = k; break; } }
+      if (ti < 0) return;
+      var bits = ls[ti].split('-->');
+      var a = parseSrtTime(bits[0]);
+      var b = parseSrtTime(String(bits[1] || '').trim().split(/\s+/)[0]);
+      var text = ls.slice(ti + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      if (a >= 0 && b > a && text) out.push({ start_ms: a, end_ms: b, text: text });
+    });
+    return out;
+  }
+  function mmssShort(ms) {
+    var s = Math.max(0, Number(ms) || 0) / 1000;
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60).toFixed(1)).slice(-4);
+  }
+  function showPreview(title, rows, warn, onOk) {
+    var mask = document.createElement('div');
+    mask.className = 'ls-imp-mask';
+    mask.innerHTML = '<div class="ls-imp-box" role="dialog" aria-modal="true">'
+      + '<h3></h3><div class="ls-imp-list"></div><div class="ls-imp-warn"></div>'
+      + '<div class="ls-imp-acts"><button type="button" class="imp-cancel"></button>'
+      + '<button type="button" class="imp-ok primary"></button></div></div>';
+    mask.querySelector('h3').textContent = title;
+    mask.querySelector('.ls-imp-list').textContent = rows.join('\n');
+    var w = mask.querySelector('.ls-imp-warn');
+    w.textContent = warn || '';
+    w.hidden = !warn;
+    mask.querySelector('.imp-cancel').textContent = T('取消', 'キャンセル');
+    mask.querySelector('.imp-ok').textContent = T('导入', '取り込む');
+    function close() { mask.remove(); }
+    mask.querySelector('.imp-cancel').addEventListener('click', close);
+    mask.querySelector('.imp-ok').addEventListener('click', function () { close(); onOk(); });
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    document.body.appendChild(mask);
+  }
+  function pickFile(accept, handler) {
+    var inp = document.getElementById('lsImportFile');
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file';
+      inp.id = 'lsImportFile';
+      inp.hidden = true;
+      document.body.appendChild(inp);
+      inp.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f || !inp._handler) return;
+        var r = new FileReader();
+        r.onload = function () { inp._handler(String(r.result || '')); };
+        r.readAsText(f, 'utf-8');
+      });
+    }
+    inp._handler = handler;
+    inp.accept = accept;
+    inp.value = '';
+    inp.click();
+  }
+  function postCues(body, okMsg) {
+    var tok = '';
+    try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
+    if (!tok) { msg(T('先登录再导入。', '取り込むにはログインしてください。'), 'err'); return; }
+    msg(T('导入中……', '取り込み中……'));
+    fetch(API + '/ingest-cues', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { d.status = r.status; return d; });
+    }).then(function (d) {
+      if (!d.ok) { msg(T('导入失败：', '取り込みに失敗：') + (d.error || d.status), 'err'); return; }
+      try { localStorage.removeItem(CUE_LS); } catch (e) { }
+      if (okMsg) msg(okMsg, 'ok');
+      location.reload();
+    }).catch(function () { msg(T('导入失败：网络', '取り込みに失敗：通信'), 'err'); });
+  }
+  function trLines(txt) {
+    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    if (t.indexOf('-->') >= 0) return parseSubs(t).map(function (x) { return x.text; });
+    var ls = t.split('\n');
+    while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
+    return ls.map(function (x) { return x.trim(); });
+  }
+  function importTrs(text) {
+    var lines = trLines(text);
+    if (!lines.length) { msg(T('没解析到译文。', '訳を読み取れませんでした。'), 'err'); return; }
+    var n = cues.length, arr = [], i;
+    for (i = 0; i < n; i++) arr.push(lines[i] || '');
+    var warn = lines.length !== n
+      ? T('译文 ' + lines.length + ' 行，字幕 ' + n + ' 条，按顺序对齐。',
+          '訳 ' + lines.length + ' 行、字幕 ' + n + ' 条。順番に合わせます。') : '';
+    var rows = [];
+    for (i = 0; i < Math.min(5, n); i++) rows.push(mmssShort(cues[i].start) + '  ' + arr[i]);
+    showPreview(T('导入译文 · 共 ' + n + ' 条', '訳を取り込む・全 ' + n + ' 条'), rows, warn, function () {
+      postCues({ id: id, trs: arr.map(function (t, k) { return { idx: k, tr: t }; }) },
+        T('译文已导入，正在刷新。', '訳を取り込みました。'));
+    });
+  }
+  function normalizeSubs(list, durMs) {
+    var fixed = 0, last = 0;
+    list.forEach(function (x) {
+      if (x.start_ms === undefined) return;
+      if (!(x.end_ms > x.start_ms)) { x.end_ms = x.start_ms + 200; fixed++; }
+      if (x.end_ms > last) last = x.end_ms;
+    });
+    return { list: list, fixed: fixed, last: last, tooLong: !!durMs && last > durMs + 2000 };
+  }
+  function importSubs(text) {
+    var list = parseSubs(text);
+    if (!list.length) { msg(T('没解析到字幕。', '字幕を読み取れませんでした。'), 'err'); return; }
+    if (list[0].start_ms === undefined) {
+      if (list.length !== cues.length) {
+        msg(T('TXT 的行数要和现有句子数一致（' + cues.length + ' 行），或改用 SRT。',
+          'TXT は既存の文数（' + cues.length + '）と合わせるか、SRT を使ってください。'), 'err');
+        return;
+      }
+      list = list.map(function (x, i) {
+        return { start_ms: cues[i].start, end_ms: cues[i].end, text: x.text };
+      });
+    }
+    var durMs = 0;
+    try { if (media && isFinite(media.duration)) durMs = media.duration * 1000; } catch (e) { }
+    var n = normalizeSubs(list, durMs);
+    if (n.tooLong) {
+      msg(T('字幕比视频长 ' + Math.round((n.last - durMs) / 1000) + ' 秒，可能不是这个视频的版本，请换一份匹配的字幕。',
+        '字幕が動画より ' + Math.round((n.last - durMs) / 1000) + ' 秒長いです。別の版の字幕かもしれません。'), 'err');
+      return;
+    }
+    list = n.list;
+    var rows = [];
+    for (var k = 0; k < Math.min(5, list.length); k++) {
+      rows.push(mmssShort(list[k].start_ms) + '  ' + list[k].text);
+    }
+    var warn = n.fixed ? T('有 ' + n.fixed + ' 处时间轴非法，导入时自动改成 0.2 秒。',
+      '時間軸が不正な ' + n.fixed + ' 件は 0.2 秒に直します。') : '';
+    showPreview(T('导入字幕 · 共 ' + list.length + ' 条', '字幕を取り込む・全 ' + list.length + ' 条'),
+      rows, warn, function () {
+        postCues({ id: id, cues: list }, T('字幕已导入，正在刷新。', '字幕を取り込みました。'));
+      });
+  }
   /* 上传媒体：译名在本机改，改完只重译含这个词的句子（上传书页面还没有译文明细，这里先给媒体） */
   (function initTermsEditor() {
     var box = document.getElementById('lsTermsBox');
@@ -1500,7 +1729,7 @@ body.is-embed .sel-bar { display: none; }
           msg('');
           if (back.y > 0) window.scrollTo(0, back.y);
         }, { once: true });
-        if (!TOPIC) media.src = API + '/song-audio/' + key;
+        if (!TOPIC) media.src = MEDIA + '/song-audio/' + key;
         return;
       }
       var saved = qat > 0 ? 0 : Number(localStorage.getItem('jp-listen:' + id) || 0);
@@ -1524,7 +1753,7 @@ body.is-embed .sel-bar { display: none; }
         }
       }, { once: true });
     } catch (e) { }
-    if (!DEMO && !TOPIC) media.src = API + '/song-audio/' + key;
+    if (!DEMO && !TOPIC) media.src = MEDIA + '/song-audio/' + key;
     var saveAt = 0;
     media.addEventListener('timeupdate', function () {
       var t = media.currentTime * 1000;
@@ -1873,7 +2102,12 @@ body.is-embed .sel-bar { display: none; }
       });
     }).catch(function () { return { ok: false, error: 'network' }; });
   }
-  function aiCacheKey(kind, text) { return (kind === 'tr' ? 'tr3:' : kind + ':') + text; }
+  function aiCacheKey(kind, text) {
+    if (kind === 'tr') return 'tr4:' + text;
+    /* 讲解按素材语言换提示词：旧的中文讲解不再可信，升到 ex2 */
+    if (kind === 'ex') return 'ex2:' + text;
+    return kind + ':' + text;
+  }
   /* 今日剩余次数：只显示，额度判定在服务端 */
   var aiQuota = null;
   function paintQuota() {
@@ -1924,6 +2158,15 @@ body.is-embed .sel-bar { display: none; }
   /* 缓存键带上来源：同一句可能同时出现在歌曲和单元里，译文按材料各存一份，
      不要把一首歌词的译法带进另一条材料 */
   function trCacheKey(text) { return aiCacheKey('tr', cardSrcId() + '|' + termsTag(text) + '|' + text); }
+  /* 源语言：有假名或日式引号就是日语；纯汉字时看中文虚词，都没有按日语算
+     （本站以日文材料为主）。中文材料的译文是日文，避免「中文译成中文」。 */
+  function srcLangOf() {
+    if (trackLang) return trackLang;
+    var s = '';
+    for (var i = 0; i < cues.length && s.length < 2000; i++) s += stripRubyMark(cues[i].text);
+    if (/[぀-ヿ「」]/.test(s)) return 'ja';
+    return /[的了是我你他这那吗呢吧们个很没什怎]/.test(s) ? 'zh' : 'ja';
+  }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
     if (!fsTrEl || !capEl) return;
@@ -2143,7 +2386,7 @@ body.is-embed .sel-bar { display: none; }
     function fallback(k) {
       var s = sent[k];
       if (s.text.length > 400) { run.failed[s.cue] = 1; return Promise.resolve(); }
-      return aiPost('/translate', { text: s.text, to: 'zh', src: cardSrcId() }).then(function (dd) {
+      return aiPost('/translate', { text: s.text, to: 'zh', from: srcLangOf(), src: cardSrcId() }).then(function (dd) {
         if (dd.ok) notePart(k, dd.translation);
         else run.failed[s.cue] = 1;
       });
@@ -2154,7 +2397,7 @@ body.is-embed .sel-bar { display: none; }
       items.forEach(function (k) { cuesIn[sent[k].cue] = 1; });
       if (cuesIn[cur]) mirrorForCur();
       var payload = items.map(function (k) { return { i: k, text: sent[k].text }; });
-      return aiPost('/translate-track', { cues: payload, to: 'zh', terms: trackTerms, src: cardSrcId() }).then(function (d) {
+      return aiPost('/translate-track', { cues: payload, to: 'zh', from: srcLangOf(), terms: trackTerms, src: cardSrcId() }).then(function (d) {
         markPending(items, false);
         if (!d.ok) {
           if (d.error === 'login' || d.status === 401) stopWith(T('先登录再用翻译。', '翻訳を使うにはログインしてください。'));
@@ -2248,6 +2491,8 @@ body.is-embed .sel-bar { display: none; }
     function ensureTerms(then) {
       if (trackTerms) { then(); return; }
       if (POOL_ID || TOPIC_ID) { then(); return; }
+      /* 中文材料不需要日语译名约定 */
+      if (srcLangOf() === 'zh') { then(); return; }
       var hasTok = false;
       try { hasTok = !!localStorage.getItem('jp-token'); } catch (e) { }
       if (DEMO && !hasTok) { then(); return; }
@@ -2285,7 +2530,7 @@ body.is-embed .sel-bar { display: none; }
     loadQuota();
     if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }
     explainBody.textContent = T('解析中……', '解析しています……');
-    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence' }).then(function (d) {
+    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence', from: srcLangOf() }).then(function (d) {
       if (d.ok) { explainBody.textContent = d.reply; aiCache[key] = d.reply; saveAi(); if (!d.cached && aiQuota) { aiQuota.explain.used++; paintQuota(); } }
       else if (d.error === 'login') explainBody.textContent = T('先登录再用讲解。', '解説を使うにはログインしてください。');
       else explainBody.textContent = T('解析失败：', '解析に失敗しました：') + (d.error || d.status);
