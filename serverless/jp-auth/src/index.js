@@ -1,5 +1,7 @@
 'use strict';
 
+import { isMatroska, needsFaststartFix } from './media.js';
+
 /* 日语小说站 · 账号与权限服务
  *
  * 权限唯一真相在服务端。前端只缓存 state 用来避免首屏闪烁，每次心跳都会拿到新结论。
@@ -1346,20 +1348,6 @@ function mediaTypeFor(key, contentType) {
   return { type: 'application/octet-stream', inline: false };
 }
 
-/* Matroska（mkv）与 WebM 都以 EBML 开头，DocType 里能分开；
-   浏览器放不了 mkv，WebM 是支持的，所以只拒前者。 */
-async function isMatroska(env, key) {
-  try {
-    const head = await env.SONG_R2.get(key, { range: { offset: 0, length: 64 } });
-    if (!head) return false;
-    const b = new Uint8Array(await head.arrayBuffer());
-    if (!(b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)) return false;
-    return new TextDecoder().decode(b).indexOf('webm') < 0;
-  } catch (e) {
-    return false;
-  }
-}
-
 async function getSongFile(env, key, request) {
   if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.indexOf('..') >= 0) return null;
   const want = request ? parseRange(request.headers.get('Range')) : null;
@@ -1473,6 +1461,11 @@ async function ingestUpload(env, uid, request, cors) {
   if (await isMatroska(env, key)) {
     await env.SONG_R2.delete(key);
     return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
+  /* 客户端本来会整理索引；这里兜底，防止整理失败后坏文件静默上线 */
+  if (await needsFaststartFix(env, key)) {
+    await env.SONG_R2.delete(key);
+    return json({ ok: false, error: '视频索引在文件末尾，播放会一直缓冲。请重新上传，页面会自动整理。' }, 422, cors);
   }
   const now = Date.now();
   await env.DB.prepare(
@@ -1817,6 +1810,10 @@ async function ingestDone(env, uid, body, cors) {
   if (await isMatroska(env, row.object_key)) {
     await ingestReclaim(env, row.object_key);
     return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
+  if (await needsFaststartFix(env, row.object_key)) {
+    await ingestReclaim(env, row.object_key);
+    return json({ ok: false, error: '视频索引在文件末尾，播放会一直缓冲。请重新上传，页面会自动整理。' }, 422, cors);
   }
   const { paid, limits } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
