@@ -10,12 +10,12 @@ import { join } from 'node:path';
 const APPLY = process.argv.includes('--apply');
 const DB = 'jp-auth';
 
-/* 与 src/index.js 的 langOfTranscript 兜底分支保持一致：
-   假名 / 日式引号 → 日语；有中文虚词 → 中文；都没有按日语。 */
+/* 与 src/index.js 的 guessLangFromText 保持一致：
+   假名 / 日式引号 → 日语；有简体专用字 → 中文；都没有按日语。 */
 function langOf(sample) {
   const s = String(sample || '');
   if (/[぀-ヿ「」]/.test(s)) return 'ja';
-  return /[的了是我你他这那吗呢吧们个很没什怎]/.test(s) ? 'zh' : 'ja';
+  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
 }
 
 function d1(command) {
