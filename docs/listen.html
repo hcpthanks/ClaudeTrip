@@ -2166,15 +2166,17 @@ body.is-embed .sel-bar { display: none; }
   /* 缓存键带上来源：同一句可能同时出现在歌曲和单元里，译文按材料各存一份，
      不要把一首歌词的译法带进另一条材料 */
   function trCacheKey(text) { return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + termsTag(text) + '|' + text); }
-  /* 源语言：有假名或日式引号就是日语；纯汉字时看中文虚词，都没有按日语算
-     （本站以日文材料为主）。中文材料的译文是日文，避免「中文译成中文」。 */
+  /* 源语言：字幕文本有假名就是日语，有简体专用字就是中文；文本看不出来时才信
+     jobs.lang，最后按日语算（本站以日文材料为主）。不能先信 jobs.lang：
+     老任务可能把 lang 写错，会把中文字幕当成日语。 */
   function srcLangOf() {
-    if (trackLang) return trackLang;
     var s = '';
     for (var i = 0; i < cues.length && s.length < 2000; i++) s += stripRubyMark(cues[i].text);
     if (/[぀-ヿ「」]/.test(s)) return 'ja';
     /* 中文歌词常常没有「的了是我」这类虚词，补一批简体专用字，避免把中文当日语。 */
-    return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习国汉对么过还让]/.test(s) ? 'zh' : 'ja';
+    if (/[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s)) return 'zh';
+    if (trackLang) return trackLang;
+    return 'ja';
   }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {

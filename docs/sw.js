@@ -1,5 +1,5 @@
 /* 构建产物，不要手改；版本随构建时间变化。 */
-const VERSION = '20261212185713';
+const VERSION = '20261212192326';
 const CACHE = 'jp-v' + VERSION;
 const SHELL = ["index.html", "offline.html", "assets/css/site.css", "assets/css/browser-tip.css", "assets/css/reader.css", "assets/js/browser-tip.js", "assets/js/reader.js", "assets/js/reader-cn.js", "assets/js/jp-store.js", "assets/js/sw-reg.js"];
 const TIMEOUT = 3000;

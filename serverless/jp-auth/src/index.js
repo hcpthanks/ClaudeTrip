@@ -1993,7 +1993,7 @@ function langOfTranscript(t0, cues) {
 function guessLangFromText(sample) {
   const s = String(sample || '');
   if (/[぀-ヿ「」]/.test(s)) return 'ja';
-  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习国汉对么过还让]/.test(s) ? 'zh' : 'ja';
+  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
 }
 
 /* 转写结果整理成逐句字幕。
@@ -3895,7 +3895,9 @@ async function aiExplain(env, uid, body, cors, request) {
   const before = String((body && body.before) || '').slice(0, 200);
   const after = String((body && body.after) || '').slice(0, 200);
   const kind = String((body && body.kind) || 'sentence');
-  const from = body && body.from === 'zh' ? 'zh' : '';
+  /* 不能只信前端给的 from：老任务 / 识别语言写错时，中文字幕会被当成日语。
+     文本里出现简体专用字就按中文处理；有假名的日文句子不会被误判。 */
+  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
   if (!text) return json({ ok: false, error: '没有要解析的文字' }, 400, cors);
   if (text.length > AI_MAX_TEXT) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
@@ -3963,7 +3965,7 @@ async function aiExplain(env, uid, body, cors, request) {
 
 async function aiTranslate(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
-  const from = body && body.from === 'zh' ? 'zh' : '';
+  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
   let to = body && body.to === 'ja' ? 'ja' : 'zh';
   /* 源语言是中文时一律译成日文：中文译文对中文原文没有意义。 */
   if (from === 'zh' && to === 'zh') to = 'ja';
@@ -4120,7 +4122,7 @@ function parseGlossary(reply, sample) {
 
 /* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
 async function aiTranslateTrack(env, uid, body, cors) {
-  const from = body && body.from === 'zh' ? 'zh' : '';
+  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
   let to = body && body.to === 'ja' ? 'ja' : 'zh';
   if (from === 'zh' && to === 'zh') to = 'ja';   // 中文字幕译成日文，日文字幕仍译成中文
   const raw = body && Array.isArray(body.cues) ? body.cues : [];
