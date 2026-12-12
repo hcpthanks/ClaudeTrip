@@ -1985,8 +1985,15 @@ function langOfTranscript(t0, cues) {
     sample += String((c && c.text) || '');
     if (sample.length >= 2000) break;
   }
-  if (/[぀-ヿ「」]/.test(sample)) return 'ja';
-  return /[的了是我你他这那吗呢吧们个很没什怎]/.test(sample) ? 'zh' : 'ja';
+  return guessLangFromText(sample);
+}
+
+/* 中文字幕常常没有「的了是我」这类虚词（歌词尤其多），补一批简体专用字；
+   有假名或日式引号一律按日语，避免把日文汉字句误判成中文。 */
+function guessLangFromText(sample) {
+  const s = String(sample || '');
+  if (/[぀-ヿ「」]/.test(s)) return 'ja';
+  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习国汉对么过还让]/.test(s) ? 'zh' : 'ja';
 }
 
 /* 转写结果整理成逐句字幕。
@@ -2191,8 +2198,14 @@ async function ingestCues(env, uid, url, cors) {
   const rows = await env.DB.prepare(
     'SELECT idx, start_ms, end_ms, text, tr FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
+  let sample = '';
+  for (const c of (rows.results || [])) {
+    sample += String(c.text || '');
+    if (sample.length >= 2000) break;
+  }
   return json({
-    ok: true, id, status: row.status, lang: row.lang || '',
+    ok: true, id, status: row.status,
+    lang: row.lang || guessLangFromText(sample),
     key: row.object_key, cues: (rows.results || [])
   }, 200, cors);
 }

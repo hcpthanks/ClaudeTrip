@@ -765,8 +765,9 @@ body.is-embed .sel-bar { display: none; }
   /* 翻译提示词改过（英文也要译成中文）：旧的本机译文缓存不再可信。
      tr: 是更早的键，tr2 / tr3: 是前两版；三代一起清掉，换成 tr4: 重新译。 */
   Object.keys(aiCache).forEach(function (k) {
-    if (k.indexOf('tr:') === 0 || k.indexOf('tr2:') === 0 || k.indexOf('tr3:') === 0) delete aiCache[k];
-    if (k.indexOf('ex:') === 0) delete aiCache[k];
+    if (k.indexOf('tr:') === 0 || k.indexOf('tr2:') === 0
+      || k.indexOf('tr3:') === 0 || k.indexOf('tr4:') === 0) delete aiCache[k];
+    if (k.indexOf('ex:') === 0 || k.indexOf('ex2:') === 0) delete aiCache[k];
   });
 
   try { rubyOn = localStorage.getItem('jp-ls-ruby') === '1'; } catch (e) { }
@@ -954,6 +955,8 @@ body.is-embed .sel-bar { display: none; }
     if (!cues.length) {
       emptyEl.hidden = false;
       emptyEl.textContent = T('还没有逐句字幕。', 'まだ一文ずつの字幕がありません。');
+      /* 首页演示的字幕可能没取到，播放器照样要立起来。 */
+      if (DEMO) { buildMedia(''); bind(); }
       return;
     }
     trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
@@ -1649,10 +1652,15 @@ body.is-embed .sel-bar { display: none; }
   }
 
   if (DEMO) {
-    fetch(DEMO.vtt).then(function (r) { return r.text(); }).then(function (txt) {
+    fetch(DEMO.vtt).then(function (r) {
+      if (!r.ok) throw new Error('vtt ' + r.status);
+      return r.text();
+    }).then(function (txt) {
       start({ ok: true, key: DEMO.src, status: 'ready', cues: parseVtt(txt) });
     }).catch(function () {
-      msg(T('演示字幕没读到。', 'デモ字幕を読めませんでした。'), 'err');
+      /* 字幕拉不到也要把播放器搭起来：首页演示不能只剩一行错误提示。 */
+      start({ ok: true, key: DEMO.src, status: 'ready', cues: [] });
+      msg(T('演示字幕没读到，视频仍可播放。', 'デモ字幕を読めませんでした。動画はそのまま再生できます。'));
     });
     return;
   }
@@ -2103,9 +2111,9 @@ body.is-embed .sel-bar { display: none; }
     }).catch(function () { return { ok: false, error: 'network' }; });
   }
   function aiCacheKey(kind, text) {
-    if (kind === 'tr') return 'tr4:' + text;
-    /* 讲解按素材语言换提示词：旧的中文讲解不再可信，升到 ex2 */
-    if (kind === 'ex') return 'ex2:' + text;
+    if (kind === 'tr') return 'tr5:' + text;
+    /* 讲解按素材语言换提示词：旧的中文讲解不再可信，升到 ex3 */
+    if (kind === 'ex') return 'ex3:' + text;
     return kind + ':' + text;
   }
   /* 今日剩余次数：只显示，额度判定在服务端 */
@@ -2157,7 +2165,7 @@ body.is-embed .sel-bar { display: none; }
   }
   /* 缓存键带上来源：同一句可能同时出现在歌曲和单元里，译文按材料各存一份，
      不要把一首歌词的译法带进另一条材料 */
-  function trCacheKey(text) { return aiCacheKey('tr', cardSrcId() + '|' + termsTag(text) + '|' + text); }
+  function trCacheKey(text) { return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + termsTag(text) + '|' + text); }
   /* 源语言：有假名或日式引号就是日语；纯汉字时看中文虚词，都没有按日语算
      （本站以日文材料为主）。中文材料的译文是日文，避免「中文译成中文」。 */
   function srcLangOf() {
@@ -2165,7 +2173,8 @@ body.is-embed .sel-bar { display: none; }
     var s = '';
     for (var i = 0; i < cues.length && s.length < 2000; i++) s += stripRubyMark(cues[i].text);
     if (/[぀-ヿ「」]/.test(s)) return 'ja';
-    return /[的了是我你他这那吗呢吧们个很没什怎]/.test(s) ? 'zh' : 'ja';
+    /* 中文歌词常常没有「的了是我」这类虚词，补一批简体专用字，避免把中文当日语。 */
+    return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习国汉对么过还让]/.test(s) ? 'zh' : 'ja';
   }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
@@ -2525,7 +2534,7 @@ body.is-embed .sel-bar { display: none; }
     var text = stripRubyMark(cues[i].text);
     var before = i > 0 ? stripRubyMark(cues[i - 1].text) : '';
     var after = i + 1 < cues.length ? stripRubyMark(cues[i + 1].text) : '';
-    var key = aiCacheKey('ex', text);
+    var key = aiCacheKey('ex', srcLangOf() + '|' + text);
     setExplainOpen(true);
     loadQuota();
     if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }

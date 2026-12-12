@@ -1305,11 +1305,25 @@ const TTS = (() => {
       const a = new Audio(aiAudioUrl);
       a.playbackRate = parseFloat(rateEl.value) || 1;
       aiAudio = a;
-      a.onended = function () { cleanupAiAudio(); if (g === gen) onend(); };
-      a.onerror = function () {
-        cleanupAiAudio(); aiFailed = true; syncVoiceNote();
-        if (g === gen) onerror({ error: 'synthesis-failed' });
+      let stallTimer = 0;
+      const aiDrop = function () {
+        if (aiAudio !== a) return;
+        clearTimeout(stallTimer);
+        cleanupAiAudio();
+        aiFailed = true;
+        syncVoiceNote();
+        voiceNote.textContent = UI.t('AI 音色中断，已切回浏览器语音。', 'AI音声が途切れたため、ブラウザ音声に戻します。');
+        voiceNote.classList.add('warn');
+        if (g === gen) browserSpeak(text, g, onend, onerror);
       };
+      a.onended = function () { clearTimeout(stallTimer); cleanupAiAudio(); if (g === gen) onend(); };
+      a.onerror = aiDrop;
+      /* 下载到一半卡住时 audio 不会触发 error，只会停在 buffering；8 秒不动就回退。 */
+      a.onstalled = a.onwaiting = function () {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(function () { if (g === gen && aiAudio === a) aiDrop(); }, 8000);
+      };
+      a.onplaying = function () { clearTimeout(stallTimer); };
       if (getState() !== 'playing') return;
       const pr = a.play();
       if (pr && pr.catch) pr.catch(function () {
@@ -1348,6 +1362,16 @@ const TTS = (() => {
       if (p && p.catch) p.catch(function () { });
     } else synth.resume();
   }
+
+  /* Chrome / Edge 会在长段朗读中途自己暂停或静默停住（speechSynthesis 的已知行为）。
+     播放态下周期性 pause/resume 保活；用户主动暂停时状态是 paused，不会被打断。 */
+  setInterval(function () {
+    if (aiAudio || getState() !== 'playing') return;
+    try {
+      if (synth.paused) { synth.resume(); return; }
+      if (synth.speaking) { synth.pause(); synth.resume(); }
+    } catch (e) { }
+  }, 9000);
 
   function stopSpeaking() {
     cleanupAiAudio();
