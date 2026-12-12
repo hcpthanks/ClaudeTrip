@@ -218,9 +218,9 @@ function toggleTheme() {
 }
 (function () {
   const ANCHOR_KEY = 'jp-anchor:' + BOOK_ID;
+  const ANCHOR_ID_KEY = 'jp-anchor-id:' + BOOK_ID;
   const CHAPTER_KEY = 'jp-chapter:' + BOOK_ID;
-  let HASH_TARGET = '';
-  try { HASH_TARGET = location.hash ? decodeURIComponent(location.hash.slice(1)) : ''; } catch (e) { HASH_TARGET = ''; }
+  let HASH_TARGET = ''; try { HASH_TARGET = location.hash ? decodeURIComponent(location.hash.slice(1)) : ''; } catch (e) { HASH_TARGET = ''; }
   let hashShown = false;
   const blocks = () => bookBlocks();
   function topBlock() {           // 二分找到视口顶部所在段落（rect 自上而下有序）
@@ -250,6 +250,7 @@ function toggleTheme() {
       if (i >= 0) {
         const el = blocks()[i];
         JP_LS.setItem(ANCHOR_KEY, i + ':' + Math.round(el.getBoundingClientRect().top));
+        JP_LS.setItem(ANCHOR_ID_KEY, (el.id || '') + ':' + Math.round(el.getBoundingClientRect().top));
         JP_LS.setItem(CHAPTER_KEY, String(chapterAt(i)));
       }
     } catch (e) { /* 隐私模式等写入失败时忽略 */ }
@@ -263,30 +264,72 @@ function toggleTheme() {
   });
   addEventListener('pagehide', savePos);
   // 位置记忆优先按段落锚点恢复：文档很大时懒排版会让像素偏移越来越不准
+  function atTop(el, off) {
+    el.scrollIntoView({ block: 'start', behavior: 'instant' }); if (off) scrollBy(0, -off);
+  }
+  function showHash(el) {
+    if (hashShown) return;
+    hashShown = true;
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    el.classList.add('hash-hl'); setTimeout(() => el.classList.remove('hash-hl'), 2600);
+  }
+  let restoring = false;
   function restorePos() {
+    const L = window.JP_BOOK_LOADER;
     // 带句子深链（#b12）时以链接为准，不再恢复上次位置
     if (HASH_TARGET) {
       const target = document.getElementById(HASH_TARGET);
       if (target) {
-        if (!hashShown) {
-          target.scrollIntoView({ block: 'center', behavior: 'instant' });
-          target.classList.add('hash-hl');
-          setTimeout(() => target.classList.remove('hash-hl'), 2600);
-          hashShown = true;
-        }
+        showHash(target);
         restored = true;
         return;
       }
+      /* 深链落在还没加载的章：先加载到那一章再跳 */
+      const m = /^b(\d+)$/.exec(HASH_TARGET);
+      if (m && L && L.loadUntil && L.chapterOf && !restoring) {
+        const ch = L.chapterOf(+m[1]);
+        if (ch > 0) {
+          restoring = true;
+          L.loadUntil(ch).then(function () {
+            restoring = false;
+            const t = document.getElementById(HASH_TARGET);
+            if (t) showHash(t);
+            restored = true;
+          });
+          return;
+        }
+      }
     }
+    /* 新格式：段落 id 稳定，跨分批加载也能找回 */
+    const saved = (JP_LS.getItem(ANCHOR_ID_KEY) || '').split(':');
+    const savedId = saved[0] || '';
+    const savedOff = parseInt(saved[1], 10) || 0;
+    const el = savedId ? document.getElementById(savedId) : null;
+    if (el) {
+      atTop(el, savedOff);
+      restored = true;
+      return;
+    }
+    const ch = parseInt(JP_LS.getItem(CHAPTER_KEY), 10);
+    if (savedId && L && L.loadUntil && ch > 0 && !restoring) {
+      restoring = true;
+      L.loadUntil(ch).then(function () {
+        restoring = false;
+        const e2 = document.getElementById(savedId);
+        if (e2) atTop(e2, savedOff);
+        restored = true;
+      });
+      return;
+    }
+    /* 旧格式：按段落序号 / 像素兜底 */
     const parts = (JP_LS.getItem(ANCHOR_KEY) || '').split(':');
     const i = parseInt(parts[0], 10);
     const off = parseInt(parts[1], 10);
     const ps = blocks();
-    const el = i >= 0 && i < ps.length ? ps[i] : null;
+    const oldEl = i >= 0 && i < ps.length ? ps[i] : null;
     const y = JP_LS.getItem(SCROLL_KEY) || JP_LS.getItem('jp-book-scroll');
-    if (el) {
-      el.scrollIntoView({ block: 'start', behavior: 'instant' });
-      if (off) scrollBy(0, -off);
+    if (oldEl) {
+      atTop(oldEl, off);
     } else if (y) {
       scrollTo(0, +y);
     }
