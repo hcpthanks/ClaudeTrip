@@ -43,6 +43,7 @@
 .im-msg { min-height: 1.6em; margin: 14px 0 0; font-size: 15px; line-height: 1.75; color: var(--ink-soft); }
 .im-msg[data-tone="ok"] { color: #2f7d50; font-weight: 600; }
 .im-msg[data-tone="err"] { color: var(--accent); }
+.im-msg[data-tone="warn"] { color: #8a5a00; font-weight: 600; }
 .im-msg-go { display: inline-block; margin: 8px 0 0; padding: 9px 18px; border-radius: 999px;
   background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
 .im-msg-go:hover { filter: brightness(1.06); }
@@ -279,9 +280,9 @@
       <div id="imForm" hidden>
         <p class="im-quota" id="imQuota" hidden></p>
         <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
-        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac）</span><span data-ja>動画か音声（mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac）</span></label>
+        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac）</span><span data-ja>動画か音声（mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac）</span></label>
         <label class="im-file" id="imDrop" for="imFile">
-          <input type="file" id="imFile" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg,.flac">
+          <input type="file" id="imFile" accept="video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,.mp4,.mov,.webm,.mp3,.m4a,.aac,.wav,.ogg,.flac">
           <span id="imDropText"></span>
         </label>
         <p class="im-picked" id="imPicked" hidden></p>
@@ -315,7 +316,10 @@
     flac: 'audio/flac'
   };
   var MAX_BYTES = 2 * 1024 * 1024 * 1024;
+  var WARN_BPS = 2500000;      /* 2.5 Mbps 以上，手机网络容易卡 */
+  var WARN_HEIGHT = 720;
   var quota = null, fileSeconds = 0;
+  var fileBps = 0, fileHeight = 0, fileUnsupported = false;
 
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
@@ -542,9 +546,117 @@
       : T('本档只剩 ' + rem + ' 分钟。先切一段短的，或开通精听包。', 'この枠の残りは ' + rem + ' 分です。短く切るか精聴パスを開いてください。');
     return head + tail;
   }
+  
+  /* ---- MP4 索引前置（faststart） ----
+     索引（moov）排在音视频数据后面时，浏览器要先把整段下完才能起播，
+     表现是一直缓冲、拖动后又卡。这里只搬字节、改偏移，不重新编码，
+     画质、时长、文件大小都不变。 */
+  var MP4_CONTAINER = { trak: 1, mdia: 1, minf: 1, stbl: 1, edts: 1, dinf: 1 };
+
+  function boxType(dv, at) {
+    return String.fromCharCode(dv.getUint8(at), dv.getUint8(at + 1), dv.getUint8(at + 2), dv.getUint8(at + 3));
+  }
+  function topBoxes(f) {
+    var out = [], off = 0;
+    function step() {
+      if (off + 8 > f.size) return Promise.resolve(out);
+      return f.slice(off, Math.min(off + 16, f.size)).arrayBuffer().then(function (ab) {
+        var dv = new DataView(ab);
+        var size = dv.getUint32(0);
+        var type = boxType(dv, 4);
+        var hdr = 8;
+        if (size === 1 && dv.byteLength >= 16) { size = Number(dv.getBigUint64(8)); hdr = 16; }
+        else if (size === 0) size = f.size - off;
+        if (size < hdr || off + size > f.size) return out;
+        out.push({ type: type, start: off, size: size });
+        off += size;
+        return step();
+      });
+    }
+    return step();
+  }
+  function patchStco(dv, start, end, delta, mdatStart) {
+    var i = start, n = 0;
+    while (i + 8 <= end) {
+      var size = dv.getUint32(i);
+      var type = boxType(dv, i + 4);
+      var hdr = 8;
+      if (size === 1 && i + 16 <= end) { size = Number(dv.getBigUint64(i + 8)); hdr = 16; }
+      else if (size === 0) size = end - i;
+      if (size < hdr || i + size > end) break;
+      if (MP4_CONTAINER[type]) {
+        n += patchStco(dv, i + hdr, i + size, delta, mdatStart);
+      } else if (type === 'stco' || type === 'co64') {
+        var count = dv.getUint32(i + hdr + 4);
+        var p = i + hdr + 8;
+        var wide = type === 'co64';
+        if (p + count * (wide ? 8 : 4) <= i + size) {
+          for (var k = 0; k < count; k++) {
+            var q = p + k * (wide ? 8 : 4);
+            if (wide) {
+              var v64 = dv.getBigUint64(q);
+              if (v64 >= BigInt(mdatStart)) { dv.setBigUint64(q, v64 + BigInt(delta)); n++; }
+            } else {
+              var v32 = dv.getUint32(q);
+              if (v32 >= mdatStart) { dv.setUint32(q, v32 + delta); n++; }
+            }
+          }
+        }
+      }
+      i += size;
+    }
+    return n;
+  }
+  function faststartFile(f) {
+    return topBoxes(f).then(function (boxes) {
+      var moov = null, mdat = null, fragmented = false, i;
+      for (i = 0; i < boxes.length; i++) {
+        if (boxes[i].type === 'moov') moov = boxes[i];
+        else if (boxes[i].type === 'mdat' && !mdat) mdat = boxes[i];
+        else if (boxes[i].type === 'moof') fragmented = true;
+      }
+      if (!moov || !mdat || fragmented || moov.start < mdat.start) return null;
+      return f.slice(moov.start, moov.start + moov.size).arrayBuffer().then(function (ab) {
+        var dv = new DataView(ab);
+        if (!patchStco(dv, 8, dv.byteLength, moov.size, mdat.start)) return null;
+        return new File([
+          f.slice(0, mdat.start),
+          ab,
+          f.slice(mdat.start, moov.start),
+          f.slice(moov.start + moov.size)
+        ], f.name, { type: f.type || 'video/mp4', lastModified: f.lastModified || Date.now() });
+      });
+    }).catch(function () { return null; });
+  }
+
+  function mbpsText() {
+    return (Math.round(fileBps / 100000) / 10) + ' Mbps';
+  }
+  function checkMediaQuality() {
+    if (!file || !lenEl) return;
+    if (fileUnsupported || quotaStop() || tooLong(fileSeconds)) return;
+    if (fileBps > WARN_BPS || fileHeight > WARN_HEIGHT) {
+      msg(T('这段约 ' + mbpsText() + '、' + (fileHeight ? fileHeight + 'p' : '码率偏高') +
+        '，手机网络下可能会卡。建议先压到 720p（2 Mbps 以内）再传。',
+        'この動画は約 ' + mbpsText() + '、' + (fileHeight ? fileHeight + 'p' : 'ビットレート高め') +
+        'です。モバイル回線では止まりやすいので、720p（2 Mbps 以下）に圧縮してから入れるのがおすすめです。'), 'warn');
+      return;
+    }
+    if (needsFaststart) {
+      msg(T('这条视频的索引在文件末尾，上传前会自动整理（不重新编码，画质不变）。不整理的话，播放会一直缓冲。',
+        'この動画は索引がファイルの末尾にあります。送信前に自動で整理します（再エンコードなし、画質はそのまま）。整理しないと再生が止まりやすくなります。'), 'warn');
+      return;
+    }
+    if (lastMsgTone === 'warn') msg('');
+  }
   function showLength() {
     if (lenEl) {
-      lenEl.textContent = fileSeconds ? T('约 ' + Math.ceil(fileSeconds / 60) + ' 分钟', '約 ' + Math.ceil(fileSeconds / 60) + ' 分') : '';
+      var bits = [];
+      if (fileSeconds) bits.push(T('约 ' + Math.ceil(fileSeconds / 60) + ' 分钟', '約 ' + Math.ceil(fileSeconds / 60) + ' 分'));
+      if (fileHeight) bits.push(fileHeight + 'p');
+      if (fileBps) bits.push(mbpsText());
+      if (needsFaststart) bits.push(T('索引在末尾', '索引が末尾'));
+      lenEl.textContent = bits.join(' · ');
     }
     if (quotaStop()) {
       msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
@@ -555,29 +667,52 @@
       msg(tooLongMsg(fileSeconds), 'err');
       sendBtn.disabled = true;
       if (quota && quota.tier !== 'paid') showPay();
+    } else if (fileUnsupported) {
+      sendBtn.disabled = true;
     } else if (file && !busy) {
       sendBtn.disabled = false;
     }
   }
   function probeSeconds(f) {
     fileSeconds = 0;
+    fileBps = 0;
+    fileHeight = 0;
+    fileUnsupported = false;
     try {
       var el = document.createElement((f.type || '').indexOf('video') === 0 ? 'video' : 'audio');
       el.preload = 'metadata';
       el.onloadedmetadata = function () {
+        if (file !== f) return;
         fileSeconds = Math.round(Number(el.duration) || 0);
+        if ((f.type || '').indexOf('video') === 0) {
+          fileHeight = Number(el.videoHeight) || 0;
+          if (fileSeconds > 0) fileBps = Math.round(f.size * 8 / fileSeconds);
+        }
         try { URL.revokeObjectURL(el.src); } catch (e) { }
         showLength();
+        checkMediaQuality();
       };
-      el.onerror = function () { fileSeconds = 0; };
+      el.onerror = function () {
+        try { URL.revokeObjectURL(el.src); } catch (e) { }
+        if (file !== f) return;
+        fileSeconds = 0;
+        if ((f.type || '').indexOf('video') === 0) {
+          fileUnsupported = true;
+          msg(T('这个视频的编码浏览器放不了（常见于 iPhone 的 HEVC）。先转成 mp4（H.264）再传，iPhone 可在「设置 → 相机 → 格式」选「兼容性最高」。',
+            'この動画のコーデックはブラウザで再生できません（iPhone の HEVC など）。mp4（H.264）に変換してから入れてください。'), 'err');
+          sendBtn.disabled = true;
+        }
+      };
       el.src = URL.createObjectURL(f);
       if (el.load) el.load();
     } catch (e) { fileSeconds = 0; }
   }
 
+
   function pick(f) {
     if (busy) return;
     file = null;
+    needsFaststart = false;
     sendBtn.disabled = true;
     pickedEl.hidden = true;
     barEl.hidden = true;
@@ -586,7 +721,11 @@
     if (!f) return;
     var type = mimeOf(f);
     if (!type || !MEDIA[extOf(f.name)]) {
-      msg(T('这个格式还不行。支持 mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac。', 'この形式にはまだ対応していません。mp4 / mov / webm / mkv / mp3 / m4a / aac / wav / ogg / flac に対応しています。'), 'err');
+      msg(T('这个格式还不行。支持 mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac。', 'この形式にはまだ対応していません。mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac に対応しています。'), 'err');
+      return;
+    }
+    if (extOf(f.name) === 'mkv') {
+      msg(T('mkv 浏览器基本放不了，先转成 mp4（H.264）再传。', 'mkv はブラウザでほぼ再生できません。mp4（H.264）に変換してから入れてください。'), 'err');
       return;
     }
     if (!f.size) {
@@ -618,6 +757,38 @@
     }
     file = f;
     probeSeconds(f);
+    /* 改后缀的 mkv 也拦：EBML 头里 DocType 是 matroska；webm 放行 */
+    if (f.slice && f.size > 4) {
+      f.slice(0, 64).arrayBuffer().then(function (ab) {
+        var h = new Uint8Array(ab);
+        if (file !== f) return;
+        if (!(h.length >= 4 && h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3)) return;
+        var txt = '';
+        try { txt = new TextDecoder('utf-8').decode(h); } catch (e) { }
+        if (txt.indexOf('webm') >= 0) return;
+        file = null;
+        sendBtn.disabled = true;
+        pickedEl.hidden = true;
+        msg(T('这是 mkv 容器（改后缀也一样），浏览器放不了。先转成 mp4（H.264）再传。',
+          'これは mkv コンテナです（拡張子を変えても同じ）。ブラウザで再生できないので、mp4（H.264）に変換してから入れてください。'), 'err');
+      }).catch(function () { });
+    }
+    var ext0 = extOf(f.name);
+    if (ext0 === 'mp4' || ext0 === 'mov' || ext0 === 'm4a') {
+      topBoxes(f).then(function (boxes) {
+        if (file !== f) return;
+        var moov = null, mdat = null;
+        for (var i = 0; i < boxes.length; i++) {
+          if (boxes[i].type === 'moov') moov = boxes[i];
+          else if (boxes[i].type === 'mdat' && !mdat) mdat = boxes[i];
+        }
+        if (moov && mdat && moov.start > mdat.start) {
+          needsFaststart = true;
+          showLength();
+          checkMediaQuality();
+        }
+      }).catch(function () { });
+    }
     pickedEl.hidden = false;
     pickedEl.innerHTML = '';
     var b = document.createElement('b');
@@ -1067,23 +1238,33 @@
 
     var type = mimeOf(file);
     var signed = null;
+    var sendFile = file;
+    var prep = Promise.resolve();
+    if (needsFaststart) {
+      msg(T('正在整理视频索引，马上开始上传……', '動画の索引を整理しています。まもなく送信します……'));
+      prep = faststartFile(file).then(function (fixed) {
+        if (fixed) sendFile = fixed;
+      }).catch(function () { });
+    }
     /* 本地 8787 的 R2 绑定是本地模拟，预签名却指向真实桶，两者对不上；
        本地一律走 Worker 流式直传，线上仍走预签名。 */
-    var chain = LOCAL
-      ? streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); })
-      : api('/ingest-sign', { contentType: type, size: file.size, retention: 'free', name: file.name, fp: deviceFp() })
-          .then(function (sign) {
-            signed = sign;
-            msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
-            return putFile(sign.url, file, type, progress);
-          })
-          .then(function () { return api('/ingest-done', { id: signed.id }); })
-          .then(function (done) { finish(done.size, signed.id); });
+    var chain = prep.then(function () {
+      return LOCAL
+        ? streamUpload(sendFile, type, progress).then(function (d) { finish(d.size, d.id); })
+        : api('/ingest-sign', { contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name, fp: deviceFp() })
+            .then(function (sign) {
+              signed = sign;
+              msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
+              return putFile(sign.url, sendFile, type, progress);
+            })
+            .then(function () { return api('/ingest-done', { id: signed.id }); })
+            .then(function (done) { finish(done.size, signed.id); });
+    });
 
     chain.catch(function (e) {
         /* 预签名不可用（线上没配 S3 密钥走这里）：退回 Worker 流式直传，只适合小文件 */
         if (!signed && !LOCAL && e && (e.status >= 500 || e.status === 0)) {
-          return streamUpload(file, type, progress).then(function (d) { finish(d.size, d.id); });
+          return streamUpload(sendFile, type, progress).then(function (d) { finish(d.size, d.id); });
         }
         throw e;
       })
@@ -1108,7 +1289,8 @@
     window.__ingest = {
       quota: function (q) { quota = q; renderQuota(); },
       length: function (s) { fileSeconds = s; showLength(); },
-      tooLong: tooLong
+      tooLong: tooLong,
+      faststart: faststartFile
     };
   }
 })();

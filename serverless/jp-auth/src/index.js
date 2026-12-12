@@ -1346,6 +1346,20 @@ function mediaTypeFor(key, contentType) {
   return { type: 'application/octet-stream', inline: false };
 }
 
+/* Matroska（mkv）与 WebM 都以 EBML 开头，DocType 里能分开；
+   浏览器放不了 mkv，WebM 是支持的，所以只拒前者。 */
+async function isMatroska(env, key) {
+  try {
+    const head = await env.SONG_R2.get(key, { range: { offset: 0, length: 64 } });
+    if (!head) return false;
+    const b = new Uint8Array(await head.arrayBuffer());
+    if (!(b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)) return false;
+    return new TextDecoder().decode(b).indexOf('webm') < 0;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function getSongFile(env, key, request) {
   if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.indexOf('..') >= 0) return null;
   const want = request ? parseRange(request.headers.get('Range')) : null;
@@ -1419,6 +1433,10 @@ async function ingestUpload(env, uid, request, cors) {
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   const ext = MEDIA_EXT[type];
   if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
+  /* mkv 浏览器基本放不了，收进来只会得到黑屏；让用户先转 mp4/H.264 */
+  if (ext === 'mkv') {
+    return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
   const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
@@ -1451,6 +1469,11 @@ async function ingestUpload(env, uid, request, cors) {
   const key = 'ingest/' + (paid ? 'paid' : 'free') + '/' + uid + '/' + id + '.' + ext;
   const name = cleanName(new URL(request.url).searchParams.get('name'));
   await env.SONG_R2.put(key, request.body, { httpMetadata: { contentType: type } });
+  /* Content-Type 可以伪造（改后缀的 mkv），落盘后按文件头再拦一次 */
+  if (await isMatroska(env, key)) {
+    await env.SONG_R2.delete(key);
+    return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
   const now = Date.now();
   await env.DB.prepare(
     'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -1726,6 +1749,9 @@ async function ingestSign(env, uid, body, request, cors) {
   const type = String(body.contentType || '').split(';')[0].trim().toLowerCase();
   const ext = MEDIA_EXT[type];
   if (!ext) return json({ ok: false, error: '只支持视频或音频文件' }, 415, cors);
+  if (ext === 'mkv') {
+    return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
   const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
@@ -1787,6 +1813,11 @@ async function ingestDone(env, uid, body, cors) {
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const head = env.SONG_R2 ? await env.SONG_R2.head(row.object_key) : null;
   if (!head) return json({ ok: false, error: '文件还没上传成功' }, 409, cors);
+  /* 预签名直传不经过 Worker，这里按文件头补一次 mkv 检查 */
+  if (await isMatroska(env, row.object_key)) {
+    await ingestReclaim(env, row.object_key);
+    return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
+  }
   const { paid, limits } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     await ingestReclaim(env, row.object_key);
