@@ -193,7 +193,7 @@ document.documentElement.classList.add('jp-full');
 }catch(e){document.documentElement.classList.add('jp-limited');}</script>
 <!-- 提前下载、解析完再执行：控件不再等 2MB 正文 -->
 <script src="../assets/js/browser-tip.js" defer></script>
-<script src="../assets/js/reader.js" defer></script>
+<script src="../assets/js/reader.js" defer></script><script src="../assets/js/sw-reg.js" defer></script>
 </head>
 <body data-book="草枕">
 <a class="skip-link" href="#bookStart"><span data-zh>跳到正文</span><span data-ja>本文へ</span></a>
@@ -510,12 +510,30 @@ document.documentElement.classList.add('jp-full');
     try { TTS.refreshQueue(); } catch (e) { }
   }
 
+  function offlineTip() {
+    if (document.getElementById('jp-offline-tip')) return;
+    var d = document.createElement('p');
+    d.id = 'jp-offline-tip';
+    d.className = 'provenance';
+    d.setAttribute('data-zh', '离线了。已经读到的部分还能看，联网后可以继续加载。');
+    d.setAttribute('data-ja', 'オフラインです。ここまでは読めます。つながったら続きを読み込めます。');
+    d.textContent = document.documentElement.getAttribute('data-reader-lang') === 'zh'
+      ? d.getAttribute('data-zh') : d.getAttribute('data-ja');
+    main.appendChild(d);
+  }
+
   function loadOne() {
     if (done) return Promise.resolve();
     if (loading) return loading;
     var k = next;
     loading = fetch('./' + meta.base + '/c' + k + '.html', { credentials: 'omit' })
-      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (r) {
+        if (!r.ok) {
+          offlineTip();
+          return '';
+        }
+        return r.text();
+      })
       .then(function (txt) {
         if (txt) {
           var t = document.createElement('template');
@@ -528,7 +546,10 @@ document.documentElement.classList.add('jp-full');
         if (next > total) done = true;
         afterAppend();
       })
-      .catch(function () { done = true; })
+      .catch(function () {
+        done = true;
+        offlineTip();
+      })
       .then(function () { loading = null; });
     return loading;
   }
