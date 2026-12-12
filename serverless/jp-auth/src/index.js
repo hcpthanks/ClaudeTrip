@@ -1,6 +1,7 @@
 'use strict';
 
 import { isMatroska, needsFaststartFix } from './media.js';
+import { fromOf, guessLangFromText, langOfSource } from './lang.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -1988,14 +1989,6 @@ function langOfTranscript(t0, cues) {
   return guessLangFromText(sample);
 }
 
-/* 中文字幕常常没有「的了是我」这类虚词（歌词尤其多），补一批简体专用字；
-   有假名或日式引号一律按日语，避免把日文汉字句误判成中文。 */
-function guessLangFromText(sample) {
-  const s = String(sample || '');
-  if (/[぀-ヿ「」]/.test(s)) return 'ja';
-  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
-}
-
 /* 转写结果整理成逐句字幕。
    fun-asr 的 sentences 偶尔会漏掉纯英文的短句，但顶层 words 里通常还有时间戳；
    这里把「不在任何句子里、或句子文字里找不到这个词」的词补成一句，别让英文整段消失。 */
@@ -3895,11 +3888,12 @@ async function aiExplain(env, uid, body, cors, request) {
   const before = String((body && body.before) || '').slice(0, 200);
   const after = String((body && body.after) || '').slice(0, 200);
   const kind = String((body && body.kind) || 'sentence');
-  /* 不能只信前端给的 from：老任务 / 识别语言写错时，中文字幕会被当成日语。
-     文本里出现简体专用字就按中文处理；有假名的日文句子不会被误判。 */
-  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
   if (!text) return json({ ok: false, error: '没有要解析的文字' }, 400, cors);
   if (text.length > AI_MAX_TEXT) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+  /* 上传任务以转写时存下的 lang 为准；池 / 单元 / 演示没有任务行时，
+     才用前端 from，最后按文本兜底。 */
+  const srcLang = await langOfSource(env, uid, body && body.src);
+  const from = fromOf(srcLang, body, text);
 
   const cfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const model = cfg.model || AI_MODEL_DEFAULT;
@@ -3965,12 +3959,13 @@ async function aiExplain(env, uid, body, cors, request) {
 
 async function aiTranslate(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
-  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
+  if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
+  if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+  const srcLang = await langOfSource(env, uid, body && body.src);
+  const from = fromOf(srcLang, body, text);
   let to = body && body.to === 'ja' ? 'ja' : 'zh';
   /* 源语言是中文时一律译成日文：中文译文对中文原文没有意义。 */
   if (from === 'zh' && to === 'zh') to = 'ja';
-  if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
-  if (text.length > AI_MAX_TRANSLATE) return json({ ok: false, error: '这一句太长了' }, 400, cors);
 
   const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const model = cfg.model || AI_MODEL_DEFAULT;
@@ -4122,14 +4117,20 @@ function parseGlossary(reply, sample) {
 
 /* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
 async function aiTranslateTrack(env, uid, body, cors) {
-  const from = ((body && body.from === 'zh') || guessLangFromText(text) === 'zh') ? 'zh' : '';
-  let to = body && body.to === 'ja' ? 'ja' : 'zh';
-  if (from === 'zh' && to === 'zh') to = 'ja';   // 中文字幕译成日文，日文字幕仍译成中文
   const raw = body && Array.isArray(body.cues) ? body.cues : [];
   if (!raw.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
   if (raw.length > AI_TRACK_BATCH) {
     return json({ ok: false, error: '一次最多 ' + AI_TRACK_BATCH + ' 句' }, 400, cors);
   }
+  let sample = '';
+  for (const c of raw) {
+    sample += String((c && c.text) || '');
+    if (sample.length >= 2000) break;
+  }
+  const srcLang = await langOfSource(env, uid, body && body.src);
+  const from = fromOf(srcLang, body, sample);
+  let to = body && body.to === 'ja' ? 'ja' : 'zh';
+  if (from === 'zh' && to === 'zh') to = 'ja';   // 中文字幕译成日文，日文字幕仍译成中文
   /* terms：跨块译名约定，每行「原文=译文」，人物行「名字|译名|...」。
      缓存键只带「这一句命中的术语」——改一个译名只失效含这个词的句子。 */
   const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);

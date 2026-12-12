@@ -2166,17 +2166,15 @@ body.is-embed .sel-bar { display: none; }
   /* 缓存键带上来源：同一句可能同时出现在歌曲和单元里，译文按材料各存一份，
      不要把一首歌词的译法带进另一条材料 */
   function trCacheKey(text) { return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + termsTag(text) + '|' + text); }
-  /* 源语言：字幕文本有假名就是日语，有简体专用字就是中文；文本看不出来时才信
-     jobs.lang，最后按日语算（本站以日文材料为主）。不能先信 jobs.lang：
-     老任务可能把 lang 写错，会把中文字幕当成日语。 */
+  /* 源语言以服务端转写时写下的 lang 为准；没有 lang 的老任务 / 池材料才看文本。
+     有假名或日式引号就是日语，有简体专用字就是中文，都没有按日语算。 */
   function srcLangOf() {
+    if (trackLang) return trackLang;
     var s = '';
     for (var i = 0; i < cues.length && s.length < 2000; i++) s += stripRubyMark(cues[i].text);
     if (/[぀-ヿ「」]/.test(s)) return 'ja';
     /* 中文歌词常常没有「的了是我」这类虚词，补一批简体专用字，避免把中文当日语。 */
-    if (/[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s)) return 'zh';
-    if (trackLang) return trackLang;
-    return 'ja';
+    return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
   }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
@@ -2541,7 +2539,7 @@ body.is-embed .sel-bar { display: none; }
     loadQuota();
     if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }
     explainBody.textContent = T('解析中……', '解析しています……');
-    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence', from: srcLangOf() }).then(function (d) {
+    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence', from: srcLangOf(), src: cardSrcId() }).then(function (d) {
       if (d.ok) { explainBody.textContent = d.reply; aiCache[key] = d.reply; saveAi(); if (!d.cached && aiQuota) { aiQuota.explain.used++; paintQuota(); } }
       else if (d.error === 'login') explainBody.textContent = T('先登录再用讲解。', '解説を使うにはログインしてください。');
       else explainBody.textContent = T('解析失败：', '解析に失敗しました：') + (d.error || d.status);
