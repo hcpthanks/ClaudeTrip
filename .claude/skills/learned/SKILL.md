@@ -34,6 +34,11 @@ description: 从 CLAW 项目中积累的教训和经验。每次踩坑后自动�
 | 22 | 2026-07-01 | ⚠️ ECC 操作系统合规——同一会话6次绕过ECC门禁的证据链 | 元规则 | [ecc-os-compliance.md](ecc-os-compliance.md) |
 | 23 | 2026-07-03 | Agnes Video v2.0 管线约束——API 限制(5min/段, 429串行, 503), FFmpeg 延长方案(Bookend/Palindrome/Loop/Xfade), Style Anchor规则, MOSS-TTS 2.4x performance | 工程 | [agnes-video-pipeline-constraints.md](agnes-video-pipeline-constraints.md) |
 | 24 | 2026-07-07 | ⚠️ 策略前提门禁——对话中给策略建议前列举事实前提+标注来源(✅/❓/⚠️)。2026.7.7"劳动监察受理"三种读法选错→整轮策略崩溃。配合 [[qss-skill-creation-gate]] 姊妹门禁 | 元规则 | [strategy-premise-gate.md](strategy-premise-gate.md) |
+| 25 | 2026-12-12 | Chrome/Edge 长段朗读自停与 AI 音频断流的保活 / 回退 | 工程 | [speechsynthesis-media-stall-recovery.md](speechsynthesis-media-stall-recovery.md) |
+| 26 | 2026-12-12 | Playwright 测游离 `new Audio` 回退；Git Bash 用 `export` 传浏览器路径并核对 skip | 工程 | [playwright-detached-media-testing.md](playwright-detached-media-testing.md) |
+| 27 | 2026-12-12 | 中日素材语言：转写结果 `ingest_jobs.lang` 为准，AI 请求带 `src` 由服务端查库 | 工程 | [cjk-source-language-cache.md](cjk-source-language-cache.md) |
+| 28 | 2026-12-12 | 流媒体站稳定性：媒体直连优先、代理只做地区锁兜底，超时按实测首字节定 | 工程 | [media-direct-first-proxy-fallback.md](media-direct-first-proxy-fallback.md) |
+| 29 | 2026-12-13 | LLM 讲解校验：翻译方向 / 讲解语言双轴、逐字引用锚点、语言四态、降级不缓存 | 工程 | [explain-output-validation.md](explain-output-validation.md) |
 
 > ⚠️ 元规则条目 = 关于"系统应该如何设计/我为什么犯错"的 methodology，无法用一行 shell 命令执行。
 > 标注后保留至 **2026-07-30 观察期结束**，届时统一清理迁移到所属的正确位置（Hook/CLAUDE.md/qss-ecc-alignment/流程文件），不留在 learned 中。
