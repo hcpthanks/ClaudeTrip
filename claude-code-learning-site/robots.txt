@@ -1,0 +1,12 @@
+User-agent: *
+Disallow: /profile.html
+Disallow: /pay.html
+Disallow: /login.html
+Disallow: /admin.html
+Disallow: /upload.html
+Disallow: /upload-any.html
+Disallow: /upload-ja.html
+Disallow: /reader-ja.html
+Disallow: /reader-cn.html
+
+Sitemap: https://www.hcpthanks.com/sitemap.xml

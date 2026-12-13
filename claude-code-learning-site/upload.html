@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-ui-default="zh">
+<html lang="zh-CN" translate="no" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,10 +11,10 @@
 .up-main { max-width: 720px; margin: 0 auto; padding: clamp(36px, 7vw, 80px) clamp(16px, 4vw, 32px) 80px; }
 .up-card { padding: clamp(22px, 4vw, 34px); background: var(--paper-2); border: 1px solid var(--line);
   border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
-.up-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 3.4vw, 30px);
-  line-height: 1.45; margin: 0 0 12px; }
-.up-lead { color: var(--ink-soft); font-size: 14.5px; line-height: 1.9; margin: 0 0 22px; }
-.up-label { display: block; font-size: 12.5px; color: var(--muted); margin: 18px 0 6px; }
+.up-card h1 { font-family: var(--serif); font-weight: 600; font-size: 24px;
+  line-height: 1.45; margin: 0 0 12px; text-wrap: balance; }
+.up-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.9; margin: 0 0 22px; }
+.up-label { display: block; font-size: 12px; color: var(--muted); margin: 18px 0 6px; }
 .up-input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
   background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
 .up-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -70,7 +70,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -166,6 +180,14 @@
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -183,6 +205,9 @@
   else apply();
 })();
 </script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 </head>
 <body>
 <header class="nav">

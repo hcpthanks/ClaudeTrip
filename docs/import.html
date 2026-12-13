@@ -334,6 +334,7 @@
   var lenEl = null;
   var barEl = document.getElementById('imBar');
   var barFill = document.getElementById('imBarFill');
+  var upStart = 0;
   var sendBtn = document.getElementById('imSend');
   var msgEl = document.getElementById('imMsg');
   var subsEl = document.getElementById('imSubs');
@@ -656,6 +657,21 @@
       if (fileHeight) bits.push(fileHeight + 'p');
       if (fileBps) bits.push(mbpsText());
       if (needsFaststart) bits.push(T('索引在末尾', '索引が末尾'));
+      if (file && file.size) {
+        var lo = Math.max(1, Math.ceil(file.size / 1048576 / 2));
+        var hi = Math.max(lo, Math.ceil(file.size / 1048576 / 1));
+        if (hi < 60) {
+          bits.push(lo === hi
+            ? T('预计上传 ' + lo + ' 秒（按 1–2 MB/s 估算）', '送信 約' + lo + '秒（1〜2MB/s 換算）')
+            : T('预计上传 ' + lo + '–' + hi + ' 秒（按 1–2 MB/s 估算）', '送信 約' + lo + '〜' + hi + '秒（1〜2MB/s 換算）'));
+        } else {
+          var loM = Math.max(1, Math.ceil(lo / 60));
+          var hiM = Math.max(loM, Math.ceil(hi / 60));
+          bits.push(loM === hiM
+            ? T('预计上传约 ' + loM + ' 分钟（按 1–2 MB/s 估算）', '送信 約' + loM + '分（1〜2MB/s 換算）')
+            : T('预计上传 ' + loM + '–' + hiM + ' 分钟（按 1–2 MB/s 估算）', '送信 約' + loM + '〜' + hiM + '分（1〜2MB/s 換算）'));
+        }
+      }
       lenEl.textContent = bits.join(' · ');
     }
     if (quotaStop()) {
@@ -836,7 +852,7 @@
       xhr.open('PUT', url);
       xhr.setRequestHeader('Content-Type', type);
       xhr.upload.onprogress = function (e) {
-        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total);
+        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total, e.loaded, e.total);
       };
       xhr.onload = function () {
         if (xhr.status >= 200 && xhr.status < 300) res();
@@ -856,7 +872,7 @@
       xhr.setRequestHeader('Content-Type', type);
       xhr.setRequestHeader('Authorization', 'Bearer ' + tok);
       xhr.upload.onprogress = function (e) {
-        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total);
+        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total, e.loaded, e.total);
       };
       xhr.onload = function () {
         var d = {};
@@ -1089,9 +1105,22 @@
     sendBtn.disabled = !file;
   }
 
-  function progress(p) {
+  function fmtEta(sec) {
+    sec = Math.max(1, Math.round(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    if (!m) return s + T(' 秒', '秒');
+    return m + T(' 分 ', '分') + s + T(' 秒', '秒');
+  }
+  function progress(p, loaded, total) {
     barFill.style.width = Math.round(p * 100) + '%';
-    msg(T('上传中 ' + Math.round(p * 100) + '%', '送信中 ' + Math.round(p * 100) + '%'));
+    if (!upStart) upStart = Date.now();
+    var tail = '';
+    var sec = (Date.now() - upStart) / 1000;
+    if (loaded && total && sec > 1.5) {
+      var left = Math.max(0, (total - loaded) / (loaded / sec));
+      if (left > 1) tail = ' · ' + T('还剩约 ' + fmtEta(left), '残り約 ' + fmtEta(left));
+    }
+    msg(T('上传中 ' + Math.round(p * 100) + '%', '送信中 ' + Math.round(p * 100) + '%') + tail);
   }
 
   function fmtTime(sec) {
@@ -1234,6 +1263,7 @@
     hideGo();
     barEl.hidden = false;
     barFill.style.width = '0%';
+    upStart = 0;
     msg(T('正在要一个上传地址……', '送信先を用意しています……'));
 
     var type = mimeOf(file);

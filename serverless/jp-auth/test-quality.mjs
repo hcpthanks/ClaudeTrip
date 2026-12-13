@@ -1,0 +1,180 @@
+'use strict';
+
+/* Worker 质量门自测：node test-quality.mjs
+ *
+ * 只测确定性规则，不联网、不调模型。和 build/quality_cues.py、
+ * build/quality_pipeline.py 的用例同口径；改阈值时两边一起改。
+ */
+
+import assert from 'node:assert/strict';
+import {
+  cuesFromTranscript, explainGenreRule, explainSections, genreRule, lineIssues,
+  normalizeCues, normalizeExplainLang, parseTerms, sanitizeExplanation,
+  validateExplanation, validateTranslations
+} from './src/quality.js';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log('ok ' + name);
+}
+
+test('句内 words 参与长句拆分，碎片与长句不重叠', () => {
+  const t0 = {
+    sentences: [
+      { begin_time: 0, end_time: 600, text: 'うん。', words: [] },
+      {
+        begin_time: 700, end_time: 9700,
+        text: '今日はとてもいい天気ですね。散歩します。一緒に行きましょう。',
+        words: [
+          { begin_time: 700, end_time: 2400, text: '今日はとてもいい天気ですね。' },
+          { begin_time: 2400, end_time: 4300, text: '散歩します。' },
+          { begin_time: 4300, end_time: 9700, text: '一緒に行きましょう。' }
+        ]
+      }
+    ]
+  };
+  const cues = cuesFromTranscript(t0);
+  assert.ok(cues.length >= 2);
+  const joined = cues.map(c => c.text).join('').replace(/\s/g, '');
+  assert.ok(joined.indexOf('うん。') === 0, '第一个碎片不能丢');
+  assert.ok(joined.indexOf('一緒に行きましょう。') > 0);
+  for (const c of cues) assert.ok(c.end_ms - c.start_ms <= 7000, c.text);
+  for (let i = 1; i < cues.length; i++) assert.ok(cues[i].start_ms - cues[i - 1].end_ms >= 120);
+  assert.equal(cues.map(c => c.idx).join(','), cues.map((_, i) => i).join(','));
+});
+
+test('独立应答保留，不并进下一句', () => {
+  const out = normalizeCues([
+    { start_ms: 0, end_ms: 600, text: 'うん。' },
+    { start_ms: 1000, end_ms: 3000, text: 'そうですね。' }
+  ]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].text, 'うん。');
+});
+
+test('紧邻碎片合并成一句', () => {
+  const out = normalizeCues([
+    { start_ms: 0, end_ms: 600, text: '嗯。' },
+    { start_ms: 750, end_ms: 3000, text: '今天去学校。' }
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].text, '嗯。今天去学校。');
+});
+
+test('没有词边界时长句按标点切', () => {
+  const text = '今日はとてもいい天気ですね。散歩します。一緒に行きましょう。';
+  const out = normalizeCues([{ start_ms: 0, end_ms: 9000, text }]);
+  assert.ok(out.length > 1);
+  assert.equal(out.map(c => c.text).join(''), text);
+  for (const c of out) assert.ok(c.end_ms - c.start_ms <= 7000);
+});
+
+test('切不开的长句标 long_unfixed，不丢内容', () => {
+  const out = normalizeCues([{ start_ms: 0, end_ms: 9000, text: 'あ'.repeat(30) }]);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].flags.includes('long_unfixed'));
+});
+
+test('译文校验：假名残留、照抄、术语', () => {
+  assert.deepEqual(lineIssues('先生が来た。', '老师来了。', 'ja2zh', { 先生: '老师' }), []);
+  assert.ok(lineIssues('先生が来た。', '先生が来た。', 'ja2zh', {}).includes('copy'));
+  assert.ok(lineIssues('先生が来た。', '先生が来了。', 'ja2zh', {}).includes('kana'));
+  assert.deepEqual(lineIssues('先生が来た。', '老师先生来了。', 'ja2zh', { 先生: '老师先生' }), []);
+  assert.ok(lineIssues('先生が来た。', '他来了。', 'ja2zh', { 先生: '老师' }).includes('term:先生'));
+});
+
+test('中文残留只认简体专用字，京都 / 以上不误报', () => {
+  assert.deepEqual(lineIssues('去京都。', '京都へ行きます。', 'zh2ja', {}), []);
+  assert.deepEqual(lineIssues('就这些。', '以上です。', 'zh2ja', {}), []);
+  assert.ok(lineIssues('你好。', '哎呀、你好。', 'zh2ja', {}).includes('chinese'));
+});
+
+test('讲解校验：四段、引用、残留', () => {
+  const good = '【句意】老师来了。\n【语法】「先生」—— 名词；「来た」—— 过去式。\n' +
+    '【语气与语境】陈述。\n【生词】先生（せんせい）名词 —— 老师。';
+  const check = validateExplanation(good, '先生が来た。', true);
+  assert.equal(check.fourSections, true);
+  assert.equal(check.quotesInSource, 2);
+  assert.deepEqual(check.issues, []);
+  const bad = '【句意】老师来了。\n【语法】先生是名词。\n【语气与语境】陈述。\n【生词】无。';
+  assert.ok(validateExplanation(bad, '先生が来た。', true).issues.includes('no_quotes'));
+  /* 语法段本来就在讨论日文，未加引号的术语不算残留；只有句意 / 语气里夹原文才算 */
+  const termOnly = '【句意】老师来了。\n【语法】「先生」—— 名词；である 是断定助词。\n' +
+    '【语气与语境】陈述。\n【生词】无。';
+  assert.ok(!validateExplanation(termOnly, '先生が来た。', true).issues.includes('residue'));
+  const zh = '【意味】京都へ行きます。\n【文法】「京都」—— 地名。\n【語気と文脈】以上。\n【新出単語】なし';
+  assert.ok(!validateExplanation(zh, '去京都。', false).issues.includes('residue'));
+  /* 双轨：〈〉里的辞書形不参与子串校验 */
+  const lemma = '【句意】他吃了。\n【语法】「食べた」—— 一段動詞の連用形＋「た」；辞書形〈食べる〉。\n' +
+    '【语气与语境】陈述。\n【生词】无。';
+  const lemmaCheck = validateExplanation(lemma, 'ご飯を食べた。', true);
+  assert.equal(lemmaCheck.quotesInSource, 2);
+  assert.ok(!lemmaCheck.issues.includes('quote_not_found'));
+  assert.ok(!lemmaCheck.issues.includes('residue'));
+  /* 中文素材教程正文必须是日语 */
+  const chineseBody = '【意味】没必要啦，但是说不定会发生那种情况呢。\n' +
+    '【文法】不必 —— 副词；表示不需要。可是 —— 连词，表示转折。\n' +
+    '【語気と文脈】说话人否定了对方的提议。\n【新出単語】不必（bù bì）副词 —— 不要';
+  assert.ok(validateExplanation(chineseBody, '不必啦，可是说不定会发生那种状况啊。', false)
+    .issues.includes('not_japanese'));
+  /* 不足 20 字只记 short，不判失败 */
+  const short = '【意味】不必。\n【文法】「不必」—— 副詞。\n【語気と文脈】不要。\n【新出単語】なし';
+  const shortCheck = validateExplanation(short, '不必。', false);
+  assert.equal(shortCheck.langState, 'short');
+  assert.ok(!shortCheck.issues.includes('not_japanese'));
+  /* 中文词很多但正文是日语的合法讲解，不能被误杀 */
+  const japaneseBody = '【意味】「不必啦」は「必要ないよ」という意味で、相手の提案をやんわり断る表現です。\n' +
+    '【文法】「不必」は副詞で、「啦」は語気を和らげる終助詞です。\n' +
+    '【語気と文脈】話し手は相手の提案を否定しつつ、柔らかく伝えています。\n' +
+    '【新出単語】不必（bù bì）副詞 —— 不要';
+  const jpCheck = validateExplanation(japaneseBody, '不必啦，可是说不定会发生那种状况啊。', false);
+  assert.notEqual(jpCheck.langState, 'fail');
+  assert.ok(!jpCheck.issues.includes('not_japanese'));
+  /* 引译文而不是原文：标成 objectMismatch */
+  const translated = '【句意】x\n【语法】「老师」—— 名词。\n【语气与语境】y\n【生词】无';
+  const transCheck = validateExplanation(translated, '先生が来た。', true, { translation: '老师来了。' });
+  assert.equal(transCheck.quoteKinds.objectMismatch, 1);
+  const boundaryReply = '【句意】x\n【语法】「先生」—— 名词。\n【语气与语境】y\n【生词】无';
+  const boundaryCheck = validateExplanation(boundaryReply, '来た。', true, { others: ['先生は来なかった。'] });
+  assert.equal(boundaryCheck.quoteKinds.cueBoundary, 1);
+  /* 降级：删掉引用不到原文的语法行 */
+  const dirty = '【句意】x\n【语法】「先生」—— 名词。\n「老师」—— 编造。\n【语气与语境】y\n【生词】无';
+  const cleaned = sanitizeExplanation(dirty, '先生が来た。', true);
+  assert.equal(cleaned.dropped, 1);
+  assert.ok(cleaned.reply.includes('「先生」'));
+  assert.ok(!cleaned.reply.includes('「老师」'));
+});
+
+test('讲解语言独立于素材语言', () => {
+  assert.equal(normalizeExplainLang('zh-CN'), 'zh');
+  assert.equal(normalizeExplainLang('ja'), 'ja');
+  assert.equal(normalizeExplainLang('JA-JP'), 'ja');
+  assert.equal(normalizeExplainLang(''), '');
+  assert.equal(normalizeExplainLang('en'), '');
+  assert.deepEqual(explainSections(true), ['【句意】', '【语法】', '【语气与语境】', '【生词】']);
+  assert.deepEqual(explainSections(false), ['【意味】', '【文法】', '【語気と文脈】', '【新出単語】']);
+  /* 体裁提示：内容看素材，措辞看讲解语言 */
+  assert.match(explainGenreRule('book', false, true), /文学书籍/);
+  assert.match(explainGenreRule('book', false, false), /文学作品/);
+  assert.match(explainGenreRule('book', true, true), /中文文学作品/);
+  assert.match(explainGenreRule('book', true, false), /中国語の文学作品/);
+  assert.equal(explainGenreRule('speech', false, true), '');
+});
+
+test('体裁规则与术语解析', () => {
+  assert.match(genreRule('book', false), /文学书籍/);
+  assert.match(genreRule('speech', true), /口语/);
+  assert.equal(genreRule('unknown', false), genreRule('speech', false));
+  assert.deepEqual(parseTerms('先生=老师\n太郎|太郎|男\n\n没把握='), { 先生: '老师' });
+});
+
+test('validateTranslations 汇总失败句', () => {
+  const result = validateTranslations(['先生が来た。', 'それは違う。'],
+    ['老师来了。', 'それは違う。'], 'ja2zh', { 先生: '老师' });
+  assert.deepEqual(result.bad, [1]);
+  assert.deepEqual(result.details[0].issues.sort(), ['copy', 'kana'].sort());
+});
+
+console.log('\n' + passed + ' passed');

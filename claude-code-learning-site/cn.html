@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-ui-default="ja">
+<html lang="zh-CN" translate="no" data-ui-default="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +29,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -125,6 +139,14 @@
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -142,6 +164,10 @@
   else apply();
 })();
 </script>
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 </head>
 <body>
 <header class="nav">
@@ -150,6 +176,7 @@
     <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
     <a href="#cnbooks"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
     <a href="#mine"><span data-zh>我的书</span><span data-ja>マイ本棚</span></a>
+    <a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a>
     <a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a>
     <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
@@ -158,15 +185,86 @@
   </nav>
 </header>
 <main role="main">
+
+  <section class="listen-promo" id="listen-promo">
+    <div class="lp-copy">
+      <p class="lp-kicker" data-zh="精听 · 导入自己的视频" data-ja="精聴・自分の動画を入れる"></p>
+      <h2><span data-zh>视频逐句精听，<br>影子跟读。</span><span data-ja>動画を一文ずつ精聴し、<br>シャドーイング。</span></h2>
+      <p class="lp-lead"><span data-zh>上传音视频，自动拆分逐句字幕。单句循环、全屏跟读，跟着原声模仿，练就地道流利外语。</span><span data-ja>音声や動画を入れると、一文ずつの字幕に。一文ループと全画面の跟読で、原音をまねて通じる外国語へ。</span></p>
+      <ul class="lp-points">
+        <li><span data-zh>字幕跟着声音走，句间不留白</span><span data-ja>字幕は音に追いつき、文の間も消えません</span></li>
+        <li><span data-zh>全屏看字幕，句子表随手翻</span><span data-ja>全画面で字幕、一覧からすぐ飛べます</span></li>
+        <li><span data-zh>单句循环、跟读留白，想听几遍听几遍</span><span data-ja>一文ループも跟読も、好きなだけ</span></li>
+      </ul>
+      <a class="cta" href="./import.html"><span data-zh>上传视频，开始精听</span><span data-ja>動画を入れて、精聴をはじめる</span></a>
+      <p class="lp-note"><span data-zh>支持 mp4 / mov / webm / mp3 等；登记送 60 分钟转写，约两集动画。</span><span data-ja>mp4 / mov / webm / mp3 などに対応。登録で転写 60 分（アニメ二話ほど）。</span></p>
+    </div>
+    <figure class="lp-media">
+      <div class="lp-tabs" role="tablist" aria-label="演示内容 / デモの種類">
+        <button type="button" class="lp-tab" role="tab" aria-selected="false" data-demo="song"><span data-zh>歌曲</span><span data-ja>歌</span></button>
+        <button type="button" class="lp-tab is-on" role="tab" aria-selected="true" data-demo="host"><span data-zh>主播</span><span data-ja>配信</span></button>
+      </div>
+      <div class="lp-player">
+        <iframe id="jpDemoFrame" class="lp-frame" src="./listen.html?demo=host&amp;embed=1"
+          title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen></iframe>
+      </div>
+    </figure>
+  </section>
+  <script>
+(function () {
+  var tabs = document.querySelectorAll('.lp-tab');
+  var frame = document.getElementById('jpDemoFrame');
+  if (!tabs.length || !frame) return;
+  /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动；
+     iPad 全屏时反过来，由这里把 iframe 撑到整屏。 */
+  var demoFs = false;
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) return;
+    var d = e.data || {};
+    if (typeof d.jpDemoFullscreen === 'boolean') {
+      demoFs = d.jpDemoFullscreen;
+      document.body.classList.toggle('demo-fs', demoFs);
+      frame.classList.toggle('is-fs', demoFs);
+      return;
+    }
+    var h = Number(d.jpListenHeight);
+    if (!h || demoFs) return;
+    frame.style.height = Math.max(320, Math.min(860, h + 2)) + 'px';
+  });
+  function unloadDemoMedia() {
+    /* iPhone 的 WebKit 壳切换 iframe 后旧解码器不释放，会黑屏且一直缓冲。
+       先暂停并清掉旧 <video>/<audio> 的 src，再换 iframe，让解码器有时间回收。 */
+    try {
+      var doc = frame.contentDocument;
+      if (!doc) return;
+      var media = doc.querySelectorAll('video, audio');
+      for (var i = 0; i < media.length; i++) {
+        try { media[i].pause(); media[i].removeAttribute('src'); media[i].load(); } catch (e) { }
+      }
+    } catch (e) { }
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.classList.contains('is-on')) return;
+      tabs.forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-selected', 'false'); });
+      b.classList.add('is-on'); b.setAttribute('aria-selected', 'true');
+      unloadDemoMedia();
+      var next = './listen.html?demo=' + (b.getAttribute('data-demo') || 'host') + '&embed=1';
+      setTimeout(function () { frame.src = next; }, 80);
+    });
+  });
+})();
+</script>
+
+
   <section class="hero">
     <p class="eyebrow">中国語 × 精読</p>
     <h1><span data-zh>书换了语言，<br>灯还亮着。</span><span data-ja>本が言葉を変えても、<br>灯りはまだ点いている。</span></h1>
     <p class="lede"><span data-zh>小时候背过的课文，多年以后在异国的书架上又遇见。字都认得，声音却要重新学一遍。</span><span data-ja>子どものころ覚えた文章を、何年もたって、異国の本棚でまた見つける。字は知っているのに、声は覚え直さなければならない。</span></p>
-    <a class="cta" href="#cnbooks"><span data-zh>看那几本旧书</span><span data-ja>その古い本を見る</span></a>
-    <p class="trial-note"><span data-zh>一天十五分钟，基础功能都在。往后的日子照常翻页，只是这些设置先收起来。</span><span data-ja>一日十五分、基本機能はそのまま。それからもページはめくれる。設定だけが、そっとたたまれる。</span></p>
+    <p class="trial-note"><span data-zh>读书和朗读不限时，也不收费。登记后还会多一个精读工作台。</span><span data-ja>読書と朗読は時間制限なし、無料です。登録すると精読ワークベンチも使えます。</span></p>
   </section>
   <section class="books" id="cnbooks">
-    <h2><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>中文书</span><span data-ja>中国語の本</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="都是很久以前的书。作者不在了，句子还在。" data-ja="どれもずっと前の本。作者はいない。文だけが残っている。"></p>
     <div class="grid">
       <a class="book-card" href="cn/nahan.html" data-book="呐喊">
@@ -204,22 +302,34 @@
     </div>
   </section>
   <section class="books" id="mine">
-    <h2><span data-zh>我的书</span><span data-ja>マイ本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>我的书</span><span data-ja>マイ本棚</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="你自己上传的中文书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。" data-ja="自分で入れた中国語の本は、このパソコンのブラウザにだけ。公開もアップロードもしません。機種が変われば、入れ直しです。"></p>
     <p><a class="cta" href="./upload.html"><span data-zh>放一本进来</span><span data-ja>一冊入れる</span></a></p>
     <div class="grid" id="myGrid"></div>
     <p class="book-note" id="myEmpty" data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
   </section>
-  <section class="about" id="about">
-    <p><b data-zh="关于中文书：" data-ja="中国語の本について："></b><span data-zh="四本鲁迅的集子，作者一九三六年去世，作品早已进入公有领域。文本来自网络整理本，仅供参考。" data-ja="魯迅の四冊。作者は一九三六年に亡くなり、作品はすでに公有となっています。テキストはネット上の整理本から、参考までに。"></span></p>
-    <p><b data-zh="关于自己上传的书：" data-ja="自分で入れた本について："></b><span data-zh="文件不会离开你的浏览器。站点不保存、不索引、不分享你上传的内容。" data-ja="ファイルはブラウザの外へ出ません。保存も索引も共有もしません。"></span></p>
-  </section>
 </main>
 <footer>
-  <p data-zh="个人阅读项目 · 中文文本来自公开整理本 · 请勿将本站内容用于商业转载" data-ja="個人の読書プロジェクト・中国語テキストは公開整理本から・商業転載はご遠慮ください"></p>
+  <p data-zh="个人阅读项目 · 中文文本来自公开整理本" data-ja="個人の読書プロジェクト・中国語テキストは公開整理本から"></p>
 </footer>
 <script src="assets/js/cn-store.js"></script>
 <script>
+(function () {
+  document.querySelectorAll('section.books h2.books-h2').forEach(function (h) {
+    var sec = h.closest('section.books');
+    var grid = sec && sec.querySelector('.grid');
+    if (!grid) return;
+    function toggle() {
+      var open = h.getAttribute('aria-expanded') !== 'false';
+      h.setAttribute('aria-expanded', String(!open));
+      grid.hidden = open;
+    }
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  });
+})();
 (function () {
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   var tok = '';

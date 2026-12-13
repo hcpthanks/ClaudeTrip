@@ -1,13 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-ui-default="zh">
+<html lang="zh-CN" translate="no" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="日文原版小说在线阅读，汉字附假名，可以一句一句听。文本来自青空文库。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="preconnect" href="https://api.hcpthanks.ccwu.cc" crossorigin>
+<link rel="dns-prefetch" href="https://api.hcpthanks.ccwu.cc">
 <title data-zh="读书 — 日文小说精读" data-ja="読書 — 日本語小説の精読">读书 — 日文小说精读</title>
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/browser-tip.css">
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
@@ -30,7 +36,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -126,6 +146,14 @@
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -148,11 +176,11 @@
 <header class="nav">
   <a class="brand" href="./">読<em>書</em></a>
   <nav>
-    <a href="#books"><span data-zh>书库</span><span data-ja>本棚</span></a>
-    <a href="#mine"><span data-zh>我的书</span><span data-ja>マイ本棚</span></a>
-    <a href="#how"><span data-zh>读懂之后</span><span data-ja>読み終えたあと</span></a>
-    <a href="#about"><span data-zh>来源说明</span><span data-ja>出典</span></a>
+    <a href="#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
     <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <a href="#mine"><span data-zh>我的书</span><span data-ja>マイ本棚</span></a>
+    <a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a>
+<a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a>
     <a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a>
     <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
@@ -161,15 +189,96 @@
   </nav>
 </header>
 <main role="main">
+
+  <section class="units" id="units">
+    <div class="units-head">
+      <p class="lp-kicker" data-zh="小单元 · 一分钟" data-ja="小さな単元・一分"></p>
+      <h2><span data-zh>先听一分钟。</span><span data-ja>まず一分、聴く。</span></h2>
+      <p class="units-sub" data-zh="四个小场景。听一遍，再读一遍。哪一句没听清，就点哪一句。" data-ja="四つの小さな場面。一度聴いて、もう一度読む。聞き取れない文を、そのまま押す。"></p>
+      <a class="units-more" href="./units.html"><span data-zh>全部单元</span><span data-ja>すべての単元</span> →</a>
+    </div>
+    <div class="units-grid"><a class="unit-card" href="./listen.html?topic=conbini-morning"><span class="unit-lv">N5</span><span class="unit-title-ja">コンビニの朝</span><span class="unit-title-zh">便利店的早晨</span><span class="unit-meta"><span data-zh>20 句 · 58 秒</span><span data-ja>20 文・58 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=rainy-train"><span class="unit-lv">N4</span><span class="unit-title-ja">雨の日の電車</span><span class="unit-title-zh">雨天的电车</span><span class="unit-meta"><span data-zh>19 句 · 49 秒</span><span data-ja>19 文・49 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=snow-news"><span class="unit-lv">N4</span><span class="unit-title-ja">明日の雪</span><span class="unit-title-zh">明天的雪</span><span class="unit-meta"><span data-zh>5 句 · 21 秒</span><span data-ja>5 文・21 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a><a class="unit-card" href="./listen.html?topic=bus-stop-rain"><span class="unit-lv">N5</span><span class="unit-title-ja">雨がやんだバス停</span><span class="unit-title-zh">雨停了的公交站</span><span class="unit-meta"><span data-zh>12 句 · 24 秒</span><span data-ja>12 文・24 秒</span></span><span class="unit-go" aria-hidden="true">→</span></a></div>
+  </section>
+
+  <section class="listen-promo" id="listen-promo">
+    <div class="lp-copy">
+      <p class="lp-kicker" data-zh="精听 · 导入自己的视频" data-ja="精聴・自分の動画を入れる"></p>
+      <h2><span data-zh>视频逐句精听，<br>影子跟读。</span><span data-ja>動画を一文ずつ精聴し、<br>シャドーイング。</span></h2>
+      <p class="lp-lead"><span data-zh>上传音视频，自动拆分逐句字幕。单句循环、全屏跟读，跟着原声模仿，练就地道流利外语。</span><span data-ja>音声や動画を入れると、一文ずつの字幕に。一文ループと全画面の跟読で、原音をまねて通じる外国語へ。</span></p>
+      <ul class="lp-points">
+        <li><span data-zh>字幕跟着声音走，句间不留白</span><span data-ja>字幕は音に追いつき、文の間も消えません</span></li>
+        <li><span data-zh>全屏看字幕，句子表随手翻</span><span data-ja>全画面で字幕、一覧からすぐ飛べます</span></li>
+        <li><span data-zh>单句循环、跟读留白，想听几遍听几遍</span><span data-ja>一文ループも跟読も、好きなだけ</span></li>
+      </ul>
+      <a class="cta" href="./import.html"><span data-zh>上传视频，开始精听</span><span data-ja>動画を入れて、精聴をはじめる</span></a>
+      <p class="lp-note"><span data-zh>支持 mp4 / mov / webm / mp3 等；登记送 60 分钟转写，约两集动画。</span><span data-ja>mp4 / mov / webm / mp3 などに対応。登録で転写 60 分（アニメ二話ほど）。</span></p>
+    </div>
+    <figure class="lp-media">
+      <div class="lp-tabs" role="tablist" aria-label="演示内容 / デモの種類">
+        <button type="button" class="lp-tab" role="tab" aria-selected="false" data-demo="song"><span data-zh>歌曲</span><span data-ja>歌</span></button>
+        <button type="button" class="lp-tab is-on" role="tab" aria-selected="true" data-demo="host"><span data-zh>主播</span><span data-ja>配信</span></button>
+      </div>
+      <div class="lp-player">
+        <iframe id="jpDemoFrame" class="lp-frame" src="./listen.html?demo=host&amp;embed=1"
+          title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen></iframe>
+      </div>
+    </figure>
+  </section>
+  <script>
+(function () {
+  var tabs = document.querySelectorAll('.lp-tab');
+  var frame = document.getElementById('jpDemoFrame');
+  if (!tabs.length || !frame) return;
+  /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动；
+     iPad 全屏时反过来，由这里把 iframe 撑到整屏。 */
+  var demoFs = false;
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) return;
+    var d = e.data || {};
+    if (typeof d.jpDemoFullscreen === 'boolean') {
+      demoFs = d.jpDemoFullscreen;
+      document.body.classList.toggle('demo-fs', demoFs);
+      frame.classList.toggle('is-fs', demoFs);
+      return;
+    }
+    var h = Number(d.jpListenHeight);
+    if (!h || demoFs) return;
+    frame.style.height = Math.max(320, Math.min(860, h + 2)) + 'px';
+  });
+  function unloadDemoMedia() {
+    /* iPhone 的 WebKit 壳切换 iframe 后旧解码器不释放，会黑屏且一直缓冲。
+       先暂停并清掉旧 <video>/<audio> 的 src，再换 iframe，让解码器有时间回收。 */
+    try {
+      var doc = frame.contentDocument;
+      if (!doc) return;
+      var media = doc.querySelectorAll('video, audio');
+      for (var i = 0; i < media.length; i++) {
+        try { media[i].pause(); media[i].removeAttribute('src'); media[i].load(); } catch (e) { }
+      }
+    } catch (e) { }
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.classList.contains('is-on')) return;
+      tabs.forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-selected', 'false'); });
+      b.classList.add('is-on'); b.setAttribute('aria-selected', 'true');
+      unloadDemoMedia();
+      var next = './listen.html?demo=' + (b.getAttribute('data-demo') || 'host') + '&embed=1';
+      setTimeout(function () { frame.src = next; }, 80);
+    });
+  });
+})();
+</script>
+
+
   <section class="hero">
     <p class="eyebrow">日本語 × 精読</p>
     <h1><span data-zh>像听音乐一样，<br>读一本书。</span><span data-ja>音楽を聴くように、<br>一冊の本を。</span></h1>
     <p class="lede"><span data-zh>掀开第一页，单词依旧留不住。故事，已经走到第三章，语言不是靠背诵记下的，是一行一行，慢慢读进心里的风景。</span><span data-ja>最初のページを開いても、単語はまだ覚えられない。物語はもう三章目まで来た。言葉は暗記で覚えるものじゃない。一行ずつ、ゆっくり心に刻まれていく景色だ。</span></p>
-    <a class="cta" href="#books"><span data-zh>翻开第一本</span><span data-ja>最初の一冊を開く</span></a>
-    <p class="trial-note" id="trialNote"><span data-zh>一天十五分钟，基础功能都在。往后的日子照常翻页，只是这些设置先收起来。</span><span data-ja>一日十五分、基本機能はそのまま。それからもページはめくれる。設定だけが、そっとたたまれる。</span><a class="trial-pay" href="./pay.html"><b>¥100</b><span data-zh>，两年</span><span data-ja>で二年</span></a><span data-zh>。</span><span data-ja>。</span></p>
+    <p class="trial-note" id="trialNote"><span data-zh>读书和朗读不限时，也不收费。AI 讲解与翻译每天有次数，通票把次数放大十倍。</span><span data-ja>読書と朗読は時間制限なし、無料です。AI 解説と翻訳には一日の回数があり、定期券で十倍になります。</span><a class="trial-pay" href="./pay.html"><b>¥100</b><span data-zh>，两年</span><span data-ja>で二年</span></a><span data-zh>。</span><span data-ja>。</span></p>
   </section>
   <section class="books" id="books">
-    <h2><span data-zh>书库</span><span data-ja>本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>日文书</span><span data-ja>日本語の本</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="文本来自青空文库。每一页的字上，都带着读音。" data-ja="テキストは青空文庫から。どのページの字にも、読みがついています。"></p>
     <div class="grid">
       <a class="book-card" href="books/ningen-shikkaku.html" data-book="人間失格" data-chapters="7">
@@ -263,39 +372,33 @@
     </div>
   </section>
   <section class="books" id="mine">
-    <h2><span data-zh>我的书</span><span data-ja>マイ本棚</span></h2>
+    <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>我的书</span><span data-ja>マイ本棚</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="你自己上传的日文原书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。" data-ja="自分で入れた日本語の本は、このパソコンのブラウザにだけ。公開もアップロードもしません。機種が変われば、入れ直しです。"></p>
     <p><a class="cta" href="./upload-ja.html"><span data-zh>放一本进来</span><span data-ja>一冊入れる</span></a></p>
     <div class="grid" id="myGrid"></div>
     <p class="book-note" id="myEmpty" data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
   </section>
-  <section class="how" id="how">
-    <h2 data-zh="读懂之后，日子会多出一点什么" data-ja="読めるようになると、日々に少しだけ何かが増える"></h2>
-    <p class="sub" data-zh="不是多背几千个单词。是少了一层翻译。" data-ja="何千語も覚えることじゃない。翻訳が一枚、減ること。"></p>
-    <div class="vision">
-      <p data-zh="新书上市那天，我读的是原版。译本还没出。" data-ja="新刊の発売日、読んだのは原書だった。訳本はまだ出ていない。"></p>
-      <p data-zh="台词落进耳朵。语气和停顿，都还在。" data-ja="台詞が耳に落ちてくる。語気も間も、そのまま。"></p>
-      <p data-zh="菜单、告示、邻桌的闲聊。不再是背景音。" data-ja="メニュー、貼り紙、隣の席の話し声。もう背景音じゃない。"></p>
-    </div>
-    <p class="vision-close" data-zh="读懂了，故事就自己走进来。" data-ja="読めたとき、物語はひとりでに入ってくる。"></p>
-    <h3 class="how-title" data-zh="把读过的每一页，变成一次练习" data-ja="読んだページを、一回の練習に。"></h3>
-    <p class="sub" data-zh="看清每个字，听见每句话，问懂每个难点，再回到上次停下的地方。" data-ja="一字ずつ見て、一文ずつ聞いて、わからないところを聞いて、また前回の場所へ。"></p>
-    <div class="feats">
-      <div class="feat"><b data-zh="假名标注" data-ja="ふりがな"></b><span data-zh="字的上方是读音。想自测的时候，把它们收起来。" data-ja="字の上に読み。試したいときは、そっと隠せます。"></span></div>
-      <div class="feat"><b data-zh="逐句朗读" data-ja="一文ずつ朗読"></b><span data-zh="点右下的大圆钮，从正在读的这一句开始。语速、音色，都可以换。" data-ja="右下の大きな丸を押すと、いま読んでいる文から。速さも声も変えられます。"></span></div>
-      <div class="feat"><b data-zh="句子解析" data-ja="文の解析"></b><span data-zh="选中一句，让它讲讲意思和语法。接本地 Ollama，或者自己的 Key。" data-ja="一文を選んで、意味と文法を聞く。ローカルの Ollama か、自分の Key で。"></span></div>
-      <div class="feat feat-bookmark"><span class="feat-mark" aria-hidden="true">栞</span><b data-zh="合上，就是书签" data-ja="閉じれば、しおり"></b><span data-zh="按段落记住位置。换字号、改窗口，回来还是那一句。首页写着读到第几章。" data-ja="段落ごとに場所を覚える。文字を変えても、窓を変えても、戻ればあの一文。トップには何章まで読んだか。"></span></div>
-    </div>
-  </section>
-  <section class="about" id="about">
-    <p><b data-zh="来源说明：" data-ja="出典："></b><span data-zh="文本来自 "></span><span data-ja="テキストは "></span><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener"><span data-zh>青空文库</span><span data-ja>青空文庫</span></a><span data-zh="，每本书页底部标注了底本与录入者信息，转载时请保留。" data-ja="から。各書籍の末尾に底本と入力者の情報があります。転載時はそのまま残してください。"></span></p>
-    <p><b data-zh="关于自己上传的书：" data-ja="自分で入れた本について："></b><span data-zh="日文原书放" data-ja="日本語の本は"></span><a href="./upload-ja.html"><span data-zh>日文书库 · 我的书</span><span data-ja>日本語の本棚・マイ本棚</span></a><span data-zh="，中文书放" data-ja="へ、中国語の本は"></span><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><span data-zh="。支持 txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内。文件只存在你的浏览器里，不公开、不索引，换设备要重传。" data-ja="へ。txt / pdf / epub / mobi / azw3 / fb2、一冊50MBまで。ファイルはブラウザの中だけ。公開も索引もされず、機種が変われば入れ直しです。"></span></p>
-  </section>
 </main>
 <footer>
-  <p data-zh="个人阅读项目 · 内容来自青空文库 · 请勿将本站内容用于商业转载" data-ja="個人の読書プロジェクト・テキストは青空文庫から・商業転載はご遠慮ください"></p>
+  <p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p>
 </footer>
 <script>
+(function () {
+  document.querySelectorAll('section.books h2.books-h2').forEach(function (h) {
+    var sec = h.closest('section.books');
+    var grid = sec && sec.querySelector('.grid');
+    if (!grid) return;
+    function toggle() {
+      var open = h.getAttribute('aria-expanded') !== 'false';
+      h.setAttribute('aria-expanded', String(!open));
+      grid.hidden = open;
+    }
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  });
+})();
 (function () {
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function paintCards() {
@@ -343,11 +446,12 @@
     var pay = lastPay
       ? '<a class="trial-pay" href="./pay.html"><b>¥100</b>' + T('，两年', 'で二年') + '</a>'
       : '';
-    note.innerHTML = T(lastZh, lastJa) + pay + '。';
+    note.innerHTML = T(lastZh, lastJa) + pay + (/[。！？]$/.test(T(lastZh, lastJa)) ? '' : '。');
     note.classList.toggle('over', !!lastOver);
   }
   function setNote(zh, ja, pay, over) {
     lastZh = zh; lastJa = ja; lastPay = !!pay; lastOver = !!over;
+    note.hidden = false;
     renderNote();
   }
   if (window.UI) UI.onChange(renderNote);
@@ -364,24 +468,13 @@
   }
   function paint(s) {
     if (!s) return;
-    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。全站的书都能读。', '定期券・残り' + span(s.remaining) + '。すべての本が読めます。', false, false); return; }
-    if (s.state === 'member') { setNote('完整功能还剩 ' + span(s.remaining) + '。', '全機能の残り ' + span(s.remaining) + '。', false, false); return; }
-    if (s.state === 'daily') { setNote('今天的十五分钟还剩 ' + span(s.remaining) + '。', '今日の十五分、残り ' + span(s.remaining) + '。', false, false); return; }
-    if (s.state === 'staying') {
-      setNote('今日已读 ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分钟，读满就换十五分钟。',
-        '今日は ' + Math.round((s.todaySeconds || 0) / 60) + ' / 10 分。読み切ると十五分に。', false, false);
-      return;
-    }
-    if (s.state === 'limited') {
-      setNote('今天的功能时间用完了。书还可以继续读。', '今日の機能時間は終わりました。本はまだ読めます。', false, true);
-    }
+    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。AI 额度放大十倍。', '定期券・残り' + span(s.remaining) + '。AI の回数が十倍に。', false, false); return; }
+    /* 2026-12-08 起基础朗读不限时：登录后只报身份，不再报倒计时 */
+    setNote('已登录 · 基础朗读不限时。', 'ログイン済み・朗読は時間制限なし。', false, false);
   }
   if (!tok) {
-    var gs = +(ls('jp-guest-start') || 0);
-    var left = gs ? 15 * 60 * 1000 - (Date.now() - gs) : 0;
-    if (left > 0) setNote('未登记 · 今天还剩 ' + span(left), '未登録・今日は残り ' + span(left), false, false);
-    else setNote('登记之后，三日之内，基础功能全开。三日过后，每日初启，仍有一刻钟相伴。',
-      '登録すると、三日間は基本機能がすべて。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。', true, false);
+    setNote('未登记 · 基础朗读不限时。登记后多一个精读工作台。',
+      '未登録・朗読は時間制限なし。登録すると精読ワークベンチが増えます。', true, false);
     return;
   }
   paint(ent);
@@ -432,6 +525,35 @@
   }
   JPStore.list(JPStore.owner()).then(render).catch(function () { });
   if (window.UI) UI.onChange(function () { render(cache); });
+})();
+</script>
+<script>
+/* T3c：首页空闲时预取前三本书页，悬停 / 按住任一卡片再补一条；2G 与省流量模式不预取 */
+(function () {
+  var cards = document.querySelectorAll('section.books#books .grid .book-card');
+  if (!cards.length) return;
+  var conn = navigator.connection || navigator.mozConnection || {};
+  if (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')) return;
+  var done = {};
+  function prefetch(href) {
+    if (!href || done[href]) return;
+    done[href] = 1;
+    var l = document.createElement('link');
+    l.rel = 'prefetch'; l.as = 'document';
+    l.setAttribute('fetchpriority', 'low');
+    l.href = href;
+    document.head.appendChild(l);
+  }
+  function warm() {
+    for (var i = 0; i < cards.length && i < 3; i++) prefetch(cards[i].getAttribute('href'));
+  }
+  cards.forEach(function (c) {
+    function once() { prefetch(c.getAttribute('href')); }
+    c.addEventListener('pointerenter', once, { passive: true, once: true });
+    c.addEventListener('touchstart', once, { passive: true, once: true });
+  });
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 3000 });
+  else setTimeout(warm, 1500);
 })();
 </script>
 <script src="assets/js/browser-tip.js"></script>

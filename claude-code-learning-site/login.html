@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-ui-default="zh">
+<html lang="zh-CN" translate="no" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-zh="登录 — 读书" data-ja="ログイン — 読書">登录 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/browser-tip.css">
 <style>
 .auth-main { max-width: 460px; margin: 0 auto; padding: clamp(40px, 8vw, 88px) clamp(16px, 4vw, 32px) 80px; }
 .auth-card { padding: clamp(24px, 4vw, 36px); background: var(--paper-2); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
-.auth-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(24px, 3.6vw, 30px); line-height: 1.45; margin: 0 0 12px; }
-.auth-lead { color: var(--ink-soft); font-size: 14.5px; line-height: 1.85; margin: 0 0 22px; }
-.auth-label { display: block; font-size: 12.5px; color: var(--muted); margin: 0 0 6px; }
+.auth-card h1 { font-family: var(--serif); font-weight: 600; font-size: 24px; line-height: 1.45; margin: 0 0 12px; text-wrap: balance; }
+.auth-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.85; margin: 0 0 22px; }
+.auth-label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
 .auth-input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
   background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
 .auth-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -31,6 +32,10 @@
 .auth-back { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .auth-back:hover { color: var(--accent); }
 </style>
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
@@ -53,7 +58,21 @@
     if (d === 'zh' || d === 'ja') return d;
     return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
   }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
   function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
     var d = ROOT.getAttribute('data-ui-default');
     if (d === 'zh' || d === 'ja') return d;
     // 日文书默认中文界面，中文书默认日文界面
@@ -149,6 +168,14 @@
     if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
   });
 
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
   window.UI = {
     KEY: KEY,
     lang: lang,
@@ -171,8 +198,8 @@
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./index.html#books"><span data-zh>书库</span><span data-ja>本棚</span></a>
-    <a href="./index.html#how"><span data-zh>读懂之后</span><span data-ja>読み終えたあと</span></a>
+    <a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
     <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
@@ -182,8 +209,8 @@
 <main class="auth-main" role="main">
   <div class="auth-card">
     <p class="eyebrow" data-zh="登记" data-ja="登録"></p>
-    <h1 data-zh="留个邮箱，三天全开。" data-ja="メールをひとつ。三日間、全部。"></h1>
-    <p class="auth-lead" data-zh="十分钟内验证码可用，无密码之忧。待到三日后，每日初启，即有一刻钟相伴。" data-ja="認証コードは十分間。パスワードの心配はいりません。三日を過ぎても、毎日はじめに開けば、十五分がそばにいます。"></p>
+    <h1 data-zh="留个邮箱，多一张书桌。" data-ja="メールをひとつ。机がひとつ。"></h1>
+    <p class="auth-lead" data-zh="十分钟内验证码可用，无密码之忧。登记后开放精读工作台，讲解每天十次、翻译每天六十次；基础朗读一直不限时。" data-ja="認証コードは十分間。パスワードの心配はいりません。登録すると精読ワークベンチが開き、解説は一日十回、翻訳は一日六十回。朗読はずっと時間制限なしです。"></p>
 
     <div id="authForm">
       <label class="auth-label" for="email" data-zh="邮箱" data-ja="メール"></label>
@@ -210,8 +237,10 @@
 </main>
 <script>
 (function () {
-  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+  var forceProd = /[?&]api=prod(?:&|$)/.test(location.search);
+  var API = (!forceProd && (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
     ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  var localish = API.indexOf('127.0.0.1') !== -1;
   var emailEl = document.getElementById('email');
   var codeEl = document.getElementById('code');
   var sendBtn = document.getElementById('send');
@@ -295,7 +324,7 @@
         sendBtn.setAttribute('data-zh', '重新发送');
         sendBtn.setAttribute('data-ja', 'もう一度送る');
         sendBtn.textContent = T('重新发送', 'もう一度送る');
-        if (res.d.devCode) { codeEl.value = res.d.devCode; msg(T('本地模式：验证码 ', 'ローカルモード：認証コード ') + res.d.devCode, 'ok'); }
+        if (localish && res.d.devCode) { codeEl.value = res.d.devCode; msg(T('本地模式：验证码 ', 'ローカルモード：認証コード ') + res.d.devCode, 'ok'); }
         else msg(T('验证码已发出，十分钟内有效', '認証コードを送りました。十分間有効です'), 'ok');
         codeEl.focus();
       })

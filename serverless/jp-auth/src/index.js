@@ -2,6 +2,11 @@
 
 import { isMatroska, needsFaststartFix } from './media.js';
 import { fromOf, guessLangFromText, langOfSource } from './lang.js';
+import {
+  cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
+  normalizeExplainLang, normalizeGenre, parseTerms, sanitizeExplanation,
+  validateExplanation, validateTranslations
+} from './quality.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -792,7 +797,7 @@ export default {
       if (request.method === 'GET' && path === '/ingest-cues') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await ingestCues(env, uid, url, cors);
+        return await ingestCues(env, uid, url, cors, request);
       }
       if (request.method === 'POST' && path === '/ingest-cues') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -1989,100 +1994,6 @@ function langOfTranscript(t0, cues) {
   return guessLangFromText(sample);
 }
 
-/* 转写结果整理成逐句字幕。
-   fun-asr 的 sentences 偶尔会漏掉纯英文的短句，但顶层 words 里通常还有时间戳；
-   这里把「不在任何句子里、或句子文字里找不到这个词」的词补成一句，别让英文整段消失。 */
-function cuesFromTranscript(t0) {
-  const norm = s => String(s == null ? '' : s).replace(/[\s。、，,.!?！？「」『』]/g, '').toLowerCase();
-  const sentences = [];
-  for (const s of (Array.isArray(t0.sentences) ? t0.sentences : [])) {
-    const text = String(s.text || '').trim();
-    const start = Number(s.begin_time);
-    const end = Number(s.end_time);
-    if (!text || !isFinite(start) || !isFinite(end) || end <= start) continue;
-    sentences.push({ start_ms: start, end_ms: end, text: text.slice(0, 800), norm: norm(text) });
-  }
-  sentences.sort((a, b) => a.start_ms - b.start_ms);
-
-  const words = (Array.isArray(t0.words) ? t0.words : [])
-    .map(w => ({
-      text: String(w.text || ''),
-      punct: String(w.punctuation || ''),
-      start: Number(w.begin_time),
-      end: Number(w.end_time)
-    }))
-    .filter(w => w.text.trim() && isFinite(w.start) && isFinite(w.end) && w.end > w.start)
-    .sort((a, b) => a.start - b.start);
-
-  /* 单词和句子都按时间排序，用一个推进的指针判断覆盖，长片也不会退化成 O(句×词) */
-  let si = 0;
-  const covered = w => {
-    while (si < sentences.length && sentences[si].end_ms < w.start - 120) si++;
-    const want = norm(w.text);
-    for (let j = si; j < sentences.length && sentences[j].start_ms <= w.end + 120; j++) {
-      const s = sentences[j];
-      if (s.start_ms - 120 <= w.start && w.end <= s.end_ms + 120) {
-        if (!want || s.norm.indexOf(want) >= 0) return true;
-      }
-    }
-    return false;
-  };
-
-  const extra = [];
-  let run = [];
-  const flush = () => {
-    if (!run.length) return;
-    let text = '';
-    for (const w of run) {
-      const piece = w.text + w.punct;
-      /* 英文词之间补空格；日语汉字 / 假名之间不补 */
-      if (text && /[A-Za-z0-9]$/.test(text) && /^[A-Za-z0-9]/.test(piece)) text += ' ';
-      text += piece;
-    }
-    text = text.replace(/\s+/g, ' ').trim();
-    /* 只补英文 / 拉丁字母：日语句子之间的分词差异不该再生成一条重复字幕 */
-    if (text.length >= 2 && /[A-Za-z]/.test(text)) {
-      extra.push({ start_ms: run[0].start, end_ms: run[run.length - 1].end, text: text.slice(0, 800) });
-    }
-    run = [];
-  };
-  for (const w of words) {
-    if (covered(w)) { flush(); continue; }
-    if (run.length && w.start - run[run.length - 1].end > 500) flush();
-    run.push(w);
-    if (w.end - run[0].start > 9000) flush();
-    if (/[。！？.!?]$/.test(String(w.punct || '').trim())) flush();
-  }
-  flush();
-
-  const all = sentences.concat(extra).sort((a, b) => a.start_ms - b.start_ms);
-  /* 个别结果只有整段 transcript，没有 sentences；至少留一句，别让整条媒体看不见字幕 */
-  if (!all.length && String(t0.transcript || '').trim()) {
-    const end = Number(t0.content_duration) || Number(t0.original_duration_in_milliseconds) || 0;
-    all.push({ start_ms: 0, end_ms: Math.max(1000, end), text: String(t0.transcript).trim().slice(0, 800) });
-  }
-  const out = [];
-  for (const c of all) {
-    if (!c.text) continue;
-    const prev = out[out.length - 1];
-    /* 时间重叠且文字互相包含时并成一句，避免补出来的英文和原句重复。 */
-    if (prev && c.start_ms < prev.end_ms - 150) {
-      const a = norm(prev.text), b = norm(c.text);
-      if (a && b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) {
-        if (c.text.length > prev.text.length) prev.text = c.text;
-        prev.end_ms = Math.max(prev.end_ms, c.end_ms);
-        continue;
-      }
-    }
-    if (prev && c.start_ms < prev.end_ms) c.start_ms = prev.end_ms;
-    if (c.end_ms <= c.start_ms) continue;
-    out.push({ start_ms: Math.round(c.start_ms), end_ms: Math.round(c.end_ms), text: c.text });
-    if (out.length >= ASR_MAX_CUES) break;
-  }
-  out.forEach((c, i) => { c.idx = i; });
-  return out;
-}
-
 async function ingestPoll(env, uid, url, cors) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
@@ -2184,7 +2095,7 @@ async function ingestPoll(env, uid, url, cors) {
   }, 200, cors);
 }
 
-async function ingestCues(env, uid, url, cors) {
+async function ingestCues(env, uid, url, cors, request) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
@@ -2199,6 +2110,7 @@ async function ingestCues(env, uid, url, cors) {
   return json({
     ok: true, id, status: row.status,
     lang: row.lang || guessLangFromText(sample),
+    country: (request && request.cf && request.cf.country) || '',
     key: row.object_key, cues: (rows.results || [])
   }, 200, cors);
 }
@@ -3226,6 +3138,14 @@ async function songAssist(env, uid, body, cors) {
    阅读页的「我自己接模型」仍然保留，但只是进阶选项。 */
 
 const AI_PROMPT_VERSION = 3;
+/* 讲解要求「」可回溯引用后单独升版；不和翻译缓存绑在一起。
+   v5：讲解语言改由读者 / UI 语言决定，提示词不再假定素材语言。 */
+const EXPLAIN_PROMPT_VERSION = 5;
+const EXPLAIN_PROMPT_VERSION_PREV = 4;   // 老缓存只在语言口径一致时回落
+/* 校验阈值单独升版：提示词没变、判定标准变了，也不能命中旧缓存。
+   v2：语言四态 + 引用三分 + 讲解语言独立于素材语言。 */
+const EXPLAIN_VALIDATOR_VERSION = 2;
+const EXPLAIN_VALIDATOR_VERSION_PREV = 1;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
@@ -3248,36 +3168,50 @@ const AI_EST_OUT = 250;
 const AI_IP_DAILY = 100;            // 单个出口 IP 每日上限，付费不限
 const AI_ALERT_LEVELS = [0.5, 0.8, 1];
 
-const EXPLAIN_SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原文。
+/* 讲解语言按读者 / UI 语言决定，和素材语言无关。 */
+const EXPLAIN_SYS = `你是精读老师，学生是中文母语的学习者。
 请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
 只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：
 不要翻译它们，不要解释它们，不要把它们的词写进【生词】，也不要让它们出现在【句意】【语法】【语气与语境】里。
-如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、助词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
+如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、助词 / 语气词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
 输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
 
 【句意】
-先给自然的中文意译，再用「」给一份贴近原文语序的直译。
+先给自然的意译，再用「」给一份贴近原文语序的直译。原文本身就是中文时，只调语序、保留原字。
 
 【语法】
-逐条列出句中的语法点、句型和关键助词。每条一行，格式：引用原文片段 —— 接续方式；在这句话里起什么作用。
+逐条列出句中的语法点、句型和关键虚词。每条一行，格式：「引用原文片段」 —— 接续方式；在这句话里起什么作用。引用的片段必须能在原句里逐字出现；词典形、原形等改写形式放进〈〉，不要放进「」。
 只列真正影响理解的，通常 2~6 条。
 
 【语气与语境】
 说话人的态度、省略了什么、有什么潜台词。
 
-【生词】
-只列这段原文里实际出现的、影响理解的词。格式：词（平假名读音）词性 —— 释义。没有就写「无」。`;
+讲解正文用中文；只有「」里的原句保留原文。
 
-/* 中文素材的讲解：学生是日语母语的汉语学习者，输出日语。 */
-const EXPLAIN_SYS_ZH2JA = `你是汉语精读老师。学生是日语母语的汉语学习者，正在读中文原文。
-请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
-只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：不要翻译它们，不要解释它们，不要把它们的词写进【新出単語】，也不要让它们出现在【意味】【文法】【語気と文脈】里。
-如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、语气词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
-输出用日语，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
-【意味】先给自然的日语意译，再用「」给一份贴近中文语序的直译。
-【文法】逐条列出句中的语法点、句型和关键词（的・了・在・把・被・过・吧 这类）。每条一行，格式：引用原文片段 —— 接续与用法；在这句话里起什么作用。只列真正影响理解的，通常 2~6 条。
-【語気と文脈】说话人的态度、省略了什么、有什么潜台词。
-【新出単語】只列这段原文里实际出现的、影响理解的词。格式：词（拼音）词性 —— 日语释义。没有就写「なし」。`;
+【生词】
+只列这段原文里实际出现的、影响理解的词。格式：词（读音）词性 —— 释义。原文是日语时读音写平假名，原文是中文时写拼音。没有就写「无」。`;
+
+/* 日语讲解：读者是日语母语者，与素材语言无关。 */
+const EXPLAIN_SYS_JA = `あなたは精読の先生で、学習者は日本語母語話者です。
+与えられた原文だけをもとに解説し、文にない文法や語彙を作らないでください。不確かなところは不確かだと書いてください。
+<<<解説する文>>> の部分だけを解説します。<<<前の文>>> と <<<次の文>>> は文脈を理解するためだけのものです：翻訳しない、解説しない、【新出単語】に書かない、【意味】【文法】【語気と文脈】にも出さないでください。
+<<<解説する文>>> が文の途中（読点・助詞・文末記号なしで終わる）なら、その文だけを扱い、次の文とつなげないでください。
+出力は日本語、プレーンテキストで、Markdown 記号（#、**、-）は使わない。次の四段で出力：
+
+【意味】
+まず自然な日本語の言い換え、次に「」で原文の語順に沿った直訳。
+
+【文法】
+文中の文法・文型・重要な虚詞を一つずつ挙げる。各行は「原文の逐字引用」 —— 接続と、この文での働き。引用は原文にそのまま存在する文字列でなければならない。辞書形・原形・口語形などの言い換えは〈〉に入れ、「」には入れない。
+理解に必要なものだけ、通常 2~6 条。
+
+【語気と文脈】
+話し手の態度、省略されているもの、含意。
+
+解説本文は日本語で書き、「」の中の原文だけは原文のまま残す。
+
+【新出単語】
+この原文に実際に出てくる、理解に必要な語だけ。形式：語（読み）品詞 —— 意味。原文が日本語なら読みはひらがな、中国語ならピンイン。なければ「なし」。`;
 
 const TRANSLATE_SYS = `你是日译中译者。把用户给的一句日语译成自然、口语化的中文。
 只输出译文本身，不要解释，不要加引号，不要保留日语原文。
@@ -3883,8 +3817,32 @@ async function aiChat(env, key, cfg, system, user, maxTokens) {
   return second;
 }
 
+/* 上传任务：以 D1 里的 cue 原文为准，避免客户端把译文 / 改写当原文传进来。
+   书籍、单元、资料池没有 ingest_cues 行，才回落到客户端文本。
+   同时取 tr，用来诊断「引用对象错位」（引了译文而不是原文）。 */
+async function sourceCueText(env, uid, src, idx) {
+  const id = String(src || '').trim().slice(0, 80);
+  if (!id || !/^[A-Za-z0-9_-]{1,80}$/.test(id) || !Number.isInteger(idx) || idx < 0) {
+    return { text: '', tr: '', others: [] };
+  }
+  const rows = await env.DB.prepare(
+    'SELECT c.idx, c.text, c.tr FROM ingest_cues c JOIN ingest_jobs j ON j.id = c.job_id ' +
+    'WHERE c.job_id = ? AND c.idx BETWEEN ? AND ? AND j.user_id = ?'
+  ).bind(id, Math.max(0, idx - 1), idx + 1, uid).all();
+  const list = (rows && rows.results) || [];
+  const hit = list.find(row => Number(row.idx) === idx);
+  return {
+    text: hit ? String(hit.text || '') : '',
+    tr: hit ? String(hit.tr || '') : '',
+    others: list.filter(row => Number(row.idx) !== idx).map(row => String(row.text || ''))
+  };
+}
+
 async function aiExplain(env, uid, body, cors, request) {
-  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const bodyText = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const cue = await sourceCueText(env, uid, body && body.src, Number(body && body.cue));
+  const sourceFrom = cue.text ? 'server' : 'client';
+  const text = String(cue.text || bodyText).replace(/\s+/g, ' ').trim();
   const before = String((body && body.before) || '').slice(0, 200);
   const after = String((body && body.after) || '').slice(0, 200);
   const kind = String((body && body.kind) || 'sentence');
@@ -3902,11 +3860,28 @@ async function aiExplain(env, uid, body, cors, request) {
   const day = dayInShanghai(Date.now());
   const max = aiLimit(env, 'explain', tier);
   const used = await aiUsed(env, uid, day, 'explain');
-  /* 中文素材的讲解单独算缓存：只给它加前缀，日文素材的旧缓存保持有效。 */
-  const hash = await sha256Hex((from === 'zh' ? 'zh2ja|' : '') +
-    ['explain', model, AI_PROMPT_VERSION, kind, before, text, after].join('|'));
+  /* 讲解语言跟读者 / UI 语言走，和素材语言无关；翻译方向仍看素材语言。 */
+  const explainLang = normalizeExplainLang(body && (body.explainLang || body.uiLang)) ||
+    (from === 'zh' ? 'ja' : 'zh');
+  const explainZh = explainLang === 'zh';
+  /* 缓存键：素材方向 + 体裁 + 讲解语言 + 校验器 / 提示词版本。 */
+  const genre = normalizeGenre(body && body.genre);
+  const cacheBase = (from === 'zh' ? 'zh2ja|' : '') +
+    (genre === 'speech' ? '' : 'genre:' + genre + '|') +
+    'validator:' + EXPLAIN_VALIDATOR_VERSION + '|src:' + sourceFrom + '|';
+  const cacheText = ['explain', model, EXPLAIN_PROMPT_VERSION, kind, before, text, after].join('|');
+  const hash = await sha256Hex('explainLang:' + explainLang + '|' + cacheBase + cacheText);
+  /* 老缓存（v4）只在语言口径一致时回落：日文素材 + 中文讲解。
+     中文素材的旧讲解是「日语标题 + 中文正文」的坏数据，一律重新生成。 */
+  let legacyHash = '';
+  if (from !== 'zh' && explainZh) {
+    const legacyBase = (genre === 'speech' ? '' : 'genre:' + genre + '|') +
+      'validator:' + EXPLAIN_VALIDATOR_VERSION_PREV + '|src:' + sourceFrom + '|';
+    const legacyText = ['explain', model, EXPLAIN_PROMPT_VERSION_PREV, kind, before, text, after].join('|');
+    legacyHash = await sha256Hex(legacyBase + legacyText);
+  }
 
-  const cached = await aiCacheGet(env, hash);
+  const cached = await aiCacheGet(env, hash) || (legacyHash ? await aiCacheGet(env, legacyHash) : null);
   if (cached) {
     await aiBump(env, uid, day, 'explain', { hit: true, tier: tier });
     return json({ ok: true, reply: cached, cached: true, remaining: Math.max(0, max - used) }, 200, cors);
@@ -3932,29 +3907,97 @@ async function aiExplain(env, uid, body, cors, request) {
     return withCors(rateLimited('今天的解析次数用完了', 3600), cors);
   }
 
+  /* 提示词里的段名跟讲解语言走，模型看到的上下文标记也一致。 */
+  const labels = explainZh
+    ? { before: '前一句', target: '要讲解的句子', after: '后一句', none: '（无）' }
+    : { before: '前の文', target: '解説する文', after: '次の文', none: '（なし）' };
   const fragment = !/[。！？!?」』””）)]$/.test(text);
-  const note = from === 'zh'
-    ? '\n\n（注意：<<<要讲解的句子>>> は文の途中です。この文だけを説明し、次の文と合わせないでください。）'
-    : '\n\n（注意：<<<要讲解的句子>>> 是半句，只讲这一句本身，不要和后一句合并。）';
-  const prompt = '<<<前一句>>>\n' + (before || '（无）')
-    + '\n\n<<<要讲解的句子>>>\n' + text
-    + '\n\n<<<后一句>>>\n' + (after || '（无）') + (fragment ? note : '');
-  const up = await aiChat(env, 'ai.explain', cfg,
-    from === 'zh' ? EXPLAIN_SYS_ZH2JA : EXPLAIN_SYS, prompt, 700);
+  const note = explainZh
+    ? '（注意：<<<' + labels.target + '>>> 是半句，只讲这一句本身，不要和后一句合并。）'
+    : '（注意：<<<' + labels.target + '>>> は文の途中です。この文だけを説明し、次の文と合わせないでください。）';
+  const prompt = '<<<' + labels.before + '>>>\n' + (before || labels.none)
+    + '\n\n<<<' + labels.target + '>>>\n' + text
+    + '\n\n<<<' + labels.after + '>>>\n' + (after || labels.none) + (fragment ? '\n\n' + note : '');
+  const fromZh = from === 'zh';
+  const rule = explainGenreRule(genre, fromZh, explainZh);
+  const sys = (explainZh ? EXPLAIN_SYS : EXPLAIN_SYS_JA) + (rule ? '\n\n' + rule : '');
+  let up = await aiChat(env, 'ai.explain', cfg, sys, prompt, 700);
   if (!up.ok) {
     await aiRelease(env, uid, day, 'explain');
     return json({ ok: false, error: up.error }, up.status, cors);
   }
 
-  const pt = up.pt || AI_EST_IN;
-  const ct = up.ct || AI_EST_OUT;
+  let pt = up.pt || AI_EST_IN;
+  let ct = up.ct || AI_EST_OUT;
+  let reply = up.reply;
+  /* 门 3：四段齐全、引用能在原句找到、说明里不夹原文；不合格只重试一次。 */
+  let check = validateExplanation(reply, text, explainZh, { translation: cue.tr, others: cue.others });
+  /* 重试只花在模型自己能改的问题上：语言、四段、空引用。引用锚点全错
+     （anchorOk=0）通常是输入 / cue 本身有问题，重试也不会变好。 */
+  const retryable = check.issues.some(issue => issue !== 'quote_not_found') || check.anchorOk > 0;
+  if (check.issues.length && retryable) {
+    const strict = sys + (explainZh
+      ? '\n\n上一次输出不合格：' + issueText(check.issues, EXPLAIN_ISSUE_TEXT) +
+        '。必须四段齐全；【语法】每条都用「」引用原句里的逐字片段，词典形、原形等改写放〈〉；' +
+        '说明文字里不要夹带未翻译的原文；讲解正文必须用中文写，只有「」里的原句保留原文。'
+      : '\n\n前回の出力は不合格でした：' + issueText(check.issues, EXPLAIN_ISSUE_TEXT_JA) +
+        '。四段を必ず揃え、【文法】の各行は原文の逐字引用を「」で示し、辞書形・原形などの言い換えは〈〉に入れる。' +
+        '解説本文に未翻訳の原文を混ぜず、本文は日本語で書く（「」の中の原文だけは原文のまま）。');
+    const retry = await aiChat(env, 'ai.explain', cfg, strict, prompt, 700);
+    if (retry.ok) {
+      pt += retry.pt || 0;
+      ct += retry.ct || 0;
+      const again = validateExplanation(retry.reply, text, explainZh, { translation: cue.tr, others: cue.others });
+      if (again.issues.length <= check.issues.length) {
+        reply = retry.reply;
+        check = again;
+        up = retry;
+      }
+    }
+  }
   await aiSettle(env, uid, day, 'explain', {
     pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
   if (ipKey) await aiBump(env, ipKey, day, 'explain_ip', {});
-  await aiCachePut(env, hash, 'explain', up.model || model, up.reply);
+  /* 引用核不上：删掉编造的语法行，不把假引用原样给用户。 */
+  let degraded = false;
+  if (check.issues.includes('quote_not_found')) {
+    const sanitized = sanitizeExplanation(reply, text, explainZh);
+    if (sanitized.degraded) {
+      reply = sanitized.reply;
+      degraded = true;
+    }
+  }
+  /* 不合格 / 降级的讲解不写缓存，下次还能重新讲。 */
+  if (!check.issues.length && !degraded) await aiCachePut(env, hash, 'explain', up.model || model, reply);
   await aiAfterSpend(env, day);
-  return json({ ok: true, reply: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
+  return json({ ok: true, reply: reply, cached: false,
+    sourceFrom: sourceFrom, degraded: degraded,
+    review: check.issues.length ? check : undefined,
+    remaining: Math.max(0, max - used - 1) }, 200, cors);
+}
+
+const TRANSLATE_ISSUE_TEXT = {
+  empty: '译文为空', copy: '照抄原文',
+  kana: '译文里还有日文假名', chinese: '译文里还有中文用字'
+};
+const EXPLAIN_ISSUE_TEXT = {
+  sections: '四段不齐或顺序不对', no_quotes: '语法段没有用「」引用原句',
+  quote_not_found: '引用的片段在原句里找不到', residue: '说明里夹带了未翻译的原文',
+  not_japanese: '讲解正文不是日语（只有「」里的中文原句可以是中文）'
+};
+const EXPLAIN_ISSUE_TEXT_JA = {
+  sections: '四段が揃っていない、または順序が違う', no_quotes: '文法の段に「」の引用がない',
+  quote_not_found: '引用が原文に見つからない', residue: '解説に未翻訳の原文が混ざっている',
+  not_japanese: '解説本文が日本語になっていない'
+};
+
+/* 把内部代号翻成模型看得懂的说明，重试提示才有用。 */
+function issueText(issues, labels) {
+  return (issues || []).map(function (s) {
+    if (s.indexOf('term:') === 0) return '术语「' + s.slice(5) + '」没用约定的译名';
+    return labels[s] || s;
+  }).join('、');
 }
 
 async function aiTranslate(env, uid, body, cors, request) {
@@ -3975,8 +4018,11 @@ async function aiTranslate(env, uid, body, cors, request) {
   const max = aiLimit(env, 'translate', tier);
   const used = await aiUsed(env, uid, day, 'translate');
   const srcTag = String((body && body.src) || '').trim().slice(0, 80);
+  const genre = normalizeGenre(body && body.genre);
+  const promptVersion = genre === 'speech' ? AI_PROMPT_VERSION : 'g1';
   const hash = await sha256Hex(
-    ['translate', to, model, AI_PROMPT_VERSION]
+    ['translate', to, model, promptVersion]
+      .concat(genre === 'speech' ? [] : ['genre:' + genre])
       .concat(srcTag ? ['src:' + srcTag] : []).concat([text]).join('|')
   );
 
@@ -4005,22 +4051,39 @@ async function aiTranslate(env, uid, body, cors, request) {
     return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
   }
 
-  const sys = to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS;
-  const up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
+  const rule = genreRule(genre, to === 'ja');
+  const sys = (to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS) + (rule ? '\n\n体裁要求：' + rule : '');
+  let up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
   if (!up.ok) {
     await aiRelease(env, uid, day, 'translate');
     return json({ ok: false, error: up.error }, up.status, cors);
   }
 
-  const pt = up.pt || Math.round(text.length * 1.2);
-  const ct = up.ct || Math.round(text.length * 1.2);
+  let pt = up.pt || Math.round(text.length * 1.2);
+  let ct = up.ct || Math.round(text.length * 1.2);
+  let reply = up.reply;
+  const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
+  let issues = lineIssues(text, reply, direction, null);
+  if (issues.length) {
+    const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
+      '）。只输出译文：删掉残留的原文字符，不要照抄原文。';
+    up = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
+    if (up.ok) {
+      pt += up.pt || 0;
+      ct += up.ct || 0;
+      if (!lineIssues(text, up.reply, direction, null).length) reply = up.reply;
+      issues = lineIssues(text, reply, direction, null);
+    }
+  }
   await aiSettle(env, uid, day, 'translate', {
     pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
   if (ipKey) await aiBump(env, ipKey, day, 'translate_ip', {});
-  await aiCachePut(env, hash, 'translate:' + to, up.model || model, up.reply);
+  /* 不合格的译文不写缓存，下次还能重新译。 */
+  if (!issues.length) await aiCachePut(env, hash, 'translate:' + to, up.model || model, reply);
   await aiAfterSpend(env, day);
-  return json({ ok: true, translation: up.reply, cached: false, remaining: Math.max(0, max - used - 1) }, 200, cors);
+  return json({ ok: true, translation: reply, cached: false, review: issues.length ? { issues: issues } : undefined,
+    remaining: Math.max(0, max - used - 1) }, 200, cors);
 }
 
 /* 译名整理：只从字幕里抽人名 / 称谓 / 地名，供整片译做跨块约定。 */
@@ -4134,6 +4197,9 @@ async function aiTranslateTrack(env, uid, body, cors) {
   /* terms：跨块译名约定，每行「原文=译文」，人物行「名字|译名|...」。
      缓存键只带「这一句命中的术语」——改一个译名只失效含这个词的句子。 */
   const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  /* 体裁决定提示词里的写法要求（书 / 新闻 / 单元 / 歌词 / 口语）；不传按口语。 */
+  const genre = normalizeGenre(body && body.genre);
+  const termMap = parseTerms(terms);
   /* 来源隔离：同一句可能同时出现在歌曲和单元里，译文按材料各存一份缓存，
      避免把一首歌词的译法带进另一条材料。 */
   const srcTag = String((body && body.src) || '').trim().slice(0, 80);
@@ -4147,14 +4213,19 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     return hit.join('\n');
   }
-  const sys = (to === 'ja' ? TRACK_SYS_ZH2JA : TRACK_SYS) + (terms
-    ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
-    : '');
+  const rule = genreRule(genre, to === 'ja');
+  const sys = (to === 'ja' ? TRACK_SYS_ZH2JA : TRACK_SYS) +
+    (rule ? '\n\n体裁要求：' + rule : '') + (terms
+      ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
+      : '');
+  /* 口语沿用旧缓存命名空间；其他体裁单独冷启动，避免把口语译文当成书的译文复用。 */
+  const promptVersion = genre === 'speech' ? AI_PROMPT_VERSION : 'g1';
   const keyFor = async text => {
     const matched = matchedTerms(text);
     const tag = matched ? (await sha256Hex('terms|' + matched)).slice(0, 16) : '';
     return sha256Hex(
-      ['translate', to, model, AI_PROMPT_VERSION]
+      ['translate', to, model, promptVersion]
+        .concat(genre === 'speech' ? [] : ['genre:' + genre])
         .concat(srcTag ? ['src:' + srcTag] : [])
         .concat(tag ? [tag] : []).concat([text]).join('|')
     );
@@ -4241,19 +4312,51 @@ async function aiTranslateTrack(env, uid, body, cors) {
       }
       if (!left) break;
     }
+
+    /* 门 3：规则校验，只重试没通过的句子；通过校验的才写缓存。 */
+    const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
+    const checkTexts = misses.filter(t => out[t]);
+    const check = validateTranslations(checkTexts, checkTexts.map(t => out[t]), direction, termMap);
+    const review = { checked: checkTexts.length, failed: check.bad.length, retried: 0, remaining: [] };
+    if (check.bad.length) {
+      const badLines = check.details.map(function (d) {
+        return (d.idx + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
+      }).join('\n');
+      const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
+        '术语按约定译，不要照抄原文。';
+      const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
+        Math.min(4000, check.bad.length * 90 + 300));
+      if (fix.ok) {
+        pt += fix.pt || 0;
+        ct += fix.ct || 0;
+        review.retried = check.bad.length;
+        const got = parseTrackReply(fix.reply, check.bad.length);
+        check.bad.forEach(function (local, k) {
+          const text = checkTexts[local];
+          if (got[k] && !lineIssues(text, got[k], direction, termMap).length) out[text] = got[k];
+        });
+      }
+    }
+    const after = validateTranslations(checkTexts, checkTexts.map(t => out[t]), direction, termMap);
+    review.remaining = after.details.map(function (d) { return { text: checkTexts[d.idx], issues: d.issues }; });
+
     for (const text of misses) {
       if (!out[text]) continue;
+      /* 没通过校验的译文不缓存，下次还能重新译。 */
+      if (lineIssues(text, out[text], direction, termMap).length) continue;
       const hash = await keyFor(text);
       await aiCachePut(env, hash, 'translate:' + to, model, out[text]);
     }
+    return finishTrack(env, items, out, units, misses.length,
+      misses.filter(function (t) { return out[t]; }).join('').length, pt, ct, uid, day, tier, max, used,
+      cors, review);
   }
 
-  return finishTrack(env, items, out, units, misses.length,
-    misses.filter(function (t) { return out[t]; }).join('').length, pt, ct, uid, day, tier, max, used, cors);
+  return finishTrack(env, items, out, units, misses.length, 0, pt, ct, uid, day, tier, max, used, cors, null);
 }
 
 /* 收尾：记账、组装返回。单独拆出来是为了让主流程短一点。 */
-async function finishTrack(env, items, out, units, missCount, missChars, pt, ct, uid, day, tier, max, used, cors) {
+async function finishTrack(env, items, out, units, missCount, missChars, pt, ct, uid, day, tier, max, used, cors, review) {
   const translations = [];
   const missing = [];
   items.forEach(function (it) {
@@ -4275,6 +4378,8 @@ async function finishTrack(env, items, out, units, missCount, missChars, pt, ct,
     translations: translations,
     missing: missing,
     units: missCount ? units : 0,
+    review: review || undefined,
+    needsReview: review ? review.remaining.length > 0 : false,
     remaining: Math.max(0, max - used - (missCount ? units : 0))
   }, 200, cors);
 }
@@ -4698,5 +4803,5 @@ async function adminStats(env, days) {
 export {
   modelFor, resetModelCache, ttsVoices, providerVoiceFor, resetVoiceCache,
   listModels, setModel, testModel, promoteModel, rollbackModel,
-  createPayOrder
+  createPayOrder, cuesFromTranscript
 };

@@ -3376,7 +3376,7 @@ const SONG = (() => {
 
 /* ---------- 句子解析：选中或点击句子，调用本机 Ollama 讲解意思和语法 ---------- */
 const EXPLAIN = (() => {
-  const SYS = `你是日语精读老师。学生是中文母语的日语学习者，正在读日文原版小说。
+  const SYS_ZH = `你是精读老师，学生是中文母语的学习者，正在读日文原版小说。
 学生能看懂基本句型，但常被长句、省略和口语表达卡住。
 
 请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
@@ -3389,7 +3389,7 @@ const EXPLAIN = (() => {
 先给自然的中文意译，再用「」给一份贴近原文语序的直译（直译要能看出日语原来的语序）。
 
 【语法】
-逐条列出句中的语法点、句型和关键助词。每条一行，格式：引用原文片段 —— 接续方式；在这句话里起什么作用。
+逐条列出句中的语法点、句型和关键助词。每条一行，格式：「引用原文片段」 —— 接续方式；在这句话里起什么作用。引用的片段必须能在原句里逐字出现；词典形、原形等改写形式放进〈〉，不要放进「」。
 只列真正影响理解的，通常 2~6 条；句子很简单就少写，不要硬凑。
 
 【语气与语境】
@@ -3399,7 +3399,31 @@ const EXPLAIN = (() => {
 只列这段原文里实际出现的、N2 以上或影响理解的词。格式：词（平假名读音）词性 —— 释义。
 读音一律用平假名，不要写罗马字；没有就写「无」。`;
 
-  const PROMPT_VERSION = 3;
+  const SYS_JA = `あなたは精読の先生で、学習者は日本語母語話者です。日本語の小説を読んでいます。
+学習者は基本的な文型は理解できますが、長い文・省略・口語表現でつまずきます。
+
+与えられた原文だけをもとに解説し、文にない文法や語彙を作らないでください。不確かなところは不確かだと書いてください。
+<<<解説する文>>> の部分だけを解説します。<<<前の文>>> と <<<次の文>>> は文脈を理解するためだけのものです：翻訳しない、解説しない、【新出単語】に書かない、【意味】【文法】【語気と文脈】にも出さないでください。
+<<<解説する文>>> が文の途中（読点・助詞・文末記号なしで終わる）なら、その文だけを扱い、次の文とつなげないでください。
+出力は日本語、プレーンテキストで、Markdown 記号（#、**、-）は使わない。次の四段で出力：
+
+【意味】
+まず自然な日本語の言い換え、次に「」で原文の語順に沿った直訳。
+
+【文法】
+文中の文法・文型・重要な助詞を一つずつ挙げる。各行は「原文の逐字引用」 —— 接続と、この文での働き。引用は原文にそのまま存在する文字列でなければならない。辞書形・原形・口語形などの言い換えは〈〉に入れ、「」には入れない。
+理解に必要なものだけ、通常 2~6 条。簡単な文なら少なめに。
+
+【語気と文脈】
+話し手の態度、省略されているもの、含意、前後の文脈での役割。
+
+【新出単語】
+この原文に実際に出てくる、N2 以上または理解に必要な語だけ。形式：語（ひらがな）品詞 —— 意味。
+読みはひらがなで書き、ローマ字は使わない。なければ「なし」。`;
+
+  const PROMPT_VERSION = 4;
+  function explainLang() { return (window.UI && UI.lang && UI.lang() === 'ja') ? 'ja' : 'zh'; }
+  function sysPrompt() { return explainLang() === 'ja' ? SYS_JA : SYS_ZH; }
 
   const CACHE_KEY = 'jp-explain-cache';
   const CACHE_MAX = 120;
@@ -3522,6 +3546,12 @@ const EXPLAIN = (() => {
     const before = clip(t.before, TOPIC_MAX, true);
     const after = clip(t.after, TOPIC_MAX, false);
     const fragment = !/[。！？!?」』]$/.test((t.sentence || '').trim());
+    if (explainLang() === 'ja') {
+      return '<<<前の文>>>\n' + (before || '（なし）') +
+        '\n\n<<<解説する文>>>\n' + t.sentence +
+        '\n\n<<<次の文>>>\n' + (after || '（なし）') +
+        (fragment ? '\n\n（注意：<<<解説する文>>> は文の途中です。この文だけを説明し、次の文と合わせないでください。）' : '');
+    }
     return '<<<前一句>>>\n' + (before || '（无）') +
       '\n\n<<<要讲解的句子>>>\n' + t.sentence +
       '\n\n<<<后一句>>>\n' + (after || '（无）') +
@@ -3712,8 +3742,8 @@ const EXPLAIN = (() => {
     }
     const t = current;
     const cacheKey = useServer()
-      ? hash('server\u0000v' + PROMPT_VERSION + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after)
-      : hash(PROMPT_VERSION + '\u0000' + base() + '\u0000' + model() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after);
+      ? hash('server\u0000v' + PROMPT_VERSION + '\u0000' + explainLang() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after)
+      : hash(PROMPT_VERSION + '\u0000' + base() + '\u0000' + model() + '\u0000' + explainLang() + '\u0000' + t.sentence + '\u0000' + t.before + '\u0000' + t.after);
     if (!force) {
       const hit = cacheGet(cacheKey);
       if (hit) {
@@ -3739,7 +3769,7 @@ const EXPLAIN = (() => {
         const res = await fetch(apiBase() + '/explain', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-          body: JSON.stringify({ text: t.sentence, before: t.before, after: t.after, kind: 'sentence' }),
+          body: JSON.stringify({ text: t.sentence, before: t.before, after: t.after, kind: 'sentence', genre: 'book', explainLang: explainLang() }),
           signal: ctrl.signal
         });
         const data = await res.json().catch(() => ({}));
@@ -3781,7 +3811,7 @@ const EXPLAIN = (() => {
           stream: true,
           temperature: 0.2,
           messages: [
-            { role: 'system', content: SYS },
+            { role: 'system', content: sysPrompt() },
             { role: 'user', content: buildPrompt(t) }
           ]
         }),
@@ -3852,7 +3882,7 @@ const EXPLAIN = (() => {
   }
   function copyQuestion() {
     if (!current) { setStatus('先选一句，再复制。'); return; }
-    copyTextContent(SYS + '\n\n' + buildPrompt(current), '已复制。贴到任意 AI 网页。');
+    copyTextContent(sysPrompt() + '\n\n' + buildPrompt(current), '已复制。贴到任意 AI 网页。');
   }
   function copyLink() {
     if (!current || !current.block) { setStatus('先选一句，再复制链接。'); return; }
@@ -4267,7 +4297,7 @@ const WB = (() => {
 
   function sendUnits(units, terms) {
     const cues = units.map((u, k) => ({ i: k, text: u.text }));
-    return post('/translate-track', { cues: cues, to: 'zh', terms: terms || '' }).then(d => {
+    return post('/translate-track', { cues: cues, to: 'zh', terms: terms || '', genre: 'book' }).then(d => {
       if (!d || !d.ok) return { ok: false, error: (d && d.error) || '' };
       const got = new Map();
       (d.translations || []).forEach(x => {
@@ -4966,7 +4996,7 @@ const READER_ZH = (() => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
       },
-      body: JSON.stringify({ cues: cues, to: 'zh', terms: terms || '' })
+      body: JSON.stringify({ cues: cues, to: 'zh', terms: terms || '', genre: 'book' })
     }).then(r => r.json().catch(() => ({}))).then(d => {
       if (!d || !d.ok) return { ok: false, error: (d && d.error) || '' };
       const got = new Map();
