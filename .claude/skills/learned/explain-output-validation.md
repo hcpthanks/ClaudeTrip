@@ -7,26 +7,29 @@ origin: auto-extracted
 
 # LLM 讲解输出的确定性校验
 
-**Extracted:** 2026-12-13
-**Context:** 中日双语阅读 / 精听站。模型讲解会出现语言不符、用词典形冒充原句、坏缓存反复命中；旧规则又把讲解语言绑死在素材语言上。
+**Extracted:** 2026-12-13（2026-12-15 更正第 1 节）
+**Context:** 中日双语阅读 / 精听站。模型讲解会出现语言不符、用词典形冒充原句、坏缓存反复命中；12-13 曾把讲解语言改成跟读者 UI 语言，造成中文素材「中文翻中文」，12-15 改回按素材方向。
 
 ## Problem
 
-1. 讲解语言绑在素材语言上：中文素材只能日语讲解，读者是谁被忽略；模型还会写出「日语段名 + 中文正文」。
+1. 讲解语言判定权来回摇摆：服务端采信客户端 `explainLang`，而精听页把界面语言（恒为 `zh-CN`）当讲解语言发，中文素材得到中文讲解；模型还会写出「日语段名 + 中文正文」。
 2. 语法讲解引用「だ」「です」「言う」这类词典形，原句没有逐字出现，无法回溯。
 3. 不合格结果写进缓存后会一直命中，用户反复看到同一条坏讲解。
 
 ## Solution
 
-### 1. 两条轴分开
+### 1. 两条轴分开（2026-12-15 裁决：讲解语言由服务端按素材方向推导）
 
 - 翻译方向 = 素材语言（`ingest_jobs.lang`，服务端为准）。
-- 讲解语言 = 读者 / UI 语言（`explainLang`），请求级决定，不做数据迁移。
-- 缓存键带讲解语言；提示词、段名、上下文标记随讲解语言切换。只有两端都没传时，才按素材语言回退。
+- 讲解语言 = 素材方向的反面：zh 素材 → `ja`，ja 素材 → `zh`。服务端统一推导，覆盖新页面 / 旧页面 / 未刷新客户端 / 其他入口。
+- 请求里的 `explainLang` / `uiLang` 仅兼容接收，**冲突时忽略，不报错、不阻断**；客户端也按同一规则发送（精听页 `explainLangOf()`、阅读页 `explainLang()` 按 `data-reader-lang`，BYOK / 复制提问同规则）。
+- 缓存键带推导出的讲解语言；提示词、段名、上下文标记随讲解语言切换。
 
 ```js
-const explainLang = normalizeExplainLang(body.explainLang || body.uiLang) ||
-  (from === 'zh' ? 'ja' : 'zh');
+export function resolveExplainLang(from) {
+  return from === 'zh' ? 'ja' : 'zh';
+}
+const explainLang = resolveExplainLang(from);
 const hash = await sha256Hex('explainLang:' + explainLang + '|' + cacheBase + cacheText);
 ```
 
@@ -83,6 +86,6 @@ const anchors = grammar.split('\n')
 ## When to Use
 
 - 模型输出需要可回溯、可判定语言的讲解 / 教学场景。
-- 双语应用里翻译方向与讲解语言不是同一件事。
-- AI 结果有缓存，且提示词会随读者变化。
+- 双语应用里讲解语言由服务端按素材推导，客户端传值不可信（旧页面 / 多入口）。
+- AI 结果有缓存，且讲解语言进缓存键。
 - 出现「段名是日语、正文是中文」这类混合输出时，先查提示词语言和缓存键，再查模型。
