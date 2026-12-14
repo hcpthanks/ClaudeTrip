@@ -3457,7 +3457,11 @@ const EXPLAIN = (() => {
 この原文に実際に出てくる、理解に必要な語だけ。形式：語（読み）品詞 —— 意味。原文が日本語なら読みはひらがな、中国語ならピンイン。なければ「なし」。`;
 
   const PROMPT_VERSION = 5;
-  function explainLang() { return (window.UI && UI.lang && UI.lang() === 'ja') ? 'ja' : 'zh'; }
+  /* 讲解语言按素材方向：日文书 → 中文讲解，中文书 → 日文讲解；不看界面语言。
+     阅读页目前只给日文书开讲解（中文书 #rcExplain 隐藏），所以恒为中文。 */
+  function explainLang() {
+    return document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'ja' : 'zh';
+  }
   /* 讲解体裁规则：对应 Worker quality.js 的 EXPLAIN_GENRE_RULES / explainGenreRule，不是翻译用的 genreRule。 */
   const GENRES = ['speech', 'song', 'news', 'book', 'unit'];
   const EXPLAIN_GENRE_RULES = {
