@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" data-ui-content="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-zh="连接设置 — 读书" data-ja="接続設定 — 読書">连接设置 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+/* 自包含兜底：单文件阅读页旁生成的 ai-settings.html 没有站点资源目录也能正常显示 */
+:root { --paper:#f6f1e6; --paper-2:#fbf8f1; --ink:#241f18; --ink-soft:#4a4238; --muted:#776d5e;
+  --line:#e2d9c7; --line-strong:#cfc3ab; --accent:#a8443a; --accent-soft:#f1e2dc;
+  --serif:"Yu Mincho","Noto Serif JP","Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif; }
+body { margin:0; color:var(--ink); font-family:var(--sans); line-height:1.75; background:var(--paper); }
+a { color:inherit; }
+.nav { display:flex; align-items:center; justify-content:space-between; padding:14px clamp(16px,4vw,48px);
+  border-bottom:1px solid var(--line); background:rgba(246,241,230,.92); }
+.brand { font-family:var(--serif); font-size:17px; letter-spacing:.16em; text-decoration:none; white-space:nowrap; }
+.brand em { font-style:normal; color:var(--accent); }
+.nav nav { display:flex; gap:18px; align-items:center; font-size:14px; min-width:0; flex-wrap:wrap; }
+.nav nav a { color:var(--muted); text-decoration:none; }
+.nav .ui-switch { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:999px; background:#fff; }
+.nav .ui-switch button { border:0; background:transparent; color:var(--muted); font:inherit; font-size:12px;
+  line-height:1; padding:5px 9px; border-radius:999px; cursor:pointer; }
+.nav .ui-switch button.on { background:var(--accent); color:#fff; }
+.eyebrow { margin:0 0 10px; color:var(--accent); font-size:12px; letter-spacing:.18em; }
+.set-main { max-width: 620px; margin: 0 auto; padding: clamp(28px, 6vw, 62px) clamp(16px, 4vw, 32px) 80px; }
+.set-card { padding: clamp(20px, 3.4vw, 30px); background: var(--paper-2); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
+.set-head h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(22px, 3.4vw, 28px);
+  line-height: 1.45; margin: 0 0 10px; }
+.set-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.85; margin: 0 0 20px; }
+.set-label { display: block; font-size: 12.5px; color: var(--muted); margin: 14px 0 6px; }
+.set-input, .set-select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 9px; background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
+.set-input:focus, .set-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ai-mode { display: flex; gap: 8px; margin: 4px 0 0; }
+.ai-mode button { flex: 1 1 0; min-height: 42px; border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--surface, #fff); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
+.ai-mode button:hover { border-color: var(--accent); color: var(--accent); }
+.ai-mode button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.set-tip { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
+.set-byok { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 4px; }
+.set-hint { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 10px 0 0; }
+.set-hint.ok { color: #2f7d4f; }
+.set-key-row { display: flex; gap: 8px; align-items: stretch; }
+.set-key-row .set-input { flex: 1 1 auto; min-width: 0; }
+.set-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--surface, #fff); color: var(--ink); font-family: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.set-btn:hover { border-color: var(--accent); color: var(--accent); }
+.set-btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+.set-btn.primary:hover { filter: brightness(1.06); color: #fff; }
+.set-btn:disabled { opacity: .55; cursor: not-allowed; }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.set-msg { min-height: 1.6em; margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.set-msg[data-tone="ok"] { color: #2f7d4f; }
+.set-msg[data-tone="err"] { color: var(--accent); }
+.set-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+.set-back { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px;
+  background: transparent; color: var(--ink-soft); font-family: inherit; font-size: 13.5px; cursor: pointer; }
+.set-back:hover { border-color: var(--accent); color: var(--accent); }
+.set-link { color: var(--muted); font-size: 13px; text-decoration: none; }
+.set-link:hover { color: var(--accent); }
+html[data-ui-lang="zh"] [data-ja]:not([data-zh]), html[data-ui-lang="ja"] [data-zh]:not([data-ja]) { display: none !important; }
+@media (max-width: 480px) {
+  .set-key-row { flex-wrap: wrap; }
+  .set-key-row .set-btn { width: 100%; }
+}
+</style>
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./index.html">読<em>書</em></a>
+  <nav>
+    <a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
+    <a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a>
+    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div>
+  </nav>
+</header>
+<main class="set-main" role="main">
+  <section class="set-card">
+    <div class="set-head">
+      <p class="eyebrow" data-zh="连接设置" data-ja="接続設定"></p>
+      <h1 data-zh="讲解用哪个模型。" data-ja="解説に使うモデル。"></h1>
+      <p class="set-lead" data-zh="默认走本站服务，登录就能用。也可以自己接兼容 OpenAI 接口的模型：选服务商，填接口地址、模型名和 Key。Key 只保存在这台浏览器里，不上传到本站。" data-ja="ふだんはサイトのサービスをそのまま使えます。OpenAI 互換のモデルに自分でつなぐこともできます。接続先・モデル名・キーを入れてください。キーはこのブラウザにだけ保存され、サイトには送られません。"></p>
+    </div>
+
+    <div class="set-label" data-zh="使用方式" data-ja="使い方"></div>
+    <div class="ai-mode" id="aiMode" role="group" aria-label="使用方式">
+      <button type="button" data-mode="server" aria-pressed="true"><span data-zh>本站服务</span><span data-ja>サイトのサービス</span></button>
+      <button type="button" data-mode="byok" aria-pressed="false"><span data-zh>我自己接模型</span><span data-ja>自分でモデルにつなぐ</span></button>
+    </div>
+    <p class="set-tip" id="aiModeTip"></p>
+
+    <div class="set-byok" id="aiByok" hidden>
+      <label class="set-label" for="aiPreset" data-zh="服务商" data-ja="プロバイダー"></label>
+      <select class="set-select" id="aiPreset"></select>
+
+      <label class="set-label" for="aiBase" data-zh="接口地址" data-ja="接続先"></label>
+      <input class="set-input" id="aiBase" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1">
+
+      <label class="set-label" for="aiModel" data-zh="模型名" data-ja="モデル名"></label>
+      <input class="set-input" id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="model-name">
+
+      <label class="set-label" id="aiKeyLabel" for="aiKey"></label>
+      <div class="set-key-row">
+        <input class="set-input" id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-...">
+        <button class="set-btn primary" id="aiKeySave" type="button"><span data-zh>保存 API Key</span><span data-ja="API Key を保存"></span></button>
+      </div>
+      <p class="set-hint" id="aiHint"></p>
+    </div>
+
+    <div class="set-actions">
+      <button class="set-btn" id="aiTest" type="button"><span data-zh>测试连接</span><span data-ja="接続をテスト"></span></button>
+    </div>
+    <p class="set-msg" id="aiKeyMsg" role="status"></p>
+    <p class="set-msg" id="aiTestMsg" role="status"></p>
+
+    <div class="set-foot">
+      <button class="set-back" id="aiSettingsBack" type="button"><span data-zh>返回阅读页</span><span data-ja="読書ページに戻る"></span></button>
+      <a class="set-link" href="./index.html"><span data-zh>去书库</span><span data-ja="本棚へ"></span></a>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  var PRESETS = [{"id": "ollama", "name": "Ollama 本地（免费）", "name_ja": "Ollama ローカル（無料）", "short": "Ollama", "base": "http://127.0.0.1:11434", "model": "qwen2.5:7b-instruct", "key": false}, {"id": "deepseek", "name": "DeepSeek（需 Key）", "name_ja": "DeepSeek（Key 必要）", "short": "DeepSeek", "base": "https://api.deepseek.com/v1", "model": "deepseek-chat", "key": true}, {"id": "kimi", "name": "Kimi 月之暗面（需 Key）", "name_ja": "Kimi Moonshot（Key 必要）", "short": "Kimi", "base": "https://api.moonshot.cn/v1", "model": "moonshot-v1-8k", "key": true}, {"id": "qwen", "name": "通义千问 DashScope（需 Key）", "name_ja": "通義千問 DashScope（Key 必要）", "short": "通义千问", "base": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus", "key": true}, {"id": "silicon", "name": "SiliconFlow 硅基流动（需 Key）", "name_ja": "SiliconFlow（Key 必要）", "short": "SiliconFlow", "base": "https://api.siliconflow.cn/v1", "model": "Qwen/Qwen2.5-7B-Instruct", "key": true}, {"id": "openai", "name": "OpenAI（需 Key）", "name_ja": "OpenAI（Key 必要）", "short": "OpenAI", "base": "https://api.openai.com/v1", "model": "gpt-4o-mini", "key": true}, {"id": "custom", "name": "自定义兼容接口", "name_ja": "カスタム互換インターフェース", "short": "自定义", "base": "", "model": "", "key": false}];
+  var K = {
+    mode: 'jp-ai-mode', preset: 'jp-ai-preset', base: 'jp-ai-base',
+    model: 'jp-ai-model', key: 'jp-ai-key'
+  };
+  var API = String(window.JP_API || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
+  var mode = 'server';
+
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function lsRaw(k) {
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  }
+  function setLS(k, v) {
+    try { localStorage.setItem(k, v); return true; } catch (e) { return false; }
+  }
+  function $(id) { return document.getElementById(id); }
+  function showMsg(el, text, tone) {
+    if (!el) return;
+    el.textContent = text || '';
+    if (tone) el.setAttribute('data-tone', tone); else el.removeAttribute('data-tone');
+  }
+  function presetById(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
+    return PRESETS[0];
+  }
+  function isLocalUrl(v) {
+    return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(String(v || '').trim());
+  }
+  function chatEndpoint(v) {
+    var u = String(v || '').trim().replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(u)) return u;
+    u = u.replace(/\/v1$/i, '');
+    return u + '/v1/chat/completions';
+  }
+
+  function init() {
+    var modeBtns = Array.prototype.slice.call(document.querySelectorAll('#aiMode button'));
+    var byokBox = $('aiByok');
+    var modeTip = $('aiModeTip');
+    var presetSel = $('aiPreset');
+    var baseInput = $('aiBase');
+    var modelInput = $('aiModel');
+    var keyInput = $('aiKey');
+    var keyLabel = $('aiKeyLabel');
+    var hint = $('aiHint');
+    var saveBtn = $('aiKeySave');
+    var testBtn = $('aiTest');
+    var keyMsg = $('aiKeyMsg');
+    var testMsg = $('aiTestMsg');
+    var backBtn = $('aiSettingsBack');
+    if (!modeBtns.length || !byokBox || !presetSel) return;
+
+    function curPreset() { return presetById(presetSel.value); }
+
+    function fillPresetOptions() {
+      var cur = presetSel.value || lsRaw(K.preset) || PRESETS[0].id;
+      presetSel.innerHTML = '';
+      for (var i = 0; i < PRESETS.length; i++) {
+        var p = PRESETS[i];
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = T(p.name, p.name_ja || p.name);
+        presetSel.appendChild(o);
+      }
+      if (presetById(cur).id === cur) presetSel.value = cur;
+      else presetSel.value = PRESETS[0].id;
+    }
+
+    function keyLabelText(p) {
+      if (p.id === 'ollama') {
+        return T('API Key（本地 Ollama 可留空）', 'API Key（ローカル Ollama は空欄可）');
+      }
+      if (p.id === 'custom') {
+        return T('API Key（需要鉴权时填写）', 'API Key（認証が必要な場合のみ）');
+      }
+      return T('API Key（' + p.short + ' 需要）', 'API Key（' + p.short + ' が必要）');
+    }
+
+    function hintText(p, local) {
+      if (p.id === 'ollama') {
+        return T('本地 Ollama 不需要 Key；地址填 http://127.0.0.1:11434，模型名要已在 ollama list 里。',
+          'ローカルの Ollama にキーは不要です。接続先は http://127.0.0.1:11434、モデル名は ollama list にあるものに。');
+      }
+      if (p.id === 'deepseek') {
+        return T('DeepSeek 需要 API Key。请求由浏览器直接发给 DeepSeek，本站不经手；若被 CORS 拦截，可改用「复制提问」。',
+          'DeepSeek には API Key が必要です。リクエストはブラウザから DeepSeek へ直接送られ、当サイトを通りません。CORS で止められる場合は「質問をコピー」を使ってください。');
+      }
+      if (p.id === 'custom') {
+        return local
+          ? T('本地地址通常不需要 Key。', 'ローカルの接続先は通常キー不要です。')
+          : T('填写兼容 OpenAI 的接口地址和模型名；需要鉴权时再填 API Key。',
+            'OpenAI 互換の接続先とモデル名を入れてください。認証が必要なときだけ API Key も入力します。');
+      }
+      return T(p.short + ' 需要 API Key。请求由浏览器直接发给 ' + p.short + '，本站不经手；若被 CORS 拦截，可改用「复制提问」。',
+        p.short + ' には API Key が必要です。リクエストはブラウザから ' + p.short + ' へ直接送られ、当サイトを通りません。CORS で止められる場合は「質問をコピー」を使ってください。');
+    }
+
+    function modeTipText(p) {
+      if (mode === 'server') {
+        return T('登录后每天 10 次，通票 100 次；看过的句子会缓存。想接自己的模型，选右边。',
+          'ログインで一日 10 回、定期券で 100 回。見た文はキャッシュされます。自分のモデルにつなぐなら右へ。');
+      }
+      if (p.id === 'ollama') {
+        return T('请求从浏览器直接发给本机 Ollama（http://127.0.0.1:11434），本站不经手。改完回阅读页点「重新解析」生效。',
+          'リクエストはブラウザからローカルの Ollama（http://127.0.0.1:11434）へ直接送られ、当サイトを通りません。変更後は読書ページに戻り「再解析」を押してください。');
+      }
+      if (p.id === 'deepseek') {
+        return T('请求从浏览器直接发给 DeepSeek，本站不经手。填好 DeepSeek 的 API Key 后，回阅读页点「重新解析」生效。',
+          'リクエストはブラウザから DeepSeek へ直接送られ、当サイトを通りません。DeepSeek の API Key を入れてから読書ページに戻り「再解析」を押してください。');
+      }
+      if (p.id === 'custom') {
+        return T('请求从浏览器直接发给你填写的接口，本站不经手。保存后回阅读页点「重新解析」生效。',
+          'リクエストはブラウザから入力した接続先へ直接送られ、当サイトを通りません。保存してから読書ページに戻り「再解析」を押してください。');
+      }
+      return T('请求从浏览器直接发给 ' + p.short + '，本站不经手。填好后回阅读页点「重新解析」生效。',
+        'リクエストはブラウザから ' + p.short + ' へ直接送られ、当サイトを通りません。入力後は読書ページに戻り「再解析」を押してください。');
+    }
+
+    function render() {
+      var byok = mode === 'byok';
+      var p = curPreset();
+      var local = isLocalUrl(baseInput.value);
+      var sel = byok ? p : presetById(lsRaw(K.preset) || 'ollama');
+      for (var i = 0; i < modeBtns.length; i++) {
+        modeBtns[i].setAttribute('aria-pressed', String(modeBtns[i].dataset.mode === mode));
+      }
+      byokBox.hidden = !byok;
+      saveBtn.hidden = !byok;
+      baseInput.placeholder = (p.base || 'https://api.example.com/v1');
+      modelInput.placeholder = (p.model || 'model-name');
+      keyLabel.textContent = keyLabelText(p);
+      modeTip.textContent = modeTipText(byok ? p : sel);
+      hint.textContent = hintText(p, local);
+      hint.classList.toggle('ok', p.id === 'ollama' && local);
+    }
+
+    var storedMode = lsRaw(K.mode) === 'byok' ? 'byok' : 'server';
+    mode = storedMode;
+    fillPresetOptions();
+    var storedPreset = lsRaw(K.preset);
+    if (storedPreset && presetById(storedPreset).id === storedPreset) presetSel.value = storedPreset;
+    var p0 = curPreset();
+    var sBase = lsRaw(K.base);
+    var sModel = lsRaw(K.model);
+    var sKey = lsRaw(K.key);
+    baseInput.value = sBase !== null ? sBase : (p0.base || '');
+    modelInput.value = sModel !== null ? sModel : (p0.model || '');
+    keyInput.value = sKey !== null ? sKey : '';
+    render();
+
+    for (var m = 0; m < modeBtns.length; m++) {
+      modeBtns[m].addEventListener('click', function (ev) {
+        var next = ev.currentTarget.dataset.mode === 'byok' ? 'byok' : 'server';
+        mode = next;
+        if (!setLS(K.mode, mode)) showMsg(keyMsg, T('保存失败：浏览器存储不可用，已保留当前选择。', '保存できません：ブラウザの保存領域を使えません。'), 'err');
+        render();
+      });
+    }
+
+    presetSel.addEventListener('change', function () {
+      var p = curPreset();
+      if (p.id !== 'custom') {
+        baseInput.value = p.base;
+        modelInput.value = p.model;
+      }
+      render();
+    });
+    baseInput.addEventListener('input', render);
+    modelInput.addEventListener('input', render);
+    keyInput.addEventListener('input', function () {
+      if (keyMsg.textContent) showMsg(keyMsg, '', '');
+    });
+
+    saveBtn.addEventListener('click', function () {
+      var ok = true;
+      var items = [
+        [K.mode, mode], [K.preset, presetSel.value],
+        [K.base, baseInput.value.trim()], [K.model, modelInput.value.trim()],
+        [K.key, keyInput.value.trim()]
+      ];
+      for (var i = 0; i < items.length; i++) {
+        if (!setLS(items[i][0], items[i][1])) ok = false;
+      }
+      if (ok) {
+        var hasKey = keyInput.value.trim() !== '';
+        showMsg(keyMsg, hasKey
+          ? T('已保存到这台浏览器，刷新后仍会保留。', 'このブラウザに保存しました。更新しても残ります。')
+          : T('已保存到这台浏览器（API Key 为空）。', 'このブラウザに保存しました（API Key は空です）。'), 'ok');
+      } else {
+        showMsg(keyMsg, T('保存失败：浏览器存储不可用，当前填写仍保留在输入框里。', '保存できません：ブラウザの保存領域を使えません。入力内容はそのまま残しています。'), 'err');
+      }
+    });
+
+    function friendlyError(e) {
+      var msg = e && e.message ? e.message : String(e || '');
+      if (e && e.name === 'AbortError') return T('请求超时', 'タイムアウトしました');
+      if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+        return T('浏览器无法直连该地址（CORS 或网络不可达）', 'ブラウザから接続先へ直接つなげません（CORS またはネットワーク）');
+      }
+      return msg;
+    }
+
+    testBtn.addEventListener('click', function () {
+      if (testBtn.disabled) return;
+      showMsg(testMsg, T('正在测试连接…', '接続を確認しています…'), '');
+      testBtn.disabled = true;
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, 12000);
+
+      function finish(txt, tone) {
+        clearTimeout(timer);
+        testBtn.disabled = false;
+        showMsg(testMsg, txt, tone);
+      }
+
+      if (mode === 'server') {
+        var token = lsRaw('jp-token') || '';
+        if (!token) { finish(T('连接异常：本站服务需要先登录。', '接続に失敗しました：サイトのサービスはログインが必要です。'), 'err'); return; }
+        fetch(API + '/ai-quota', { headers: { Authorization: 'Bearer ' + token }, signal: ctrl.signal })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (d) {
+            if (!d || !d.ok) throw new Error((d && d.error) || T('本站服务返回异常', 'サービスの応答が異常です'));
+            finish(T('连接正常（本站服务）。', '接続は正常です（サイトのサービス）。'), 'ok');
+          })
+          .catch(function (e) {
+            finish(T('连接异常：', '接続に失敗しました：') + friendlyError(e), 'err');
+          });
+        return;
+      }
+
+      var p = curPreset();
+      var b = baseInput.value.trim();
+      var md = modelInput.value.trim();
+      var ky = keyInput.value.trim();
+      if (!b) { finish(T('连接异常：请填写接口地址。', '接続に失敗しました：接続先を入力してください。'), 'err'); return; }
+      if (!md) { finish(T('连接异常：请填写模型名。', '接続に失敗しました：モデル名を入力してください。'), 'err'); return; }
+      if (p.key && !ky) { finish(T('连接异常：' + p.short + ' 需要 API Key。', '接続に失敗しました：' + p.short + ' には API Key が必要です。'), 'err'); return; }
+      var headers = { 'Content-Type': 'application/json' };
+      if (ky) headers.Authorization = 'Bearer ' + ky;
+      fetch(chatEndpoint(b), {
+        method: 'POST', headers: headers,
+        body: JSON.stringify({
+          model: md, stream: false, max_tokens: 1, temperature: 0,
+          messages: [{ role: 'user', content: 'ping' }]
+        }),
+        signal: ctrl.signal
+      }).then(function (r) {
+        if (r.ok) return r.text();
+        return r.text().then(function (txt) {
+          var detail = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+          throw new Error('HTTP ' + r.status + (detail ? ' ' + detail : ''));
+        }, function () { throw new Error('HTTP ' + r.status); });
+      }).then(function () {
+        finish(T('连接正常。', '接続は正常です。'), 'ok');
+      }).catch(function (e) {
+        finish(T('连接异常：', '接続に失敗しました：') + friendlyError(e), 'err');
+      });
+    });
+
+    backBtn.addEventListener('click', function () {
+      if (document.referrer && document.referrer.indexOf(location.origin) === 0) history.back();
+      else location.href = './index.html';
+    });
+    if (window.UI && UI.onChange) {
+      UI.onChange(function () {
+        var cur = presetSel.value;
+        fillPresetOptions();
+        if (presetById(cur).id === cur) presetSel.value = cur;
+        render();
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

@@ -478,8 +478,43 @@ function toggleTheme() {
     return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
       || b.contains('song-open');
   }
+  const BANNER_KEY = 'jp-cluster-banner';
+  const DOCK_SIDE_KEY = 'jp-cluster-dock-side';
+  if (document.body && JP_LS.getItem(BANNER_KEY) === '0') document.body.classList.add('jp-banner-off');
+  const playingBanner = () => document.body.classList.contains('jp-playing')
+    && !document.body.classList.contains('jp-banner-off');
+  function toggleBodyClass(name, on) {
+    if (document.body.classList.contains(name) !== on) document.body.classList.toggle(name, on);
+  }
+  function desiredDockSide() {
+    let side = 'right';
+    try { side = JP_LS.getItem(DOCK_SIDE_KEY) || 'right'; } catch (e) { }
+    if (side !== 'left' && side !== 'right') side = 'right';
+    /* 面板在右侧 / 底部时把条幅移到左边，避免被面板压住 */
+    return narrowBusy() ? 'left' : side;
+  }
+  function syncPlayingDock() {
+    if (!cluster || !document.body) return;
+    const on = playingBanner();
+    const side = on ? desiredDockSide() : '';
+    toggleBodyClass('jp-dock-left', side === 'left');
+    toggleBodyClass('jp-dock-right', side === 'right');
+    let reserve = false;
+    if (on) {
+      const bodyRect = document.body.getBoundingClientRect();
+      const fs = parseFloat(getComputedStyle(document.body).fontSize) || 19;
+      const basePad = fs * 1.3;
+      const stripW = 72;
+      reserve = side === 'right'
+        ? bodyRect.right - basePad > innerWidth - stripW
+        : bodyRect.left + basePad < stripW;
+    }
+    toggleBodyClass('jp-playing-reserve', reserve);
+  }
+  window.__syncPlayingDock = syncPlayingDock;
   function syncNarrowFloat() {
     if (!cluster) return;
+    if (playingBanner()) return;
     const want = clusterNarrow() && !autoDocked && narrowBusy();
     if (want === narrowFloated) return;
     narrowFloated = want;
@@ -504,9 +539,11 @@ function toggleTheme() {
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   window.__syncNarrowFloat = syncNarrowFloat;
+  function syncBodyModes() { syncNarrowFloat(); syncPlayingDock(); }
   if (document.body) {
-    new MutationObserver(syncNarrowFloat)
+    new MutationObserver(syncBodyModes)
       .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    syncPlayingDock();
   }
 
   function placeCluster(x, y) {
@@ -565,6 +602,7 @@ function toggleTheme() {
       if (sel && !sel.isCollapsed) ev.preventDefault();
     });
     cluster.addEventListener('pointerdown', ev => {
+      if (playingBanner()) return;
       const coarse = clusterNarrow();
       // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
       if (coarse && !(ev.target.closest && ev.target.closest('.rc-grip'))) return;
@@ -603,13 +641,15 @@ function toggleTheme() {
       ev.preventDefault();
     }, true);
     cluster.addEventListener('dblclick', ev => {
-      if (ev.target.closest('button, select')) return;
+      if (ev.target.closest('button, select') || playingBanner()) return;
       resetCluster();
     });
     addEventListener('resize', () => {
+      syncPlayingDock();
       /* 从桌面缩到窄屏：先解除停靠，交给右上角浮层 */
       if (clusterNarrow() && autoDocked) undockCluster();
       syncNarrowFloat();
+      if (playingBanner()) return;
       if (autoDocked) { dockCluster(dockedPanel); return; }
       if (narrowFloated) { syncNarrowFloat(); return; }
       if (!cluster.classList.contains('dragged')) return;
@@ -632,20 +672,17 @@ function toggleTheme() {
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
   const connBtn = document.getElementById('aiConnBtn');
-  const aiSet = document.getElementById('aiSet');
-  if (connBtn && aiSet) {
+  if (connBtn) {
     const connMode = document.getElementById('aiConnMode');
-    if (connMode) {
+    function syncConnMode() {
+      if (!connMode) return;
       let mode = 'server';
       try { mode = JP_LS.getItem('jp-ai-mode') || 'server'; } catch (e) { }
       connMode.textContent = mode === 'byok' ? '我自己接模型' : '本站服务';
     }
-    connBtn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (typeof EXPLAIN !== 'undefined' && EXPLAIN.settings) EXPLAIN.settings();
-      const open = aiSet.classList.toggle('open');
-      connBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+    syncConnMode();
+    addEventListener('pageshow', syncConnMode);
+    addEventListener('storage', syncConnMode);
   }
   document.addEventListener('click', ev => {
     if (!document.body.classList.contains('tools-open')) return;

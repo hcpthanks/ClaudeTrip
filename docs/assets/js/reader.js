@@ -391,8 +391,43 @@ function toggleTheme() {
     return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
       || b.contains('song-open');
   }
+  const BANNER_KEY = 'jp-cluster-banner';
+  const DOCK_SIDE_KEY = 'jp-cluster-dock-side';
+  if (document.body && JP_LS.getItem(BANNER_KEY) === '0') document.body.classList.add('jp-banner-off');
+  const playingBanner = () => document.body.classList.contains('jp-playing')
+    && !document.body.classList.contains('jp-banner-off');
+  function toggleBodyClass(name, on) {
+    if (document.body.classList.contains(name) !== on) document.body.classList.toggle(name, on);
+  }
+  function desiredDockSide() {
+    let side = 'right';
+    try { side = JP_LS.getItem(DOCK_SIDE_KEY) || 'right'; } catch (e) { }
+    if (side !== 'left' && side !== 'right') side = 'right';
+    /* 面板在右侧 / 底部时把条幅移到左边，避免被面板压住 */
+    return narrowBusy() ? 'left' : side;
+  }
+  function syncPlayingDock() {
+    if (!cluster || !document.body) return;
+    const on = playingBanner();
+    const side = on ? desiredDockSide() : '';
+    toggleBodyClass('jp-dock-left', side === 'left');
+    toggleBodyClass('jp-dock-right', side === 'right');
+    let reserve = false;
+    if (on) {
+      const bodyRect = document.body.getBoundingClientRect();
+      const fs = parseFloat(getComputedStyle(document.body).fontSize) || 19;
+      const basePad = fs * 1.3;
+      const stripW = 72;
+      reserve = side === 'right'
+        ? bodyRect.right - basePad > innerWidth - stripW
+        : bodyRect.left + basePad < stripW;
+    }
+    toggleBodyClass('jp-playing-reserve', reserve);
+  }
+  window.__syncPlayingDock = syncPlayingDock;
   function syncNarrowFloat() {
     if (!cluster) return;
+    if (playingBanner()) return;
     const want = clusterNarrow() && !autoDocked && narrowBusy();
     if (want === narrowFloated) return;
     narrowFloated = want;
@@ -417,9 +452,11 @@ function toggleTheme() {
     requestAnimationFrame(() => { cluster.style.transition = prev; });
   }
   window.__syncNarrowFloat = syncNarrowFloat;
+  function syncBodyModes() { syncNarrowFloat(); syncPlayingDock(); }
   if (document.body) {
-    new MutationObserver(syncNarrowFloat)
+    new MutationObserver(syncBodyModes)
       .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    syncPlayingDock();
   }
 
   function placeCluster(x, y) {
@@ -478,6 +515,7 @@ function toggleTheme() {
       if (sel && !sel.isCollapsed) ev.preventDefault();
     });
     cluster.addEventListener('pointerdown', ev => {
+      if (playingBanner()) return;
       const coarse = clusterNarrow();
       // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
       if (coarse && !(ev.target.closest && ev.target.closest('.rc-grip'))) return;
@@ -516,13 +554,15 @@ function toggleTheme() {
       ev.preventDefault();
     }, true);
     cluster.addEventListener('dblclick', ev => {
-      if (ev.target.closest('button, select')) return;
+      if (ev.target.closest('button, select') || playingBanner()) return;
       resetCluster();
     });
     addEventListener('resize', () => {
+      syncPlayingDock();
       /* 从桌面缩到窄屏：先解除停靠，交给右上角浮层 */
       if (clusterNarrow() && autoDocked) undockCluster();
       syncNarrowFloat();
+      if (playingBanner()) return;
       if (autoDocked) { dockCluster(dockedPanel); return; }
       if (narrowFloated) { syncNarrowFloat(); return; }
       if (!cluster.classList.contains('dragged')) return;
@@ -545,20 +585,17 @@ function toggleTheme() {
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
   const connBtn = document.getElementById('aiConnBtn');
-  const aiSet = document.getElementById('aiSet');
-  if (connBtn && aiSet) {
+  if (connBtn) {
     const connMode = document.getElementById('aiConnMode');
-    if (connMode) {
+    function syncConnMode() {
+      if (!connMode) return;
       let mode = 'server';
       try { mode = JP_LS.getItem('jp-ai-mode') || 'server'; } catch (e) { }
       connMode.textContent = mode === 'byok' ? '我自己接模型' : '本站服务';
     }
-    connBtn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (typeof EXPLAIN !== 'undefined' && EXPLAIN.settings) EXPLAIN.settings();
-      const open = aiSet.classList.toggle('open');
-      connBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+    syncConnMode();
+    addEventListener('pageshow', syncConnMode);
+    addEventListener('storage', syncConnMode);
   }
   document.addEventListener('click', ev => {
     if (!document.body.classList.contains('tools-open')) return;
@@ -3461,15 +3498,7 @@ const EXPLAIN = (() => {
   const CACHE_MAX = 120;
   const TOPIC_MAX = 260;
 
-  const PRESETS = [
-    { id: 'ollama', name: 'Ollama 本地（免费）', base: 'http://127.0.0.1:11434', model: 'qwen2.5:7b-instruct', key: false },
-    { id: 'deepseek', name: 'DeepSeek（需 Key）', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', key: true },
-    { id: 'kimi', name: 'Kimi 月之暗面（需 Key）', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', key: true },
-    { id: 'qwen', name: '通义千问 DashScope（需 Key）', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', key: true },
-    { id: 'silicon', name: 'SiliconFlow 硅基流动（需 Key）', base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct', key: true },
-    { id: 'openai', name: 'OpenAI（需 Key）', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true },
-    { id: 'custom', name: '自定义', base: '', model: '', key: false }
-  ];
+  const KEY_PRESETS = ['deepseek', 'kimi', 'qwen', 'silicon', 'openai'];
 
   let ui = null;
   let qState = null;
@@ -3484,17 +3513,17 @@ const EXPLAIN = (() => {
   const model = () => JP_LS.getItem('jp-ai-model') || 'qwen2.5:7b-instruct';
   const apiKey = () => JP_LS.getItem('jp-ai-key') || '';
   const presetId = () => JP_LS.getItem('jp-ai-preset') || 'ollama';
-  const preset = () => PRESETS.find(p => p.id === presetId()) || PRESETS[0];
   // server = 本站 Worker 代调（默认）；byok = 用户自己的模型 / Key（进阶）
   const modeKey = 'jp-ai-mode';
   const useServer = () => (JP_LS.getItem(modeKey) || 'server') !== 'byok';
   const apiBase = () => String(window.JP_API || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
   const token = () => JP_LS.getItem('jp-token') || '';
-  const needsKey = () => {
-    if (useServer()) return false;
-    const p = preset();
-    return p.key && !apiKey();
-  };
+  const needsKey = () => !useServer() && KEY_PRESETS.indexOf(presetId()) >= 0 && !apiKey();
+  function chatEndpoint(v) {
+    let u = String(v || '').trim().replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(u)) return u;
+    return u.replace(/\/v1$/i, '') + '/v1/chat/completions';
+  }
 
   function hash(s) {
     let h = 2166136261;
@@ -3624,32 +3653,8 @@ const EXPLAIN = (() => {
       quota: panel.querySelector('#aiQuota'),
       target: panel.querySelector('#aiTarget'),
       body: panel.querySelector('#aiBody'),
-      stopBtn: panel.querySelector('#aiStop'),
-      setBox: document.getElementById('aiSet'),
-      modeBtns: Array.prototype.slice.call(document.querySelectorAll('#aiMode button')),
-      modeTip: document.getElementById('aiModeTip'),
-      byokBox: document.getElementById('aiByok'),
-      presetSel: document.getElementById('aiPreset'),
-      baseInput: document.getElementById('aiBase'),
-      modelInput: document.getElementById('aiModel'),
-      keyInput: document.getElementById('aiKey'),
-      hint: document.getElementById('aiHint')
+      stopBtn: panel.querySelector('#aiStop')
     };
-    if (ui.presetSel) {
-      for (const p of PRESETS) {
-        const o = document.createElement('option');
-        o.value = p.id;
-        o.textContent = p.name;
-        ui.presetSel.appendChild(o);
-      }
-      syncMode();
-      ui.byokBox.hidden = useServer();
-      ui.presetSel.value = presetId();
-      ui.baseInput.value = base();
-      ui.modelInput.value = model();
-      ui.keyInput.value = apiKey();
-      updateHint();
-    }
 
     panel.querySelector('#aiClose').addEventListener('click', closePanel);
     panel.querySelector('#aiRetry').addEventListener('click', rerun);
@@ -3662,69 +3667,6 @@ const EXPLAIN = (() => {
       if (!JP_LS.getItem('jp-token')) wbTab.hidden = true;
       wbTab.addEventListener('click', () => { if (window.__studyTab) window.__studyTab('wb'); });
     }
-    if (ui.presetSel) {
-      ui.modeBtns.forEach(btn => btn.addEventListener('click', () => {
-        JP_LS.setItem(modeKey, btn.dataset.mode);
-        ui.byokBox.hidden = useServer();
-        syncMode();
-        updateHint();
-      }));
-      ui.presetSel.addEventListener('change', () => {
-        JP_LS.setItem('jp-ai-preset', ui.presetSel.value);
-        const p = preset();
-        if (p.id !== 'custom') {
-          ui.baseInput.value = p.base;
-          ui.modelInput.value = p.model;
-          JP_LS.setItem('jp-ai-base', p.base);
-          JP_LS.setItem('jp-ai-model', p.model);
-        }
-        updateHint();
-      });
-      ui.baseInput.addEventListener('change', () => {
-        JP_LS.setItem('jp-ai-base', ui.baseInput.value.trim());
-        updateHint();
-      });
-      ui.baseInput.addEventListener('input', updateHint);
-      ui.modelInput.addEventListener('change', () => JP_LS.setItem('jp-ai-model', ui.modelInput.value.trim()));
-      ui.keyInput.addEventListener('change', () => {
-        JP_LS.setItem('jp-ai-key', ui.keyInput.value.trim());
-        updateHint();
-      });
-    }
-  }
-
-  function syncMode() {
-    if (!ui) return;
-    const cur = useServer() ? 'server' : 'byok';
-    ui.modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === cur ? 'true' : 'false'));
-    const connMode = document.getElementById('aiConnMode');
-    if (connMode) connMode.textContent = cur === 'server' ? '本站服务' : '我自己接模型';
-    if (ui.modeTip) {
-      ui.modeTip.textContent = cur === 'server'
-        ? '登录后每天 10 次，通票 100 次；看过的句子会缓存。想用本机的 Ollama 或自己的 Key，选右边。'
-        : '请求从浏览器直接发给你填的服务商，本站不经手。本机 Ollama 填 http://127.0.0.1:11434，改完点「重新解析」。';
-    }
-  }
-
-  function updateHint() {
-    if (!ui) return;
-    if (useServer()) {
-      ui.hint.classList.remove('ok');
-      ui.hint.textContent = token()
-        ? '用本站服务：每天 10 次，通票 100 次；看过的句子会缓存，重看不计次。'
-        : '用本站服务需要先登录。也可以切到「我自己接模型」，用本机的 Ollama。';
-      return;
-    }
-    const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(base());
-    const parts = [];
-    ui.hint.classList.toggle('ok', local);
-    if (local) {
-      parts.push('本地 Ollama，不需要 Key。');
-    } else {
-      if (preset().key) parts.push('这个服务商需要 API Key。');
-      parts.push('浏览器直连可能被拦（CORS）。被拦时要用 Worker 反代，或者改用「复制提问」。');
-    }
-    ui.hint.textContent = parts.join(' ');
   }
 
   function setStatus(s) { if (ui) ui.status.textContent = s; }
@@ -3768,7 +3710,7 @@ const EXPLAIN = (() => {
   async function run(force) {
     if (!current) return;
     if (needsKey()) {
-      ui.body.textContent = '这个服务商要 API Key：点面板底部的 ⚙，填自己的 Key，再点「重新解析」。\n\n不想配 Key，就点「复制提问」，贴到任意 AI 网页。';
+      ui.body.textContent = '这个服务商要 API Key：打开阅读设置里的「连接设置」填写，再点「重新解析」。\n\n不想配 Key，就点「复制提问」，贴到任意 AI 网页。';
       setStatus('缺少 API Key');
       return;
     }
@@ -3830,12 +3772,12 @@ const EXPLAIN = (() => {
     ctrl = new AbortController();
     setBusy(true);
     ui.body.textContent = '';
-    setStatus('连接 Ollama…');
+    setStatus('连接模型…');
     let out = '';
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey()) headers['Authorization'] = 'Bearer ' + apiKey();
-      const res = await fetch(base() + '/v1/chat/completions', {
+      const res = await fetch(chatEndpoint(base()), {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({
@@ -3897,7 +3839,7 @@ const EXPLAIN = (() => {
           '3. 是否允许网页访问：启动 Ollama 前设置 OLLAMA_ORIGINS=*\n' +
           '4. 地址是否正确：' + base()
         : '解析失败：' + e.message + '\n\n检查清单：\n' +
-          '1. API Key 是否正确（点 ⚙ 重新填写；401/403 多半是这个）\n' +
+          '1. API Key 是否正确（到阅读设置里的「连接设置」重新填写；401/403 多半是这个）\n' +
           '2. 浏览器直连是否被服务商拦截（CORS）：DeepSeek、通义等常见，需要 Worker 反代，或改用「复制提问」\n' +
           '3. 地址和模型名是否正确：' + base() + ' / ' + model() + '\n' +
           '4. 账户余额是否足够';
@@ -4006,12 +3948,6 @@ const EXPLAIN = (() => {
       run(false);
     },
     open: openPanel,
-    /* 连接设置：入口在阅读设置面板，解析面板不再管这一块 */
-    settings() {
-      if (!ui) makeUI();
-      syncMode();
-      updateHint();
-    },
     /* W36：工作台按句讲解，直接给目标，不依赖页面选区 */
     openWith(t) {
       if (typeof t === 'string') t = { sentence: t, before: '', after: '', block: '' };
