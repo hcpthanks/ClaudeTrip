@@ -4,7 +4,7 @@ import { isMatroska, needsFaststartFix } from './media.js';
 import { fromOf, guessLangFromText, langOfSource } from './lang.js';
 import {
   cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
-  normalizeExplainLang, normalizeGenre, parseTerms, sanitizeExplanation,
+  normalizeGenre, parseTerms, resolveExplainLang, sanitizeExplanation,
   validateExplanation, validateTranslations
 } from './quality.js';
 
@@ -3860,9 +3860,9 @@ async function aiExplain(env, uid, body, cors, request) {
   const day = dayInShanghai(Date.now());
   const max = aiLimit(env, 'explain', tier);
   const used = await aiUsed(env, uid, day, 'explain');
-  /* 讲解语言跟读者 / UI 语言走，和素材语言无关；翻译方向仍看素材语言。 */
-  const explainLang = normalizeExplainLang(body && (body.explainLang || body.uiLang)) ||
-    (from === 'zh' ? 'ja' : 'zh');
+  /* 讲解语言以素材方向为准：中文素材→日文讲解，日文素材→中文讲解。
+     客户端 explainLang / uiLang 只作参考，冲突时忽略（旧页面、未刷新客户端也会被纠正）。 */
+  const explainLang = resolveExplainLang(from);
   const explainZh = explainLang === 'zh';
   /* 缓存键：素材方向 + 体裁 + 讲解语言 + 校验器 / 提示词版本。 */
   const genre = normalizeGenre(body && body.genre);

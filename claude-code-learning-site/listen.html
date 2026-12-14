@@ -2278,6 +2278,8 @@ body.is-embed .sel-bar { display: none; }
     /* 中文歌词常常没有「的了是我」这类虚词，补一批简体专用字，避免把中文当日语。 */
     return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
   }
+  /* 讲解语言跟素材方向走：日文素材→中文讲解，中文素材→日文讲解，和翻译方向一致。 */
+  function explainLangOf() { return srcLangOf() === 'zh' ? 'ja' : 'zh'; }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
   function placeFsTr() {
     if (!fsTrEl || !capEl) return;
@@ -2636,12 +2638,12 @@ body.is-embed .sel-bar { display: none; }
     var text = stripRubyMark(cues[i].text);
     var before = i > 0 ? stripRubyMark(cues[i - 1].text) : '';
     var after = i + 1 < cues.length ? stripRubyMark(cues[i + 1].text) : '';
-    var key = aiCacheKey('ex', (document.documentElement.lang || 'zh-CN') + '|' + srcLangOf() + '|' + genreOf() + '|' + text);
+    var key = aiCacheKey('ex', explainLangOf() + '|' + srcLangOf() + '|' + genreOf() + '|' + text);
     setExplainOpen(true);
     loadQuota();
     if (aiCache[key]) { explainBody.textContent = aiCache[key]; return; }
     explainBody.textContent = T('解析中……', '解析しています……');
-    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence', from: srcLangOf(), src: cardSrcId(), cue: i, genre: genreOf(), explainLang: document.documentElement.lang || 'zh-CN' }).then(function (d) {
+    aiPost('/explain', { text: text, before: before, after: after, kind: 'sentence', from: srcLangOf(), src: cardSrcId(), cue: i, genre: genreOf(), explainLang: explainLangOf() }).then(function (d) {
       if (d.ok) { explainBody.textContent = d.reply; aiCache[key] = d.reply; saveAi(); if (!d.cached && aiQuota) { aiQuota.explain.used++; paintQuota(); } }
       else if (d.error === 'login') explainBody.textContent = T('先登录再用讲解。', '解説を使うにはログインしてください。');
       else explainBody.textContent = T('解析失败：', '解析に失敗しました：') + (d.error || d.status);

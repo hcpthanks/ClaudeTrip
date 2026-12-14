@@ -7,9 +7,10 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   cuesFromTranscript, explainGenreRule, explainSections, genreRule, lineIssues,
-  normalizeCues, normalizeExplainLang, parseTerms, sanitizeExplanation,
+  normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeExplanation,
   validateExplanation, validateTranslations
 } from './src/quality.js';
 
@@ -161,6 +162,29 @@ test('讲解语言独立于素材语言', () => {
   assert.match(explainGenreRule('book', true, true), /中文文学作品/);
   assert.match(explainGenreRule('book', true, false), /中国語の文学作品/);
   assert.equal(explainGenreRule('speech', false, true), '');
+});
+
+test('讲解语言以素材方向为准，忽略客户端错误方向', () => {
+  /* 中文素材 + 客户端传中文：纠正为日文讲解 */
+  assert.equal(resolveExplainLang('zh', 'zh'), 'ja');
+  assert.equal(resolveExplainLang('zh', 'zh-CN'), 'ja');
+  /* 日文素材 + 客户端传日文：纠正为中文讲解 */
+  assert.equal(resolveExplainLang('ja', 'ja'), 'zh');
+  assert.equal(resolveExplainLang('', 'ja-JP'), 'zh');
+  /* 与素材一致时保持原样，无副作用 */
+  assert.equal(resolveExplainLang('zh', 'ja'), 'ja');
+  assert.equal(resolveExplainLang('ja', 'zh'), 'zh');
+  assert.equal(resolveExplainLang('ja', ''), 'zh');
+  /* 旧客户端 / 其他入口：缺省、非法值、遗漏字段都按素材方向兜底 */
+  assert.equal(resolveExplainLang('zh', ''), 'ja');
+  assert.equal(resolveExplainLang('zh', 'en'), 'ja');
+  assert.equal(resolveExplainLang('zh', undefined), 'ja');
+});
+
+test('Worker /explain 不再采信请求里的 explainLang', () => {
+  const src = fs.readFileSync(new URL('./src/index.js', import.meta.url), 'utf8');
+  assert.match(src, /const explainLang = resolveExplainLang\(from\);/);
+  assert.ok(!src.includes('explainLang || body.uiLang'), 'aiExplain 不应再读取请求里的 explainLang');
 });
 
 test('体裁规则与术语解析', () => {

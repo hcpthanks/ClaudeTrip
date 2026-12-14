@@ -35,6 +35,13 @@ export function normalizeGenre(value) {
   return GENRES.indexOf(g) >= 0 ? g : 'speech';
 }
 
+/* 讲解方向以素材语言为唯一可信来源：中文素材→日文讲解，日文素材→中文讲解。
+   客户端传的 explainLang（旧页面、其他入口、未刷新客户端）只记录不采信；
+   与素材方向冲突时直接忽略，不报错、不阻断请求。 */
+export function resolveExplainLang(from) {
+  return from === 'zh' ? 'ja' : 'zh';
+}
+
 /* 讲解语言：读者 / UI 语言，和素材语言无关。 */
 export function normalizeExplainLang(value) {
   const v = String(value || '').trim().toLowerCase();
