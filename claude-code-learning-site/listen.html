@@ -20,7 +20,7 @@
 .ls-pat { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--paper-2); color: var(--accent); font-size: 11px; text-decoration: none; }
 .ls-pat:hover { border-color: var(--accent); }
-.ls-stage { --ls-cap-scale: 1; --ls-drawer-w: min(380px, 46%);
+.ls-stage { --ls-cap-scale: 1; --ls-tr-scale: 1; --ls-drawer-w: min(380px, 46%);
   width: 100%; position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .ls-media { width: 100%; background: #000; display: block; }
 .ls-media.is-audio { background: transparent; height: 44px; }
@@ -35,6 +35,7 @@
 .ls-stage.is-audio-stage.pseudo-fs .ls-media.is-audio { width: 100%; height: 54px; object-fit: fill; }
 .ls-cap.is-off { display: none !important; }
 .ls-cap { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: 88%;
+  box-sizing: border-box;
   padding: 7px 14px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center;
   font-size: calc(clamp(16px, 2.4vh, 30px) * var(--ls-cap-scale)); line-height: 1.7; pointer-events: none; }
 .ls-cap:empty { display: none; }
@@ -43,17 +44,18 @@
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
 /* 译文只在舞台上：常态贴在字幕下方，全屏同样；字幕表里不产出译文 */
 .ls-fstr { display: none; position: absolute; left: 50%; bottom: 232px; transform: translateX(-50%); z-index: 3;
+  box-sizing: border-box;
   max-width: 82%; max-height: 26vh; overflow: auto; padding: 8px 12px; border-radius: 10px;
   background: rgba(0,0,0,.68); color: #fff; text-align: left; line-height: 1.6;
-  font-size: clamp(13px, 1.9vh, 20px); pointer-events: none; }
+  font-size: calc(clamp(13px, 1.9vh, 20px) * var(--ls-tr-scale, 1)); pointer-events: none; }
 .ls-stage.tr-on .ls-fstr { display: block; }
 .ls-stage.fs .ls-fstr { display: block; }
-.ls-fstr[hidden] { display: none; }
+.ls-fstr[hidden], .ls-stage.fs .ls-fstr[hidden] { display: none; }
 .ls-fstr .ls-tr-n { background: rgba(255,255,255,.18); color: #ffd9a0; }
 /* 只开译文、关掉字幕时，译文占字幕的位置 */
 .ls-stage.tr-solo .ls-fstr { bottom: 9%; font-size: calc(clamp(16px, 2.4vh, 30px) * var(--ls-cap-scale)); max-height: 32vh; }
 .ls-stage.is-audio-stage.tr-solo .ls-fstr { bottom: 24%; }
-.ls-stage.fs.tr-solo .ls-fstr { bottom: 168px; font-size: calc(clamp(18px, 3vh, 34px) * var(--ls-cap-scale)); }
+.ls-stage.fs.tr-solo .ls-fstr { font-size: calc(clamp(18px, 3vh, 34px) * var(--ls-tr-scale, 1)); }
 .ls-stage.drawer-on .ls-fstr { left: calc((100% - var(--ls-drawer-w)) / 2);
   max-width: calc(100% - var(--ls-drawer-w) - 28px); }
 /* 窗口态字幕栏：把当前句和译文放到播放器下面，用户可展开 / 收起。
@@ -89,6 +91,35 @@
 .ls-fsbar button:hover { background: rgba(255,255,255,.16); }
 .ls-fsbar button[aria-pressed="true"] { background: rgba(255,255,255,.28); color: #fff; }
 .ls-fsbar button:disabled { opacity: .35; cursor: default; }
+/* 全屏下字幕 / 译文可直接拖动；窗口态仍然不可拖 */
+.ls-stage.fs .ls-cap, .ls-stage.fs .ls-fstr { pointer-events: auto; touch-action: none; cursor: grab; }
+.ls-stage.fs .ls-cap:active, .ls-stage.fs .ls-fstr:active { cursor: grabbing; }
+.ls-stage.fs .ls-cap.ls-cap-scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  cursor: default; scrollbar-width: thin; }
+.ls-stage.fs .ls-cap.ls-cap-scroll:active { cursor: default; }
+.ls-stage .ls-dragging { opacity: .92; }
+.ls-fsset { display: none; position: absolute; right: 12px; bottom: 150px; z-index: 6;
+  width: min(304px, calc(100% - 24px)); max-height: calc(100% - 180px); overflow: auto;
+  padding: 10px 12px 12px; border-radius: 12px; background: rgba(16,16,16,.88); color: #fff;
+  font-size: 13px; line-height: 1.5; border: 1px solid rgba(255,255,255,.16); }
+.ls-stage.fs .ls-fsset:not([hidden]) { display: block; }
+.ls-fsset[hidden] { display: none !important; }
+.ls-fsset-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px; font-size: 13px; color: #f2e8d5; }
+.ls-fsset-head button { width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent;
+  color: #ddd; font-size: 20px; cursor: pointer; }
+.ls-fsset-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.ls-fsset-row > span:first-child { min-width: 68px; color: #cfc8bb; }
+.ls-fsset-row button { min-width: 44px; height: 40px; padding: 0 12px; border: 1px solid rgba(255,255,255,.35);
+  border-radius: 9px; background: transparent; color: #fff; font-family: inherit; font-size: 13px; cursor: pointer; }
+.ls-fsset-row button:hover { background: rgba(255,255,255,.14); }
+.ls-fsset-row button:disabled { opacity: .35; cursor: default; }
+.ls-fsset-row button[aria-pressed="true"] { background: rgba(255,255,255,.28); }
+.ls-fsset-tip { margin: 8px 0 0; color: #b9b3a7; font-size: 12px; }
+.ls-fsset-reset { margin-top: 8px; }
+@media (max-width: 820px) {
+  .ls-fsset { left: 8px; right: 8px; width: auto; bottom: 140px; max-height: calc(100% - 170px); }
+}
 .ls-drawer { position: absolute; top: 0; right: 0; z-index: 4; width: var(--ls-drawer-w); height: 100%;
   display: none; flex-direction: column; background: rgba(16,16,16,.86); color: #eee;
   transform: translateX(100%); transition: transform .2s ease; }
@@ -164,8 +195,9 @@ body.ls-lock { overflow: hidden; overscroll-behavior: none; }
 /* 矮窗口（用户常见 1366×657、1280×600）：按视口封顶视频舞台，保证控制条在首屏 */
 @media (max-height: 760px) and (min-width: 821px) {
   .ls-main { padding-top: 20px; }
-  .ls-stage { max-height: calc(100vh - 330px); }
-  .ls-stage .ls-media { max-height: calc(100vh - 330px); width: auto; max-width: 100%; margin: 0 auto; }
+  /* 只压窗口态舞台；全屏 / 页面内全屏不受矮窗口媒体查询限制 */
+  .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) { max-height: calc(100vh - 330px); }
+  .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) .ls-media { max-height: calc(100vh - 330px); width: auto; max-width: 100%; margin: 0 auto; }
 }
 @media (max-width: 820px) {
   /* 只压窗口态的音频舞台；全屏和页面内全屏要占满，否则 iPad 上音频"全屏"只剩 200px */
@@ -518,7 +550,23 @@ body.is-embed .sel-bar { display: none; }
       <div class="ls-cap" id="lsCap"></div>
       <div class="ls-fstr" id="lsFsTr" hidden></div>
       <div class="ls-fs-note" id="lsFsNote" hidden aria-live="polite"></div>
-      <div class="ls-fsbar" id="lsFsBar"><button type="button" id="fsPrev" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsPlay" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsNext" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsStop" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsCapDown" data-zh-aria="字幕缩小" data-ja-aria="字幕を小さく" aria-label="字幕缩小" data-zh-title="字幕缩小" data-ja-title="字幕を小さく" title="字幕缩小">A−</button><button type="button" id="fsCapUp" data-zh-aria="字幕放大" data-ja-aria="字幕を大きく" aria-label="字幕放大" data-zh-title="字幕放大" data-ja-title="字幕を大きく" title="字幕放大">A+</button><button type="button" id="fsCapToggle" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button type="button" id="fsTrans" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button type="button" id="fsList" data-zh-aria="字幕表" data-ja-aria="字幕一覧" aria-label="字幕表" data-zh-title="字幕表" data-ja-title="字幕一覧" title="字幕表"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsExit" data-zh-aria="退出全屏" data-ja-aria="全画面を終了" aria-label="退出全屏" data-zh-title="退出全屏" data-ja-title="全画面を終了" title="退出全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
+      <div class="ls-fsbar" id="lsFsBar"><button type="button" id="fsPrev" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsPlay" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsNext" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsStop" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsSet" aria-expanded="false" data-zh-aria="字幕设置" data-ja-aria="字幕設定" aria-label="字幕设置" data-zh-title="字幕设置：注音、大小、位置" data-ja-title="字幕設定：ルビ・サイズ・位置" title="字幕设置：注音、大小、位置"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button><button type="button" id="fsCapToggle" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button type="button" id="fsTrans" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button type="button" id="fsList" data-zh-aria="字幕表" data-ja-aria="字幕一覧" aria-label="字幕表" data-zh-title="字幕表" data-ja-title="字幕一覧" title="字幕表"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button type="button" id="fsExit" data-zh-aria="退出全屏" data-ja-aria="全画面を終了" aria-label="退出全屏" data-zh-title="退出全屏" data-ja-title="全画面を終了" title="退出全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
+      <div class="ls-fsset" id="lsFsSet" hidden role="dialog" aria-label="字幕设置" data-zh-aria="字幕设置" data-ja-aria="字幕設定">
+        <div class="ls-fsset-head"><span data-zh>字幕设置</span><span data-ja>字幕設定</span>
+          <button type="button" id="fsSetClose" aria-label="关闭">×</button></div>
+        <div class="ls-fsset-row"><span data-zh>注音</span><span data-ja>ルビ</span>
+          <button type="button" id="fsRuby" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな"
+            data-zh-title="显示或隐藏假名" data-ja-title="ふりがなの表示" aria-label="假名" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button></div>
+        <div class="ls-fsset-row"><span data-zh>字幕大小</span><span data-ja>字幕サイズ</span>
+          <button type="button" id="fsCapDown" data-zh-aria="字幕缩小" data-ja-aria="字幕を小さく" data-zh-title="字幕缩小" data-ja-title="字幕を小さく" aria-label="字幕缩小" title="字幕缩小">A−</button>
+          <button type="button" id="fsCapUp" data-zh-aria="字幕放大" data-ja-aria="字幕を大きく" data-zh-title="字幕放大" data-ja-title="字幕を大きく" aria-label="字幕放大" title="字幕放大">A+</button></div>
+        <div class="ls-fsset-row"><span data-zh>译文大小</span><span data-ja>訳サイズ</span>
+          <button type="button" id="fsTrDown" data-zh-aria="译文缩小" data-ja-aria="訳を小さく" data-zh-title="译文缩小" data-ja-title="訳を小さく" aria-label="译文缩小" title="译文缩小">A−</button>
+          <button type="button" id="fsTrUp" data-zh-aria="译文放大" data-ja-aria="訳を大きく" data-zh-title="译文放大" data-ja-title="訳を大きく" aria-label="译文放大" title="译文放大">A+</button></div>
+        <p class="ls-fsset-tip" data-zh>全屏时拖动词幕或译文可移动位置；改动自动保存。</p>
+        <p class="ls-fsset-tip" data-ja>全画面では字幕や訳をドラッグして位置を動かせます。変更は自動保存されます。</p>
+        <button type="button" id="fsPosReset" class="ls-fsset-reset"><span data-zh>重置位置</span><span data-ja>位置を戻す</span></button>
+      </div>
       <aside class="ls-drawer" id="lsDrawer" aria-label="字幕表" data-zh-aria="字幕表" data-ja-aria="字幕一覧">
         <div class="ls-drawer-head"><span data-zh>字幕表</span><span data-ja>字幕一覧</span>
           <button type="button" id="lsDrawerClose" aria-label="关闭">×</button></div>
@@ -712,6 +760,13 @@ body.is-embed .sel-bar { display: none; }
   var fsExit = document.getElementById('fsExit');
   var fsCapToggle = document.getElementById('fsCapToggle');
   var fsTrans = document.getElementById('fsTrans');
+  var fsSet = document.getElementById('fsSet');
+  var fsSetPanel = document.getElementById('lsFsSet');
+  var fsSetClose = document.getElementById('fsSetClose');
+  var fsRuby = document.getElementById('fsRuby');
+  var fsTrDown = document.getElementById('fsTrDown');
+  var fsTrUp = document.getElementById('fsTrUp');
+  var fsPosReset = document.getElementById('fsPosReset');
   var drawer = document.getElementById('lsDrawer');
   var drawerList = document.getElementById('lsDrawerList');
   var drawerClose = document.getElementById('lsDrawerClose');
@@ -758,11 +813,17 @@ body.is-embed .sel-bar { display: none; }
   }
   var loopScope = 'cue', loopTimes = 0;
   var pseudoFs = false, pseudoScroll = 0;
-  var rubyOn = false, isJa = false, tokenizer = null, tkLoading = false, tkQueue = [];
+  var rubyOn = false, isJa = false, isZh = false, tokenizer = null, tkLoading = false, tkQueue = [];
   /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词 */
   var RUBY_LS = 'jp-ls-ruby-cache-v2';
   var rubyCache = {}, rubyDirty = false;
   try { rubyCache = JSON.parse(localStorage.getItem(RUBY_LS) || '{}') || {}; } catch (e) { rubyCache = {}; }
+  var PINYIN_LS = 'jp-ls-pinyin-cache-v1';
+  var pinyinCache = {}, pinyinDirty = false, pyLoading = false, pyQueue = [];
+  try { pinyinCache = JSON.parse(localStorage.getItem(PINYIN_LS) || '{}') || {}; } catch (e) { pinyinCache = {}; }
+  var capPos = null, trPos = null;
+  try { capPos = JSON.parse(localStorage.getItem('jp-ls-cap-pos') || 'null'); } catch (e) { capPos = null; }
+  try { trPos = JSON.parse(localStorage.getItem('jp-ls-tr-pos') || 'null'); } catch (e) { trPos = null; }
   var capOff = false;
   try { capOff = localStorage.getItem('jp-ls-cap-off') === '1'; } catch (e) { }
   try { trOn = localStorage.getItem('jp-ls-tr-on') === '1'; } catch (e) { }
@@ -794,10 +855,12 @@ body.is-embed .sel-bar { display: none; }
   updateLoopInfo();
 
   var capScales = [0.8, 1, 1.25, 1.5, 1.8];
-  var capScaleIdx = 1;
+  var capScaleIdx = 1, trScaleIdx = 1;
   try {
     var cs = parseInt(localStorage.getItem('jp-ls-cap-scale'), 10);
     if (!isNaN(cs) && cs >= 0 && cs < capScales.length) capScaleIdx = cs;
+    var ts = parseInt(localStorage.getItem('jp-ls-tr-scale'), 10);
+    if (!isNaN(ts) && ts >= 0 && ts < capScales.length) trScaleIdx = ts;
   } catch (e) { }
   function applyCapScale() {
     stageEl.style.setProperty('--ls-cap-scale', String(capScales[capScaleIdx]));
@@ -808,8 +871,21 @@ body.is-embed .sel-bar { display: none; }
     capScaleIdx = Math.max(0, Math.min(capScales.length - 1, i));
     applyCapScale();
     try { localStorage.setItem('jp-ls-cap-scale', String(capScaleIdx)); } catch (e) { }
+    requestAnimationFrame(relayoutFs);
+  }
+  function applyTrScale() {
+    stageEl.style.setProperty('--ls-tr-scale', String(capScales[trScaleIdx]));
+    if (fsTrDown) fsTrDown.disabled = trScaleIdx <= 0;
+    if (fsTrUp) fsTrUp.disabled = trScaleIdx >= capScales.length - 1;
+  }
+  function setTrScale(i) {
+    trScaleIdx = Math.max(0, Math.min(capScales.length - 1, i));
+    applyTrScale();
+    try { localStorage.setItem('jp-ls-tr-scale', String(trScaleIdx)); } catch (e) { }
+    requestAnimationFrame(relayoutFs);
   }
   applyCapScale();
+  applyTrScale();
 
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function msg(t, tone) { msgEl.textContent = t || ''; msgEl.setAttribute('data-tone', tone || ''); }
@@ -851,7 +927,7 @@ body.is-embed .sel-bar { display: none; }
       stripRubyMark: stripRubyMark,
       applyCueEdits: applyCueEdits,
       cues: function () { return cues; },
-      setLang: function (l) { trackLang = (l === 'ja' || l === 'zh') ? l : ''; },
+      setLang: function (l) { trackLang = (l === 'ja' || l === 'zh') ? l : ''; refreshLangMode(); },
       srcLang: function () { return srcLangOf(); },
       explain: function (i) { showExplain(i); },
       parseSubs: parseSubs,
@@ -884,6 +960,7 @@ body.is-embed .sel-bar { display: none; }
         cues.forEach(function (c, ci) {
           if (c.zh && c.text === c.orig) aiCache[trKey(ci)] = c.zh;
         });
+        refreshLangMode();
         renderList();
         return cues.length;
       },
@@ -903,7 +980,16 @@ body.is-embed .sel-bar { display: none; }
         return { on: dockOn, cap: dockCapEl ? dockCapEl.textContent : '', tr: dockTrEl ? dockTrEl.textContent : '' };
       },
       rubyMarkup: function (t) { return rubyMarkup(String(t || '')); },
+      pinyinMarkup: function (t) { return pinyinMarkup(String(t || '')); },
       setTokenizer: function (tk) { tokenizer = tk; },
+      setRuby: setRuby,
+      toggleRuby: function () { setRuby(!rubyOn); },
+      setCapScale: setCapScale,
+      setTrScale: setTrScale,
+      pos: function () { return { cap: capPos, tr: trPos }; },
+      fsMode: function () { return fsMode(); },
+      layout: function () { placeFsTr(); },
+      setTrInfo: function (t) { setTrInfo(t); },
       setTrOn: function (on) {
         trOn = !!on;
         applyView();
@@ -1049,7 +1135,7 @@ body.is-embed .sel-bar { display: none; }
       return;
     }
     trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
-    isJa = trackLang ? trackLang === 'ja' : (jaRatio(cues) >= 0.3);
+    refreshLangMode();
     upKey = (!DEMO && !TOPIC) ? String(d.key || '') : '';
     upCountry = String((d && d.country) || '');
     lowKey = lowKeyOf(upKey);
@@ -1062,17 +1148,17 @@ body.is-embed .sel-bar { display: none; }
     bind();
     syncBarTop();
     msg('');
-    rubyBtn.disabled = !isJa;
-    rubyBtn.setAttribute('aria-pressed', String(isJa && rubyOn));
-    rubyBtn.title = isJa ? T('显示或隐藏假名', 'ふりがなの表示') : T('只有日文字幕可以注音', '日本語の字幕だけにふりがなを付けられます');
+    setAnnotationLabels();
     capToggle.setAttribute('aria-pressed', String(!capOff));
     /* 注音结果已经缓存过就不再加载词典；只有没缓存时才去下 */
-    if (isJa && rubyOn) {
+    if (rubyOn && isJa) {
       var missingRuby = false;
       for (var ci = 0; ci < cues.length; ci++) {
         if (!rubyCache[rubyKey(cues[ci].text)]) { missingRuby = true; break; }
       }
       if (missingRuby) enableRuby();
+    } else if (rubyOn && isZh && !window.pinyinPro) {
+      enablePinyin();
     }
     setTimeout(postHeight, 120);
     setTimeout(postHeight, 800);
@@ -1776,15 +1862,6 @@ body.is-embed .sel-bar { display: none; }
     var c = d.cues || [];
     return c.length ? Number(c[c.length - 1].end_ms) || 0 : 0;
   }
-  function jaRatio(list) {
-    if (!list.length) return 0;
-    var n = 0;
-    for (var i = 0; i < list.length; i++) {
-      if (/[\u3040-\u30ff]/.test(list[i].text)) n++;
-    }
-    return n / list.length;
-  }
-
   function buildMedia(key) {
     var k = DEMO ? (DEMO.video ? '.mp4' : '.mp3') : String(key || '').toLowerCase();
     var isVideo = /\.(mp4|mov|webm|mkv)$/.test(k);
@@ -1997,8 +2074,33 @@ body.is-embed .sel-bar { display: none; }
       rubyDirty = false;
     } catch (e) { /* 存不下也不影响这一页 */ }
   }
+  function savePinyinCache() {
+    if (!pinyinDirty) return;
+    try {
+      if (Object.keys(pinyinCache).length > 1200) {
+        var keep = {}, n = 0;
+        cues.forEach(function (c) {
+          var k = 'zh:' + rubyKey(c.text);
+          if (pinyinCache[k] && n < 1200) { keep[k] = pinyinCache[k]; n++; }
+        });
+        pinyinCache = keep;
+      }
+      localStorage.setItem(PINYIN_LS, JSON.stringify(pinyinCache));
+      pinyinDirty = false;
+    } catch (e) { }
+  }
   function cueHtml(c) {
     if (!c) return '';
+    if (isZh && rubyOn) {
+      var pk = 'zh:' + rubyKey(c.text);
+      if (pinyinCache[pk]) return pinyinCache[pk];
+      if (window.pinyinPro) {
+        var ph = pinyinMarkup(c.text);
+        pinyinCache[pk] = ph;
+        pinyinDirty = true;
+        return ph;
+      }
+    }
     if (isJa && rubyOn) {
       var k = rubyKey(c.text);
       if (rubyCache[k]) return rubyCache[k];
@@ -2113,6 +2215,84 @@ body.is-embed .sel-bar { display: none; }
     return String(s).replace(/[\u30a1-\u30f6]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0x60);
     });
+  }
+  function pinyinMarkup(text) {
+    var cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
+    var lib = window.pinyinPro;
+    if (!lib || !lib.segment) return esc(text);
+    var segs = lib.segment(String(text || ''));
+    var out = '';
+    for (var i = 0; i < segs.length; i++) {
+      var o = segs[i].origin, r = segs[i].result;
+      if (!cjk.test(o.charAt(0)) || o === r) { out += esc(o); continue; }
+      out += '<ruby>' + esc(o) + '<rt>' + esc(r) + '</rt></ruby>';
+    }
+    return out;
+  }
+  function setAnnotationLabels() {
+    var zh = isZh ? '拼音' : '假名';
+    var ja = isZh ? 'ピンイン' : 'ふりがな';
+    var tzh = isZh ? '显示或隐藏中文拼音' : '显示或隐藏假名';
+    var tja = isZh ? '中国語のピンインを表示' : 'ふりがなの表示';
+    [rubyBtn, fsRuby].forEach(function (b) {
+      if (!b) return;
+      var ico = b.querySelector('.ls-ico-kana');
+      if (ico) ico.textContent = isZh ? '拼' : 'あ';
+      b.setAttribute('aria-label', T(zh, ja));
+      b.setAttribute('title', T(tzh, tja));
+      b.setAttribute('data-zh-aria', zh);
+      b.setAttribute('data-ja-aria', ja);
+      b.setAttribute('data-zh-title', tzh);
+      b.setAttribute('data-ja-title', tja);
+      b.disabled = !(isJa || isZh);
+      b.setAttribute('aria-pressed', String(!!rubyOn && (isJa || isZh)));
+    });
+  }
+  function syncRubyButtons() {
+    [rubyBtn, fsRuby].forEach(function (b) {
+      if (b) b.setAttribute('aria-pressed', String(!!rubyOn && (isJa || isZh)));
+    });
+  }
+  function refreshLangMode() {
+    isJa = srcLangOf() === 'ja';
+    isZh = !isJa;
+    setAnnotationLabels();
+  }
+  function enablePinyin() {
+    if (!isZh) return;
+    if (window.pinyinPro) { renderList(); return; }
+    if (pyLoading) { pyQueue.push(renderList); return; }
+    pyLoading = true;
+    msg(T('拼音准备中……', 'ピンインを準備しています……'));
+    var s = document.createElement('script');
+    s.src = 'assets/js/pinyin-pro.js';
+    s.onload = function () {
+      pyLoading = false;
+      if (!window.pinyinPro) { msg(T('拼音加载失败：脚本没读到。', 'ピンインを読み込めませんでした。'), 'err'); return; }
+      msg('');
+      renderList();
+      pyQueue.splice(0).forEach(function (fn) { try { fn(); } catch (e) { } });
+    };
+    s.onerror = function () {
+      pyLoading = false;
+      msg(T('拼音加载失败：脚本没下载下来。', 'ピンインのスクリプトを読み込めませんでした。'), 'err');
+    };
+    document.head.appendChild(s);
+  }
+  function setRuby(on) {
+    rubyOn = !!on;
+    try { localStorage.setItem('jp-ls-ruby', rubyOn ? '1' : '0'); } catch (e) { }
+    syncRubyButtons();
+    if (!rubyOn) { renderList(); return; }
+    if (isZh) { if (window.pinyinPro) renderList(); else enablePinyin(); return; }
+    if (!isJa) { renderList(); return; }
+    if (!tokenizer) {
+      var miss = false;
+      for (var ri = 0; ri < cues.length; ri++) {
+        if (!rubyCache[rubyKey(cues[ri].text)]) { miss = true; break; }
+      }
+      if (miss) enableRuby(); else renderList();
+    } else { renderList(); }
   }
 
   /* ---------- 点词：3000 词小词典 + 长按 0.6 秒 ---------- */
@@ -2281,22 +2461,264 @@ body.is-embed .sel-bar { display: none; }
   /* 讲解语言跟素材方向走：日文素材→中文讲解，中文素材→日文讲解，和翻译方向一致。 */
   function explainLangOf() { return srcLangOf() === 'zh' ? 'ja' : 'zh'; }
   /* 译文只出现在舞台上：字幕表保持纯日文 */
-  function placeFsTr() {
-    if (!fsTrEl || !capEl) return;
-    if (capOff) { fsTrEl.style.bottom = ''; return; }
-    var stage = stageEl.getBoundingClientRect();
-    var cap = capEl.getBoundingClientRect();
-    var h = fsTrEl.offsetHeight || 56;
-    var bottom = cap.height ? (stage.bottom - cap.top + 10) : 90;
-    /* 音频舞台只有 200px 高：别再用 160px 的下限把译文顶出画面 */
-    var maxBottom = Math.max(20, stage.height - h - 12);
-    bottom = Math.min(maxBottom, Math.max(20, bottom));
-    fsTrEl.style.bottom = Math.round(bottom) + 'px';
+  function fsMode() { return pseudoFs || !!fsElement() || stageEl.classList.contains('fs'); }
+  function clearPos(el) {
+    if (!el) return;
+    el.style.left = ''; el.style.top = ''; el.style.bottom = '';
+    el.style.transform = ''; el.style.maxWidth = ''; el.style.maxHeight = '';
+    el.style.overflowY = ''; el.style.paddingTop = ''; el.style.paddingBottom = '';
+    el.classList.remove('ls-cap-scroll');
   }
+  /* 抽屉宽度看 offsetWidth（不受 transform 动画影响）而不是动画中的 rect */
+  function fsTargetRight(sr) {
+    if (!stageEl.classList.contains('drawer-on') || !drawer) return sr.width - 12;
+    var w = drawer.offsetWidth || 0;
+    if (!w) return sr.width - 12;
+    return Math.max(12, sr.width - w - 16);
+  }
+  function safeBounds(sr) {
+    var top = 12, bottom = sr.height - 12, left = 12, right = fsTargetRight(sr);
+    if (fsBar) {
+      var br = fsBar.getBoundingClientRect();
+      if (br.height > 0 && br.bottom > sr.top) bottom = Math.min(bottom, br.top - sr.top - 10);
+    }
+    if (fsNoteEl && !fsNoteEl.hidden) {
+      var nr = fsNoteEl.getBoundingClientRect();
+      if (nr.height > 0) top = Math.max(top, nr.bottom - sr.top + 8);
+    }
+    if (right < left) right = left;
+    return { top: top, bottom: bottom, left: left, right: right };
+  }
+  function applyPos(el, pos) {
+    if (!el) return null;
+    if (!fsMode() || !pos) { clearPos(el); return null; }
+    var sr = stageEl.getBoundingClientRect();
+    var b = safeBounds(sr);
+    var availW = Math.max(1, b.right - b.left);
+    var availH = Math.max(1, b.bottom - b.top);
+    clearPos(el);
+    el.style.transform = 'none';
+    el.style.bottom = 'auto';
+    el.style.maxWidth = Math.floor(availW) + 'px';
+    el.style.maxHeight = Math.floor(availH) + 'px';
+    el.style.left = Math.round(b.left) + 'px';
+    el.style.top = Math.round(b.top) + 'px';
+    var rect = el.getBoundingClientRect();
+    var w = rect.width, h = rect.height;
+    if (el === capEl && el.scrollHeight > el.clientHeight + 1) {
+      el.style.overflowY = 'auto';
+      el.classList.add('ls-cap-scroll');
+      rect = el.getBoundingClientRect();
+      w = rect.width; h = rect.height;
+    }
+    var maxX = Math.max(0, Math.floor(availW - w));
+    var maxY = Math.max(0, Math.floor(availH - h));
+    var dx, dy;
+    if (pos && pos.v === 2) { dx = Number(pos.dx) || 0; dy = Number(pos.dy) || 0; }
+    else { dx = (Number(pos && pos.x) || 0) * maxX; dy = (Number(pos && pos.y) || 0) * maxY; }
+    dx = Math.max(0, Math.min(maxX, Math.round(dx)));
+    dy = Math.max(0, Math.min(maxY, Math.round(dy)));
+    el.style.left = Math.round(b.left + dx) + 'px';
+    el.style.top = Math.round(b.top + dy) + 'px';
+    var fr = el.getBoundingClientRect();
+    if (fr.right - sr.left > b.right + 0.5) {
+      el.style.maxWidth = Math.max(1, Math.floor(b.right - (b.left + dx))) + 'px';
+      fr = el.getBoundingClientRect();
+    }
+    if (fr.bottom - sr.top > b.bottom + 0.5) {
+      el.style.maxHeight = Math.max(1, Math.floor(b.bottom - (b.top + dy))) + 'px';
+    }
+    if (el === capEl && el.scrollHeight > el.clientHeight + 1) {
+      el.style.overflowY = 'auto';
+      el.classList.add('ls-cap-scroll');
+    }
+    if (!w && !h) return null;
+    return { v: 2, dx: dx, dy: dy, w: w, h: h };
+  }
+  function saveFsPositions() {
+    try {
+      if (capPos) localStorage.setItem('jp-ls-cap-pos', JSON.stringify(capPos));
+      if (trPos) localStorage.setItem('jp-ls-tr-pos', JSON.stringify(trPos));
+    } catch (e) { }
+  }
+  function resetFsPositions() {
+    capPos = null; trPos = null;
+    try { localStorage.removeItem('jp-ls-cap-pos'); localStorage.removeItem('jp-ls-tr-pos'); } catch (e) { }
+    relayoutFs();
+  }
+  function placeFsSet() {
+    if (!fsSetPanel || fsSetPanel.hidden) return;
+    var sr = stageEl.getBoundingClientRect();
+    var br = fsBar ? fsBar.getBoundingClientRect() : null;
+    var barTop = (br && br.height > 0) ? br.top : sr.bottom - 96;
+    fsSetPanel.style.bottom = Math.round(Math.max(12, sr.bottom - barTop + 8)) + 'px';
+    fsSetPanel.style.maxHeight = Math.round(Math.max(80, barTop - sr.top - 16)) + 'px';
+  }
+  function closeFsSet() {
+    if (fsSetPanel) fsSetPanel.hidden = true;
+    if (fsSet) fsSet.setAttribute('aria-expanded', 'false');
+  }
+  function attachFsDrag(el, kind) {
+    if (!el) return;
+    el.addEventListener('pointerdown', function (ev) {
+      if (!fsMode()) return;
+      if (ev.button !== undefined && ev.button !== 0) return;
+      if (el.classList.contains('ls-cap-scroll')) return;
+      var sr = stageEl.getBoundingClientRect();
+      var er = el.getBoundingClientRect();
+      var start = { x: ev.clientX, y: ev.clientY, l: er.left - sr.left, t: er.top - sr.top, w: er.width, h: er.height };
+      var moved = false;
+      function move(e2) {
+        var srNow = stageEl.getBoundingClientRect();
+        var b = safeBounds(srNow);
+        var availW = Math.max(1, b.right - b.left);
+        var availH = Math.max(1, b.bottom - b.top);
+        var w = Math.min(start.w, availW), h = Math.min(start.h, availH);
+        var maxX = Math.max(0, Math.floor(availW - w));
+        var maxY = Math.max(0, Math.floor(availH - h));
+        var x = start.l - b.left + (e2.clientX - start.x);
+        var y = start.t - b.top + (e2.clientY - start.y);
+        var dx = Math.max(0, Math.min(maxX, Math.round(x)));
+        var dy = Math.max(0, Math.min(maxY, Math.round(y)));
+        var res = applyPos(el, { v: 2, dx: dx, dy: dy });
+        if (res) {
+          if (kind === 'cap') capPos = { v: 2, dx: res.dx, dy: res.dy };
+          else trPos = { v: 2, dx: res.dx, dy: res.dy };
+        }
+        if (trPos) avoidCapTrOverlap();
+        moved = true;
+      }
+      function end() {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', end);
+        el.removeEventListener('pointercancel', end);
+        el.classList.remove('ls-dragging');
+        if (moved) saveFsPositions();
+      }
+      try { el.setPointerCapture(ev.pointerId); } catch (e) { }
+      el.classList.add('ls-dragging');
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      ev.preventDefault();
+    });
+  }
+  function setCapScroll(maxH) {
+    if (!capEl) return;
+    var h = Math.max(0, Math.floor(maxH));
+    capEl.style.maxHeight = h + 'px';
+    capEl.style.overflowY = 'auto';
+    capEl.style.paddingTop = h < 20 ? '0' : '';
+    capEl.style.paddingBottom = h < 20 ? '0' : '';
+    capEl.classList.add('ls-cap-scroll');
+  }
+  function placeFsCapDefault() {
+    if (!capEl) return;
+    clearPos(capEl);
+    var sr = stageEl.getBoundingClientRect(), b = safeBounds(sr);
+    var availH = Math.max(1, b.bottom - b.top);
+    capEl.style.bottom = Math.round(Math.max(0, sr.height - b.bottom)) + 'px';
+    capEl.style.maxHeight = Math.floor(availH) + 'px';
+    if (capEl.scrollHeight > capEl.clientHeight + 1) {
+      capEl.style.overflowY = 'auto';
+      capEl.classList.add('ls-cap-scroll');
+    }
+  }
+  function placeFsTrDefault() {
+    if (!fsTrEl) return;
+    clearPos(fsTrEl);
+    if (fsTrEl.hidden) return;
+    var sr = stageEl.getBoundingClientRect(), b = safeBounds(sr);
+    var availH = Math.max(1, b.bottom - b.top);
+    fsTrEl.style.maxHeight = Math.floor(availH) + 'px';
+    var trH = fsTrEl.offsetHeight;
+    if (!trH) return;
+    var capOn = !capOff && capEl && capEl.offsetHeight > 0;
+    if (!capOn) {
+      fsTrEl.style.bottom = Math.round(Math.max(0, sr.height - b.bottom)) + 'px';
+      return;
+    }
+    var gap = 10;
+    var cr = capEl.getBoundingClientRect();
+    var capTop = cr.top - sr.top, capBottom = cr.bottom - sr.top;
+    var trTop = capTop - gap - trH;
+    var placedBelow = false;
+    if (trTop < b.top && capBottom + gap + trH <= b.bottom + 0.5) {
+      trTop = capBottom + gap; placedBelow = true;
+    }
+    if (trTop < b.top && !placedBelow) {
+      if (!capPos) {
+        var room = capBottom - b.top - gap - trH;
+        if (room < 0) {
+          var maxTrH = Math.max(20, availH - 40 - gap);
+          if (trH > maxTrH) {
+            fsTrEl.style.maxHeight = Math.floor(maxTrH) + 'px';
+            trH = fsTrEl.offsetHeight;
+            room = capBottom - b.top - gap - trH;
+          }
+        }
+        setCapScroll(Math.max(0, room));
+        cr = capEl.getBoundingClientRect();
+        trTop = Math.max(b.top, cr.top - sr.top - gap - trH);
+      } else {
+        var roomBelow = (b.bottom - trH - gap) - capTop;
+        if (roomBelow > 0) {
+          setCapScroll(roomBelow);
+          cr = capEl.getBoundingClientRect();
+          trTop = cr.bottom - sr.top + gap;
+        } else {
+          trTop = b.top;
+          var nextCapTop = b.top + trH + gap;
+          capEl.style.top = Math.round(nextCapTop) + 'px';
+          capEl.style.bottom = 'auto';
+          capEl.style.transform = 'none';
+          var capLeft = parseFloat(capEl.style.left) || b.left;
+          capEl.style.maxWidth = Math.max(1, Math.floor(b.right - capLeft)) + 'px';
+          setCapScroll(Math.max(0, b.bottom - nextCapTop));
+        }
+      }
+    }
+    fsTrEl.style.bottom = Math.round(Math.max(0, sr.height - trTop - trH)) + 'px';
+  }
+  function avoidCapTrOverlap() {
+    if (capOff || !capEl || !fsTrEl || fsTrEl.hidden) return;
+    var gap = 10;
+    var cr = capEl.getBoundingClientRect(), tr = fsTrEl.getBoundingClientRect();
+    if (tr.bottom <= cr.top - gap || tr.top >= cr.bottom + gap) return;
+    var sr = stageEl.getBoundingClientRect();
+    var maxH;
+    if (!capPos) {
+      maxH = (cr.bottom - sr.top) - (tr.bottom - sr.top) - gap;
+    } else if (tr.top > cr.top + gap) {
+      maxH = (tr.top - sr.top) - (cr.top - sr.top) - gap;
+    } else {
+      maxH = 0;
+    }
+    setCapScroll(Math.max(0, maxH));
+  }
+  function relayoutFs() {
+    if (!fsMode()) {
+      clearPos(capEl); clearPos(fsTrEl);
+      return;
+    }
+    var migrated = false;
+    if (capPos) {
+      var r1 = applyPos(capEl, capPos);
+      if (r1 && capPos.v !== 2) { capPos = { v: 2, dx: r1.dx, dy: r1.dy }; migrated = true; }
+    } else placeFsCapDefault();
+    if (trPos) {
+      var r2 = applyPos(fsTrEl, trPos);
+      if (r2 && trPos.v !== 2) { trPos = { v: 2, dx: r2.dx, dy: r2.dy }; migrated = true; }
+      avoidCapTrOverlap();
+    } else placeFsTrDefault();
+    if (migrated) saveFsPositions();
+    placeFsSet();
+  }
+  function placeFsTr() { relayoutFs(); }
   function fillTr(el, i, text) {
     if (!el) return;
     el.textContent = '';
-    if (!text) { el.hidden = true; return; }
+    if (!text) { el.hidden = true; if (el === fsTrEl) relayoutFs(); return; }
     var n = document.createElement('span');
     n.className = 'ls-tr-n';
     n.textContent = String(i + 1);
@@ -2314,6 +2736,7 @@ body.is-embed .sel-bar { display: none; }
       fsNoteEl.textContent = text || '';
       fsNoteEl.hidden = !text;
     }
+    requestAnimationFrame(relayoutFs);
   }
   /* 舞台上的译文跟着当前句走：有缓存就显示，正在翻就提示，不自动为单句发请求 */
   function mirrorForCur() {
@@ -2359,6 +2782,7 @@ body.is-embed .sel-bar { display: none; }
     if (dockEl) dockEl.hidden = !dockOn || pseudoFs || !!fsElement();
     if (stageEl) stageEl.classList.toggle('dock-on', dockOn);
     fillDock();
+    relayoutFs();
   }
   function toggleDock() {
     dockOn = !dockOn;
@@ -2832,6 +3256,7 @@ body.is-embed .sel-bar { display: none; }
       listEl.appendChild(frag);
       buildDrawerAll();
       saveRubyCache();
+      savePinyinCache();
       syncExport();
       updateCaption();
       mirrorForCur();
@@ -2852,6 +3277,7 @@ body.is-embed .sel-bar { display: none; }
       if (at < N) setTimeout(step, 0);
       else {
         saveRubyCache();
+        savePinyinCache();
         syncExport();
         updateCaption();
         mirrorForCur();
@@ -2893,7 +3319,7 @@ body.is-embed .sel-bar { display: none; }
     var nav = document.querySelector('header.nav');
     if (nav && barEl) barEl.style.top = (nav.offsetHeight || 0) + 'px';
   }
-  window.addEventListener('resize', function () { syncBarTop(); placeFsTr(); });
+  window.addEventListener('resize', function () { syncBarTop(); placeFsTr(); placeFsSet(); });
 
   function listIndex(e) {
     var li = e.target.closest('li');
@@ -2975,19 +3401,19 @@ body.is-embed .sel-bar { display: none; }
       if (e.target.closest && e.target.closest('.ls-w')) return;
       closeWord();
     }, true);
-    rubyBtn.addEventListener('click', function () {
-      if (!isJa) return;
-      rubyOn = !rubyOn;
-      rubyBtn.setAttribute('aria-pressed', String(rubyOn));
-      try { localStorage.setItem('jp-ls-ruby', rubyOn ? '1' : '0'); } catch (e) { }
-      if (rubyOn && !tokenizer) {
-        var miss = false;
-        for (var ri = 0; ri < cues.length; ri++) {
-          if (!rubyCache[rubyKey(cues[ri].text)]) { miss = true; break; }
-        }
-        if (miss) enableRuby(); else renderList();
-      } else { renderList(); }
+    rubyBtn.addEventListener('click', function () { setRuby(!rubyOn); });
+    if (fsRuby) fsRuby.addEventListener('click', function () { setRuby(!rubyOn); });
+    if (fsSet) fsSet.addEventListener('click', function () {
+      if (!fsSetPanel) return;
+      var open = fsSetPanel.hidden;
+      fsSetPanel.hidden = !open;
+      fsSet.setAttribute('aria-expanded', String(open));
+      if (open) placeFsSet();
     });
+    if (fsSetClose) fsSetClose.addEventListener('click', closeFsSet);
+    if (fsTrDown) fsTrDown.addEventListener('click', function () { setTrScale(trScaleIdx - 1); });
+    if (fsTrUp) fsTrUp.addEventListener('click', function () { setTrScale(trScaleIdx + 1); });
+    if (fsPosReset) fsPosReset.addEventListener('click', resetFsPositions);
     capToggle.addEventListener('click', toggleCap);
     if (fsCapToggle) fsCapToggle.addEventListener('click', toggleCap);
     if (dockBtn) dockBtn.addEventListener('click', toggleDock);
@@ -2999,17 +3425,27 @@ body.is-embed .sel-bar { display: none; }
     if (fsTrans) fsTrans.addEventListener('click', toggleTrans);
     fsBtn.addEventListener('click', toggleFullscreen);
     fsExit.addEventListener('click', function () { if (pseudoFs) exitPseudo(); else exitFullscreen(); });
+    if (drawer && !drawer._lsRelayoutBound) {
+      drawer._lsRelayoutBound = true;
+      drawer.addEventListener('transitionend', function (ev) {
+        if (ev.target === drawer && ev.propertyName === 'transform') relayoutFs();
+      });
+    }
     fsList.addEventListener('click', function () {
       ensureDrawer();
       drawer.classList.toggle('on');
       stageEl.classList.toggle('drawer-on', drawer.classList.contains('on'));
+      relayoutFs();
     });
     drawerClose.addEventListener('click', function () {
       drawer.classList.remove('on');
       stageEl.classList.remove('drawer-on');
+      relayoutFs();
     });
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
+    attachFsDrag(capEl, 'cap');
+    attachFsDrag(fsTrEl, 'tr');
     stageEl.addEventListener('mousemove', showFsUi);
     stageEl.addEventListener('touchstart', showFsUi, { passive: true });
     window.addEventListener('scroll', function () {
@@ -3143,16 +3579,19 @@ body.is-embed .sel-bar { display: none; }
     showFsUi();
     setPlayLabel(media && !media.paused);
     applyDock();
+    relayoutFs();
     setTimeout(placeFsTr, 50);
   }
   function exitPseudo() {
     pseudoFs = false;
+    closeFsSet();
     stageEl.classList.remove('pseudo-fs', 'fs', 'show-ui');
     document.body.classList.remove('ls-lock');
     drawer.classList.remove('on');
     stageEl.classList.remove('drawer-on');
     notifyFs(false);
     applyDock();
+    relayoutFs();
     window.scrollTo(0, pseudoScroll);
     setTimeout(postHeight, 120);
     setTimeout(placeFsTr, 50);
@@ -3173,8 +3612,9 @@ body.is-embed .sel-bar { display: none; }
     var on = !!el;
     stageEl.classList.toggle('fs', on);
     if (on) { stick = false; showFsUi(); setPlayLabel(media && !media.paused); }
-    else { drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
+    else { closeFsSet(); drawer.classList.remove('on'); stageEl.classList.remove('show-ui'); stageEl.classList.remove('drawer-on'); }
     applyDock();
+    relayoutFs();
     setTimeout(placeFsTr, 120);
   }
 
@@ -3213,7 +3653,7 @@ body.is-embed .sel-bar { display: none; }
     if (e.key === 'Escape' && pseudoFs) exitPseudo();
   });
   if (window.UI) UI.onChange(function () {
-    if (isJa) rubyBtn.title = T('显示或隐藏假名', 'ふりがなの表示');
+    setAnnotationLabels();
     setPlayLabel(media ? !media.paused : false);
     if (DEMO) titleEl.textContent = T(DEMO.titleZh, DEMO.titleJa);
   });
