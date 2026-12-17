@@ -9,9 +9,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  cuesFromTranscript, explainGenreRule, explainSections, genreRule, lineIssues,
-  normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeExplanation,
-  validateExplanation, validateTranslations
+  applyAsrFix, collectCueFlags, cuesFromTranscript, explainGenreRule, explainSections, genreRule,
+  lineIssues, normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeCueFlags,
+  sanitizeExplanation, validateExplanation, validateTranslations
 } from './src/quality.js';
 
 let passed = 0;
@@ -199,6 +199,58 @@ test('validateTranslations 汇总失败句', () => {
     ['老师来了。', 'それは違う。'], 'ja2zh', { 先生: '老师' });
   assert.deepEqual(result.bad, [1]);
   assert.deepEqual(result.details[0].issues.sort(), ['copy', 'kana'].sort());
+});
+
+test('W71 分句风险标记：tiny_text / dup_text / no_words', () => {
+  const t0 = {
+    sentences: [
+      { begin_time: 0, end_time: 400, text: 'うん。', words: [] },
+      { begin_time: 900, end_time: 4000, text: '今日はいい天気ですね。', words: [] },
+      { begin_time: 4100, end_time: 6500, text: '今日はいい天気ですね。', words: [] },
+      { begin_time: 7000, end_time: 7400, text: 'あ。', words: [] }
+    ]
+  };
+  const cues = cuesFromTranscript(t0);
+  const reply = cues.find(c => c.text.indexOf('うん') >= 0);
+  assert.ok(reply && !reply.flags.includes('tiny_text'), '应答词不算漏识');
+  const tiny = cues.find(c => c.text === 'あ。');
+  assert.ok(tiny && tiny.flags.includes('tiny_text'));
+  const dup = cues.filter(c => c.text === '今日はいい天気ですね。');
+  assert.equal(dup.length, 2);
+  assert.ok(!dup[0].flags.includes('dup_text') && dup[1].flags.includes('dup_text'));
+  assert.ok(dup[0].flags.includes('no_words'), '无词级时间轴且超过 3 秒');
+});
+
+test('W71 sanitizeCueFlags 只留白名单并去重', () => {
+  assert.deepEqual(sanitizeCueFlags('["long_unfixed","bogus","long_unfixed"]'), ['long_unfixed']);
+  assert.deepEqual(sanitizeCueFlags(['low_conf', 3, null, 'dup_text']), ['low_conf', 'dup_text']);
+  assert.deepEqual(sanitizeCueFlags('not json'), []);
+  assert.deepEqual(sanitizeCueFlags(null), []);
+});
+
+test('W71 applyAsrFix 精确替换并标 term_fixed', () => {
+  const cues = [
+    { text: 'ゲイトウェイを使う', flags: [] },
+    { text: 'warp を使う。warped は残す', flags: [] },
+    { text: '関係ない', flags: [] }
+  ];
+  applyAsrFix(cues, 'ゲイトウェイ=ゲートウェイ\nwarp=WARP\n\n空=  ');
+  assert.equal(cues[0].text, 'ゲートウェイを使う');
+  assert.equal(cues[0].flags[0], 'term_fixed');
+  assert.equal(cues[1].text, 'WARP を使う。warped は残す');
+  assert.ok(cues[1].flags.includes('term_fixed'));
+  assert.deepEqual(cues[2], { text: '関係ない', flags: [] });
+  /* 没有可用行时原样返回 */
+  const same = [{ text: 'warp', flags: [] }];
+  applyAsrFix(same, 'warp=warp\n=正\n');
+  assert.equal(same[0].text, 'warp');
+  assert.deepEqual(same[0].flags, []);
+});
+
+test('W71 collectCueFlags 可重复调用不重复加标记', () => {
+  const cues = [{ text: 'あ。', start_ms: 0, end_ms: 100, words: [], flags: ['tiny_text'] }];
+  collectCueFlags(cues);
+  assert.deepEqual(cues[0].flags, ['tiny_text']);
 });
 
 console.log('\n' + passed + ' passed');

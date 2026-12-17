@@ -338,3 +338,30 @@ CREATE TABLE IF NOT EXISTS pay_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_pay_log_ip ON pay_log (ip, created_at DESC);
+
+-- 回译核对样本（W70）：每次在线核对的判定与问题标签，按天汇总到后台。
+CREATE TABLE IF NOT EXISTS verify_samples (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  genre      TEXT NOT NULL,
+  direction  TEXT NOT NULL,
+  src_hash   TEXT NOT NULL,
+  verdict    TEXT NOT NULL,
+  issues     TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_verify_samples_day ON verify_samples (day, genre, verdict);
+
+-- 门 3 重试后仍不合格的句子（W70）：落库供人工抽样，不再只出现在响应里。
+CREATE TABLE IF NOT EXISTS needs_review (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  task       TEXT NOT NULL,
+  genre      TEXT NOT NULL DEFAULT '',
+  issues     TEXT NOT NULL DEFAULT '[]',
+  snippet    TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_needs_review_created ON needs_review (created_at DESC);

@@ -17,6 +17,118 @@ export const CUE_GAP_MS = 120;
 export const CUE_KEEP_GAP_MS = 150;
 export const CUE_MERGE_GAP_MS = 300;
 
+/* W71：cue 风险标记（落 ingest_cues.flags）。新增标记必须同步改契约。 */
+export const CUE_FLAG_LIST = [
+  'long_unfixed', 'lang_conflict', 'tiny_text', 'dup_text',
+  'term_fixed', 'low_conf', 'no_words'
+];
+/* 独立应答词，即使 ≤2 字符也不算漏识 */
+const TINY_REPLIES = ['うん', 'ううん', 'はい', 'ええ', 'いいえ', 'でも', 'あの', 'えっ', 'あっ', 'ん',
+  '嗯', '啊', '对', '是', '好', '那个'];
+
+export function addCueFlag(cue, flag) {
+  if (!cue || CUE_FLAG_LIST.indexOf(flag) < 0) return false;
+  const cur = Array.isArray(cue.flags) ? cue.flags : [];
+  if (cur.indexOf(flag) >= 0) return false;
+  cue.flags = cur.concat(flag);
+  return true;
+}
+
+/* 白名单过滤 + 去重（接受数组或 JSON 字符串）。 */
+export function sanitizeCueFlags(value) {
+  let arr = value;
+  if (typeof value === 'string') {
+    try { arr = JSON.parse(value); } catch (e) { arr = []; }
+  }
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  arr.forEach(function (f) {
+    const s = String(f || '');
+    if (CUE_FLAG_LIST.indexOf(s) >= 0 && out.indexOf(s) < 0) out.push(s);
+  });
+  return out;
+}
+
+function flagBare(text) {
+  return String(text == null ? '' : text)
+    .replace(/[\s。、，,.!?！？「」『』]/g, '').toLowerCase();
+}
+
+/* normalizeCues 之后的确定性风险标记：碎片、相邻重复、缺词级时间轴。 */
+export function collectCueFlags(cues) {
+  let prev = '';
+  (cues || []).forEach(function (cue) {
+    const bare = flagBare(cue.text);
+    if (bare.length <= 2 && TINY_REPLIES.indexOf(bare) < 0) addCueFlag(cue, 'tiny_text');
+    if (bare && bare === prev) addCueFlag(cue, 'dup_text');
+    prev = bare;
+    if ((!cue.words || !cue.words.length) && (cue.end_ms - cue.start_ms) > 3000) addCueFlag(cue, 'no_words');
+  });
+  return cues || [];
+}
+
+export function markAllCueFlags(cues, flag) {
+  (cues || []).forEach(function (cue) { addCueFlag(cue, flag); });
+  return cues || [];
+}
+
+/* ---------- W71：ASR 后处理确定性别名表 ---------- */
+
+function parseAsrFix(fixText) {
+  const pairs = [];
+  String(fixText || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+    const s = line.trim();
+    if (!s) return;
+    const at = s.indexOf('=');
+    if (at <= 0 || at === s.length - 1) return;
+    const from = s.slice(0, at).trim();
+    const to = s.slice(at + 1).trim();
+    if (!from || !to || from === to || from.length > 80 || to.length > 80) return;
+    pairs.push([from, to]);
+  });
+  return pairs;
+}
+
+/* 拉丁字母数字的误写要求两侧不是字母数字（避免把 warped 里的 warp 换掉）；
+   假名 / 汉字串按用户写明的原样替换（日语没有空格，句子里的词总挨着助词）。 */
+function asciiWordChar(ch) {
+  return /[A-Za-z0-9]/.test(ch || '');
+}
+
+export function applyAsrFix(cues, fixText) {
+  const pairs = parseAsrFix(fixText);
+  if (!pairs.length) return cues || [];
+  (cues || []).forEach(function (cue) {
+    let text = String(cue.text || '');
+    let changed = false;
+    pairs.forEach(function (p) {
+      const from = p[0], to = p[1];
+      const needLeft = asciiWordChar(from[0]);
+      const needRight = asciiWordChar(from[from.length - 1]);
+      let out = '';
+      let i = 0;
+      while (i < text.length) {
+        if (text.slice(i, i + from.length) === from
+          && (!needLeft || i === 0 || !asciiWordChar(text[i - 1]))
+          && (!needRight || i + from.length >= text.length || !asciiWordChar(text[i + from.length]))) {
+          out += to;
+          i += from.length;
+          changed = true;
+        } else {
+          out += text[i];
+          i += 1;
+        }
+      }
+      text = out;
+    });
+    if (changed) {
+      cue.text = text.slice(0, 800);
+      addCueFlag(cue, 'term_fixed');
+    }
+  });
+  return cues || [];
+}
+
 const GENRES = ['speech', 'song', 'news', 'book', 'unit'];
 
 /* 只收「中文简体专用、日语不用」的字；「了」「都」「也」「所」「以」这类
@@ -381,8 +493,9 @@ export function cuesFromTranscript(t0, maxCues) {
       text: c.text, words: c.words || [] });
     if (out.length >= cap) break;
   }
-  /* 门 1：合并口语碎片、按词级时间戳拆 >7 秒的长句、清理过紧间隔 */
-  return normalizeCues(out).slice(0, cap);
+  /* 门 1：合并口语碎片、按词级时间戳拆 >7 秒的长句、清理过紧间隔；
+     W71：再补确定性风险标记（tiny_text / dup_text / no_words），随 cues 落库。 */
+  return collectCueFlags(normalizeCues(out)).slice(0, cap);
 }
 
 /* ---------- 门 3：译文校验 ---------- */

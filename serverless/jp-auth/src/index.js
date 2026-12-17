@@ -3,10 +3,21 @@
 import { isMatroska, needsFaststartFix } from './media.js';
 import { fromOf, guessLangFromText, langOfSource } from './lang.js';
 import {
-  cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
-  normalizeGenre, parseTerms, resolveExplainLang, sanitizeExplanation,
-  validateExplanation, validateTranslations
+  applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
+  markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
+  sanitizeExplanation, validateExplanation, validateTranslations
 } from './quality.js';
+import {
+  AI_PROMPT_VERSION, EXPLAIN_PROMPT_VERSION, EXPLAIN_PROMPT_VERSION_PREV,
+  EXPLAIN_VALIDATOR_VERSION, EXPLAIN_VALIDATOR_VERSION_PREV,
+  EXPLAIN_SYS, EXPLAIN_SYS_JA, TRANSLATE_SYS, TRANSLATE_SYS_ZH,
+  TRACK_SYS, TRACK_SYS_ZH2JA, GLOSSARY_SYS,
+  VERIFY_BACK_RULE, VERIFY_JUDGE_SYS
+} from './prompts.js';
+import {
+  VERIFY_VALIDATOR_VERSION, VERIFY_PROMPT_VERSION,
+  checkRoundtrip, parseJudge, combineVerdict
+} from './verify.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -824,6 +835,16 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await ingestRename(env, uid, body, cors);
       }
+      if (request.method === 'GET' && path === '/ingest-terms') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestTermsGet(env, uid, url, cors);
+      }
+      if (request.method === 'POST' && path === '/ingest-terms') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await ingestTermsSet(env, uid, body, cors);
+      }
       if (request.method === 'GET' && path === '/tts/voices') {
         return json(await ttsVoices(env, url, cors), 200, cors);
       }
@@ -944,6 +965,23 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiGlossary(env, uid, body, cors);
+      }
+      if (request.method === 'POST' && path === '/verify-roundtrip') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiVerifyRoundtrip(env, uid, body, cors, request, ctx);
+      }
+      if (request.method === 'POST' && path === '/admin/translate-batch') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return await adminTranslateBatch(env, body, cors);
+      }
+      if (request.method === 'POST' && path === '/admin/verify-batch') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return await adminVerifyBatch(env, body, cors);
+      }
+      if (request.method === 'GET' && path === '/admin/verify-stats') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(await adminVerifyStats(env, url.searchParams.get('days')), 200, cors);
       }
       if (request.method === 'POST' && path === '/pay-order') {
         return json(await createPayOrder(env, body, request), 200, cors);
@@ -1859,6 +1897,14 @@ const ASR_SUBMIT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/tra
 const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
 const ASR_MODEL = 'fun-asr';
 const ASR_MAX_CUES = 20000;
+const INGEST_FIX_MAX = 600; // asr_fix 误写=正写 表字符上限
+
+/* W71：fun-asr 参数适配层。热词 / 词表偏置（A2）验证前不传任何额外参数。 */
+function asrParamsFor(glossary, fix) {
+  void glossary;
+  void fix;
+  return {};
+}
 
 /* 媒体播放 / 回源地址：默认与 Worker 同源；接 CDN 时只改 env.MEDIA_BASE，
    CDN 按同样路径 /song-audio/<key> 回源即可。 */
@@ -1940,7 +1986,8 @@ async function ingestAsr(env, uid, body, request, cors) {
       'Content-Type': 'application/json',
       'X-DashScope-Async': 'enable'
     },
-    body: JSON.stringify({ model: ASR_MODEL, input: { file_urls: [fileUrl] } })
+    body: JSON.stringify(Object.assign({ model: ASR_MODEL, input: { file_urls: [fileUrl] } },
+      asrParamsFor(row.glossary, row.asr_fix)))
   });
   const d = await res.json().catch(() => ({}));
   const taskId = d && d.output && d.output.task_id;
@@ -1968,14 +2015,17 @@ async function ingestAsr(env, uid, body, request, cors) {
 
 async function saveCues(env, id, cues) {
   await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
-  /* D1 每条语句的绑定参数上限是 100：一行 6 个参数（含译文），所以每批 16 行 */
-  for (let i = 0; i < cues.length; i += 16) {
-    const chunk = cues.slice(i, i + 16);
-    const ph = chunk.map(() => '(?,?,?,?,?,?)').join(',');
+  /* D1 每条语句的绑定参数上限是 100：W71 起一行 7 个参数（多了 flags），每批 14 行（98） */
+  for (let i = 0; i < cues.length; i += 14) {
+    const chunk = cues.slice(i, i + 14);
+    const ph = chunk.map(() => '(?,?,?,?,?,?,?)').join(',');
     const vals = [];
-    for (const c of chunk) vals.push(id, c.idx, c.start_ms, c.end_ms, c.text, c.tr || null);
+    for (const c of chunk) {
+      vals.push(id, c.idx, c.start_ms, c.end_ms, c.text, c.tr || null,
+        JSON.stringify(sanitizeCueFlags(c.flags)));
+    }
     await env.DB.prepare(
-      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text, tr) VALUES ' + ph
+      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text, tr, flags) VALUES ' + ph
     ).bind(...vals).run();
   }
 }
@@ -1992,6 +2042,18 @@ function langOfTranscript(t0, cues) {
     if (sample.length >= 2000) break;
   }
   return guessLangFromText(sample);
+}
+
+/* W71：转写结果自带语言与文本特征冲突时给每条 cue 打 lang_conflict（只提示，不改 lang）。 */
+function tagLangConflict(t0, cues, lang) {
+  const raw = String((t0 && (t0.language || t0.lang)) || '').toLowerCase();
+  if (raw.indexOf('ja') !== 0 && raw.indexOf('zh') !== 0 && raw.indexOf('cn') !== 0) return;
+  let sample = '';
+  for (const c of cues) {
+    sample += String((c && c.text) || '');
+    if (sample.length >= 2000) break;
+  }
+  if (guessLangFromText(sample) !== lang) markAllCueFlags(cues, 'lang_conflict');
 }
 
 async function ingestPoll(env, uid, url, cors) {
@@ -2030,11 +2092,14 @@ async function ingestPoll(env, uid, url, cors) {
   const tr = await (await fetch(tu)).json().catch(() => ({}));
   const t0 = ((tr.transcripts || [])[0]) || {};
   const cues = cuesFromTranscript(t0);
+  applyAsrFix(cues, row.asr_fix);
   if (!cues.length) {
     await ingestReleaseReserved(env, uid, id, row);
     await markIngest(env, id, 'failed', '转写结果里没有句子');
     return json({ ok: false, id, status: 'failed', error: '转写结果里没有句子' }, 200, cors);
   }
+  const lang = langOfTranscript(t0, cues);
+  tagLangConflict(t0, cues, lang);
 
   const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000) ||
     Math.round((Number(cues[cues.length - 1].end_ms) || 0) / 1000);
@@ -2084,7 +2149,6 @@ async function ingestPoll(env, uid, url, cors) {
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
   }
-  const lang = langOfTranscript(t0, cues);
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('ready', cues.length, seconds, lang, Date.now(), id).run();
@@ -2100,10 +2164,14 @@ async function ingestCues(env, uid, url, cors, request) {
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const rows = await env.DB.prepare(
-    'SELECT idx, start_ms, end_ms, text, tr FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+    'SELECT idx, start_ms, end_ms, text, tr, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
   let sample = '';
-  for (const c of (rows.results || [])) {
+  const cuesOut = (rows.results || []).map((c) => ({
+    idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
+    flags: sanitizeCueFlags(c.flags)
+  }));
+  for (const c of cuesOut) {
     sample += String(c.text || '');
     if (sample.length >= 2000) break;
   }
@@ -2111,7 +2179,7 @@ async function ingestCues(env, uid, url, cors, request) {
     ok: true, id, status: row.status,
     lang: row.lang || guessLangFromText(sample),
     country: (request && request.cf && request.cf.country) || '',
-    key: row.object_key, cues: (rows.results || [])
+    key: row.object_key, terms: row.glossary || '', cues: cuesOut
   }, 200, cors);
 }
 
@@ -2147,7 +2215,7 @@ async function ingestCuesImport(env, uid, body, cors) {
     let b = Math.round(Number(c.end_ms) || 0);
     /* 时间轴非法不拦：结束改成 0.2 秒，保证能播、能高亮 */
     if (!(b > a)) b = a + 200;
-    cues.push({ idx: cues.length, start_ms: a, end_ms: b, text: text, tr: tr });
+    cues.push({ idx: cues.length, start_ms: a, end_ms: b, text: text, tr: tr, flags: [] });
   }
   if (!cues.length) return json({ ok: false, error: '没有可用字幕' }, 400, cors);
   await saveCues(env, id, cues);
@@ -2196,6 +2264,26 @@ async function ingestRename(env, uid, body, cors) {
     'UPDATE ingest_jobs SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?'
   ).bind(name, Date.now(), id, uid).run();
   return json({ ok: true, id, name }, 200, cors);
+}
+
+/* W71：上传任务的术语单一真源（glossary = 原文=译文 / 人物行；asr_fix = 误写=正写）。 */
+async function ingestTermsGet(env, uid, url, cors) {
+  const id = String(url.searchParams.get('id') || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  return json({ ok: true, id, terms: row.glossary || '', fix: row.asr_fix || '' }, 200, cors);
+}
+
+async function ingestTermsSet(env, uid, body, cors) {
+  const id = String((body && body.id) || '');
+  const row = await ingestRow(env, uid, id);
+  if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  const fix = String((body && body.fix) || '').replace(/\r/g, '').trim().slice(0, INGEST_FIX_MAX);
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET glossary = ?, asr_fix = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+  ).bind(terms, fix, Date.now(), id, uid).run();
+  return json({ ok: true, id, terms: terms, fix: fix }, 200, cors);
 }
 
 
@@ -3137,15 +3225,6 @@ async function songAssist(env, uid, body, cors) {
    缓存 key 带 prompt 版本与模型名，换模型后旧缓存自然失效。
    阅读页的「我自己接模型」仍然保留，但只是进阶选项。 */
 
-const AI_PROMPT_VERSION = 3;
-/* 讲解要求「」可回溯引用后单独升版；不和翻译缓存绑在一起。
-   v5：讲解语言改由读者 / UI 语言决定，提示词不再假定素材语言。 */
-const EXPLAIN_PROMPT_VERSION = 5;
-const EXPLAIN_PROMPT_VERSION_PREV = 4;   // 老缓存只在语言口径一致时回落
-/* 校验阈值单独升版：提示词没变、判定标准变了，也不能命中旧缓存。
-   v2：语言四态 + 引用三分 + 讲解语言独立于素材语言。 */
-const EXPLAIN_VALIDATOR_VERSION = 2;
-const EXPLAIN_VALIDATOR_VERSION_PREV = 1;
 const AI_MAX_TEXT = 600;        // 单句讲解的输入上限（字符）
 const AI_MAX_TRANSLATE = 400;   // 单句翻译的输入上限
 const AI_TRACK_BATCH = 100;     // 整片翻译单次最多句数
@@ -3168,84 +3247,6 @@ const AI_EST_OUT = 250;
 const AI_IP_DAILY = 100;            // 单个出口 IP 每日上限，付费不限
 const AI_ALERT_LEVELS = [0.5, 0.8, 1];
 
-/* 讲解语言按读者 / UI 语言决定，和素材语言无关。 */
-const EXPLAIN_SYS = `你是精读老师，学生是中文母语的学习者。
-请只根据给出的原文讲解，不要编造句子里没有的语法或生词。不确定的地方直接说不确定。
-只讲解 <<<要讲解的句子>>> 这一段。<<<前一句>>> 和 <<<后一句>>> 只是用来理解上下文：
-不要翻译它们，不要解释它们，不要把它们的词写进【生词】，也不要让它们出现在【句意】【语法】【语气与语境】里。
-如果 <<<要讲解的句子>>> 不是一个完整句（结尾是逗号、助词 / 语气词或没有句末标点），就只讲它本身，不要和后一句拼成一句。
-输出用中文，纯文本，不要使用 Markdown 符号（不要 #、**、-）。按下面四段输出：
-
-【句意】
-先给自然的意译，再用「」给一份贴近原文语序的直译。原文本身就是中文时，只调语序、保留原字。
-
-【语法】
-逐条列出句中的语法点、句型和关键虚词。每条一行，格式：「引用原文片段」 —— 接续方式；在这句话里起什么作用。引用的片段必须能在原句里逐字出现；词典形、原形等改写形式放进〈〉，不要放进「」。
-只列真正影响理解的，通常 2~6 条。
-
-【语气与语境】
-说话人的态度、省略了什么、有什么潜台词。
-
-讲解正文用中文；只有「」里的原句保留原文。
-
-【生词】
-只列这段原文里实际出现的、影响理解的词。格式：词（读音）词性 —— 释义。原文是日语时读音写平假名，原文是中文时写拼音。没有就写「无」。`;
-
-/* 日语讲解：读者是日语母语者，与素材语言无关。 */
-const EXPLAIN_SYS_JA = `あなたは精読の先生で、学習者は日本語母語話者です。
-与えられた原文だけをもとに解説し、文にない文法や語彙を作らないでください。不確かなところは不確かだと書いてください。
-<<<解説する文>>> の部分だけを解説します。<<<前の文>>> と <<<次の文>>> は文脈を理解するためだけのものです：翻訳しない、解説しない、【新出単語】に書かない、【意味】【文法】【語気と文脈】にも出さないでください。
-<<<解説する文>>> が文の途中（読点・助詞・文末記号なしで終わる）なら、その文だけを扱い、次の文とつなげないでください。
-出力は日本語、プレーンテキストで、Markdown 記号（#、**、-）は使わない。次の四段で出力：
-
-【意味】
-まず自然な日本語の言い換え、次に「」で原文の語順に沿った直訳。
-
-【文法】
-文中の文法・文型・重要な虚詞を一つずつ挙げる。各行は「原文の逐字引用」 —— 接続と、この文での働き。引用は原文にそのまま存在する文字列でなければならない。辞書形・原形・口語形などの言い換えは〈〉に入れ、「」には入れない。
-理解に必要なものだけ、通常 2~6 条。
-
-【語気と文脈】
-話し手の態度、省略されているもの、含意。
-
-解説本文は日本語で書き、「」の中の原文だけは原文のまま残す。
-
-【新出単語】
-この原文に実際に出てくる、理解に必要な語だけ。形式：語（読み）品詞 —— 意味。原文が日本語なら読みはひらがな、中国語ならピンイン。なければ「なし」。`;
-
-const TRANSLATE_SYS = `你是日译中译者。把用户给的一句日语译成自然、口语化的中文。
-只输出译文本身，不要解释，不要加引号，不要保留日语原文。
-原文里夹着的英文单词、短语，以及纯英文的句子，也要译成中文，不要原样照抄英文。
-人名地名照译；没有把握的词按字面译，不要编造背景。`;
-
-const TRANSLATE_SYS_ZH = `你是中日译者。把用户给的一句中文译成自然的日语。
-只输出译文本身，不要解释，不要加引号，不要保留中文原文。
-默认用「です・ます」体；原文是口语或命令句时按原语气译。`;
-
-/* 整片字幕：带上下文一次翻多句。行数必须和输入一致，客户端按序号回填。 */
-const TRACK_SYS = `你是日译中译者。把用户给的一整段带编号的日语字幕译成自然、口语化的中文。
-规则：
-1. 严格按输入的行数与顺序输出，每行「序号. 译文」，不要合并、拆行、增删或改写序号。
-2. 只输出译文，不要解释，不要加引号，不要保留日语原文。
-3. 人名、地名、同一个词在同一段里保持同一种译法。
-4. 原文里夹着的英文单词、短语，以及纯英文的行，也要译成中文，不要原样保留英文。
-5. 没有把握的词按字面译，不要编造背景。`;
-
-/* 中文字幕：上传的中文视频 / 音频译成日文，不再「中文译中文」。 */
-const TRACK_SYS_ZH2JA = `你是中日译者。把用户给的一整段带编号的中文字幕译成自然、口语化的日语。
-规则：1. 严格按输入的行数与顺序输出，每行「序号. 译文」，不要合并、拆行、增删或改写序号。
-2. 只输出译文，不要解释，不要加引号，不要保留中文原文。
-3. 人名、地名、同一个词在同一段里保持同一种译法；原文里的英文单词、短语、纯英文行也要译成日语。
-4. 默认用「です・ます」体；原文是口语或命令句时按原语气译。没有把握的词按字面译，不要编造背景。`;
-
-/* 译名整理：术语段 + 人物段，不翻译整句。 */
-const GLOSSARY_SYS = `你是日语材料的译名整理员。用户给两段：【正文摘录】和【候选词】。
-【术语】逐个处理【候选词】：是人物、人物称呼（先生、御師匠さん这类）、地名、书名/店名，写「原文=译文」；是器物、食物、动作这类普通名词，写「原文=」。不要跳过任何一个词，不要写解释。再从【正文摘录】补充最多 5 条漏掉的固定译名。
-【人物】反复出现的人物，每行「名字|译名|性别|关系|自称|他人称呼|代词」，最多 12 条，按出场多少排序。
-例：先生|老师|男|我是他的学生|私|先生|他
-性别、关系只写原文明确给出的；原文没用代词就留空；没有就整段留空。
-不要编号、不要翻译整句。`;
-
 function aiTierOf(user, now) {
   if (!user) return '';
   if (user.access_until && user.access_until > now) return 'paid';
@@ -3255,9 +3256,10 @@ function aiTierOf(user, now) {
 
 function aiLimit(env, kind, tier) {
   const paid = tier === 'paid';
-  const base = kind === 'explain'
-    ? (parseInt(env.EXPLAIN_DAILY, 10) || 10)
-    : (parseInt(env.TRANSLATE_DAILY, 10) || 60);
+  let base;
+  if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
+  else if (kind === 'verify') base = parseInt(env.VERIFY_DAILY, 10) || 20;
+  else base = parseInt(env.TRANSLATE_DAILY, 10) || 60;
   return paid ? base * 10 : base;
 }
 
@@ -3271,13 +3273,15 @@ async function aiUsed(env, uid, day, kind) {
 /* 讲解 / 翻译今天还剩多少：前端只用来显示，额度判定仍在各接口里 */
 async function aiQuota(env, uid, tier) {
   const day = dayInShanghai(Date.now());
-  const [explain, translate] = await Promise.all([
+  const [explain, translate, verify] = await Promise.all([
     aiUsed(env, uid, day, 'explain'),
-    aiUsed(env, uid, day, 'translate')
+    aiUsed(env, uid, day, 'translate'),
+    aiUsed(env, uid, day, 'verify')
   ]);
   return {
     explain: { used: explain, limit: aiLimit(env, 'explain', tier) },
-    translate: { used: translate, limit: aiLimit(env, 'translate', tier) }
+    translate: { used: translate, limit: aiLimit(env, 'translate', tier) },
+    verify: { used: verify, limit: aiLimit(env, 'verify', tier) }
   };
 }
 
@@ -3581,7 +3585,7 @@ async function aiDaySpend(env, day) {
     const row = await env.DB.prepare(
       'SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits FROM ai_usage '
-      + "WHERE day = ? AND kind IN ('explain','translate')"
+      + "WHERE day = ? AND kind IN ('explain','translate','verify')"
     ).bind(day).first();
     return {
       cost: Number(row && row.cost) || 0,
@@ -4000,6 +4004,108 @@ function issueText(issues, labels) {
   }).join('、');
 }
 
+/* 翻译内核（唯一入口）：系统提示词拼装、门 3 校验、只重试失败句，都在这里。
+ * /translate（format='single'）与 /translate-track（format='lines'）都调它；
+ * 管理员批量接口（/admin/translate-batch）与回译核对同样走它，口径只有一套。
+ * 提示词来自 prompts.js，体裁规则来自 quality.js；这里不写任何提示词正文。 */
+async function translateCore(env, cfg, opts) {
+  const o = opts || {};
+  const texts = Array.isArray(o.texts) ? o.texts.map(t => String(t == null ? '' : t)) : [];
+  if (!texts.length) return { ok: false, status: 400, error: '没有要翻译的文字' };
+  const to = o.to === 'ja' ? 'ja' : 'zh';
+  const genre = normalizeGenre(o.genre);
+  const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
+  const terms = String(o.terms || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  const termMap = parseTerms(terms);
+  const rule = genreRule(genre, to === 'ja');
+  const single = o.format === 'single';
+  const baseSys = single
+    ? (to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS)
+    : (to === 'ja' ? TRACK_SYS_ZH2JA : TRACK_SYS);
+  const sys = baseSys + (rule ? '\n\n体裁要求：' + rule : '') + (!single && terms
+    ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
+    : '') + (o.extraSys ? '\n\n' + o.extraSys : '');
+  const model = (cfg && cfg.model) || AI_MODEL_DEFAULT;
+
+  if (single) {
+    const text = texts[0];
+    let up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
+    if (!up.ok) return { ok: false, status: up.status, error: up.error };
+    let pt = up.pt || Math.round(text.length * 1.2);
+    let ct = up.ct || Math.round(text.length * 1.2);
+    let reply = up.reply;
+    let issues = lineIssues(text, reply, direction, null);
+    if (issues.length) {
+      const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
+        '）。只输出译文：删掉残留的原文字符，不要照抄原文。';
+      const again = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
+      if (again.ok) {
+        up = again;
+        pt += again.pt || 0;
+        ct += again.ct || 0;
+        if (!lineIssues(text, again.reply, direction, null).length) reply = again.reply;
+        issues = lineIssues(text, reply, direction, null);
+      }
+    }
+    return { ok: true, out: [reply], issues: [issues], pt: pt, ct: ct, model: up.model || model };
+  }
+
+  const lines = texts.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+  let pt = 0, ct = 0, usedModel = model;
+  const out = new Array(texts.length).fill(null);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const extra = attempt === 0
+      ? ''
+      : '\n\n上一次的输出行数不对。请严格输出 ' + texts.length + ' 行，序号从 1 到 ' + texts.length + '。';
+    const up = await aiChat(env, 'ai.translate', cfg, sys + extra, lines,
+      Math.min(4000, texts.length * 80 + 300));
+    if (!up.ok) return { ok: false, status: up.status, error: up.error };
+    pt += up.pt || 0;
+    ct += up.ct || 0;
+    usedModel = up.model || usedModel;
+    const got = parseTrackReply(up.reply, texts.length);
+    let left = 0;
+    for (let k = 0; k < texts.length; k++) {
+      if (got[k]) out[k] = got[k]; else left++;
+    }
+    if (!left) break;
+  }
+
+  /* 门 3：规则校验，只重试没通过的句子；通过校验的才由调用方写缓存。 */
+  const checkIdx = [];
+  texts.forEach(function (t, i) { if (out[i]) checkIdx.push(i); });
+  const checkTexts = checkIdx.map(function (i) { return texts[i]; });
+  const check = validateTranslations(checkTexts, checkIdx.map(function (i) { return out[i]; }), direction, termMap);
+  const review = { checked: checkTexts.length, failed: check.bad.length, retried: 0, remaining: [] };
+  if (check.bad.length) {
+    const badLines = check.details.map(function (d, k) {
+      return (k + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
+    }).join('\n');
+    const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
+      '术语按约定译，不要照抄原文。';
+    const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
+      Math.min(4000, check.bad.length * 90 + 300));
+    if (fix.ok) {
+      pt += fix.pt || 0;
+      ct += fix.ct || 0;
+      review.retried = check.bad.length;
+      const got = parseTrackReply(fix.reply, check.bad.length);
+      check.bad.forEach(function (local, k) {
+        const i = checkIdx[local];
+        if (got[k] && !lineIssues(texts[i], got[k], direction, termMap).length) out[i] = got[k];
+      });
+    }
+  }
+  const after = validateTranslations(checkTexts, checkIdx.map(function (i) { return out[i]; }), direction, termMap);
+  review.remaining = after.details.map(function (d) {
+    return { text: checkTexts[d.idx], issues: d.issues };
+  });
+  const issues = texts.map(function (t, i) {
+    return out[i] ? lineIssues(t, out[i], direction, termMap) : ['empty'];
+  });
+  return { ok: true, out: out, issues: issues, pt: pt, ct: ct, model: usedModel, review: review };
+}
+
 async function aiTranslate(env, uid, body, cors, request) {
   const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
   if (!text) return json({ ok: false, error: '没有要翻译的文字' }, 400, cors);
@@ -4051,36 +4157,21 @@ async function aiTranslate(env, uid, body, cors, request) {
     return withCors(rateLimited('今天的翻译次数用完了', 3600), cors);
   }
 
-  const rule = genreRule(genre, to === 'ja');
-  const sys = (to === 'ja' ? TRANSLATE_SYS_ZH : TRANSLATE_SYS) + (rule ? '\n\n体裁要求：' + rule : '');
-  let up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
-  if (!up.ok) {
+  const res = await translateCore(env, cfg, { texts: [text], to: to, genre: genre, format: 'single' });
+  if (!res.ok) {
     await aiRelease(env, uid, day, 'translate');
-    return json({ ok: false, error: up.error }, up.status, cors);
+    return json({ ok: false, error: res.error }, res.status, cors);
   }
-
-  let pt = up.pt || Math.round(text.length * 1.2);
-  let ct = up.ct || Math.round(text.length * 1.2);
-  let reply = up.reply;
-  const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
-  let issues = lineIssues(text, reply, direction, null);
-  if (issues.length) {
-    const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
-      '）。只输出译文：删掉残留的原文字符，不要照抄原文。';
-    up = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
-    if (up.ok) {
-      pt += up.pt || 0;
-      ct += up.ct || 0;
-      if (!lineIssues(text, up.reply, direction, null).length) reply = up.reply;
-      issues = lineIssues(text, reply, direction, null);
-    }
-  }
+  const pt = res.pt;
+  const ct = res.ct;
+  const reply = res.out[0];
+  const issues = res.issues[0];
   await aiSettle(env, uid, day, 'translate', {
     pt: pt, ct: ct, cost: aiCostMicro(env, pt, ct)
   });
   if (ipKey) await aiBump(env, ipKey, day, 'translate_ip', {});
   /* 不合格的译文不写缓存，下次还能重新译。 */
-  if (!issues.length) await aiCachePut(env, hash, 'translate:' + to, up.model || model, reply);
+  if (!issues.length) await aiCachePut(env, hash, 'translate:' + to, res.model || model, reply);
   await aiAfterSpend(env, day);
   return json({ ok: true, translation: reply, cached: false, review: issues.length ? { issues: issues } : undefined,
     remaining: Math.max(0, max - used - 1) }, 200, cors);
@@ -4179,6 +4270,18 @@ function parseGlossary(reply, sample) {
 }
 
 /* 整片字幕翻译：一次多句，带上下文；命中缓存的句子不扣额度、不调模型。 */
+/* W71：上传任务的术语表存在 ingest_jobs.glossary；未迁移 / 非任务 src 返回空。 */
+async function jobGlossary(env, uid, src) {
+  const id = String(src || '').trim().slice(0, 80);
+  if (!id) return '';
+  try {
+    const row = await env.DB.prepare(
+      'SELECT glossary FROM ingest_jobs WHERE id = ? AND user_id = ?'
+    ).bind(id, uid).first();
+    return row && row.glossary ? String(row.glossary).slice(0, AI_TRACK_TERMS_MAX) : '';
+  } catch (e) { return ''; }
+}
+
 async function aiTranslateTrack(env, uid, body, cors) {
   const raw = body && Array.isArray(body.cues) ? body.cues : [];
   if (!raw.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
@@ -4196,7 +4299,9 @@ async function aiTranslateTrack(env, uid, body, cors) {
   if (from === 'zh' && to === 'zh') to = 'ja';   // 中文字幕译成日文，日文字幕仍译成中文
   /* terms：跨块译名约定，每行「原文=译文」，人物行「名字|译名|...」。
      缓存键只带「这一句命中的术语」——改一个译名只失效含这个词的句子。 */
-  const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  let terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  /* W71：上传任务没传术语时，用服务端存的术语表兜底（单一真源）。 */
+  if (!terms) terms = await jobGlossary(env, uid, body && body.src);
   /* 体裁决定提示词里的写法要求（书 / 新闻 / 单元 / 歌词 / 口语）；不传按口语。 */
   const genre = normalizeGenre(body && body.genre);
   const termMap = parseTerms(terms);
@@ -4213,11 +4318,6 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     return hit.join('\n');
   }
-  const rule = genreRule(genre, to === 'ja');
-  const sys = (to === 'ja' ? TRACK_SYS_ZH2JA : TRACK_SYS) +
-    (rule ? '\n\n体裁要求：' + rule : '') + (terms
-      ? '\n\n译名约定（只用于统一译名，不得扩写内容，不得出现在译文之外的说明里）：\n' + terms
-      : '');
   /* 口语沿用旧缓存命名空间；其他体裁单独冷启动，避免把口语译文当成书的译文复用。 */
   const promptVersion = genre === 'speech' ? AI_PROMPT_VERSION : 'g1';
   const keyFor = async text => {
@@ -4241,7 +4341,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
     if (chars > AI_TRACK_CHARS) {
       return json({ ok: false, error: '这一块字幕太长，请分小块' }, 400, cors);
     }
-    items.push({ i: i, text: text });
+    items.push({ i: i, text: text, flags: sanitizeCueFlags(c && c.flags) });
   }
   if (!items.length) return json({ ok: false, error: '没有要翻译的字幕' }, 400, cors);
 
@@ -4292,54 +4392,20 @@ async function aiTranslateTrack(env, uid, body, cors) {
 
   let pt = 0, ct = 0;
   if (misses.length) {
-    const lines = misses.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const extra = attempt === 0
-        ? ''
-        : '\n\n上一次的输出行数不对。请严格输出 ' + misses.length + ' 行，序号从 1 到 ' + misses.length + '。';
-      const up = await aiChat(env, 'ai.translate', cfg, sys + extra, lines,
-        Math.min(4000, misses.length * 80 + 300));
-      if (!up.ok) {
-        await aiRelease(env, uid, day, 'translate', units);
-        return json({ ok: false, error: up.error }, up.status, cors);
-      }
-      pt += up.pt || 0;
-      ct += up.ct || 0;
-      const got = parseTrackReply(up.reply, misses.length);
-      let left = 0;
-      for (let k = 0; k < misses.length; k++) {
-        if (got[k]) out[misses[k]] = got[k]; else left++;
-      }
-      if (!left) break;
+    const core = await translateCore(env, cfg, {
+      texts: misses, to: to, genre: genre, terms: terms, format: 'lines'
+    });
+    if (!core.ok) {
+      await aiRelease(env, uid, day, 'translate', units);
+      return json({ ok: false, error: core.error }, core.status, cors);
     }
-
-    /* 门 3：规则校验，只重试没通过的句子；通过校验的才写缓存。 */
+    pt = core.pt;
+    ct = core.ct;
+    if (core.review && core.review.remaining && core.review.remaining.length) {
+      await recordNeedsReview(env, 'translate', genre, core.review.remaining);
+    }
+    misses.forEach(function (t, k) { if (core.out[k]) out[t] = core.out[k]; });
     const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
-    const checkTexts = misses.filter(t => out[t]);
-    const check = validateTranslations(checkTexts, checkTexts.map(t => out[t]), direction, termMap);
-    const review = { checked: checkTexts.length, failed: check.bad.length, retried: 0, remaining: [] };
-    if (check.bad.length) {
-      const badLines = check.details.map(function (d) {
-        return (d.idx + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
-      }).join('\n');
-      const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
-        '术语按约定译，不要照抄原文。';
-      const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
-        Math.min(4000, check.bad.length * 90 + 300));
-      if (fix.ok) {
-        pt += fix.pt || 0;
-        ct += fix.ct || 0;
-        review.retried = check.bad.length;
-        const got = parseTrackReply(fix.reply, check.bad.length);
-        check.bad.forEach(function (local, k) {
-          const text = checkTexts[local];
-          if (got[k] && !lineIssues(text, got[k], direction, termMap).length) out[text] = got[k];
-        });
-      }
-    }
-    const after = validateTranslations(checkTexts, checkTexts.map(t => out[t]), direction, termMap);
-    review.remaining = after.details.map(function (d) { return { text: checkTexts[d.idx], issues: d.issues }; });
-
     for (const text of misses) {
       if (!out[text]) continue;
       /* 没通过校验的译文不缓存，下次还能重新译。 */
@@ -4349,7 +4415,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     return finishTrack(env, items, out, units, misses.length,
       misses.filter(function (t) { return out[t]; }).join('').length, pt, ct, uid, day, tier, max, used,
-      cors, review);
+      cors, core.review || null);
   }
 
   return finishTrack(env, items, out, units, misses.length, 0, pt, ct, uid, day, tier, max, used, cors, null);
@@ -4360,8 +4426,11 @@ async function finishTrack(env, items, out, units, missCount, missChars, pt, ct,
   const translations = [];
   const missing = [];
   items.forEach(function (it) {
-    if (out[it.text]) translations.push({ i: it.i, text: out[it.text] });
-    else if (missing.indexOf(it.i) < 0) missing.push(it.i);
+    if (out[it.text]) {
+      const row = { i: it.i, text: out[it.text] };
+      if (it.flags && it.flags.length) row.flags = it.flags;
+      translations.push(row);
+    } else if (missing.indexOf(it.i) < 0) missing.push(it.i);
   });
   if (missCount) {
     const ptAll = pt || Math.round(missChars * 1.2);
@@ -4395,6 +4464,265 @@ function parseTrackReply(reply, n) {
     if (k >= 0 && k < n && v) out[k] = v;
   });
   return out;
+}
+
+/* ---------- 回译核对（双向回归验证）：原句 | 译文 → 回译 → 硬规则 + judge ----------
+ * 方向由素材语言决定：日文素材回译成日文比原句，中文素材回译成中文比原句。
+ * 硬规则（verify.js）负责拦截，judge 只负责解释差异；任一硬规则不过直接判 bad。
+ * 判定 unknown 不写缓存、不计入统计；其余写 ai_cache 与 verify_samples。 */
+
+/* 回译核对内核：回译 → 硬规则 → judge → 合成判定。不碰缓存 / 配额 / 样本表。
+   返回 { ok:true, payload, pt, ct, model } 或 { ok:false, status, error }。 */
+async function verifyRoundtripCore(env, o) {
+  const text = o.text;
+  const translation = o.translation;
+  const from = o.from === 'zh' ? 'zh' : 'ja';
+  const to = from === 'zh' ? 'ja' : 'zh';
+  const genre = normalizeGenre(o.genre);
+  const termMap = o.terms || {};
+  const matched = Object.keys(termMap).filter(k => k && text.indexOf(k) >= 0);
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const judgeCfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
+
+  let pt = 0, ct = 0;
+  /* ① 回译：把译文译回原文语言。 */
+  const backRes = await translateCore(env, cfg, {
+    texts: [translation], to: from, genre: genre, format: 'single',
+    terms: matched.length ? matched.map(k => k + '=' + termMap[k]).join('\n') : '',
+    extraSys: VERIFY_BACK_RULE
+  });
+  if (!backRes.ok) return { ok: false, status: backRes.status, error: backRes.error };
+  pt += backRes.pt || 0;
+  ct += backRes.ct || 0;
+  const back = backRes.out[0];
+
+  /* ② 硬规则。 */
+  const hard = checkRoundtrip({
+    src: text, back: back, translation: translation,
+    from: from, to: to, genre: genre, terms: termMap
+  });
+
+  /* ③ judge：只在硬规则没判 bad / unknown 时调用，省一次模型调用。 */
+  let judge = null;
+  let judging = false;
+  if (hard.verdict === 'ok' || hard.verdict === 'partial') {
+    judging = true;
+    const prompt = '【原句】\n' + text + '\n\n【译文】\n' + translation + '\n\n【回译】\n' + back;
+    const jr = await aiChat(env, 'ai.explain', judgeCfg, VERIFY_JUDGE_SYS, prompt, 500);
+    if (jr.ok) {
+      pt += jr.pt || 0;
+      ct += jr.ct || 0;
+      judge = parseJudge(jr.reply);
+    }
+  }
+  const final = combineVerdict(hard, judge);
+  return {
+    ok: true, pt: pt, ct: ct, model: backRes.model || model,
+    payload: {
+      back: back, verdict: final.verdict, issues: final.issues || [], detail: final.judge || null,
+      direction: from + '>' + to, from: from, to: to, genre: genre, judged: judging
+    }
+  };
+}
+
+async function aiVerifyRoundtrip(env, uid, body, cors, request, ctx) {
+  /* body.src 是来源 id（上传任务用于查任务语言），原句在 body.text。 */
+  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim();
+  const translation = String((body && body.translation) || '').replace(/\s+/g, ' ').trim();
+  if (!text) return json({ ok: false, error: '没有原句' }, 400, cors);
+  if (!translation) return json({ ok: false, error: '没有译文' }, 400, cors);
+  if (text.length > 1000) return json({ ok: false, error: '原句太长了' }, 400, cors);
+  if (translation.length > 2000) return json({ ok: false, error: '译文太长了' }, 400, cors);
+
+  /* 方向以服务端判定为准，不信任前端传的 from / to：上传任务看任务语言，其次看原句文本。 */
+  const srcLang = await langOfSource(env, uid, body && body.src);
+  const from = fromOf(srcLang, body, text) === 'zh' ? 'zh' : 'ja';
+  const genre = normalizeGenre(body && body.genre);
+  const sourceFlags = sanitizeCueFlags(body && body.sourceFlags);
+  const termsRaw = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  const termMap = parseTerms(termsRaw);
+  const matched = Object.keys(termMap).filter(k => k && text.indexOf(k) >= 0);
+
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const judgeCfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  const model = cfg.model || AI_MODEL_DEFAULT;
+  const termsHash = matched.length ? (await sha256Hex('terms|' + matched.join('\n'))).slice(0, 16) : '';
+  const hash = await sha256Hex([
+    'verify', from + '>' + (from === 'zh' ? 'ja' : 'zh'), genre,
+    'pv:' + VERIFY_PROMPT_VERSION + '|vv:' + VERIFY_VALIDATOR_VERSION,
+    'm:' + model + '|jm:' + (judgeCfg.model || ''),
+    termsHash, text, translation
+  ].join('|'));
+
+  const user = await loadUser(env, uid);
+  const tier = aiTierOf(user, Date.now());
+  const day = dayInShanghai(Date.now());
+  const max = aiLimit(env, 'verify', tier);
+  const used = await aiUsed(env, uid, day, 'verify');
+
+  const cachedBody = await aiCacheGet(env, hash);
+  if (cachedBody) {
+    let cached = null;
+    try { cached = JSON.parse(cachedBody); } catch (e) { cached = null; }
+    if (cached) {
+      await aiBump(env, uid, day, 'verify', { hit: true, tier: tier });
+      return json(Object.assign({ ok: true, cached: true }, cached,
+        { remaining: Math.max(0, max - used), sourceFlags: sourceFlags }), 200, cors);
+    }
+  }
+
+  if (used >= max) return withCors(rateLimited('今天的回译核对次数用完了', 3600), cors);
+  const ipKey = await aiIpKey(env, aiClientIp(request));
+  if (ipKey && tier !== 'paid' && aiIpOn(env)) {
+    const ipMax = parseInt(env.AI_IP_DAILY, 10) || AI_IP_DAILY;
+    const ipUsed = await aiUsed(env, ipKey, day, 'verify_ip');
+    if (ipUsed >= ipMax) {
+      return json({ ok: false, error: '这个网络今天的核对次数用完了，明天再来' }, 429, cors);
+    }
+  }
+  if (!(await aiBudgetOpen(env, day))) {
+    return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+  const rsv = await aiReserve(env, uid, day, 'verify', max, tier);
+  if (!rsv.ok) {
+    if (rsv.reason === 'db') {
+      return json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+    }
+    return withCors(rateLimited('今天的回译核对次数用完了', 3600), cors);
+  }
+
+  const core = await verifyRoundtripCore(env, {
+    text: text, translation: translation, from: from, genre: genre, terms: termMap
+  });
+  if (!core.ok) {
+    await aiRelease(env, uid, day, 'verify');
+    return json({ ok: false, error: core.error }, core.status, cors);
+  }
+  const payload = core.payload;
+  await aiSettle(env, uid, day, 'verify', { pt: core.pt, ct: core.ct, cost: aiCostMicro(env, core.pt, core.ct) });
+  if (ipKey) await aiBump(env, ipKey, day, 'verify_ip', {});
+  await aiAfterSpend(env, day);
+  if (payload.verdict !== 'unknown') {
+    await aiCachePut(env, hash, 'verify:' + payload.direction + ':' + genre, core.model, JSON.stringify(payload));
+  }
+
+  const srcHash = (await sha256Hex(text + '|' + translation)).slice(0, 24);
+  const sample = env.DB.prepare(
+    'INSERT INTO verify_samples (user_id, day, genre, direction, src_hash, verdict, issues, flags, created_at) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(uid, day, genre, payload.direction, srcHash, payload.verdict,
+    JSON.stringify((payload.issues || []).map(x => x.code)), JSON.stringify(sourceFlags), Date.now()).run();
+  const safeSample = Promise.resolve(sample).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(safeSample); else await safeSample;
+
+  return json(Object.assign({ ok: true, cached: false }, payload,
+    { remaining: Math.max(0, max - used - 1), sourceFlags: sourceFlags }), 200, cors);
+}
+
+/* 管理员批量核对：基准集回测（build/roundtrip_report.py）用，不扣用户额度、不写样本表。 */
+async function adminVerifyBatch(env, body, cors) {
+  const items = body && Array.isArray(body.items) ? body.items : [];
+  if (!items.length) return json({ ok: false, error: '没有要核对的条目' }, 400, cors);
+  if (items.length > 60) return json({ ok: false, error: '一次最多 60 条' }, 400, cors);
+  const out = [];
+  for (const it of items) {
+    const text = String((it && it.text) || '').replace(/\s+/g, ' ').trim();
+    const translation = String((it && it.translation) || '').replace(/\s+/g, ' ').trim();
+    if (!text || !translation) { out.push({ ok: false, error: '缺原句或译文' }); continue; }
+    if (text.length > 1000 || translation.length > 2000) { out.push({ ok: false, error: '太长了' }); continue; }
+    const from = String((it && it.from) || '') === 'zh' || fromOf('', null, text) === 'zh' ? 'zh' : 'ja';
+    const core = await verifyRoundtripCore(env, {
+      text: text, translation: translation, from: from,
+      genre: it && it.genre, terms: parseTerms(String((it && it.terms) || ''))
+    });
+    out.push(core.ok ? Object.assign({ ok: true }, core.payload) : { ok: false, error: core.error });
+  }
+  return json({ ok: true, items: out }, 200, cors);
+}
+
+/* 管理员批量翻译：离线预译（build/translate_public.py）走这里，与在线链路同一口径。
+   不扣任何用户额度，写 ai_cache（src 标签取 body.src，和在线同键）。 */
+async function adminTranslateBatch(env, body, cors) {
+  const raw = body && Array.isArray(body.items) ? body.items : [];
+  if (!raw.length) return json({ ok: false, error: '没有要翻译的句子' }, 400, cors);
+  if (raw.length > AI_TRACK_BATCH) {
+    return json({ ok: false, error: '一次最多 ' + AI_TRACK_BATCH + ' 句' }, 400, cors);
+  }
+  const texts = [];
+  let chars = 0;
+  for (const it of raw) {
+    const text = String((it && it.text) || '').replace(/\s+/g, ' ').trim();
+    if (!text) return json({ ok: false, error: '有空句子' }, 400, cors);
+    if (text.length > AI_TRACK_CUE_MAX) return json({ ok: false, error: '这一句太长了' }, 400, cors);
+    chars += text.length;
+    if (chars > AI_TRACK_CHARS) return json({ ok: false, error: '这一块太长，请分小块' }, 400, cors);
+    texts.push(text);
+  }
+  const to = body && body.to === 'ja' ? 'ja' : 'zh';
+  const genre = normalizeGenre(body && body.genre);
+  const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
+  const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
+  /* 去重后送模型，回填到原位置 */
+  const uniq = [];
+  const at = [];
+  texts.forEach(function (t, i) {
+    let k = uniq.indexOf(t);
+    if (k < 0) { uniq.push(t); k = uniq.length - 1; }
+    at.push(k);
+  });
+  const core = await translateCore(env, cfg, { texts: uniq, to: to, genre: genre, terms: terms, format: 'lines' });
+  if (!core.ok) return json({ ok: false, error: core.error }, core.status, cors);
+  const out = at.map(function (k) { return core.out[k] || ''; });
+  const issues = at.map(function (k) { return core.issues[k] || []; });
+  return json({
+    ok: true, to: to, genre: genre, model: core.model,
+    translations: out, issues: issues,
+    needsReview: core.review ? core.review.remaining.length : 0
+  }, 200, cors);
+}
+
+/* 门 3 重试后仍不合格的句子进 needs_review，供后台抽样。 */
+async function recordNeedsReview(env, task, genre, remaining) {
+  if (!remaining || !remaining.length) return;
+  const now = Date.now();
+  for (const item of remaining.slice(0, 20)) {
+    const text = String((item && item.text) || '').slice(0, 300);
+    if (!text) continue;
+    try {
+      await env.DB.prepare(
+        'INSERT INTO needs_review (task, genre, issues, snippet, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(task, genre || '', JSON.stringify((item && item.issues) || []), text, now).run();
+    } catch (e) { /* 记录失败不影响主流程 */ }
+  }
+}
+
+async function adminVerifyStats(env, days) {
+  const d = Math.min(90, Math.max(1, parseInt(days, 10) || 7));
+  const since = dayInShanghai(Date.now() - (d - 1) * 86400000);
+  let rows = [];
+  try {
+    const r = await env.DB.prepare(
+      'SELECT day, genre, direction, verdict, flags, COUNT(*) AS n FROM verify_samples '
+      + 'WHERE day >= ? GROUP BY day, genre, direction, verdict, flags ORDER BY day DESC'
+    ).bind(since).all();
+    rows = (r && r.results) || [];
+  } catch (e) {
+    return { ok: false, error: '核对统计表还没建' };
+  }
+  const byVerdict = {};
+  const byGenre = {};
+  const byFlag = {};
+  rows.forEach(function (r) {
+    const n = Number(r.n) || 0;
+    byVerdict[r.verdict] = (byVerdict[r.verdict] || 0) + n;
+    const g = byGenre[r.genre] || (byGenre[r.genre] = { ok: 0, partial: 0, bad: 0, unknown: 0 });
+    g[r.verdict] = (g[r.verdict] || 0) + n;
+    sanitizeCueFlags(r.flags).forEach(function (f) {
+      byFlag[f] = (byFlag[f] || 0) + n;
+    });
+  });
+  return { ok: true, days: d, byVerdict: byVerdict, byGenre: byGenre, byFlag: byFlag, rows: rows };
 }
 
 /* ---------- 支付订单（W16a）：扫码付款 + 人工核对开通 ---------- */
