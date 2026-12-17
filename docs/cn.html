@@ -187,71 +187,65 @@
 <main role="main">
 
   <section class="listen-promo" id="listen-promo">
-    <div class="lp-copy">
-      <p class="lp-kicker" data-zh="精听 · 导入自己的视频" data-ja="精聴・自分の動画を入れる"></p>
-      <h2><span data-zh>视频逐句精听，<br>影子跟读。</span><span data-ja>動画を一文ずつ精聴し、<br>シャドーイング。</span></h2>
-      <p class="lp-lead"><span data-zh>上传音视频，自动拆分逐句字幕。单句循环、全屏跟读，跟着原声模仿，练就地道流利外语。</span><span data-ja>音声や動画を入れると、一文ずつの字幕に。一文ループと全画面の跟読で、原音をまねて通じる外国語へ。</span></p>
-      <ul class="lp-points">
-        <li><span data-zh>字幕跟着声音走，句间不留白</span><span data-ja>字幕は音に追いつき、文の間も消えません</span></li>
-        <li><span data-zh>全屏看字幕，句子表随手翻</span><span data-ja>全画面で字幕、一覧からすぐ飛べます</span></li>
-        <li><span data-zh>单句循环、跟读留白，想听几遍听几遍</span><span data-ja>一文ループも跟読も、好きなだけ</span></li>
-      </ul>
-      <a class="cta" href="./import.html"><span data-zh>上传视频，开始精听</span><span data-ja>動画を入れて、精聴をはじめる</span></a>
-      <p class="lp-note"><span data-zh>支持 mp4 / mov / webm / mp3 等；登记送 60 分钟转写，约两集动画。</span><span data-ja>mp4 / mov / webm / mp3 などに対応。登録で転写 60 分（アニメ二話ほど）。</span></p>
+    <div class="lp-top">
+      <div class="lp-head">
+        <h2><span data-zh>视频逐句精听，<br>影子跟读。</span><span data-ja>動画を一文ずつ精聴し、<br>シャドーイング。</span></h2>
+        <p class="lp-lead"><span data-zh>上传音视频，跟着原声模仿，练就地道流利外语。</span><span data-ja>音声や動画を入れ、原音をまねて通じる外国語へ。</span></p>
+      </div>
+      <a class="lp-cta" href="./import.html"><span data-zh>上传视频，开始精听</span><span data-ja>動画を入れて、精聴をはじめる</span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 8h9M8.5 4l4 4-4 4"/></svg></a>
     </div>
-    <figure class="lp-media">
-      <div class="lp-tabs" role="tablist" aria-label="演示内容 / デモの種類">
-        <button type="button" class="lp-tab" role="tab" aria-selected="false" data-demo="song"><span data-zh>歌曲</span><span data-ja>歌</span></button>
-        <button type="button" class="lp-tab is-on" role="tab" aria-selected="true" data-demo="host"><span data-zh>主播</span><span data-ja>配信</span></button>
-      </div>
-      <div class="lp-player">
-        <iframe id="jpDemoFrame" class="lp-frame" src="./listen.html?demo=host&amp;embed=1"
-          title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen></iframe>
-      </div>
-    </figure>
+    <div class="lp-demos">
+      <div class="lp-demo"><iframe id="jpDemoFrame" class="lp-frame" src="./listen.html?demo=host&amp;embed=1"
+        title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen></iframe></div>
+      <div class="lp-demo"><iframe id="jpDemoFrameSong" class="lp-frame" src="./listen.html?demo=song&amp;embed=1"
+        title="精听演示 / 精聴デモ" allow="fullscreen" allowfullscreen></iframe></div>
+    </div>
   </section>
   <script>
 (function () {
-  var tabs = document.querySelectorAll('.lp-tab');
-  var frame = document.getElementById('jpDemoFrame');
-  if (!tabs.length || !frame) return;
-  /* 演示页把真实高度报上来，iframe 跟着长，避免里外两层滚动；
-     iPad 全屏时反过来，由这里把 iframe 撑到整屏。 */
-  var demoFs = false;
+  var frames = Array.prototype.slice.call(document.querySelectorAll('.lp-frame'));
+  if (!frames.length) return;
+  var fsFrame = null;
+  function frameOf(src) {
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === src) return frames[i];
+    }
+    return null;
+  }
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin) return;
+    var frame = frameOf(e.source);
+    if (!frame) return;
     var d = e.data || {};
     if (typeof d.jpDemoFullscreen === 'boolean') {
-      demoFs = d.jpDemoFullscreen;
-      document.body.classList.toggle('demo-fs', demoFs);
-      frame.classList.toggle('is-fs', demoFs);
+      if (d.jpDemoFullscreen) {
+        fsFrame = frame;
+        frames.forEach(function (f) { f.classList.toggle('is-fs', f === frame); });
+        document.body.classList.add('demo-fs');
+      } else if (fsFrame === frame) {
+        fsFrame = null;
+        frame.classList.remove('is-fs');
+        document.body.classList.remove('demo-fs');
+      }
       return;
     }
     var h = Number(d.jpListenHeight);
-    if (!h || demoFs) return;
+    if (!h || frame.classList.contains('is-fs')) return;
     frame.style.height = Math.max(320, Math.min(860, h + 2)) + 'px';
   });
-  function unloadDemoMedia() {
-    /* iPhone 的 WebKit 壳切换 iframe 后旧解码器不释放，会黑屏且一直缓冲。
-       先暂停并清掉旧 <video>/<audio> 的 src，再换 iframe，让解码器有时间回收。 */
-    try {
-      var doc = frame.contentDocument;
-      if (!doc) return;
-      var media = doc.querySelectorAll('video, audio');
-      for (var i = 0; i < media.length; i++) {
-        try { media[i].pause(); media[i].removeAttribute('src'); media[i].load(); } catch (e) { }
-      }
-    } catch (e) { }
-  }
-  tabs.forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (b.classList.contains('is-on')) return;
-      tabs.forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-selected', 'false'); });
-      b.classList.add('is-on'); b.setAttribute('aria-selected', 'true');
-      unloadDemoMedia();
-      var next = './listen.html?demo=' + (b.getAttribute('data-demo') || 'host') + '&embed=1';
-      setTimeout(function () { frame.src = next; }, 80);
-    });
+  /* 悬停 / 触摸前先让对应的演示页预热元数据，点播放更快出画面 */
+  frames.forEach(function (f) {
+    var card = f.parentElement;
+    if (!card) return;
+    var warmed = false;
+    function warm() {
+      if (warmed) return;
+      warmed = true;
+      try { f.contentWindow.postMessage({ jpWarmMedia: true }, location.origin); } catch (e) { }
+    }
+    card.addEventListener('pointerenter', warm);
+    card.addEventListener('touchstart', warm, { passive: true });
+    card.addEventListener('focusin', warm);
   });
 })();
 </script>

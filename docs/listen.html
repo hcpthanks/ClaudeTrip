@@ -268,13 +268,18 @@ body.ls-mode-listen .ls-list rt,
 body.ls-mode-listen .ls-drawer rt { display: none; }
 body.ls-mode-listen .ls-fstr,
 body.ls-mode-listen .ls-dock-tr { display: none; }
+/* 首页展示卡（embed）：不要下面的逐句字幕列表和字幕栏；译按钮与全屏译文浮层保留 */
+body.is-embed .ls-dock,
+body.is-embed .ls-dock-tr,
+body.is-embed .ls-list,
+body.is-embed #lsDockBtn { display: none !important; }
 .ls-empty { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
 /* 首页嵌入的演示：去掉导航和外层留白，只留播放器、控制条和字幕表 */
 body.is-embed header.nav { display: none; }
 body.is-embed .ls-main { max-width: none; padding: 0; }
 body.is-embed .ls-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
 body.is-embed .eyebrow, body.is-embed .ls-sub { display: none; }
-body.is-embed { overflow: hidden; }
+html.is-embed, body.is-embed { overflow: hidden; }
 body.is-embed .ls-title { display: none; }
 body.is-embed .ls-bar { top: 0; margin-top: 10px; gap: 5px; }
 body.is-embed .ls-btn { padding: 0 10px; font-size: 13px; }
@@ -767,6 +772,7 @@ body.is-embed .sel-bar { display: none; }
   if (!id && TOPIC_ID) id = TOPIC_ID;
   if (!id && POOL_ID) id = POOL_ID;
   if (qs.get('embed') === '1') document.body.classList.add('is-embed');
+  if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
 
@@ -950,7 +956,13 @@ body.is-embed .sel-bar { display: none; }
   /* 首页用 iframe 嵌入时，把真实高度告诉父页面，避免出现内层滚动条 */
   function postHeight() {
     if (!qs.get('embed')) return;
-    try { parent.postMessage({ jpListenHeight: document.documentElement.scrollHeight }, location.origin); } catch (e) { }
+    try {
+      /* 只报卡片内容的真实底边；documentElement.scrollHeight 会随 iframe 视口变大，
+         一旦首帧报高了父页面就再也缩不回来，下面留出一大段空白。 */
+      var card = document.querySelector('.ls-card');
+      var bottom = card ? card.getBoundingClientRect().bottom : document.documentElement.scrollHeight;
+      parent.postMessage({ jpListenHeight: Math.ceil(bottom) }, location.origin);
+    } catch (e) { }
   }
   window.addEventListener('resize', function () { setTimeout(postHeight, 80); setTimeout(placeFsTr, 80); });
   function esc(s) {
@@ -963,7 +975,28 @@ body.is-embed .sel-bar { display: none; }
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
+  function warmLazyMedia() {
+    if (!media || media.getAttribute('src')) return;
+    var lazy = media.dataset && media.dataset.lazySrc;
+    if (!lazy) return;
+    /* 鼠标移到视频卡上先拉元数据，点播放时少等一轮往返 */
+    media.preload = 'metadata';
+    media.src = lazy;
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) return;
+    var d = e.data || {};
+    if (d.jpWarmMedia) warmLazyMedia();
+  });
+  function ensureLazyMedia() {
+    if (!media) return;
+    var lazy = media.dataset && media.dataset.lazySrc;
+    if (!lazy) return;
+    if (!media.getAttribute('src')) media.src = lazy;
+    media.preload = 'auto';
+  }
   function playMedia() {
+    ensureLazyMedia();
     var p = media.play();
     if (p && p.catch) p.catch(function () {
       msg(T('播放没有开始。再点一下播放键；iPhone / iPad 还要看侧边静音开关和音量。', '再生が始まりませんでした。もう一度再生を押してください。iPhone / iPad はマナースイッチと音量も確認してください。'), 'err');
@@ -1997,7 +2030,8 @@ body.is-embed .sel-bar { display: none; }
     /* 原生全屏只放大 <video>，会把页面自绘的字幕和字幕表挡在外面；全屏统一走外面的「全屏」键 */
     media.setAttribute('controlslist', 'nofullscreen nodownload noremoteplayback');
     media.disablePictureInPicture = true;
-    media.preload = DEMO ? 'metadata' : 'auto';
+    /* 首页嵌入的两个演示视频不预载：点播放才拉流，避免两个 3 分钟 mp4 同时抢带宽 */
+    media.preload = DEMO ? (qs.get('embed') === '1' ? 'none' : 'metadata') : 'auto';
     media.setAttribute('playsinline', '');
     media.addEventListener('waiting', onQualityStall);
     media.addEventListener('playing', function () { clearTimeout(qStallTimer); });
@@ -2019,7 +2053,13 @@ body.is-embed .sel-bar { display: none; }
     applyView();
     if (!capOff) updateCaption();
     if (TOPIC) { try { if (TOPIC.poster) media.poster = TOPIC.poster; media.src = TOPIC.src; } catch (e) { } }
-    else if (DEMO) { try { media.poster = DEMO.poster; media.src = DEMO.src; } catch (e) { } }
+    else if (DEMO) {
+      try {
+        media.poster = DEMO.poster;
+        if (qs.get('embed') === '1') media.dataset.lazySrc = DEMO.src;
+        else media.src = DEMO.src;
+      } catch (e) { }
+    }
     if (!DEMO) try {
       /* 从「我的句子」点进来：?t=毫秒 直接落到那一句 */
       var qat = Math.max(0, Number(qs.get('t')) || 0);

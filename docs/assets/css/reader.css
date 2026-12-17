@@ -200,6 +200,16 @@ body.jp-playing:not(.jp-banner-off) .read-cluster select { padding: 0 2px; font-
 body.jp-playing:not(.jp-banner-off) .read-cluster .rc-mode button { font-size: 11px; letter-spacing: 0; }
 body.jp-playing:not(.jp-banner-off).jp-playing-reserve { padding-right: calc(1.3em + 72px); }
 body.jp-playing:not(.jp-banner-off).jp-dock-left.jp-playing-reserve { padding-right: 1.3em; padding-left: calc(1.3em + 72px); }
+/* 播放态：小齿轮跟着侧边条幅停靠，PC 与触屏一致，不再留在页面中间 */
+body.jp-playing:not(.jp-banner-off) .tool-gear {
+  left: auto !important; top: auto !important;
+  right: calc(max(6px, env(safe-area-inset-right, 0px)) + 74px) !important;
+  bottom: 18px !important;
+}
+body.jp-playing:not(.jp-banner-off).jp-dock-left .tool-gear {
+  right: auto !important;
+  left: calc(max(6px, env(safe-area-inset-left, 0px)) + 74px) !important;
+}
 
 .gate {
   position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
