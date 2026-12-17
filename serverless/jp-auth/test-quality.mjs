@@ -290,12 +290,14 @@ test('W72 low_conf 用词级 confidence 按字数加权，低置信长句才标'
 
 test('W72 hotwordsFromTerms 从术语表与纠错表抽源语词', () => {
   const vocab = hotwordsFromTerms(
-    'ゲートウェイ=网关\n主人公|主角|男|朋友|俺|你|他\n长すぎる名前の言葉は入れないでください=太长',
+    '术语（原文=译文）：\nゲートウェイ=网关\n人物（名字|译名|性别）：\n主人公|主角|男|朋友|俺|你|他\n长すぎる名前の言葉は入れないでください=太长',
     'ゲイトウェイ=ゲートウェイ\nwarp=WARP\n坏行');
   assert.deepEqual(vocab, { 'ゲートウェイ': 4, '主人公': 4, 'WARP': 4 });
   assert.deepEqual(hotwordsFromTerms('', ''), {});
   /* 重复词只留一个；全是分隔符 / 超长词不进词表 */
   assert.deepEqual(hotwordsFromTerms('东京=东京\n东京=京城', 'a=东京'), { '东京': 4 });
+  /* 用户纠错里的误写不再当热词，正写进热词 */
+  assert.deepEqual(hotwordsFromTerms('美人妈妈=美伢妈妈', '美人妈妈=美伢妈妈'), { '美伢妈妈': 4 });
 });
 
 console.log('\n' + passed + ' passed');

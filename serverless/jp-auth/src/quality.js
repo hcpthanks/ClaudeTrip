@@ -174,17 +174,24 @@ export function hotwordsFromTerms(glossary, fix) {
   };
   String(glossary || '').replace(/\r/g, '').split('\n').forEach((line) => {
     const s = line.trim();
-    if (!s) return;
+    if (!s || /[：:]$/.test(s)) return;  /* 段标题「术语（原文=译文）：」不是词 */
     const bar = s.indexOf('|');
     if (bar > 0) { add(s.slice(0, bar)); return; }
     const at = s.indexOf('=');
     if (at > 0) add(s.slice(0, at));
   });
+  const fixedFrom = [];
   String(fix || '').replace(/\r/g, '').split('\n').forEach((line) => {
     const s = line.trim();
     const at = s.indexOf('=');
-    if (at > 0) add(s.slice(at + 1));
+    if (at <= 0) return;
+    const from = s.slice(0, at).trim();
+    const to = s.slice(at + 1).trim();
+    if (from && to && from !== to) fixedFrom.push(from);
+    add(to);
   });
+  /* 已被用户纠正的误写不再当热词，否则会把错字又推回去 */
+  fixedFrom.forEach((w) => { delete out[w]; });
   return out;
 }
 
