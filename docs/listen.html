@@ -15,6 +15,11 @@
 .ls-title { font-family: var(--serif); font-weight: 600; font-size: clamp(19px, 2.6vw, 24px);
   line-height: 1.5; margin: 0 0 4px; word-break: break-all; }
 .ls-sub { margin: 0 0 18px; color: var(--muted); font-size: 12px; }
+.ls-flags { margin: -10px 0 14px; padding: 6px 10px; border-radius: 8px; background: #fbf3df;
+  color: #7a5a18; font-size: 12px; line-height: 1.6; }
+.ls-flags[hidden] { display: none; }
+.ls-flag { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid #d9c79a;
+  border-radius: 999px; font-size: 11px; line-height: 1.6; color: #8a6a2a; background: #fbf3df; cursor: help; }
 .ls-patsum { margin: -10px 0 16px; color: var(--accent); font-size: 12px; }
 .ls-pats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .ls-pat { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
@@ -247,7 +252,7 @@ body.ls-lock { overflow: hidden; overscroll-behavior: none; }
 .ls-msg { margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.8; }
 .ls-msg[data-tone="err"] { color: var(--accent); }
 .ls-list { margin: 0; padding: 0; list-style: none; counter-reset: ls; }
-.ls-list li { padding: 10px 128px 10px 44px; border-radius: 10px; cursor: pointer; position: relative;
+.ls-list li { padding: 10px 170px 10px 44px; border-radius: 10px; cursor: pointer; position: relative;
   font-size: 17px; line-height: 1.85; color: var(--ink-soft); transition: background .12s ease, color .12s ease; }
 .ls-list li:hover { background: var(--paper); }
 .ls-list li::before { counter-increment: ls; content: counter(ls); position: absolute; left: 12px; top: 13px;
@@ -314,14 +319,21 @@ body.is-embed .ls-save { display: none; }
 .ls-list li:hover .ls-ask, .ls-ask:focus { opacity: 1; }
 @media (hover: none) { .ls-ask { opacity: .85; } }
 body.is-embed .ls-ask { display: none; }
+.ls-verify { position: absolute; right: 128px; top: 8px; height: 26px; padding: 0 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--paper); color: var(--muted); font-family: inherit; font-size: 12px;
+  cursor: pointer; opacity: .55; transition: opacity .12s ease; }
+.ls-list li:hover .ls-verify, .ls-verify:focus { opacity: 1; }
+@media (hover: none) { .ls-verify { opacity: .85; } }
+body.is-embed .ls-verify { display: none; }
 body.is-embed .sel-bar { display: none; }
 /* 触屏：解 / 收 / 改做成 44×44，句子行右侧留足空间，不再压住日文 */
 @media (hover: none) {
-  .ls-list li { padding-right: 150px; }
-  .ls-edit, .ls-save, .ls-ask { width: 44px; height: 44px; padding: 0; top: 3px; font-size: 12px; }
+  .ls-list li { padding-right: 198px; }
+  .ls-edit, .ls-save, .ls-ask, .ls-verify { width: 44px; height: 44px; padding: 0; top: 3px; font-size: 12px; }
   .ls-edit { right: 6px; }
   .ls-save { right: 54px; }
   .ls-ask { right: 102px; }
+  .ls-verify { right: 150px; }
 }
 .ls-edit-row { margin-top: 10px; cursor: auto; }
 .ls-edit-ta { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line-strong);
@@ -366,6 +378,47 @@ body.is-embed .sel-bar { display: none; }
   .ls-explain[hidden] { display: none; }
   .ls-explain pre { max-height: none; flex: 1 1 auto; min-height: 0; }
 }
+.jpv-btn{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid currentColor;border-radius:999px;
+  background:transparent;color:inherit;font:inherit;font-size:11px;line-height:1.6;cursor:pointer;opacity:.72;vertical-align:middle}
+.jpv-btn::before{content:"核对"}
+.jpv-btn:hover,.jpv-btn:focus-visible{opacity:1}
+.jpv-pop{position:fixed;z-index:200;width:min(400px,calc(100vw - 24px));max-height:min(78vh,640px);overflow:auto;
+  box-sizing:border-box;padding:14px 16px 12px;border-radius:12px;background:#fbf8f1;color:#241f18;
+  box-shadow:0 16px 44px rgba(0,0,0,.28);border:1px solid #e2d9c7;
+  font-family:system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;font-size:13px;line-height:1.7;text-align:left}
+.jpv-pop h4{margin:0 0 8px;font-size:13px;letter-spacing:.04em;color:#807667;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.jpv-pop h4 button{border:0;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#807667;padding:0 2px}
+.jpv-row{margin:0 0 8px}
+.jpv-row b{display:block;font-size:11px;color:#807667;font-weight:600;letter-spacing:.04em}
+.jpv-row span{display:block;word-break:break-word}
+.jpv-row.jpv-back span{color:#3a2f24}
+.jpv-verdict{display:inline-block;margin:2px 0 6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.jpv-verdict.ok{background:#e3f1e2;color:#1f5a2a}.jpv-verdict.partial{background:#fbf0d4;color:#7a5410}
+.jpv-verdict.bad{background:#fbe2de;color:#97231a}.jpv-verdict.unknown{background:#e9e6e1;color:#5c554c}
+.jpv-pop ul{margin:4px 0 6px;padding-left:18px}
+.jpv-pop li{margin:2px 0}
+.jpv-note{margin:6px 0 0;font-size:11px;color:#8a837a}
+.jpv-flagnote{margin:0 0 8px;padding:4px 8px;border-radius:8px;background:#f7efdc;color:#7a5a18;font-size:12px}
+.jpv-err{color:#97231a}
+@media print{.jpv-pop,.jpv-btn{display:none}}
+.jpv-mine{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#e8eefa;color:#35578a;font-size:10.5px;line-height:1.7;vertical-align:middle}
+.jpv-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;font-size:10.5px;line-height:1.7;vertical-align:middle}
+.jpv-tag.doubt{background:#fbe2de;color:#97231a}.jpv-tag.ok{background:#e3f1e2;color:#1f5a2a}
+.ls-verify.on-doubt{border-color:#c9705f;color:#97231a;opacity:1}
+.ls-verify.on-ok{border-color:#7fa87e;color:#1f5a2a;opacity:1}
+.jpv-block{border-top:1px dashed #e2d9c7;margin-top:10px;padding-top:10px}
+.jpv-q{margin:0 0 6px;font-size:12px;color:#6f665a}
+.jpv-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.jpv-b{border:1px solid #d5c9b3;background:#fff;border-radius:8px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;color:#241f18}
+.jpv-b:hover,.jpv-b:focus-visible{border-color:#a8443a;color:#a8443a}
+.jpv-b.on{background:#e3f1e2;border-color:#a9c9a8;color:#1f5a2a}
+.jpv-b.on.doubt{background:#fbe2de;border-color:#e0b9b2;color:#97231a}
+.jpv-b.link{border-color:transparent;background:transparent;color:#807667;text-decoration:underline;padding:2px 2px}
+.jpv-ta{width:100%;min-height:56px;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d5c9b3;border-radius:8px;background:#fff;margin:4px 0 6px;resize:vertical}
+.jpv-in{width:40%;font:inherit;font-size:12px;padding:3px 6px;border:1px solid #d5c9b3;border-radius:6px;background:#fff;margin:0 4px 4px 0}
+.jpv-terms{margin:6px 0 0;font-size:12px;color:#6f665a}
+.jpv-terms code{background:#f3ecdf;border-radius:4px;padding:1px 5px;margin:0 6px 3px 0;cursor:pointer}
+.jpv-status{font-size:11.5px;color:#1f5a2a}
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -544,6 +597,7 @@ body.is-embed .sel-bar { display: none; }
     <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
     <h1 class="ls-title" id="lsTitle">…</h1>
     <p class="ls-sub" id="lsSub"></p>
+    <p class="ls-flags" id="lsFlagsHint" hidden></p>
     <p class="ls-patsum" id="lsPatSum" hidden></p>
     <div class="ls-stage" id="lsStage">
       <div id="lsMediaBox"></div>
@@ -954,9 +1008,11 @@ body.is-embed .sel-bar { display: none; }
         cues = (list || []).map(function (t, i) {
           var o = (t && typeof t === 'object') ? t : { text: String(t) };
           var s = String(o.text || '');
-          return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s, zh: String(o.zh || '') };
+          return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s, zh: String(o.zh || ''),
+                   flags: Array.isArray(o.flags) ? o.flags.slice() : [] };
         });
         applyCueEdits();
+        syncFlagHint();
         cues.forEach(function (c, ci) {
           if (c.zh && c.text === c.orig) aiCache[trKey(ci)] = c.zh;
         });
@@ -1117,9 +1173,11 @@ body.is-embed .sel-bar { display: none; }
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
       return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
-               text: t, orig: t, zh: String(c.zh || '') };
+               text: t, orig: t, zh: String(c.zh || ''),
+               flags: Array.isArray(c.flags) ? c.flags.slice() : [] };
     });
     applyCueEdits();
+    syncFlagHint();
     /* 公共材料随构建带了译文：直接种进本机缓存，点「译」不花钱、不发请求 */
     var seeded = false;
     cues.forEach(function (c, ci) {
@@ -1328,6 +1386,38 @@ body.is-embed .sel-bar { display: none; }
   function transOf(i) {
     var c = cues[i], v = aiCache[trKey(i)] || '';
     if (!v && c.orig !== c.text) v = aiCache[trCacheKey(c.orig)] || '';
+    return v;
+  }
+  /* 本地参与（只在本机）：页面显示前先套「我的译法」和「我的术语」 */
+  function localSrcKey() { return location.pathname + location.search; }
+  /* W71：来源句 ASR 风险标记。本机改过原文的行不再提示（文本已人工修正）。 */
+  function cueFlags(i) {
+    var c = cues[i];
+    if (!c || c.text !== c.orig) return [];
+    return Array.isArray(c.flags) ? c.flags : [];
+  }
+  function flagReason(f) {
+    if (f === 'long_unfixed') return T('这句太长没切开', '長すぎて分割できません');
+    if (f === 'lang_conflict') return T('语言方向可能识别错了', '言語の向きを誤認識した可能性');
+    if (f === 'tiny_text') return T('这句识别得太短，可能漏字', '短すぎて抜けがある可能性');
+    if (f === 'dup_text') return T('这句可能重复识别了', '重複して認識した可能性');
+    if (f === 'low_conf') return T('机器对这句没把握', '認識の確信度が低め');
+    return '';
+  }
+  function syncFlagHint() {
+    var el = document.getElementById('lsFlagsHint');
+    if (!el) return;
+    var has = false;
+    for (var i = 0; i < cues.length; i++) {
+      if (cueFlags(i).indexOf('lang_conflict') >= 0) { has = true; break; }
+    }
+    el.hidden = !has;
+    el.textContent = has ? T('识别语言可能和字幕方向不一致，译文和讲解的方向可能不对。',
+      '認識した言語が字幕の向きと合っていないかもしれません。') : '';
+  }
+  function shownTr(i) {
+    var v = transOf(i);
+    if (v && cues[i] && window.JPLocal) v = window.JPLocal.apply(localSrcKey(), cues[i].text, v);
     return v;
   }
   function exportBody(kind) {
@@ -1667,6 +1757,17 @@ body.is-embed .sel-bar { display: none; }
         postCues({ id: id, cues: list }, T('字幕已导入，正在刷新。', '字幕を取り込みました。'));
       });
   }
+  /* W71：把术语表存到服务端（术语单一真源）；没登录或失败不影响本机使用 */
+  function saveTermsToServer() {
+    var tk = '';
+    try { tk = localStorage.getItem('jp-token') || ''; } catch (e) { }
+    if (!tk || !id || POOL_ID || TOPIC_ID || DEMO) return;
+    fetch(API + '/ingest-terms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
+      body: JSON.stringify({ id: id, terms: trackTerms })
+    }).catch(function () { });
+  }
   /* 上传媒体：译名在本机改，改完只重译含这个词的句子（上传书页面还没有译文明细，这里先给媒体） */
   (function initTermsEditor() {
     var box = document.getElementById('lsTermsBox');
@@ -1683,6 +1784,7 @@ body.is-embed .sel-bar { display: none; }
     if (save) save.addEventListener('click', function () {
       trackTerms = ((input && input.value) || '').trim();
       try { localStorage.setItem(TERMS_LS, trackTerms); } catch (e) { }
+      saveTermsToServer();
       msg(T('译名已保存。再点一次「译」，只重译含这些词的句子。',
             '訳名を保存しました。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
     });
@@ -2742,7 +2844,7 @@ body.is-embed .sel-bar { display: none; }
   function mirrorForCur() {
     if (!fsTrEl) return;
     if (!trOn || cur < 0) { fillTr(fsTrEl, -1, ''); fillDockTr(); return; }
-    var text = aiCache[trKey(cur)];
+    var text = shownTr(cur);
     if (text) { fillTr(fsTrEl, cur, text); fillDockTr(); return; }
     if (trPending[cur]) { fillTr(fsTrEl, cur, T('翻译中……', '翻訳しています……')); fillDockTr(); return; }
     fillTr(fsTrEl, -1, '');
@@ -2766,7 +2868,7 @@ body.is-embed .sel-bar { display: none; }
   function fillDockTr() {
     if (!dockEl || !dockOn) return;
     var trText = '';
-    if (trOn && cur >= 0) trText = aiCache[trKey(cur)] || (trPending[cur] ? T('翻译中……', '翻訳しています……') : '');
+    if (trOn && cur >= 0) trText = shownTr(cur) || (trPending[cur] ? T('翻译中……', '翻訳しています……') : '');
     dockTrEl.textContent = trText;
     dockTrEl.hidden = !trText;
     fillDockEmpty();
@@ -2933,7 +3035,9 @@ body.is-embed .sel-bar { display: none; }
       var cuesIn = {};
       items.forEach(function (k) { cuesIn[sent[k].cue] = 1; });
       if (cuesIn[cur]) mirrorForCur();
-      var payload = items.map(function (k) { return { i: k, text: sent[k].text }; });
+      var payload = items.map(function (k) {
+        return { i: k, text: sent[k].text, flags: cueFlags(sent[k].cue) };
+      });
       return aiPost('/translate-track', { cues: payload, to: 'zh', from: srcLangOf(), terms: trackTerms, src: cardSrcId(), genre: genreOf() }).then(function (d) {
         markPending(items, false);
         if (!d.ok) {
@@ -3048,6 +3152,7 @@ body.is-embed .sel-bar { display: none; }
           trackTerms = g.terms;
           aiCache[gkey] = g.terms;
           saveAiSoon();
+          saveTermsToServer();
         }
         then();
       });
@@ -3196,6 +3301,37 @@ body.is-embed .sel-bar { display: none; }
     sb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     sb.addEventListener('click', function (e) { e.stopPropagation(); toggleCard(i); });
     li.appendChild(sb);
+    var vb = document.createElement('button');
+    vb.type = 'button';
+    vb.className = 'ls-verify';
+    vb.textContent = T('核', '照');
+    vb.title = T('回译核对这一句的译文是否忠于原句', '訳を原文に戻して照合');
+    vb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    var ltag = (window.JPLocal && window.JPLocal.get(localSrcKey(), cues[i].text) || {}).tag;
+    if (ltag === 'ok') vb.classList.add('on-ok');
+    if (ltag === 'doubt') vb.classList.add('on-doubt');
+    vb.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var tr = aiCache[trKey(i)] || '';
+      if (!tr) { msg(T('这一句还没有译文，先打开「译」。', 'この文にはまだ訳がありません。')); return; }
+      if (!window.JPVerify) return;
+      window.JPVerify.open(vb, {
+        text: cues[i].text, translation: tr, genre: genreOf(), src: cardSrcId(),
+        localSrc: localSrcKey(), sourceFlags: cueFlags(i),
+        terms: (typeof trackTerms !== 'undefined' && trackTerms) ? trackTerms : '', api: API
+      });
+    });
+    li.appendChild(vb);
+    var fl = cueFlags(i).filter(function (f) { return f !== 'term_fixed' && f !== 'no_words'; });
+    if (fl.length) {
+      var fm = document.createElement('span');
+      fm.className = 'ls-flag';
+      fm.textContent = T('识别可能不准', '認識注意');
+      fm.title = fl.map(flagReason).filter(Boolean).join('；');
+      fm.setAttribute('aria-label', fm.title);
+      fm.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      li.appendChild(fm);
+    }
     var ab = document.createElement('button');
     ab.type = 'button';
     ab.className = 'ls-ask';
@@ -3219,6 +3355,7 @@ body.is-embed .sel-bar { display: none; }
     if (li) fillRow(li, c, i);
     var di = drawerList.children[i];
     if (di) fillDrawerRow(di, c, i);
+    syncFlagHint();
     updateCaption();
     mirrorForCur();
   }
@@ -3657,6 +3794,290 @@ body.is-embed .sel-bar { display: none; }
     setPlayLabel(media ? !media.paused : false);
     if (DEMO) titleEl.textContent = T(DEMO.titleZh, DEMO.titleJa);
   });
+  /* 改了我的译法 / 术语后，当前句的译文浮层立刻跟着变 */
+  document.addEventListener('jp-local-change', function () {
+    try { mirrorForCur(); } catch (e) { }
+    try {
+      var ls = listEl ? listEl.children : [];
+      for (var k = 0; k < ls.length; k++) {
+        var idx = Number(ls[k].dataset.idx);
+        var b = ls[k].querySelector('.ls-verify');
+        if (!b || !cues[idx]) continue;
+        var tg = (window.JPLocal && window.JPLocal.get(localSrcKey(), cues[idx].text) || {}).tag;
+        b.classList.toggle('on-ok', tg === 'ok');
+        b.classList.toggle('on-doubt', tg === 'doubt');
+      }
+    } catch (e) { }
+  });
+})();
+</script>
+<script>
+/* ---------- 本地参与（W70）：只写本机 localStorage，不改站方数据 ---------- */
+(function () {
+  if (window.JPLocal) return;
+  var LS_KEY = 'jp-local-v1';
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {};
+      return { items: d.items || {}, terms: d.terms || {} };
+    } catch (e) { return { items: {}, terms: {} }; }
+  }
+  function save(d) { try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) { } }
+  function ikey(src, text) { return String(src || '') + '|' + String(text || ''); }
+  function fire() {
+    try { document.dispatchEvent(new CustomEvent('jp-local-change')); } catch (e) { }
+  }
+  var JPLocal = {
+    get: function (src, text) { return load().items[ikey(src, text)] || null; },
+    set: function (src, text, patch) {
+      var d = load(), k = ikey(src, text);
+      var cur = {}, old = d.items[k] || {}, p;
+      for (p in old) cur[p] = old[p];
+      for (p in (patch || {})) {
+        if (patch[p] === null || patch[p] === undefined) delete cur[p]; else cur[p] = patch[p];
+      }
+      if (!cur.tag && !cur.tr) delete d.items[k]; else d.items[k] = cur;
+      save(d); fire(); return cur;
+    },
+    hasTr: function (src, text) { var it = this.get(src, text); return !!(it && it.tr); },
+    terms: function () { return load().terms; },
+    setTerm: function (from, to) {
+      from = String(from || '').trim(); to = String(to || '').trim();
+      if (!from || !to) return false;
+      var d = load(); d.terms[from] = to; save(d); fire(); return true;
+    },
+    clearTerm: function (from) {
+      var d = load(); if (d.terms[from] !== undefined) { delete d.terms[from]; save(d); fire(); }
+    },
+    /* 页面显示用：有「我的译法」就用它，再把我的术语替换进去 */
+    apply: function (src, text, tr) {
+      var it = this.get(src, text);
+      var v = String((it && it.tr) ? it.tr : (tr == null ? '' : tr));
+      var terms = load().terms, keys = Object.keys(terms), i;
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (k && v.indexOf(k) >= 0) v = v.split(k).join(terms[k]);
+      }
+      return v;
+    },
+    count: function () { var d = load(); return Object.keys(d.items).length + Object.keys(d.terms).length; },
+    clearAll: function () { try { localStorage.removeItem(LS_KEY); } catch (e) { } fire(); }
+  };
+  window.JPLocal = JPLocal;
+})();
+</script>
+<script>
+/* ---------- 回译核对（W70）：原句 | 译文 → 回译 → 判定 + 我的标记 / 改这句 / 发给站方 ---------- */
+(function () {
+  if (window.JPVerify) return;
+  var LABELS = { ok: '一致', partial: '基本一致', bad: '不一致', unknown: '无法判定' };
+  /* W71：来源句 ASR 风险标记（只给用户看原因，不改判定） */
+  var FLAG_TEXT = {
+    long_unfixed: '这句太长没切开', lang_conflict: '语言方向可能识别错了',
+    tiny_text: '这句识别得太短，可能漏字', dup_text: '这句可能重复识别了',
+    low_conf: '机器对这句没把握'
+  };
+  var pop = null, curApi = '';
+  function surfaceFlags(o) {
+    var arr = (o && Array.isArray(o.sourceFlags)) ? o.sourceFlags : [];
+    var out = [];
+    arr.forEach(function (f) { if (FLAG_TEXT[f] && out.indexOf(f) < 0) out.push(f); });
+    return out;
+  }
+  function close() { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function row(label, text, cls) {
+    return '<div class="jpv-row' + (cls ? ' ' + cls : '') + '"><b>' + label + '</b><span>' + esc(text) + '</span></div>';
+  }
+  function lsrcOf(o) {
+    return (o && o.localSrc) || (location.pathname + location.search);
+  }
+  function localHtml(o) {
+    var L = window.JPLocal, lsrc = lsrcOf(o);
+    var mine = L ? L.get(lsrc, o.text) : null;
+    var tag = mine && mine.tag;
+    var terms = L ? L.terms() : {};
+    var tkeys = Object.keys(terms);
+    var termList = tkeys.map(function (k) {
+      return '<code data-term-del="' + esc(k) + '" title="点一下删掉这条术语">' + esc(k) + ' → ' + esc(terms[k]) + ' ×</code>';
+    }).join('');
+    return '<div class="jpv-block" id="jpvLocal">' +
+      '<p class="jpv-q">我的标记（只保存在这台设备）</p>' +
+      '<div class="jpv-btns">' +
+      '<button type="button" class="jpv-b' + (tag === 'ok' ? ' on' : '') + '" data-tag="ok">没问题</button>' +
+      '<button type="button" class="jpv-b' + (tag === 'doubt' ? ' on doubt' : '') + '" data-tag="doubt">有疑问</button>' +
+      '</div>' +
+      '<div class="jpv-btns" style="margin-top:8px">' +
+      '<button type="button" class="jpv-b" id="jpvEditBtn">改这句</button>' +
+      '<button type="button" class="jpv-b" id="jpvSendBtn">发给站方</button>' +
+      '</div>' +
+      '<div id="jpvEdit" hidden>' +
+      '<textarea class="jpv-ta" id="jpvTrTa" aria-label="我的译法">' + esc((mine && mine.tr) || o.translation || '') + '</textarea>' +
+      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvTrSave">保存我的译法</button>' +
+      '<button type="button" class="jpv-b" id="jpvTrReset">恢复站方译文</button>' +
+      '<span class="jpv-status" id="jpvTrStatus"></span></div></div>' +
+      '<div id="jpvSend" hidden>' +
+      '<textarea class="jpv-ta" id="jpvSendTa" aria-label="发给站方"></textarea>' +
+      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvSendGo">发送</button>' +
+      '<span class="jpv-status" id="jpvSendStatus"></span></div></div>' +
+      '<p class="jpv-q" style="margin-top:10px">我的术语（本机：原句里的词 → 我的译法）</p>' +
+      '<div><input class="jpv-in" id="jpvTermFrom" placeholder="原文里的词">' +
+      '<input class="jpv-in" id="jpvTermTo" placeholder="我的译法">' +
+      '<button type="button" class="jpv-b" id="jpvTermSave">保存术语</button></div>' +
+      '<div class="jpv-terms" id="jpvTermsList">' + termList + '</div>' +
+      '<p class="jpv-note">修改只影响这台设备上的显示，不改站方译文，也不影响黄绿标。</p>' +
+      '<div class="jpv-btns" style="margin-top:6px"><button type="button" class="jpv-b link" id="jpvClearAll">清除本机修改</button>' +
+      '<span class="jpv-status" id="jpvClearStatus"></span></div>' +
+      '</div>';
+  }
+  function bindLocal(o, rerender) {
+    var root = document.getElementById('jpvLocal');
+    if (!root || !window.JPLocal) return;
+    var L = window.JPLocal, lsrc = lsrcOf(o);
+    Array.prototype.forEach.call(root.querySelectorAll('[data-tag]'), function (b) {
+      b.addEventListener('click', function () {
+        var mine = L.get(lsrc, o.text), tag = b.getAttribute('data-tag');
+        L.set(lsrc, o.text, { tag: (mine && mine.tag === tag) ? null : tag });
+        rerender();
+      });
+    });
+    var editBox = document.getElementById('jpvEdit');
+    document.getElementById('jpvEditBtn').addEventListener('click', function () {
+      editBox.hidden = !editBox.hidden;
+    });
+    document.getElementById('jpvTrSave').addEventListener('click', function () {
+      var v = String(document.getElementById('jpvTrTa').value || '').trim();
+      var st = document.getElementById('jpvTrStatus');
+      if (!v || v === String(o.translation || '').trim()) { L.set(lsrc, o.text, { tr: null }); st.textContent = '已恢复站方译文'; }
+      else { L.set(lsrc, o.text, { tr: v }); st.textContent = '已保存（只在本机）'; }
+    });
+    document.getElementById('jpvTrReset').addEventListener('click', function () {
+      L.set(lsrc, o.text, { tr: null });
+      document.getElementById('jpvTrTa').value = String(o.translation || '');
+      document.getElementById('jpvTrStatus').textContent = '已恢复站方译文';
+    });
+    var sendBox = document.getElementById('jpvSend');
+    document.getElementById('jpvSendBtn').addEventListener('click', function () {
+      sendBox.hidden = !sendBox.hidden;
+      var ta = document.getElementById('jpvSendTa');
+      if (!ta.value) {
+        ta.value = '原句：' + (o.text || '') + '\n译文：' + (o.translation || '') + '\n我的说明：';
+      }
+      ta.focus();
+    });
+    document.getElementById('jpvSendGo').addEventListener('click', function () {
+      var st = document.getElementById('jpvSendStatus');
+      var token = '';
+      try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
+      if (!token) { st.textContent = '先登录才能发给站方'; return; }
+      var msg = String(document.getElementById('jpvSendTa').value || '').trim();
+      if (!msg) { st.textContent = '写一点说明再发'; return; }
+      st.textContent = '发送中……';
+      fetch(curApi + '/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ kind: 'content', page: location.pathname + location.search, text: msg, ua: navigator.userAgent })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+        if (d && d.ok) st.textContent = '已发给站方'; else st.textContent = (d && d.error) || '发送失败，稍后再试';
+      }).catch(function () { st.textContent = '发送失败，稍后再试'; });
+    });
+    document.getElementById('jpvTermSave').addEventListener('click', function () {
+      var from = document.getElementById('jpvTermFrom').value, to = document.getElementById('jpvTermTo').value;
+      if (L.setTerm(from, to)) rerender();
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-term-del]'), function (c) {
+      c.addEventListener('click', function () { L.clearTerm(c.getAttribute('data-term-del')); rerender(); });
+    });
+    document.getElementById('jpvClearAll').addEventListener('click', function () {
+      if (!window.confirm('清除这台设备上所有译文标记、我的译法和我的术语？')) return;
+      L.clearAll();
+      document.getElementById('jpvClearStatus').textContent = '已清除';
+      rerender();
+    });
+  }
+  function render(anchor, data, opts) {
+    var o = opts || {};
+    curApi = String(o.api || window.JPVerifyApi || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
+    close();
+    pop = document.createElement('div');
+    pop.className = 'jpv-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', '回译核对');
+    var html = '<h4>回译核对<button type="button" aria-label="关闭">×</button></h4>';
+    var sflags = surfaceFlags(o);
+    if (sflags.length) {
+      html += '<p class="jpv-flagnote">这句的来源识别可能有偏差（' +
+        esc(sflags.map(function (f) { return FLAG_TEXT[f]; }).join('；')) + '）</p>';
+    }
+    if (data.loading) {
+      html += row('原句', o.text) + row('译文', o.translation) + '<p class="jpv-note">正在回译并比对……</p>';
+    } else if (data.error) {
+      html += row('原句', o.text) + row('译文', o.translation) + '<p class="jpv-err">' + esc(data.error) + '</p>';
+    } else {
+      html += row('原句', o.text) + row('译文', o.translation) + row('回译', data.back, 'jpv-back');
+      html += '<span class="jpv-verdict ' + esc(data.verdict || 'unknown') + '">'
+        + esc(LABELS[data.verdict] || data.verdict || '') + '</span>';
+      var issues = data.issues || [];
+      if (issues.length) {
+        html += '<ul>';
+        issues.forEach(function (x) { html += '<li>' + esc(x.detail || x.code || x) + '</li>'; });
+        html += '</ul>';
+      }
+      html += '<p class="jpv-note">回译与判定由模型给出，只作核对参考。</p>';
+      if (data.verdict === 'bad' && sflags.length) {
+        html += '<p class="jpv-note">可能是听写有误，先核对原句再看译文。</p>';
+      }
+    }
+    html += localHtml(o);
+    pop.innerHTML = html;
+    pop.querySelector('h4 button').addEventListener('click', close);
+    document.body.appendChild(pop);
+    bindLocal(o, function () { render(anchor, data, o); });
+    var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = r ? Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8))
+                 : (window.innerWidth - w) / 2;
+    var top = r ? r.bottom + 8 : 80;
+    if (r && top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  function open(anchor, opts) {
+    var o = opts || {};
+    var api = String(o.api || window.JPVerifyApi || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
+    var token = '';
+    try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
+    /* 没登录也能用「我的标记 / 改这句 / 我的术语」；只有回译核对要登录 */
+    if (!token) {
+      render(anchor, { error: '登录后可以回译核对；下面的标记和我的译法不登录也能用' }, o);
+      return Promise.resolve(null);
+    }
+    render(anchor, { loading: true }, o);
+    return fetch(api + '/verify-roundtrip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({
+        text: o.text, translation: o.translation,
+        genre: o.genre || 'speech', src: o.src || '', terms: o.terms || '',
+        sourceFlags: Array.isArray(o.sourceFlags) ? o.sourceFlags : []
+      })
+    }).then(function (res) { return res.json().catch(function () { return {}; }); }).then(function (d) {
+      if (!d || !d.ok) { render(anchor, { error: (d && d.error) || '核对失败，稍后再试' }, o); return null; }
+      render(anchor, d, o);
+      return d;
+    }).catch(function () { render(anchor, { error: '核对失败，稍后再试' }, o); return null; });
+  }
+  document.addEventListener('click', function (ev) {
+    if (!pop) return;
+    var t = ev.target;
+    if (t && t.closest && t.closest('.jpv-pop, .jpv-btn, .ls-verify')) return;
+    close();
+  }, true);
+  window.JPVerify = { open: open, close: close, api: 'https://api.hcpthanks.ccwu.cc' };
 })();
 </script>
 </body>

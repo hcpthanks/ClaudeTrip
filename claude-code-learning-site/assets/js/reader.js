@@ -4661,6 +4661,273 @@ const WB = (() => {
   return { openRange, openSelection, openHere, close };
 })();
 
+/* ---------- 本地参与（W70）：只写本机 localStorage，不改站方数据 ---------- */
+(function () {
+  if (window.JPLocal) return;
+  var LS_KEY = 'jp-local-v1';
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {};
+      return { items: d.items || {}, terms: d.terms || {} };
+    } catch (e) { return { items: {}, terms: {} }; }
+  }
+  function save(d) { try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) { } }
+  function ikey(src, text) { return String(src || '') + '|' + String(text || ''); }
+  function fire() {
+    try { document.dispatchEvent(new CustomEvent('jp-local-change')); } catch (e) { }
+  }
+  var JPLocal = {
+    get: function (src, text) { return load().items[ikey(src, text)] || null; },
+    set: function (src, text, patch) {
+      var d = load(), k = ikey(src, text);
+      var cur = {}, old = d.items[k] || {}, p;
+      for (p in old) cur[p] = old[p];
+      for (p in (patch || {})) {
+        if (patch[p] === null || patch[p] === undefined) delete cur[p]; else cur[p] = patch[p];
+      }
+      if (!cur.tag && !cur.tr) delete d.items[k]; else d.items[k] = cur;
+      save(d); fire(); return cur;
+    },
+    hasTr: function (src, text) { var it = this.get(src, text); return !!(it && it.tr); },
+    terms: function () { return load().terms; },
+    setTerm: function (from, to) {
+      from = String(from || '').trim(); to = String(to || '').trim();
+      if (!from || !to) return false;
+      var d = load(); d.terms[from] = to; save(d); fire(); return true;
+    },
+    clearTerm: function (from) {
+      var d = load(); if (d.terms[from] !== undefined) { delete d.terms[from]; save(d); fire(); }
+    },
+    /* 页面显示用：有「我的译法」就用它，再把我的术语替换进去 */
+    apply: function (src, text, tr) {
+      var it = this.get(src, text);
+      var v = String((it && it.tr) ? it.tr : (tr == null ? '' : tr));
+      var terms = load().terms, keys = Object.keys(terms), i;
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (k && v.indexOf(k) >= 0) v = v.split(k).join(terms[k]);
+      }
+      return v;
+    },
+    count: function () { var d = load(); return Object.keys(d.items).length + Object.keys(d.terms).length; },
+    clearAll: function () { try { localStorage.removeItem(LS_KEY); } catch (e) { } fire(); }
+  };
+  window.JPLocal = JPLocal;
+})();
+
+/* ---------- 回译核对（W70）：原句 | 译文 → 回译 → 判定 + 我的标记 / 改这句 / 发给站方 ---------- */
+(function () {
+  if (window.JPVerify) return;
+  var LABELS = { ok: '一致', partial: '基本一致', bad: '不一致', unknown: '无法判定' };
+  /* W71：来源句 ASR 风险标记（只给用户看原因，不改判定） */
+  var FLAG_TEXT = {
+    long_unfixed: '这句太长没切开', lang_conflict: '语言方向可能识别错了',
+    tiny_text: '这句识别得太短，可能漏字', dup_text: '这句可能重复识别了',
+    low_conf: '机器对这句没把握'
+  };
+  var pop = null, curApi = '';
+  function surfaceFlags(o) {
+    var arr = (o && Array.isArray(o.sourceFlags)) ? o.sourceFlags : [];
+    var out = [];
+    arr.forEach(function (f) { if (FLAG_TEXT[f] && out.indexOf(f) < 0) out.push(f); });
+    return out;
+  }
+  function close() { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function row(label, text, cls) {
+    return '<div class="jpv-row' + (cls ? ' ' + cls : '') + '"><b>' + label + '</b><span>' + esc(text) + '</span></div>';
+  }
+  function lsrcOf(o) {
+    return (o && o.localSrc) || (location.pathname + location.search);
+  }
+  function localHtml(o) {
+    var L = window.JPLocal, lsrc = lsrcOf(o);
+    var mine = L ? L.get(lsrc, o.text) : null;
+    var tag = mine && mine.tag;
+    var terms = L ? L.terms() : {};
+    var tkeys = Object.keys(terms);
+    var termList = tkeys.map(function (k) {
+      return '<code data-term-del="' + esc(k) + '" title="点一下删掉这条术语">' + esc(k) + ' → ' + esc(terms[k]) + ' ×</code>';
+    }).join('');
+    return '<div class="jpv-block" id="jpvLocal">' +
+      '<p class="jpv-q">我的标记（只保存在这台设备）</p>' +
+      '<div class="jpv-btns">' +
+      '<button type="button" class="jpv-b' + (tag === 'ok' ? ' on' : '') + '" data-tag="ok">没问题</button>' +
+      '<button type="button" class="jpv-b' + (tag === 'doubt' ? ' on doubt' : '') + '" data-tag="doubt">有疑问</button>' +
+      '</div>' +
+      '<div class="jpv-btns" style="margin-top:8px">' +
+      '<button type="button" class="jpv-b" id="jpvEditBtn">改这句</button>' +
+      '<button type="button" class="jpv-b" id="jpvSendBtn">发给站方</button>' +
+      '</div>' +
+      '<div id="jpvEdit" hidden>' +
+      '<textarea class="jpv-ta" id="jpvTrTa" aria-label="我的译法">' + esc((mine && mine.tr) || o.translation || '') + '</textarea>' +
+      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvTrSave">保存我的译法</button>' +
+      '<button type="button" class="jpv-b" id="jpvTrReset">恢复站方译文</button>' +
+      '<span class="jpv-status" id="jpvTrStatus"></span></div></div>' +
+      '<div id="jpvSend" hidden>' +
+      '<textarea class="jpv-ta" id="jpvSendTa" aria-label="发给站方"></textarea>' +
+      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvSendGo">发送</button>' +
+      '<span class="jpv-status" id="jpvSendStatus"></span></div></div>' +
+      '<p class="jpv-q" style="margin-top:10px">我的术语（本机：原句里的词 → 我的译法）</p>' +
+      '<div><input class="jpv-in" id="jpvTermFrom" placeholder="原文里的词">' +
+      '<input class="jpv-in" id="jpvTermTo" placeholder="我的译法">' +
+      '<button type="button" class="jpv-b" id="jpvTermSave">保存术语</button></div>' +
+      '<div class="jpv-terms" id="jpvTermsList">' + termList + '</div>' +
+      '<p class="jpv-note">修改只影响这台设备上的显示，不改站方译文，也不影响黄绿标。</p>' +
+      '<div class="jpv-btns" style="margin-top:6px"><button type="button" class="jpv-b link" id="jpvClearAll">清除本机修改</button>' +
+      '<span class="jpv-status" id="jpvClearStatus"></span></div>' +
+      '</div>';
+  }
+  function bindLocal(o, rerender) {
+    var root = document.getElementById('jpvLocal');
+    if (!root || !window.JPLocal) return;
+    var L = window.JPLocal, lsrc = lsrcOf(o);
+    Array.prototype.forEach.call(root.querySelectorAll('[data-tag]'), function (b) {
+      b.addEventListener('click', function () {
+        var mine = L.get(lsrc, o.text), tag = b.getAttribute('data-tag');
+        L.set(lsrc, o.text, { tag: (mine && mine.tag === tag) ? null : tag });
+        rerender();
+      });
+    });
+    var editBox = document.getElementById('jpvEdit');
+    document.getElementById('jpvEditBtn').addEventListener('click', function () {
+      editBox.hidden = !editBox.hidden;
+    });
+    document.getElementById('jpvTrSave').addEventListener('click', function () {
+      var v = String(document.getElementById('jpvTrTa').value || '').trim();
+      var st = document.getElementById('jpvTrStatus');
+      if (!v || v === String(o.translation || '').trim()) { L.set(lsrc, o.text, { tr: null }); st.textContent = '已恢复站方译文'; }
+      else { L.set(lsrc, o.text, { tr: v }); st.textContent = '已保存（只在本机）'; }
+    });
+    document.getElementById('jpvTrReset').addEventListener('click', function () {
+      L.set(lsrc, o.text, { tr: null });
+      document.getElementById('jpvTrTa').value = String(o.translation || '');
+      document.getElementById('jpvTrStatus').textContent = '已恢复站方译文';
+    });
+    var sendBox = document.getElementById('jpvSend');
+    document.getElementById('jpvSendBtn').addEventListener('click', function () {
+      sendBox.hidden = !sendBox.hidden;
+      var ta = document.getElementById('jpvSendTa');
+      if (!ta.value) {
+        ta.value = '原句：' + (o.text || '') + '\n译文：' + (o.translation || '') + '\n我的说明：';
+      }
+      ta.focus();
+    });
+    document.getElementById('jpvSendGo').addEventListener('click', function () {
+      var st = document.getElementById('jpvSendStatus');
+      var token = '';
+      try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
+      if (!token) { st.textContent = '先登录才能发给站方'; return; }
+      var msg = String(document.getElementById('jpvSendTa').value || '').trim();
+      if (!msg) { st.textContent = '写一点说明再发'; return; }
+      st.textContent = '发送中……';
+      fetch(curApi + '/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ kind: 'content', page: location.pathname + location.search, text: msg, ua: navigator.userAgent })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+        if (d && d.ok) st.textContent = '已发给站方'; else st.textContent = (d && d.error) || '发送失败，稍后再试';
+      }).catch(function () { st.textContent = '发送失败，稍后再试'; });
+    });
+    document.getElementById('jpvTermSave').addEventListener('click', function () {
+      var from = document.getElementById('jpvTermFrom').value, to = document.getElementById('jpvTermTo').value;
+      if (L.setTerm(from, to)) rerender();
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-term-del]'), function (c) {
+      c.addEventListener('click', function () { L.clearTerm(c.getAttribute('data-term-del')); rerender(); });
+    });
+    document.getElementById('jpvClearAll').addEventListener('click', function () {
+      if (!window.confirm('清除这台设备上所有译文标记、我的译法和我的术语？')) return;
+      L.clearAll();
+      document.getElementById('jpvClearStatus').textContent = '已清除';
+      rerender();
+    });
+  }
+  function render(anchor, data, opts) {
+    var o = opts || {};
+    curApi = String(o.api || window.JPVerifyApi || '__API__').replace(/\/+$/, '');
+    close();
+    pop = document.createElement('div');
+    pop.className = 'jpv-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', '回译核对');
+    var html = '<h4>回译核对<button type="button" aria-label="关闭">×</button></h4>';
+    var sflags = surfaceFlags(o);
+    if (sflags.length) {
+      html += '<p class="jpv-flagnote">这句的来源识别可能有偏差（' +
+        esc(sflags.map(function (f) { return FLAG_TEXT[f]; }).join('；')) + '）</p>';
+    }
+    if (data.loading) {
+      html += row('原句', o.text) + row('译文', o.translation) + '<p class="jpv-note">正在回译并比对……</p>';
+    } else if (data.error) {
+      html += row('原句', o.text) + row('译文', o.translation) + '<p class="jpv-err">' + esc(data.error) + '</p>';
+    } else {
+      html += row('原句', o.text) + row('译文', o.translation) + row('回译', data.back, 'jpv-back');
+      html += '<span class="jpv-verdict ' + esc(data.verdict || 'unknown') + '">'
+        + esc(LABELS[data.verdict] || data.verdict || '') + '</span>';
+      var issues = data.issues || [];
+      if (issues.length) {
+        html += '<ul>';
+        issues.forEach(function (x) { html += '<li>' + esc(x.detail || x.code || x) + '</li>'; });
+        html += '</ul>';
+      }
+      html += '<p class="jpv-note">回译与判定由模型给出，只作核对参考。</p>';
+      if (data.verdict === 'bad' && sflags.length) {
+        html += '<p class="jpv-note">可能是听写有误，先核对原句再看译文。</p>';
+      }
+    }
+    html += localHtml(o);
+    pop.innerHTML = html;
+    pop.querySelector('h4 button').addEventListener('click', close);
+    document.body.appendChild(pop);
+    bindLocal(o, function () { render(anchor, data, o); });
+    var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = r ? Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8))
+                 : (window.innerWidth - w) / 2;
+    var top = r ? r.bottom + 8 : 80;
+    if (r && top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  function open(anchor, opts) {
+    var o = opts || {};
+    var api = String(o.api || window.JPVerifyApi || '__API__').replace(/\/+$/, '');
+    var token = '';
+    try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
+    /* 没登录也能用「我的标记 / 改这句 / 我的术语」；只有回译核对要登录 */
+    if (!token) {
+      render(anchor, { error: '登录后可以回译核对；下面的标记和我的译法不登录也能用' }, o);
+      return Promise.resolve(null);
+    }
+    render(anchor, { loading: true }, o);
+    return fetch(api + '/verify-roundtrip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({
+        text: o.text, translation: o.translation,
+        genre: o.genre || 'speech', src: o.src || '', terms: o.terms || '',
+        sourceFlags: Array.isArray(o.sourceFlags) ? o.sourceFlags : []
+      })
+    }).then(function (res) { return res.json().catch(function () { return {}; }); }).then(function (d) {
+      if (!d || !d.ok) { render(anchor, { error: (d && d.error) || '核对失败，稍后再试' }, o); return null; }
+      render(anchor, d, o);
+      return d;
+    }).catch(function () { render(anchor, { error: '核对失败，稍后再试' }, o); return null; });
+  }
+  document.addEventListener('click', function (ev) {
+    if (!pop) return;
+    var t = ev.target;
+    if (t && t.closest && t.closest('.jpv-pop, .jpv-btn, .ls-verify')) return;
+    close();
+  }, true);
+  window.JPVerify = { open: open, close: close, api: '__API__' };
+})();
+
 /* ---------- 学习壳：右栏标签切换 + 阅读模式 ---------- */
 (() => {
   if (typeof WB !== 'undefined') window.__wbClose = WB.close;
@@ -4829,22 +5096,64 @@ const READER_ZH = (() => {
     blocks().forEach(el => {
       const text = blockText(el);
       if (!text) return;
-      const tr = el.getAttribute('data-tr') || cget(trKey(text));
+      const baseTr = el.getAttribute('data-tr') || cget(trKey(text));
+      const srcKey = location.pathname;
+      const local = window.JPLocal ? window.JPLocal.get(srcKey, text) : null;
+      const tag = local && local.tag;
+      const mineFlag = baseTr && window.JPLocal && window.JPLocal.hasTr(srcKey, text) ? '1' : '';
+      const tr = baseTr && window.JPLocal ? window.JPLocal.apply(srcKey, text, baseTr) : baseTr;
       const line = lineFor(el);
       if (tr) {
-        if (line.textContent !== tr) line.textContent = tr;
+        /* 译文后面挂「核对」按钮：点了把译文回译成原文语言，和原句比对。 */
+        const trKeyNow = text + '|' + tr + '|' + (tag || '') + '|' + mineFlag;
+        if (line.getAttribute('data-tr-key') !== trKeyNow) {
+          line.setAttribute('data-tr-key', trKeyNow);
+          line.textContent = tr;
+          if (mineFlag) {
+            const mk = document.createElement('span');
+            mk.className = 'jpv-mine';
+            mk.textContent = '我的';
+            mk.setAttribute('data-no-tts', '');
+            line.appendChild(mk);
+          }
+          if (tag) {
+            const tg = document.createElement('span');
+            tg.className = 'jpv-tag ' + tag;
+            tg.textContent = tag === 'ok' ? '没问题' : '有疑问';
+            tg.setAttribute('data-no-tts', '');
+            line.appendChild(tg);
+          }
+          if (window.JPVerify) {
+            const vb = document.createElement('button');
+            vb.type = 'button';
+            vb.className = 'jpv-btn';
+            vb.setAttribute('aria-label', T('回译核对', '訳の照合'));
+            vb.title = T('回译核对这条译文是否忠于原句', '訳を原文に戻して原文と照合');
+            vb.setAttribute('data-no-tts', '');
+            vb.addEventListener('click', ev => {
+              ev.stopPropagation();
+              window.JPVerify.open(vb, {
+                text: text, translation: baseTr, genre: 'book', localSrc: srcKey
+              });
+            });
+            line.appendChild(vb);
+          }
+        }
         line.hidden = false;
         dropChip(el);
       } else {
         if (line.textContent) line.textContent = '';
+        line.removeAttribute('data-tr-key');
         line.hidden = true;
         ensureChip(el);
       }
     });
   }
 
+  document.addEventListener('jp-local-change', () => { if (mode !== 'off') render(); });
+
   function cleanup() {
-    document.querySelectorAll('.tr-line, .tr-ask').forEach(n => n.remove());
+    document.querySelectorAll('.tr-line, .tr-ask, .jpv-mine, .jpv-tag').forEach(n => n.remove());
   }
 
   function startObs() {
