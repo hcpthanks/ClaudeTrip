@@ -17,6 +17,16 @@ export const CUE_GAP_MS = 120;
 export const CUE_KEEP_GAP_MS = 150;
 export const CUE_MERGE_GAP_MS = 300;
 
+/* W72：fun-asr 实测 words[].confidence（0..1）。按字数加权平均，低于阈值标 low_conf；
+   太短的应答词不标（碎片另有 tiny_text）。阈值用 2026-12-17 两条真实转写分布校准。 */
+export const LOW_CONF_THRESHOLD = 0.55;
+const LOW_CONF_MIN_CHARS = 3;
+/* W72：fun-asr 即时热词 parameters.vocabulary 的限额（阿里云文档：≤2000 词，权重 1~5，
+   单条 ≤15 字符）；这里只从用户术语表取，数量封顶 200。 */
+const HOTWORD_MAX = 200;
+const HOTWORD_MAX_LEN = 15;
+const HOTWORD_WEIGHT = 4;
+
 /* W71：cue 风险标记（落 ingest_cues.flags）。新增标记必须同步改契约。 */
 export const CUE_FLAG_LIST = [
   'long_unfixed', 'lang_conflict', 'tiny_text', 'dup_text',
@@ -54,7 +64,21 @@ function flagBare(text) {
     .replace(/[\s。、，,.!?！？「」『』]/g, '').toLowerCase();
 }
 
-/* normalizeCues 之后的确定性风险标记：碎片、相邻重复、缺词级时间轴。 */
+/* 句级置信度：有 confidence 的词按字数加权平均；没有就是 null。 */
+function cueConfidence(cue) {
+  let sum = 0;
+  let weight = 0;
+  for (const w of (cue.words || [])) {
+    const c = w && typeof w.confidence === 'number' ? w.confidence : NaN;
+    if (!isFinite(c)) continue;
+    const n = String(w.text || '').replace(/\s/g, '').length || 1;
+    sum += c * n;
+    weight += n;
+  }
+  return weight ? sum / weight : null;
+}
+
+/* normalizeCues 之后的确定性风险标记：碎片、相邻重复、缺词级时间轴、低置信。 */
 export function collectCueFlags(cues) {
   let prev = '';
   (cues || []).forEach(function (cue) {
@@ -63,6 +87,10 @@ export function collectCueFlags(cues) {
     if (bare && bare === prev) addCueFlag(cue, 'dup_text');
     prev = bare;
     if ((!cue.words || !cue.words.length) && (cue.end_ms - cue.start_ms) > 3000) addCueFlag(cue, 'no_words');
+    const conf = cueConfidence(cue);
+    if (conf != null && conf < LOW_CONF_THRESHOLD && bare.length >= LOW_CONF_MIN_CHARS) {
+      addCueFlag(cue, 'low_conf');
+    }
   });
   return cues || [];
 }
@@ -130,6 +158,35 @@ export function applyAsrFix(cues, fixText) {
 }
 
 const GENRES = ['speech', 'song', 'news', 'book', 'unit'];
+
+/* ---------- W72：术语表 → fun-asr 即时热词 ---------- */
+
+/* 从 glossary（原文=译文 / 名字|译名|…）与 asr_fix（误写=正写）抽出应被正确识别的源语词。
+   只做词表偏置，不改写结果；超过 15 字符或含分隔符的词条丢弃（阿里云热词规范）。 */
+export function hotwordsFromTerms(glossary, fix) {
+  const out = {};
+  const add = (raw) => {
+    const w = String(raw || '').trim();
+    if (!w || w.length > HOTWORD_MAX_LEN || /[=|\n\r]/.test(w)) return;
+    if (Object.prototype.hasOwnProperty.call(out, w)) return;
+    if (Object.keys(out).length >= HOTWORD_MAX) return;
+    out[w] = HOTWORD_WEIGHT;
+  };
+  String(glossary || '').replace(/\r/g, '').split('\n').forEach((line) => {
+    const s = line.trim();
+    if (!s) return;
+    const bar = s.indexOf('|');
+    if (bar > 0) { add(s.slice(0, bar)); return; }
+    const at = s.indexOf('=');
+    if (at > 0) add(s.slice(0, at));
+  });
+  String(fix || '').replace(/\r/g, '').split('\n').forEach((line) => {
+    const s = line.trim();
+    const at = s.indexOf('=');
+    if (at > 0) add(s.slice(at + 1));
+  });
+  return out;
+}
 
 /* 只收「中文简体专用、日语不用」的字；「了」「都」「也」「所」「以」这类
    日语里也出现的字不能放进来，否则京都、完了、以上都会误报。 */
@@ -222,11 +279,13 @@ function toWord(raw) {
   const start = Number(raw && raw.begin_time);
   const end = Number(raw && raw.end_time);
   if (!text.trim() || !isFinite(start) || !isFinite(end) || end <= start) return null;
+  const conf = Number(raw && raw.confidence);
   return {
     start_ms: Math.round(start),
     end_ms: Math.round(end),
     text,
-    punctuation: String((raw && raw.punctuation) || '')
+    punctuation: String((raw && raw.punctuation) || ''),
+    confidence: isFinite(conf) ? conf : null
   };
 }
 
@@ -418,7 +477,8 @@ export function cuesFromTranscript(t0, maxCues) {
       text: String(w.text || ''),
       punct: String(w.punctuation || ''),
       start: Number(w.begin_time != null ? w.begin_time : w.start_ms),
-      end: Number(w.end_time != null ? w.end_time : w.end_ms)
+      end: Number(w.end_time != null ? w.end_time : w.end_ms),
+      confidence: isFinite(Number(w.confidence)) ? Number(w.confidence) : null
     }))
     .filter(w => w.text.trim() && isFinite(w.start) && isFinite(w.end) && w.end > w.start)
     .sort((a, b) => a.start - b.start);
@@ -453,7 +513,8 @@ export function cuesFromTranscript(t0, maxCues) {
     if (text.length >= 2 && /[A-Za-z]/.test(text)) {
       extra.push({ start_ms: run[0].start, end_ms: run[run.length - 1].end,
         text: text.slice(0, 800),
-        words: run.map(w => ({ start_ms: w.start, end_ms: w.end, text: w.text, punctuation: w.punct })) });
+        words: run.map(w => ({ start_ms: w.start, end_ms: w.end, text: w.text, punctuation: w.punct,
+          confidence: w.confidence })) });
     }
     run = [];
   };

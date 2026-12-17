@@ -642,10 +642,12 @@ body.is-embed .sel-bar { display: none; }
       </div>
       <pre id="lsExplainBody"></pre>
       <details class="ls-terms" id="lsTermsBox" hidden>
-        <summary>译名</summary>
+        <summary>译名与识别纠错</summary>
         <p class="ls-terms-tip">每行「原文=译文」。改完再点「译」，只重译含这个词的句子。</p>
         <textarea id="lsTermsInput" rows="5" spellcheck="false"></textarea>
-        <button type="button" id="lsTermsSave">保存译名</button>
+        <p class="ls-terms-tip">识别纠错：每行「误写=正写」。保存后立即修正已出字幕里的这些误写。</p>
+        <textarea id="lsFixInput" rows="3" spellcheck="false"></textarea>
+        <button type="button" id="lsTermsSave">保存译名与纠错</button>
       </details>
     </section>
     <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsStop" type="button" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><select class="ls-speed" id="lsMode" aria-label="阅读模式" data-zh-aria="阅读模式" data-ja-aria="読み方"><option value="listen" data-zh="听" data-ja="聴く">听</option><option value="read" selected data-zh="读" data-ja="読む">读</option><option value="shadow" data-zh="跟读" data-ja="あと読み">跟读</option></select><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名" data-zh-title="假名" data-ja-title="ふりがな" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏" data-zh-title="全屏" data-ja-title="全画面" title="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsQuality" hidden aria-label="画质" data-zh-aria="画质" data-ja-aria="画質"><option value="auto" selected data-zh="自动" data-ja="自動">自动</option><option value="low" data-zh="流畅" data-ja="軽い">流畅</option><option value="orig" data-zh="原画" data-ja="原画">原画</option></select><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div>
@@ -851,6 +853,8 @@ body.is-embed .sel-bar { display: none; }
   var trOn = false, trRun = null, trPending = {};
   /* 跨块译名约定：公共材料来自 cue JSON 的 terms，上传内容由 /translate-glossary 生成 */
   var trackTerms = '';
+  /* W72：识别纠错（误写=正写），随术语一起存服务端；保存时服务端立即修正已出字幕 */
+  var trackFix = '';
   /* 素材语言由转写时写进 jobs.lang；没有就按字幕文本判断 */
   var trackLang = '';
   var TERMS_LS = 'jp-ls-terms:' + id;
@@ -1170,6 +1174,10 @@ body.is-embed .sel-bar { display: none; }
       msg(T('这个文件还没转写完成，等一下再来。', 'まだ転写が終わっていません。少し待ってから来てください。'), 'err');
     }
     trackTerms = String((d && d.terms) || '');
+    trackFix = String((d && d.fix) || '');
+    var ti = document.getElementById('lsTermsInput'), fi = document.getElementById('lsFixInput');
+    if (ti && !ti.value) ti.value = trackTerms;
+    if (fi && !fi.value) fi.value = trackFix;
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
       return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
@@ -1758,15 +1766,17 @@ body.is-embed .sel-bar { display: none; }
       });
   }
   /* W71：把术语表存到服务端（术语单一真源）；没登录或失败不影响本机使用 */
-  function saveTermsToServer() {
+  function saveTermsToServer(fix, then) {
     var tk = '';
     try { tk = localStorage.getItem('jp-token') || ''; } catch (e) { }
-    if (!tk || !id || POOL_ID || TOPIC_ID || DEMO) return;
+    if (fix === undefined) fix = trackFix;
+    if (!tk || !id || POOL_ID || TOPIC_ID || DEMO) { if (then) then({}); return; }
     fetch(API + '/ingest-terms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
-      body: JSON.stringify({ id: id, terms: trackTerms })
-    }).catch(function () { });
+      body: JSON.stringify({ id: id, terms: trackTerms, fix: fix || '' })
+    }).then(function (r) { return r.json(); }).then(function (d) { if (then) then(d || {}); })
+      .catch(function () { if (then) then({}); });
   }
   /* 上传媒体：译名在本机改，改完只重译含这个词的句子（上传书页面还没有译文明细，这里先给媒体） */
   (function initTermsEditor() {
@@ -1774,19 +1784,33 @@ body.is-embed .sel-bar { display: none; }
     if (!box || !id || POOL_ID || TOPIC_ID || DEMO) return;
     box.hidden = false;
     var input = document.getElementById('lsTermsInput');
+    var fixInput = document.getElementById('lsFixInput');
     var save = document.getElementById('lsTermsSave');
     function savedTerms() {
       try { return localStorage.getItem(TERMS_LS) || ''; } catch (e) { return ''; }
     }
+    if (input && !input.value) input.value = trackTerms || savedTerms();
+    if (fixInput && !fixInput.value) fixInput.value = trackFix;
     if (input) input.addEventListener('focus', function () {
       if (!input.value) input.value = trackTerms || savedTerms();
     });
+    if (fixInput) fixInput.addEventListener('focus', function () {
+      if (!fixInput.value) fixInput.value = trackFix;
+    });
     if (save) save.addEventListener('click', function () {
       trackTerms = ((input && input.value) || '').trim();
+      trackFix = ((fixInput && fixInput.value) || '').trim();
       try { localStorage.setItem(TERMS_LS, trackTerms); } catch (e) { }
-      saveTermsToServer();
-      msg(T('译名已保存。再点一次「译」，只重译含这些词的句子。',
-            '訳名を保存しました。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
+      saveTermsToServer(trackFix, function (d) {
+        if (d && d.ok && d.fixedCues > 0) {
+          msg(T('已按纠错修正 ' + d.fixedCues + ' 句字幕，正在刷新。',
+            '誤り訂正で ' + d.fixedCues + ' 文を直しました。更新します。'), 'ok');
+          setTimeout(function () { location.reload(); }, 600);
+          return;
+        }
+        msg(T('译名已保存。再点一次「译」，只重译含这些词的句子。',
+              '訳名を保存しました。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
+      });
     });
   })();
 

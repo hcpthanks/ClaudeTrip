@@ -3,7 +3,8 @@
 import { isMatroska, needsFaststartFix } from './media.js';
 import { cueConflictsLang, fromOf, guessLangFromCues, langOfSource } from './lang.js';
 import {
-  addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
+  addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, hotwordsFromTerms,
+  lineIssues,
   markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './quality.js';
@@ -1899,11 +1900,12 @@ const ASR_MODEL = 'fun-asr';
 const ASR_MAX_CUES = 20000;
 const INGEST_FIX_MAX = 600; // asr_fix 误写=正写 表字符上限
 
-/* W71：fun-asr 参数适配层。热词 / 词表偏置（A2）验证前不传任何额外参数。 */
+/* W71/W72：fun-asr 参数适配层。A2 已实测：华北2 fun-asr 支持 parameters.vocabulary
+   （即时热词，键=热词，值=权重 1~5）。只从任务术语表取词；没有术语时仍返回 {}。 */
 function asrParamsFor(glossary, fix) {
-  void glossary;
-  void fix;
-  return {};
+  const vocab = hotwordsFromTerms(glossary, fix);
+  if (!Object.keys(vocab).length) return {};
+  return { parameters: { vocabulary: vocab } };
 }
 
 /* 媒体播放 / 回源地址：默认与 Worker 同源；接 CDN 时只改 env.MEDIA_BASE，
@@ -2172,7 +2174,7 @@ async function ingestCues(env, uid, url, cors, request) {
     ok: true, id, status: row.status,
     lang: row.lang || guessLangFromCues(cuesOut),
     country: (request && request.cf && request.cf.country) || '',
-    key: row.object_key, terms: row.glossary || '', cues: cuesOut
+    key: row.object_key, terms: row.glossary || '', fix: row.asr_fix || '', cues: cuesOut
   }, 200, cors);
 }
 
@@ -2267,16 +2269,42 @@ async function ingestTermsGet(env, uid, url, cors) {
   return json({ ok: true, id, terms: row.glossary || '', fix: row.asr_fix || '' }, 200, cors);
 }
 
+/* W72：用户保存识别纠错后，立即修正已出字幕里的误写（不改时间轴、不动译文）；
+   被改的句子补 term_fixed 标记。返回改动行数。 */
+async function applyFixToStoredCues(env, id, fix) {
+  const rows = await env.DB.prepare(
+    'SELECT idx, text, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+  ).bind(id).all();
+  const cues = (rows.results || []).map(c => ({
+    idx: c.idx, text: c.text, flags: sanitizeCueFlags(c.flags)
+  }));
+  const before = cues.map(c => c.text);
+  applyAsrFix(cues, fix);
+  const changed = cues.filter((c, i) => c.text !== before[i]);
+  for (let i = 0; i < changed.length; i += 50) {
+    const chunk = changed.slice(i, i + 50);
+    await env.DB.batch(chunk.map(c => env.DB.prepare(
+      'UPDATE ingest_cues SET text = ?, flags = ? WHERE job_id = ? AND idx = ?'
+    ).bind(c.text, JSON.stringify(sanitizeCueFlags(c.flags)), id, c.idx)));
+  }
+  return changed.length;
+}
+
 async function ingestTermsSet(env, uid, body, cors) {
   const id = String((body && body.id) || '');
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
   const fix = String((body && body.fix) || '').replace(/\r/g, '').trim().slice(0, INGEST_FIX_MAX);
+  const oldFix = String(row.asr_fix || '');
   await env.DB.prepare(
     'UPDATE ingest_jobs SET glossary = ?, asr_fix = ?, updated_at = ? WHERE id = ? AND user_id = ?'
   ).bind(terms, fix, Date.now(), id, uid).run();
-  return json({ ok: true, id, terms: terms, fix: fix }, 200, cors);
+  let fixedCues = 0;
+  if (fix !== oldFix && row.status === 'ready') {
+    fixedCues = await applyFixToStoredCues(env, id, fix);
+  }
+  return json({ ok: true, id, terms: terms, fix: fix, fixedCues: fixedCues }, 200, cors);
 }
 
 

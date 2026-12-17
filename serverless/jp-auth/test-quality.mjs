@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   applyAsrFix, collectCueFlags, cuesFromTranscript, explainGenreRule, explainSections, genreRule,
-  lineIssues, normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeCueFlags,
+  hotwordsFromTerms, lineIssues, normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './src/quality.js';
 
@@ -251,6 +251,51 @@ test('W71 collectCueFlags 可重复调用不重复加标记', () => {
   const cues = [{ text: 'あ。', start_ms: 0, end_ms: 100, words: [], flags: ['tiny_text'] }];
   collectCueFlags(cues);
   assert.deepEqual(cues[0].flags, ['tiny_text']);
+});
+
+test('W72 low_conf 用词级 confidence 按字数加权，低置信长句才标', () => {
+  const t0 = {
+    sentences: [
+      { begin_time: 0, end_time: 3000, text: '转来转去，转来转去。', words: [
+        { begin_time: 0, end_time: 1500, text: '转来转去', confidence: 0.12 },
+        { begin_time: 1500, end_time: 3000, text: '转来转去', confidence: 0.12 }
+      ] },
+      { begin_time: 3100, end_time: 6000, text: '今日はいい天気ですね。', words: [
+        { begin_time: 3100, end_time: 6000, text: '今日はいい天気ですね', confidence: 0.97 }
+      ] },
+      { begin_time: 6100, end_time: 8500, text: '嗯。', words: [
+        { begin_time: 6100, end_time: 8500, text: '嗯', confidence: 0.2 }
+      ] },
+      { begin_time: 8600, end_time: 11000, text: 'おはようございます。', words: [
+        { begin_time: 8600, end_time: 11000, text: 'おはよう', confidence: 0.62 },
+        { begin_time: 11000, end_time: 11000, text: 'ございます', confidence: 0.62 }
+      ] }
+    ]
+  };
+  const cues = cuesFromTranscript(t0);
+  const low = cues.find(c => c.text.indexOf('转来转去') >= 0);
+  assert.ok(low && low.flags.includes('low_conf'), '低置信句子要标 low_conf');
+  const ok = cues.find(c => c.text.indexOf('天気') >= 0);
+  assert.ok(ok && !ok.flags.includes('low_conf'), '高置信句子不标');
+  const short = cues.find(c => c.text.indexOf('嗯') >= 0);
+  assert.ok(short && !short.flags.includes('low_conf'), '≤2 字不标 low_conf');
+  const mid = cues.find(c => c.text.indexOf('おはよう') >= 0);
+  assert.ok(mid && !mid.flags.includes('low_conf'), '高于阈值不标');
+  /* 没有 confidence 字段的老结果不标 */
+  const plain = cuesFromTranscript({ sentences: [
+    { begin_time: 0, end_time: 3000, text: '今日はいい天気ですね。', words: [] }
+  ] });
+  assert.ok(!plain[0].flags.includes('low_conf'));
+});
+
+test('W72 hotwordsFromTerms 从术语表与纠错表抽源语词', () => {
+  const vocab = hotwordsFromTerms(
+    'ゲートウェイ=网关\n主人公|主角|男|朋友|俺|你|他\n长すぎる名前の言葉は入れないでください=太长',
+    'ゲイトウェイ=ゲートウェイ\nwarp=WARP\n坏行');
+  assert.deepEqual(vocab, { 'ゲートウェイ': 4, '主人公': 4, 'WARP': 4 });
+  assert.deepEqual(hotwordsFromTerms('', ''), {});
+  /* 重复词只留一个；全是分隔符 / 超长词不进词表 */
+  assert.deepEqual(hotwordsFromTerms('东京=东京\n东京=京城', 'a=东京'), { '东京': 4 });
 });
 
 console.log('\n' + passed + ' passed');
