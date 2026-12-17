@@ -1,22 +1,16 @@
-// 回填 ingest_jobs.lang（W33）：规则与 Worker 的 langOfTranscript 兜底一致。
+// 回填 / 校正 ingest_jobs.lang：规则与服务端 src/lang.js 的 guessLangFromCues 一致
+// （短句不参与、按有效字符算假名占比）。
 // 默认只试算（dry-run），不改库；--apply 才执行生成的 SQL。
-//   用法：node backfill-lang.mjs            # 试算，看会改多少行
+//   用法：node backfill-lang.mjs            # 试算：lang 为空或与逐句投票不一致的任务
 //         node backfill-lang.mjs --apply    # 真正写库
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { guessLangFromCues } from './src/lang.js';
 
 const APPLY = process.argv.includes('--apply');
 const DB = 'jp-auth';
-
-/* 与 src/index.js 的 guessLangFromText 保持一致：
-   假名 / 日式引号 → 日语；有简体专用字 → 中文；都没有按日语。 */
-function langOf(sample) {
-  const s = String(sample || '');
-  if (/[぀-ヿ「」]/.test(s)) return 'ja';
-  return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
-}
 
 function d1(command) {
   /* Windows 下 npx 只能经 shell 起；SQL 里有空格，整段用双引号包住 */
@@ -31,28 +25,31 @@ function d1(command) {
 }
 
 const rows = d1(
-  "SELECT j.id AS id, j.name AS name, substr(group_concat(c.text, ''), 1, 2000) AS sample " +
-  "FROM ingest_jobs j JOIN ingest_cues c ON c.job_id = j.id " +
-  "WHERE j.lang IS NULL OR j.lang = '' GROUP BY j.id"
+  "SELECT j.id AS id, j.name AS name, j.lang AS lang, c.start_ms AS s, c.end_ms AS e, c.text AS text " +
+  "FROM ingest_jobs j JOIN ingest_cues c ON c.job_id = j.id WHERE j.status != 'deleted' ORDER BY j.id, c.idx"
 );
 
-const byLang = { ja: 0, zh: 0 };
-const lines = [];
+const jobs = new Map();
 for (const r of rows) {
-  const lang = langOf(r.sample);
-  byLang[lang] = (byLang[lang] || 0) + 1;
-  const id = String(r.id).replace(/'/g, "''");
-  lines.push(
-    `UPDATE ingest_jobs SET lang = '${lang}' WHERE id = '${id}' AND (lang IS NULL OR lang = '');`
-  );
+  if (!jobs.has(r.id)) jobs.set(r.id, { id: r.id, name: r.name, lang: r.lang || '', cues: [] });
+  jobs.get(r.id).cues.push({ start_ms: r.s, end_ms: r.e, text: r.text });
 }
 
-console.log('待回填任务：' + rows.length + ' 条');
+const lines = [];
+const byLang = { ja: 0, zh: 0 };
+for (const j of jobs.values()) {
+  if (j.lang && j.cues.length <= 0) continue;
+  const lang = guessLangFromCues(j.cues);
+  if (j.lang === lang) continue;
+  byLang[lang] = (byLang[lang] || 0) + 1;
+  const id = String(j.id).replace(/'/g, "''");
+  lines.push(`UPDATE ingest_jobs SET lang = '${lang}' WHERE id = '${id}';`);
+  console.log('  - ' + (j.name || '(未命名)') + ' [' + (j.lang || '空') + ' → ' + lang + '] ' + j.id);
+}
+
+console.log('待校正任务：' + lines.length + ' 条');
 console.log('  判为日语 ja：' + byLang.ja);
 console.log('  判为中文 zh：' + byLang.zh);
-for (const r of rows.slice(0, 10)) {
-  console.log('  - ' + (r.name || '(未命名)') + ' → ' + langOf(r.sample));
-}
 if (!APPLY) {
   console.log('\n这是试算，没有改库。确认后加 --apply 执行。');
   process.exit(0);

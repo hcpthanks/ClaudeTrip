@@ -1,9 +1,9 @@
 'use strict';
 
 import { isMatroska, needsFaststartFix } from './media.js';
-import { fromOf, guessLangFromText, langOfSource } from './lang.js';
+import { cueConflictsLang, fromOf, guessLangFromCues, langOfSource } from './lang.js';
 import {
-  applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
+  addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, lineIssues,
   markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './quality.js';
@@ -2030,30 +2030,28 @@ async function saveCues(env, id, cues) {
   }
 }
 
-/* 素材语言：优先用转写结果自带的 language，没有就按整条字幕判断。
+/* 素材语言：优先用转写结果自带的 language，没有就按逐句加权投票（短句不参与）。
    只分日语 / 中文两种；其它语言留空，翻译按默认（日译中）处理。 */
 function langOfTranscript(t0, cues) {
   const raw = String((t0 && (t0.language || t0.lang)) || '').toLowerCase();
   if (raw.indexOf('ja') === 0) return 'ja';
   if (raw.indexOf('zh') === 0 || raw.indexOf('cn') === 0) return 'zh';
-  let sample = '';
-  for (const c of cues) {
-    sample += String((c && c.text) || '');
-    if (sample.length >= 2000) break;
-  }
-  return guessLangFromText(sample);
+  return guessLangFromCues(cues);
 }
 
-/* W71：转写结果自带语言与文本特征冲突时给每条 cue 打 lang_conflict（只提示，不改 lang）。 */
+/* 交叉校验（只提示，不改 lang）：
+   - 转写自带语种与逐句文本投票不一致 → 整条任务标 lang_conflict；
+   - 转写没给语种（fun-asr）→ 只标与任务语种明显相反的句子（如中文任务里的假名句）。 */
 function tagLangConflict(t0, cues, lang) {
   const raw = String((t0 && (t0.language || t0.lang)) || '').toLowerCase();
-  if (raw.indexOf('ja') !== 0 && raw.indexOf('zh') !== 0 && raw.indexOf('cn') !== 0) return;
-  let sample = '';
-  for (const c of cues) {
-    sample += String((c && c.text) || '');
-    if (sample.length >= 2000) break;
+  const hasRaw = raw.indexOf('ja') === 0 || raw.indexOf('zh') === 0 || raw.indexOf('cn') === 0;
+  if (hasRaw) {
+    if (guessLangFromCues(cues) !== lang) markAllCueFlags(cues, 'lang_conflict');
+    return;
   }
-  if (guessLangFromText(sample) !== lang) markAllCueFlags(cues, 'lang_conflict');
+  for (const c of (cues || [])) {
+    if (c && cueConflictsLang(c.text, lang)) addCueFlag(c, 'lang_conflict');
+  }
 }
 
 async function ingestPoll(env, uid, url, cors) {
@@ -2166,18 +2164,13 @@ async function ingestCues(env, uid, url, cors, request) {
   const rows = await env.DB.prepare(
     'SELECT idx, start_ms, end_ms, text, tr, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
-  let sample = '';
   const cuesOut = (rows.results || []).map((c) => ({
     idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
     flags: sanitizeCueFlags(c.flags)
   }));
-  for (const c of cuesOut) {
-    sample += String(c.text || '');
-    if (sample.length >= 2000) break;
-  }
   return json({
     ok: true, id, status: row.status,
-    lang: row.lang || guessLangFromText(sample),
+    lang: row.lang || guessLangFromCues(cuesOut),
     country: (request && request.cf && request.cf.country) || '',
     key: row.object_key, terms: row.glossary || '', cues: cuesOut
   }, 200, cors);
@@ -4302,6 +4295,8 @@ async function aiTranslateTrack(env, uid, body, cors) {
   let terms = String((body && body.terms) || '').replace(/\r/g, '').trim().slice(0, AI_TRACK_TERMS_MAX);
   /* W71：上传任务没传术语时，用服务端存的术语表兜底（单一真源）。 */
   if (!terms) terms = await jobGlossary(env, uid, body && body.src);
+  /* 中文素材没有「日语译名约定」：旧任务被错判成 ja 时自动生成的术语表不能再带偏 zh→ja。 */
+  if (from === 'zh') terms = '';
   /* 体裁决定提示词里的写法要求（书 / 新闻 / 单元 / 歌词 / 口语）；不传按口语。 */
   const genre = normalizeGenre(body && body.genre);
   const termMap = parseTerms(terms);

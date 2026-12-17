@@ -2551,11 +2551,22 @@ body.is-embed .sel-bar { display: none; }
      不要把一首歌词的译法带进另一条材料 */
   function trCacheKey(text) { return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + genreOf() + '|' + termsTag(text) + '|' + text); }
   /* 源语言以服务端转写时写下的 lang 为准；没有 lang 的老任务 / 池材料才看文本。
-     有假名或日式引号就是日语，有简体专用字就是中文，都没有按日语算。 */
+     与服务端 src/lang.js 同口径：短句（<1.5 秒或不足 4 字）不参与，按有效字符算假名占比，
+     ≥ 0.2 判日语、否则中文；没有有效句时才看假名 / 中文常用字。 */
   function srcLangOf() {
     if (trackLang) return trackLang;
-    var s = '';
-    for (var i = 0; i < cues.length && s.length < 2000; i++) s += stripRubyMark(cues[i].text);
+    var kana = 0, han = 0, s = '';
+    for (var i = 0; i < cues.length; i++) {
+      var c = cues[i] || {};
+      var t = stripRubyMark(c.text || '');
+      if (s.length < 2000) s += t;
+      var dur = (Number(c.end) || 0) - (Number(c.start) || 0);
+      var bare = t.replace(/[\s、。，．！？!?.,「」『』（）()：:；;…―\-~〜"'“”‘’]/g, '');
+      if (dur < 1500 || bare.length < 4) continue;
+      kana += (t.match(/[぀-ヿ]/g) || []).length;
+      han += (t.match(/[一-鿿]/g) || []).length;
+    }
+    if (kana + han >= 12) return kana / (kana + han) >= 0.2 ? 'ja' : 'zh';
     if (/[぀-ヿ「」]/.test(s)) return 'ja';
     /* 中文歌词常常没有「的了是我」这类虚词，补一批简体专用字，避免把中文当日语。 */
     return /[的了是我你他这那吗呢吧们个很没什怎说时爱听电话语习汉对么过还让]/.test(s) ? 'zh' : 'ja';
