@@ -20,6 +20,10 @@ import {
   VERIFY_VALIDATOR_VERSION, VERIFY_PROMPT_VERSION,
   checkRoundtrip, parseJudge, combineVerdict
 } from './verify.js';
+import { aiCacheGet, aiCachePut } from './cache_store.js';
+import { cacheCuesHash, termsTagOf, translateCacheKey } from './cache_keys.js';
+import { flagOn, listFlags, loadFlags, setFlag } from './flags.js';
+import { writeJobManifest } from './manifest.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -980,6 +984,15 @@ export default {
       if (request.method === 'POST' && path === '/admin/verify-batch') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
         return await adminVerifyBatch(env, body, cors);
+      }
+      if (path === '/admin/flags' && request.method === 'GET') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(await listFlags(env), 200, cors);
+      }
+      if (path === '/admin/flags' && request.method === 'POST') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const r = await setFlag(env, body, 'admin');
+        return json(r, r.status || 200, cors);
       }
       if (request.method === 'GET' && path === '/admin/verify-stats') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
@@ -2254,6 +2267,8 @@ async function finishIngest(env, uid, id, row, t0, cues, cors) {
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('ready', cues.length, seconds, lang, Date.now(), id).run();
+  try { await writeJobManifest(env, row, cues, { lang: lang, model: row.model || '' }); }
+  catch (e) { console.error('manifest write failed', (e && e.message) || e); }
   const qsNow = ingestQuotaState(usedNow, cap);
   return json({
     ok: true, id, status: 'ready', cues: cues.length, seconds,
@@ -2387,6 +2402,8 @@ async function ingestCuesImport(env, uid, body, cors) {
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, cue_count = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
   ).bind('ready', cues.length, lang, Date.now(), id).run();
+  try { await writeJobManifest(env, row, cues, { lang: lang, model: row.model || '' }); }
+  catch (e) { console.error('manifest write failed', (e && e.message) || e); }
   return json({ ok: true, id, cues: cues.length, lang: lang }, 200, cors);
 }
 
@@ -3931,26 +3948,6 @@ async function scheduled(event, env, ctx) {
   else await run;
 }
 
-async function aiCacheGet(env, key) {
-  try {
-    const row = await env.DB.prepare('SELECT body FROM ai_cache WHERE hash = ?').bind(key).first();
-    return (row && row.body) || '';
-  } catch (e) {
-    return '';
-  }
-}
-
-async function aiCachePut(env, key, kind, model, body) {
-  try {
-    await env.DB.prepare(
-      'INSERT INTO ai_cache (hash, kind, model, prompt_ver, body, created_at) VALUES (?, ?, ?, ?, ?, ?) '
-      + 'ON CONFLICT(hash) DO UPDATE SET body = excluded.body'
-    ).bind(key, kind, model, AI_PROMPT_VERSION, body, Date.now()).run();
-  } catch (e) {
-    // 缓存写失败不影响本次返回
-  }
-}
-
 async function aiCall(env, model, system, user, maxTokens) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
@@ -4212,7 +4209,12 @@ export async function translateCore(env, cfg, opts) {
   const texts = Array.isArray(o.texts) ? o.texts.map(t => String(t == null ? '' : t)) : [];
   if (!texts.length) return { ok: false, status: 400, error: '没有要翻译的文字' };
   const cueFlags = Array.isArray(o.flags) ? o.flags : [];
-  const retryBudget = env.TRACK_Q_GATE3_RETRY === '0' ? 0 : TRANSLATION_RETRY_BUDGET;
+  const flagVals = o.featureFlags || (env && env.DB ? await loadFlags(env) : null);
+  let retryOn = env.TRACK_Q_GATE3_RETRY !== '0';
+  if (retryOn && flagVals && Object.prototype.hasOwnProperty.call(flagVals, 'gate3.retry')) {
+    retryOn = flagOn(flagVals['gate3.retry']);
+  }
+  const retryBudget = retryOn ? TRANSLATION_RETRY_BUDGET : 0;
   const to = o.to === 'ja' ? 'ja' : 'zh';
   const genre = normalizeGenre(o.genre);
   const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
@@ -4350,11 +4352,11 @@ async function aiTranslate(env, uid, body, cors, request) {
   const srcTag = String((body && body.src) || '').trim().slice(0, 80);
   const genre = normalizeGenre(body && body.genre);
   const promptVersion = genre === 'speech' ? AI_PROMPT_VERSION : 'g1';
-  const hash = await sha256Hex(
-    ['translate', to, model, promptVersion]
-      .concat(genre === 'speech' ? [] : ['genre:' + genre])
-      .concat(srcTag ? ['src:' + srcTag] : []).concat([text]).join('|')
-  );
+  const cuesHash = await cacheCuesHash([{ i: 0, text: text }]);
+  const hash = await translateCacheKey({
+    v2: flagOn((await loadFlags(env))['cache.v2']),
+    to, model, promptVersion, genre, srcTag, cuesHash, text
+  });
 
   const cached = await aiCacheGet(env, hash);
   if (cached) {
@@ -4395,7 +4397,7 @@ async function aiTranslate(env, uid, body, cors, request) {
   });
   if (ipKey) await aiBump(env, ipKey, day, 'translate_ip', {});
   /* 不合格的译文不写缓存，下次还能重新译。 */
-  if (!issues.length) await aiCachePut(env, hash, 'translate:' + to, res.model || model, reply);
+  if (!issues.length) await aiCachePut(env, hash, 'translate:' + to, res.model || model, reply, srcTag);
   await aiAfterSpend(env, day);
   return json({ ok: true, translation: reply, cached: false, review: issues.length ? { issues: issues } : undefined,
     remaining: Math.max(0, max - used - 1) }, 200, cors);
@@ -4531,9 +4533,6 @@ async function aiTranslateTrack(env, uid, body, cors) {
   /* 体裁决定提示词里的写法要求（书 / 新闻 / 单元 / 歌词 / 口语）；不传按口语。 */
   const genre = normalizeGenre(body && body.genre);
   const termMap = parseTerms(terms);
-  /* 来源隔离：同一句可能同时出现在歌曲和单元里，译文按材料各存一份缓存，
-     避免把一首歌词的译法带进另一条材料。 */
-  const srcTag = String((body && body.src) || '').trim().slice(0, 80);
   const termLines = terms ? terms.split('\n').filter(Boolean) : [];
   function matchedTerms(text) {
     if (!termLines.length) return '';
@@ -4544,18 +4543,10 @@ async function aiTranslateTrack(env, uid, body, cors) {
     }
     return hit.join('\n');
   }
+  /* 来源标签只写 ai_cache.src 列做统计；v2 键不再按来源隔离。 */
+  const srcTag = String((body && body.src) || '').trim().slice(0, 80);
   /* 口语沿用旧缓存命名空间；其他体裁单独冷启动，避免把口语译文当成书的译文复用。 */
   const promptVersion = genre === 'speech' ? AI_PROMPT_VERSION : 'g1';
-  const keyFor = async text => {
-    const matched = matchedTerms(text);
-    const tag = matched ? (await sha256Hex('terms|' + matched)).slice(0, 16) : '';
-    return sha256Hex(
-      ['translate', to, model, promptVersion]
-        .concat(genre === 'speech' ? [] : ['genre:' + genre])
-        .concat(srcTag ? ['src:' + srcTag] : [])
-        .concat(tag ? [tag] : []).concat([text]).join('|')
-    );
-  };
 
   const items = [];
   let chars = 0;
@@ -4573,6 +4564,14 @@ async function aiTranslateTrack(env, uid, body, cors) {
 
   const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const model = cfg.model || AI_MODEL_DEFAULT;
+  const cueHash = await cacheCuesHash(items);
+  const cacheV2 = flagOn((await loadFlags(env))['cache.v2']);
+  const keyFor = async text => {
+    const tag = await termsTagOf(matchedTerms(text));
+    return translateCacheKey({
+      v2: cacheV2, to, model, promptVersion, genre, srcTag, termsTag: tag, cuesHash: cueHash, text
+    });
+  };
   const user = await loadUser(env, uid);
   const tier = aiTierOf(user, Date.now());
   const day = dayInShanghai(Date.now());
@@ -4644,7 +4643,7 @@ async function aiTranslateTrack(env, uid, body, cors) {
       /* 没通过校验的译文不缓存，下次还能重新译。 */
       if (lineIssues(text, out[text], direction, termMap).length) continue;
       const hash = await keyFor(text);
-      await aiCachePut(env, hash, 'translate:' + to, model, out[text]);
+      await aiCachePut(env, hash, 'translate:' + to, model, out[text], srcTag);
     }
     return finishTrack(env, items, out, units, misses.length,
       misses.filter(function (t) { return out[t]; }).join('').length, pt, ct, uid, day, tier, max, used,

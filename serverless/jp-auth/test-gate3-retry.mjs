@@ -93,4 +93,16 @@ await test('数字丢失触发句级重试，修正后通过', async () => {
   assert.ok(chatFn.calls[1].user.includes('数字'));
 });
 
+await test('D1 gate3.retry=0 关闭重试（featureFlags 注入）', async () => {
+  const chatFn = mockChat(['1. 一つ目。']);
+  const res = await translateCore({}, cfg, {
+    texts: ['一つ目。'], to: 'zh', genre: 'speech', format: 'lines',
+    featureFlags: { 'gate3.retry': '0' }, chatFn
+  });
+  assert.equal(res.ok, true);
+  assert.equal(chatFn.calls.length, 1);
+  assert.equal(res.review.retried, 0);
+  assert.equal(res.review.remaining.length, 1);
+});
+
 console.log('\n' + passed + ' passed');

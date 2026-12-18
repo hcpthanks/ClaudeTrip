@@ -277,7 +277,8 @@ CREATE TABLE IF NOT EXISTS ai_cache (
   model      TEXT NOT NULL,
   prompt_ver INTEGER NOT NULL,
   body       TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  src        TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_cache_created ON ai_cache (created_at);
@@ -366,3 +367,24 @@ CREATE TABLE IF NOT EXISTS needs_review (
 );
 
 CREATE INDEX IF NOT EXISTS idx_needs_review_created ON needs_review (created_at DESC);
+
+-- Track Q 热切换（W77）：运行时开关 + 审计；默认值见 src/flags.js。
+CREATE TABLE IF NOT EXISTS feature_flags (
+  key           TEXT PRIMARY KEY,
+  value         TEXT NOT NULL DEFAULT '',
+  default_value TEXT NOT NULL DEFAULT '',
+  note          TEXT NOT NULL DEFAULT '',
+  updated_at    INTEGER NOT NULL DEFAULT 0,
+  updated_by    TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS feature_flag_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  key        TEXT NOT NULL,
+  old_value  TEXT,
+  new_value  TEXT,
+  updated_by TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_feature_flag_events_created ON feature_flag_events (created_at DESC);
