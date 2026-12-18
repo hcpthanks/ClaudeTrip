@@ -356,12 +356,13 @@ CREATE INDEX IF NOT EXISTS idx_verify_samples_day ON verify_samples (day, genre,
 
 -- 门 3 重试后仍不合格的句子（W70）：落库供人工抽样，不再只出现在响应里。
 CREATE TABLE IF NOT EXISTS needs_review (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  task       TEXT NOT NULL,
-  genre      TEXT NOT NULL DEFAULT '',
-  issues     TEXT NOT NULL DEFAULT '[]',
-  snippet    TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  task          TEXT NOT NULL,
+  genre         TEXT NOT NULL DEFAULT '',
+  issues        TEXT NOT NULL DEFAULT '[]',
+  snippet       TEXT NOT NULL,
+  failure_class TEXT NOT NULL DEFAULT '',
+  created_at    INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_needs_review_created ON needs_review (created_at DESC);

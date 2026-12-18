@@ -760,6 +760,22 @@ export function validateTranslations(texts, outs, direction, terms) {
   return { bad, details };
 }
 
+/* 门 3 失败分类与预算（Track Q，2026-12-18）：
+   - retryable：格式 / 残留 / 术语 / 数字，句级重试 1 次；
+   - cue_error：源 cue 自身的切句 / 词轴问题，重试不收敛，转人工或重切；
+   - human：低置信 / 语言冲突，不能靠重试解决，直接进 needs_review。 */
+export const TRANSLATION_RETRY_BUDGET = 1;
+export const TRANSLATION_FAILURE_CLASSES = ['retryable', 'cue_error', 'human'];
+
+export function classifyTranslationIssues(issues, flags) {
+  const list = Array.isArray(issues) ? issues : [];
+  const fs = Array.isArray(flags) ? flags : [];
+  if (fs.indexOf('lang_conflict') >= 0 || fs.indexOf('low_conf') >= 0) return 'human';
+  if (fs.indexOf('long_unfixed') >= 0 || fs.indexOf('no_words') >= 0) return 'cue_error';
+  if (!list.length) return '';
+  return 'retryable';
+}
+
 /* 引用核不上时降级：删掉引用不到原文的语法行；全删则给一句提示。
    宁可少讲一条，也不把编造的引用原样给用户看。 */
 export function sanitizeExplanation(reply, src, explainZh) {

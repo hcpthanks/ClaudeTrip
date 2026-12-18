@@ -9,9 +9,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  applyAsrFix, collectCueFlags, cuesFromTranscript, explainGenreRule, explainSections, genreRule,
-  hotwordsFromTerms, lineIssues, mergeAsrFix, mergeGlossary, normalizeCues, normalizeExplainLang, parseTerms, qwenFiletransTranscript, qwenTranscript, resolveExplainLang, sanitizeCueFlags,
-  sanitizeExplanation, validateExplanation, validateTranslations
+  applyAsrFix, classifyTranslationIssues, collectCueFlags, cuesFromTranscript,
+  explainGenreRule, explainSections, genreRule, hotwordsFromTerms, lineIssues, mergeAsrFix,
+  mergeGlossary, normalizeCues, normalizeExplainLang, parseTerms, qwenFiletransTranscript,
+  qwenTranscript, resolveExplainLang, sanitizeCueFlags, sanitizeExplanation,
+  TRANSLATION_RETRY_BUDGET, validateExplanation, validateTranslations
 } from './src/quality.js';
 
 let passed = 0;
@@ -208,6 +210,17 @@ test('validateTranslations 汇总失败句', () => {
     ['老师来了。', 'それは違う。'], 'ja2zh', { 先生: '老师' });
   assert.deepEqual(result.bad, [1]);
   assert.deepEqual(result.details[0].issues.sort(), ['copy', 'kana'].sort());
+});
+
+test('W76 门 3 失败分类与重试预算', () => {
+  assert.equal(TRANSLATION_RETRY_BUDGET, 1);
+  assert.equal(classifyTranslationIssues(['number'], []), 'retryable');
+  assert.equal(classifyTranslationIssues(['kana', 'term:先生'], []), 'retryable');
+  assert.equal(classifyTranslationIssues([], []), '');
+  assert.equal(classifyTranslationIssues(['number'], ['lang_conflict']), 'human');
+  assert.equal(classifyTranslationIssues(['number'], ['low_conf']), 'human');
+  assert.equal(classifyTranslationIssues(['copy'], ['long_unfixed']), 'cue_error');
+  assert.equal(classifyTranslationIssues(['empty'], ['no_words']), 'cue_error');
 });
 
 test('W71 分句风险标记：tiny_text / dup_text / no_words', () => {

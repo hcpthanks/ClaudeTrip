@@ -3,10 +3,11 @@
 import { isMatroska, needsFaststartFix } from './media.js';
 import { cueConflictsLang, fromOf, guessLangFromCues, langOfSource } from './lang.js';
 import {
-  addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, hotwordsFromTerms,
-  lineIssues, mergeAsrFix, mergeGlossary, qwenFiletransTranscript, qwenTranscript,
-  markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
-  sanitizeExplanation, validateExplanation, validateTranslations
+  addCueFlag, applyAsrFix, classifyTranslationIssues, cuesFromTranscript, explainGenreRule,
+  genreRule, hotwordsFromTerms, lineIssues, mergeAsrFix, mergeGlossary,
+  qwenFiletransTranscript, qwenTranscript, markAllCueFlags, normalizeGenre, parseTerms,
+  resolveExplainLang, sanitizeCueFlags, sanitizeExplanation, validateExplanation,
+  validateTranslations, TRANSLATION_RETRY_BUDGET
 } from './quality.js';
 import {
   AI_PROMPT_VERSION, EXPLAIN_PROMPT_VERSION, EXPLAIN_PROMPT_VERSION_PREV,
@@ -4210,6 +4211,8 @@ async function translateCore(env, cfg, opts) {
   const o = opts || {};
   const texts = Array.isArray(o.texts) ? o.texts.map(t => String(t == null ? '' : t)) : [];
   if (!texts.length) return { ok: false, status: 400, error: '没有要翻译的文字' };
+  const cueFlags = Array.isArray(o.flags) ? o.flags : [];
+  const retryBudget = env.TRACK_Q_GATE3_RETRY === '0' ? 0 : TRANSLATION_RETRY_BUDGET;
   const to = o.to === 'ja' ? 'ja' : 'zh';
   const genre = normalizeGenre(o.genre);
   const direction = to === 'ja' ? 'zh2ja' : 'ja2zh';
@@ -4233,74 +4236,93 @@ async function translateCore(env, cfg, opts) {
     let ct = up.ct || Math.round(text.length * 1.2);
     let reply = up.reply;
     let issues = lineIssues(text, reply, direction, null);
-    if (issues.length) {
+    if (issues.length && retryBudget > 0) {
       const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
         '）。只输出译文：删掉残留的原文字符，数字照原文保留，不要照抄原文。';
       const again = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
       if (again.ok) {
-        up = again;
-        pt += again.pt || 0;
-        ct += again.ct || 0;
+        up = again; pt += again.pt || 0; ct += again.ct || 0;
         if (!lineIssues(text, again.reply, direction, null).length) reply = again.reply;
         issues = lineIssues(text, reply, direction, null);
       }
     }
-    return { ok: true, out: [reply], issues: [issues], pt: pt, ct: ct, model: up.model || model };
+    return { ok: true, out: [reply], issues: [issues], pt: pt, ct: ct, model: up.model || model,
+      failureClass: issues.length ? classifyTranslationIssues(issues, cueFlags[0]) : '' };
   }
 
   const lines = texts.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
   let pt = 0, ct = 0, usedModel = model;
   const out = new Array(texts.length).fill(null);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const extra = attempt === 0
-      ? ''
-      : '\n\n上一次的输出行数不对。请严格输出 ' + texts.length + ' 行，序号从 1 到 ' + texts.length + '。';
-    const up = await aiChat(env, 'ai.translate', cfg, sys + extra, lines,
-      Math.min(4000, texts.length * 80 + 300));
-    if (!up.ok) return { ok: false, status: up.status, error: up.error };
-    pt += up.pt || 0;
-    ct += up.ct || 0;
-    usedModel = up.model || usedModel;
-    const got = parseTrackReply(up.reply, texts.length);
-    let left = 0;
-    for (let k = 0; k < texts.length; k++) {
-      if (got[k]) out[k] = got[k]; else left++;
+  const attempted = new Set();
+  const up = await aiChat(env, 'ai.translate', cfg, sys, lines,
+    Math.min(4000, texts.length * 80 + 300));
+  if (!up.ok) return { ok: false, status: up.status, error: up.error };
+  pt += up.pt || 0; ct += up.ct || 0; usedModel = up.model || usedModel;
+  const got = parseTrackReply(up.reply, texts.length);
+  for (let k = 0; k < texts.length; k++) { if (got[k]) out[k] = got[k]; }
+
+  /* 漏行只重发缺的句子，不整批重试；每条失败句最多消耗一次重试预算。 */
+  const missingIdx = [];
+  texts.forEach(function (t, i) { if (!out[i]) missingIdx.push(i); });
+  if (missingIdx.length && retryBudget > 0) {
+    const ask = missingIdx.map(function (i, k) { return (k + 1) + '. ' + texts[i]; }).join('\n');
+    const fill = await aiChat(env, 'ai.translate', cfg,
+      sys + '\n\n上一次漏了 ' + missingIdx.length + ' 句。下面只列漏掉的句子，' +
+      '请按序号从 1 开始逐句补译，输出行数必须等于 ' + missingIdx.length + '。',
+      ask, Math.min(4000, missingIdx.length * 80 + 300));
+    if (fill.ok) {
+      pt += fill.pt || 0; ct += fill.ct || 0; usedModel = fill.model || usedModel;
+      const filled = parseTrackReply(fill.reply, missingIdx.length);
+      missingIdx.forEach(function (i, k) {
+        attempted.add(i);
+        if (filled[k]) out[i] = filled[k];
+      });
     }
-    if (!left) break;
   }
 
-  /* 门 3：规则校验，只重试没通过的句子；通过校验的才由调用方写缓存。 */
+  /* 门 3：规则校验，只重试未通过且不属于 human / cue_error 的句子；
+     通过校验的才由调用方写缓存。 */
   const checkIdx = [];
   texts.forEach(function (t, i) { if (out[i]) checkIdx.push(i); });
   const checkTexts = checkIdx.map(function (i) { return texts[i]; });
   const check = validateTranslations(checkTexts, checkIdx.map(function (i) { return out[i]; }), direction, termMap);
-  const review = { checked: checkTexts.length, failed: check.bad.length, retried: 0, remaining: [] };
-  if (check.bad.length) {
-    const badLines = check.details.map(function (d, k) {
-      return (k + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
-    }).join('\n');
-    const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
-      '术语按约定译，数字照原文保留，不要照抄原文。';
-    const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
-      Math.min(4000, check.bad.length * 90 + 300));
-    if (fix.ok) {
-      pt += fix.pt || 0;
-      ct += fix.ct || 0;
-      review.retried = check.bad.length;
-      const got = parseTrackReply(fix.reply, check.bad.length);
-      check.bad.forEach(function (local, k) {
-        const i = checkIdx[local];
-        if (got[k] && !lineIssues(texts[i], got[k], direction, termMap).length) out[i] = got[k];
-      });
+  const review = { checked: checkTexts.length, failed: check.bad.length, retried: 0,
+    budget: retryBudget, remaining: [] };
+  if (check.bad.length && retryBudget > 0) {
+    const retryDetails = check.details.filter(function (d) {
+      const i = checkIdx[d.idx];
+      return !attempted.has(i) && classifyTranslationIssues(d.issues, cueFlags[i]) === 'retryable';
+    });
+    if (retryDetails.length) {
+      const badLines = retryDetails.map(function (d, k) {
+        return (k + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
+      }).join('\n');
+      const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
+        '术语按约定译，数字照原文保留，不要照抄原文。';
+      const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
+        Math.min(4000, retryDetails.length * 90 + 300));
+      if (fix.ok) {
+        pt += fix.pt || 0; ct += fix.ct || 0; review.retried = retryDetails.length;
+        const fixed = parseTrackReply(fix.reply, retryDetails.length);
+        retryDetails.forEach(function (d, k) {
+          const local = checkIdx[d.idx];
+          attempted.add(local);
+          if (fixed[k] && !lineIssues(texts[local], fixed[k], direction, termMap).length) out[local] = fixed[k];
+        });
+      }
     }
   }
   const after = validateTranslations(checkTexts, checkIdx.map(function (i) { return out[i]; }), direction, termMap);
   review.remaining = after.details.map(function (d) {
-    return { text: checkTexts[d.idx], issues: d.issues };
+    const i = checkIdx[d.idx];
+    return {
+      text: checkTexts[d.idx], issues: d.issues,
+      failureClass: classifyTranslationIssues(d.issues, cueFlags[i])
+    };
   });
-  /* 模型两次都没给出来的行不在 checkIdx 里，不能当作“已通过”：补进待复核并返回空。 */
+  /* 模型重试后仍没给出来的行不在 checkIdx 里，不能当作“已通过”：补进待复核并返回空。 */
   texts.forEach(function (t, i) {
-    if (!out[i]) review.remaining.push({ text: t, issues: ['empty'] });
+    if (!out[i]) review.remaining.push({ text: t, issues: ['empty'], failureClass: 'retryable' });
   });
   const issues = texts.map(function (t, i) {
     return out[i] ? lineIssues(t, out[i], direction, termMap) : ['empty'];
@@ -4557,9 +4579,15 @@ async function aiTranslateTrack(env, uid, body, cors) {
 
   /* 同一块里重复的字幕只翻一次；返回时按 i 回填到每一句 */
   const uniq = new Map();
+  const flagsByText = new Map();
   items.forEach(function (it) {
     if (!uniq.has(it.text)) uniq.set(it.text, []);
     uniq.get(it.text).push(it.i);
+    if (it.flags && it.flags.length) {
+      const cur = flagsByText.get(it.text) || [];
+      it.flags.forEach(function (f) { if (cur.indexOf(f) < 0) cur.push(f); });
+      flagsByText.set(it.text, cur);
+    }
   });
   const texts = Array.from(uniq.keys());
 
@@ -4597,7 +4625,8 @@ async function aiTranslateTrack(env, uid, body, cors) {
   let pt = 0, ct = 0;
   if (misses.length) {
     const core = await translateCore(env, cfg, {
-      texts: misses, to: to, genre: genre, terms: terms, format: 'lines'
+      texts: misses, to: to, genre: genre, terms: terms, format: 'lines',
+      flags: misses.map(function (t) { return flagsByText.get(t) || []; })
     });
     if (!core.ok) {
       await aiRelease(env, uid, day, 'translate', units);
@@ -4887,18 +4916,34 @@ async function adminTranslateBatch(env, body, cors) {
   }, 200, cors);
 }
 
-/* 门 3 重试后仍不合格的句子进 needs_review，供后台抽样。 */
+/* 门 3 重试后仍不合格的句子进 needs_review，供后台抽样。
+   同一任务 / 体裁 / 原文 / 问题 24 小时内只记一条，避免重复翻译刷队列。 */
 async function recordNeedsReview(env, task, genre, remaining) {
   if (!remaining || !remaining.length) return;
   const now = Date.now();
+  const since = now - 24 * 3600 * 1000;
   for (const item of remaining.slice(0, 20)) {
     const text = String((item && item.text) || '').slice(0, 300);
     if (!text) continue;
+    const issues = JSON.stringify((item && item.issues) || []);
+    const cls = String((item && item.failureClass) || '').slice(0, 20);
+    try {
+      const seen = await env.DB.prepare(
+        'SELECT id FROM needs_review WHERE task = ? AND genre = ? AND snippet = ? AND issues = ? AND created_at >= ? LIMIT 1'
+      ).bind(task, genre || '', text, issues, since).first();
+      if (seen) continue;
+    } catch (e) { /* 没有该表或查询失败时继续尝试写入 */ }
     try {
       await env.DB.prepare(
-        'INSERT INTO needs_review (task, genre, issues, snippet, created_at) VALUES (?, ?, ?, ?, ?)'
-      ).bind(task, genre || '', JSON.stringify((item && item.issues) || []), text, now).run();
-    } catch (e) { /* 记录失败不影响主流程 */ }
+        'INSERT INTO needs_review (task, genre, issues, snippet, failure_class, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      ).bind(task, genre || '', issues, text, cls, now).run();
+    } catch (e) {
+      try {
+        await env.DB.prepare(
+          'INSERT INTO needs_review (task, genre, issues, snippet, created_at) VALUES (?, ?, ?, ?, ?)'
+        ).bind(task, genre || '', issues, text, now).run();
+      } catch (e2) { /* 记录失败不影响主流程 */ }
+    }
   }
 }
 
