@@ -92,6 +92,14 @@ test('中文残留只认简体专用字，京都 / 以上不误报', () => {
   assert.ok(lineIssues('你好。', '哎呀、你好。', 'zh2ja', {}).includes('chinese'));
 });
 
+test('译文校验：阿拉伯数字保留，千分位与汉数字等价，不误伤「十分」', () => {
+  assert.deepEqual(lineIssues('2026年に3人来た。', '2026年来了三个人。', 'ja2zh', {}), []);
+  assert.ok(lineIssues('3人来了。', '人来了。', 'zh2ja', {}).includes('number'));
+  assert.deepEqual(lineIssues('2,000円です。', '2000日元。', 'ja2zh', {}), []);
+  assert.deepEqual(lineIssues('１０時に会う。', '十点见。', 'ja2zh', {}), []);
+  assert.deepEqual(lineIssues('十分です。', '足够了。', 'ja2zh', {}), []);
+});
+
 test('讲解校验：四段、引用、残留', () => {
   const good = '【句意】老师来了。\n【语法】「先生」—— 名词；「来た」—— 过去式。\n' +
     '【语气与语境】陈述。\n【生词】先生（せんせい）名词 —— 老师。';

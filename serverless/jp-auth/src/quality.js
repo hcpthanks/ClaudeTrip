@@ -1,5 +1,7 @@
 'use strict';
 
+import { nfkcText, numbersIn } from './verify.js';
+
 /* 质量门（Worker 侧）
  *
  * 门 1：normalizeCues —— 合并口语碎片、按词级时间戳拆长句、清理过紧间隔。
@@ -704,6 +706,28 @@ export function cuesFromTranscript(t0, maxCues) {
 
 /* ---------- 门 3：译文校验 ---------- */
 
+/* 千分位逗号不参与比较：「1,000」与「1000」是同一个数。 */
+function stripThousands(s) {
+  let out = String(s == null ? '' : s);
+  for (let i = 0; i < 3; i++) out = out.replace(/(\d)[,，](?=\d{3}(?:\D|$))/g, '$1');
+  return out;
+}
+
+/* 门 3 数字保留：只在原句明确带阿拉伯数字时比较（含全角），避免把「十分」「一昨日」
+   这类词误判成数字；译文改写成汉数字也按等价数值通过。 */
+function hasNumberLoss(src, out) {
+  const s = stripThousands(nfkcText(src));
+  if (!/\d/.test(s)) return false;
+  const pool = {};
+  numbersIn(stripThousands(nfkcText(out))).forEach(n => { pool[n] = (pool[n] || 0) + 1; });
+  const a = numbersIn(s);
+  for (const n of a) {
+    if (pool[n] > 0) pool[n] -= 1;
+    else return true;
+  }
+  return false;
+}
+
 export function lineIssues(src, out, direction, terms) {
   const issues = [];
   const text = String(out == null ? '' : out).trim();
@@ -712,6 +736,7 @@ export function lineIssues(src, out, direction, terms) {
   if (left && left === text.replace(/\s/g, '')) issues.push('copy');
   if (direction === 'zh2ja' && CN_ONLY.test(text)) issues.push('chinese');
   if (direction !== 'zh2ja' && KANA.test(text)) issues.push('kana');
+  if (hasNumberLoss(src, text)) issues.push('number');
   if (terms) {
     for (const key of Object.keys(terms)) {
       if (key && String(src || '').indexOf(key) >= 0 && text.indexOf(terms[key]) < 0) {

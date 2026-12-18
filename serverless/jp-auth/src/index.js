@@ -4180,7 +4180,8 @@ async function aiExplain(env, uid, body, cors, request) {
 
 const TRANSLATE_ISSUE_TEXT = {
   empty: '译文为空', copy: '照抄原文',
-  kana: '译文里还有日文假名', chinese: '译文里还有中文用字'
+  kana: '译文里还有日文假名', chinese: '译文里还有中文用字',
+  number: '原句里的数字没有保留'
 };
 const EXPLAIN_ISSUE_TEXT = {
   sections: '四段不齐或顺序不对', no_quotes: '语法段没有用「」引用原句',
@@ -4234,7 +4235,7 @@ async function translateCore(env, cfg, opts) {
     let issues = lineIssues(text, reply, direction, null);
     if (issues.length) {
       const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
-        '）。只输出译文：删掉残留的原文字符，不要照抄原文。';
+        '）。只输出译文：删掉残留的原文字符，数字照原文保留，不要照抄原文。';
       const again = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
       if (again.ok) {
         up = again;
@@ -4279,7 +4280,7 @@ async function translateCore(env, cfg, opts) {
       return (k + 1) + '. ' + checkTexts[d.idx] + '\n   问题：' + issueText(d.issues, TRANSLATE_ISSUE_TEXT);
     }).join('\n');
     const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
-      '术语按约定译，不要照抄原文。';
+      '术语按约定译，数字照原文保留，不要照抄原文。';
     const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
       Math.min(4000, check.bad.length * 90 + 300));
     if (fix.ok) {
