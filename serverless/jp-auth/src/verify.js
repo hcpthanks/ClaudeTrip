@@ -64,7 +64,7 @@ export function numbersIn(text) {
     const raw = m[0];
     const hasUnit = /[十百千万亿]/.test(raw);
     const nextCh = s.charAt(kRe.lastIndex);
-    const beforeCounter = /[个个人只枚本回次歳岁日月年分秒円元件台杯冊冊]/.test(nextCh);
+    const beforeCounter = /[个个人只枚本回次歳岁日月天年分秒円元件台杯冊冊]/.test(nextCh);
     if (raw.length === 1 && !hasUnit && !beforeCounter) continue;
     if (raw.length === 1 && raw === '一' && !beforeCounter) continue;
     const n = kanjiToNumber(raw);

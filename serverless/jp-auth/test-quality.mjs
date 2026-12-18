@@ -97,6 +97,7 @@ test('译文校验：阿拉伯数字保留，千分位与汉数字等价，不�
   assert.ok(lineIssues('3人来了。', '人来了。', 'zh2ja', {}).includes('number'));
   assert.deepEqual(lineIssues('2,000円です。', '2000日元。', 'ja2zh', {}), []);
   assert.deepEqual(lineIssues('１０時に会う。', '十点见。', 'ja2zh', {}), []);
+  assert.deepEqual(lineIssues('今日も1日お疲れ様でした。', '今天一天也辛苦大家了。', 'ja2zh', {}), []);
   assert.deepEqual(lineIssues('十分です。', '足够了。', 'ja2zh', {}), []);
 });
 

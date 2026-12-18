@@ -4298,6 +4298,10 @@ async function translateCore(env, cfg, opts) {
   review.remaining = after.details.map(function (d) {
     return { text: checkTexts[d.idx], issues: d.issues };
   });
+  /* 模型两次都没给出来的行不在 checkIdx 里，不能当作“已通过”：补进待复核并返回空。 */
+  texts.forEach(function (t, i) {
+    if (!out[i]) review.remaining.push({ text: t, issues: ['empty'] });
+  });
   const issues = texts.map(function (t, i) {
     return out[i] ? lineIssues(t, out[i], direction, termMap) : ['empty'];
   });
