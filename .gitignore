@@ -60,6 +60,7 @@ package-lock.json
 .claude/*
 !.claude/rules/
 !.claude/tools/
+.claude/tools/tts-video/output/
 # 只保留本仓库自己的 skill，市场安装的一律忽略
 .claude/skills/*
 !.claude/skills/karpathy-guidelines/
@@ -77,3 +78,24 @@ admin-key.txt
 refs.png
 review.png
 shot-*.png
+
+# 本地归档 / 下载 / 工具 / 测试产物（明确路径，不入库；2026-12-18）
+/_archives/
+/everything-claude-code/
+/videos/
+/skills-main/
+/.understand-anything/
+/.framepack/
+/.superpowers/
+/session-data/
+/output/
+/config/mcporter.json
+/skills-lock.json
+/storyboard_style_a.png
+/storyboard_style_c.png
+/poteto-agent工程两篇-中英对照.md
+/research-cli-anything.out.md
+/tools/
+
+# graphify 知识图谱生成物（本地生成，不入库）
+graphify-out/
