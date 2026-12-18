@@ -4,7 +4,7 @@ import { isMatroska, needsFaststartFix } from './media.js';
 import { cueConflictsLang, fromOf, guessLangFromCues, langOfSource } from './lang.js';
 import {
   addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, hotwordsFromTerms,
-  lineIssues,
+  lineIssues, mergeAsrFix, mergeGlossary, qwenTranscript,
   markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './quality.js';
@@ -804,7 +804,7 @@ export default {
       if (request.method === 'GET' && path === '/ingest-status') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await ingestPoll(env, uid, url, cors);
+        return await ingestPoll(env, uid, url, cors, request);
       }
       if (request.method === 'GET' && path === '/ingest-cues') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -1897,6 +1897,15 @@ async function fetchSongBytes(url) {
 const ASR_SUBMIT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription';
 const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
 const ASR_MODEL = 'fun-asr';
+/* W73：qwen-audio-3.1-asr-flash（多模态生成接口，同步返回词级时间戳与标点）。
+   2026-12-18 实测：演唱 + 日英混排（明日晴れるかな 297 秒）明显优于 fun-asr，
+   普通朗读主题 CER 0–5%（数字写法差异），代价是接口不支持异步任务且没有 confidence 字段
+   （low_conf 标记只在 fun-asr 路径产生）。≤300 秒的音频走它；更长或调用失败回退 fun-asr。 */
+const QWEN_ASR_MODEL = 'qwen-audio-3.1-asr-flash';
+const QWEN_ASR_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
+const QWEN_ASR_MAX_SEC = 300;
+const QWEN_ASR_CLAIM_STALE_MS = 120000;
+const QWEN_ASR_TASK_ID = 'qwen-run';
 const ASR_MAX_CUES = 20000;
 const INGEST_FIX_MAX = 600; // asr_fix 误写=正写 表字符上限
 
@@ -1922,6 +1931,43 @@ async function ingestRow(env, uid, id) {
   ).bind(id, uid).first();
 }
 
+/* W73：账号级术语 / 纠错（表 user_terms，迁移 migrate-w73.sql）。缺表时按空处理，
+   老环境不报错；保存任务术语时写入，/ingest-asr 提交前并入任务。 */
+async function userTermsGet(env, uid) {
+  try {
+    const row = await env.DB.prepare(
+      'SELECT glossary, asr_fix FROM user_terms WHERE user_id = ?'
+    ).bind(uid).first();
+    return {
+      glossary: String((row && row.glossary) || ''),
+      asr_fix: String((row && row.asr_fix) || '')
+    };
+  } catch (e) {
+    return { glossary: '', asr_fix: '' };
+  }
+}
+
+async function userTermsPut(env, uid, glossary, asr_fix) {
+  await env.DB.prepare(
+    'INSERT INTO user_terms (user_id, glossary, asr_fix, updated_at) VALUES (?, ?, ?, ?) ' +
+    'ON CONFLICT(user_id) DO UPDATE SET glossary = excluded.glossary, ' +
+    'asr_fix = excluded.asr_fix, updated_at = excluded.updated_at'
+  ).bind(uid, glossary, asr_fix, Date.now()).run();
+}
+
+/* 把账号级术语 / 纠错并入任务（任务自己的同键条目优先）并落回 ingest_jobs，
+   让热词 parameters.vocabulary、转写后 applyAsrFix、精听页展示读同一份。 */
+async function inheritUserTerms(env, uid, row) {
+  const mine = await userTermsGet(env, uid);
+  const glossary = mergeGlossary(mine.glossary, row.glossary || '').slice(0, AI_TRACK_TERMS_MAX);
+  const fix = mergeAsrFix(mine.asr_fix, row.asr_fix || '').slice(0, INGEST_FIX_MAX);
+  if (glossary === String(row.glossary || '') && fix === String(row.asr_fix || '')) return row;
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET glossary = ?, asr_fix = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+  ).bind(glossary, fix, Date.now(), row.id, uid).run();
+  return Object.assign({}, row, { glossary: glossary, asr_fix: fix });
+}
+
 async function markIngest(env, id, status, error) {
   const now = Date.now();
   if (error === undefined) {
@@ -1935,13 +1981,15 @@ async function markIngest(env, id, status, error) {
 
 async function ingestAsr(env, uid, body, request, cors) {
   const id = String(body.id || '');
-  const row = await ingestRow(env, uid, id);
+  let row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   if (row.status === 'ready') return json({ ok: true, id, status: 'ready', cues: row.cue_count || 0 }, 200, cors);
-  if (row.status === 'asr' && row.asr_task_id) {
+  if (row.status === 'asr' && (row.asr_task_id || row.model === QWEN_ASR_MODEL)) {
     return json({ ok: true, id, status: 'asr' }, 200, cors);
   }
   if (!env.DASHSCOPE_API_KEY) return json({ ok: false, error: '转写服务未配置' }, 503, cors);
+  /* W73：提交识别前先继承账号级术语 / 纠错（重传不再丢），热词与转写后纠正都吃这一份 */
+  row = await inheritUserTerms(env, uid, row);
 
   const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
   const used = await ingestUsed(env, uid, limits.days);
@@ -1981,6 +2029,46 @@ async function ingestAsr(env, uid, body, request, cors) {
   }
 
   const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
+  /* W73：≤300 秒的新任务走 qwen-audio-3.1-asr-flash（演唱 / 混排明显更准；
+     同步接口，结果在 /ingest-status 里取回，见 pollQwenAsr）；更长的走 fun-asr */
+  if (est > 0 && est <= QWEN_ASR_MAX_SEC) {
+    await env.DB.prepare(
+      'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+    ).bind('asr', '', QWEN_ASR_MODEL, Date.now(), id).run();
+    const projected = ingestQuotaState(asrUsed + est, cap);
+    return json({
+      ok: true, id, status: 'asr',
+      quotaWarn: projected.warn || qs.warn,
+      usedPercent: projected.percent,
+      remainingSeconds: projected.remaining
+    }, 200, cors);
+  }
+  const sub = await submitFunAsrTask(env, row, fileUrl);
+  if (!sub.ok || !sub.taskId) {
+    if (!paid) {
+      /* 没提交成功就退回占用的时长 */
+      await ingestAdjustFree(env, uid, -Math.max(0, Math.round(Number(est) || 0)));
+      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?').bind(id).run();
+    }
+    const d = sub.d;
+    const err = (d && (d.message || (d.output && d.output.message))) || ('提交失败 ' + sub.status);
+    await markIngest(env, id, 'failed', err);
+    return json({ ok: false, error: String(err) }, 502, cors);
+  }
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+  ).bind('asr', sub.taskId, ASR_MODEL, Date.now(), id).run();
+  const projected = ingestQuotaState(asrUsed + est, cap);
+  return json({
+    ok: true, id, status: 'asr',
+    quotaWarn: projected.warn || qs.warn,
+    usedPercent: projected.percent,
+    remainingSeconds: projected.remaining
+  }, 200, cors);
+}
+
+/* W73：fun-asr 异步提交（长音频 / qwen 失败回退共用）。 */
+async function submitFunAsrTask(env, row, fileUrl) {
   const res = await fetch(ASR_SUBMIT, {
     method: 'POST',
     headers: {
@@ -1992,27 +2080,7 @@ async function ingestAsr(env, uid, body, request, cors) {
       asrParamsFor(row.glossary, row.asr_fix)))
   });
   const d = await res.json().catch(() => ({}));
-  const taskId = d && d.output && d.output.task_id;
-  if (!res.ok || !taskId) {
-    if (!paid) {
-      /* 没提交成功就退回占用的时长 */
-      await ingestAdjustFree(env, uid, -Math.max(0, Math.round(Number(est) || 0)));
-      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?').bind(id).run();
-    }
-    const err = (d && (d.message || (d.output && d.output.message))) || ('提交失败 ' + res.status);
-    await markIngest(env, id, 'failed', err);
-    return json({ ok: false, error: String(err) }, 502, cors);
-  }
-  await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('asr', taskId, ASR_MODEL, Date.now(), id).run();
-  const projected = ingestQuotaState(asrUsed + est, cap);
-  return json({
-    ok: true, id, status: 'asr',
-    quotaWarn: projected.warn || qs.warn,
-    usedPercent: projected.percent,
-    remainingSeconds: projected.remaining
-  }, 200, cors);
+  return { ok: res.ok, status: res.status, d: d, taskId: d && d.output && d.output.task_id };
 }
 
 async function saveCues(env, id, cues) {
@@ -2056,12 +2124,16 @@ function tagLangConflict(t0, cues, lang) {
   }
 }
 
-async function ingestPoll(env, uid, url, cors) {
+async function ingestPoll(env, uid, url, cors, request) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   if (row.status !== 'asr') {
     return json({ ok: true, id, status: row.status, cues: row.cue_count || 0, error: row.error || '' }, 200, cors);
+  }
+  /* W73：qwen-audio 路径（同步接口，没有 asr_task_id 或为占位 'qwen-run'） */
+  if (row.model === QWEN_ASR_MODEL && (!row.asr_task_id || row.asr_task_id === QWEN_ASR_TASK_ID)) {
+    return await pollQwenAsr(env, uid, row, cors, request);
   }
   if (!env.DASHSCOPE_API_KEY || !row.asr_task_id) {
     return json({ ok: true, id, status: 'asr' }, 200, cors);
@@ -2091,7 +2163,11 @@ async function ingestPoll(env, uid, url, cors) {
   }
   const tr = await (await fetch(tu)).json().catch(() => ({}));
   const t0 = ((tr.transcripts || [])[0]) || {};
-  const cues = cuesFromTranscript(t0);
+  return await finishIngest(env, uid, id, row, t0, cuesFromTranscript(t0), cors);
+}
+
+/* W73：保存转写结果（两条识别路径共用）：纠错替换 → 语种 → 额度 → 写字幕 → 置 ready。 */
+async function finishIngest(env, uid, id, row, t0, cues, cors) {
   applyAsrFix(cues, row.asr_fix);
   if (!cues.length) {
     await ingestReleaseReserved(env, uid, id, row);
@@ -2159,6 +2235,62 @@ async function ingestPoll(env, uid, url, cors) {
   }, 200, cors);
 }
 
+function qwenFormatOfKey(key) {
+  const ext = String(key || '').split('.').pop().toLowerCase();
+  if (ext === 'm4a' || ext === 'mov') return 'mp4';
+  return ext || 'mp4';
+}
+
+/* W73：同步调用 qwen-audio-3.1-asr-flash 并落字；一次只让一个轮询请求去跑（asr_task_id 占位），
+   失败或超时回退 fun-asr 异步任务，不让用户任务卡死。 */
+async function pollQwenAsr(env, uid, row, cors, request) {
+  const id = row.id || '';
+  const now = Date.now();
+  const claim = await env.DB.prepare(
+    "UPDATE ingest_jobs SET asr_task_id = ?, updated_at = ? WHERE id = ? AND status = 'asr' " +
+    "AND (asr_task_id = '' OR asr_task_id IS NULL OR (asr_task_id = ? AND updated_at < ?))"
+  ).bind(QWEN_ASR_TASK_ID, now, id, QWEN_ASR_TASK_ID, now - QWEN_ASR_CLAIM_STALE_MS).run();
+  if (!claim.meta || !claim.meta.changes) return json({ ok: true, id, status: 'asr' }, 200, cors);
+
+  const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
+  let t0 = null;
+  try {
+    const res = await fetch(QWEN_ASR_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + env.DASHSCOPE_API_KEY,
+        'Content-Type': 'application/json',
+        'X-DashScope-SSE': 'disable'
+      },
+      body: JSON.stringify({
+        model: QWEN_ASR_MODEL,
+        input: { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data: fileUrl } }] }] },
+        parameters: { format: qwenFormatOfKey(row.object_key) }
+      })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (res.ok) t0 = qwenTranscript(payload);
+  } catch (e) {
+    t0 = null;
+  }
+  if (t0) {
+    return await finishIngest(env, uid, id, row, t0, cuesFromTranscript(t0), cors);
+  }
+  /* 回退 fun-asr 异步任务；还不行就按失败处理并退回预占额度 */
+  const sub = await submitFunAsrTask(env, row, fileUrl);
+  if (sub.ok && sub.taskId) {
+    await env.DB.prepare(
+      'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+    ).bind('asr', sub.taskId, ASR_MODEL, Date.now(), id).run();
+    return json({ ok: true, id, status: 'asr' }, 200, cors);
+  }
+  const d = sub.d;
+  const err = (d && (d.message || (d.output && d.output.message))) || '转写失败';
+  await ingestReleaseReserved(env, uid, id, row);
+  await markIngest(env, id, 'failed', err);
+  return json({ ok: false, id, status: 'failed', error: String(err) }, 200, cors);
+}
+
 async function ingestCues(env, uid, url, cors, request) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
@@ -2170,11 +2302,14 @@ async function ingestCues(env, uid, url, cors, request) {
     idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
     flags: sanitizeCueFlags(c.flags)
   }));
+  /* W73：老任务没存术语时用账号级术语兜底展示（新任务在 /ingest-asr 已并入） */
+  const mine = await userTermsGet(env, uid);
   return json({
     ok: true, id, status: row.status,
     lang: row.lang || guessLangFromCues(cuesOut),
     country: (request && request.cf && request.cf.country) || '',
-    key: row.object_key, terms: row.glossary || '', fix: row.asr_fix || '', cues: cuesOut
+    key: row.object_key, terms: row.glossary || mine.glossary || '',
+    fix: row.asr_fix || mine.asr_fix || '', cues: cuesOut
   }, 200, cors);
 }
 
@@ -2266,7 +2401,11 @@ async function ingestTermsGet(env, uid, url, cors) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
-  return json({ ok: true, id, terms: row.glossary || '', fix: row.asr_fix || '' }, 200, cors);
+  const mine = await userTermsGet(env, uid);
+  return json({
+    ok: true, id, terms: row.glossary || '', fix: row.asr_fix || '',
+    mineTerms: mine.glossary, mineFix: mine.asr_fix
+  }, 200, cors);
 }
 
 /* W72：用户保存识别纠错后，立即修正已出字幕里的误写（不改时间轴、不动译文）；
@@ -2300,11 +2439,15 @@ async function ingestTermsSet(env, uid, body, cors) {
   await env.DB.prepare(
     'UPDATE ingest_jobs SET glossary = ?, asr_fix = ?, updated_at = ? WHERE id = ? AND user_id = ?'
   ).bind(terms, fix, Date.now(), id, uid).run();
+  /* W73：默认同时存为账号级「我的术语 / 纠错」，下一次上传的 /ingest-asr 自动继承；
+     前端勾掉「以后上传也用」时传 share:false，只改当前任务。 */
+  const shared = !(body && body.share === false);
+  if (shared) await userTermsPut(env, uid, terms, fix);
   let fixedCues = 0;
   if (fix !== oldFix && row.status === 'ready') {
     fixedCues = await applyFixToStoredCues(env, id, fix);
   }
-  return json({ ok: true, id, terms: terms, fix: fix, fixedCues: fixedCues }, 200, cors);
+  return json({ ok: true, id, terms: terms, fix: fix, fixedCues: fixedCues, shared: shared }, 200, cors);
 }
 
 

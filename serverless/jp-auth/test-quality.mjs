@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   applyAsrFix, collectCueFlags, cuesFromTranscript, explainGenreRule, explainSections, genreRule,
-  hotwordsFromTerms, lineIssues, normalizeCues, normalizeExplainLang, parseTerms, resolveExplainLang, sanitizeCueFlags,
+  hotwordsFromTerms, lineIssues, mergeAsrFix, mergeGlossary, normalizeCues, normalizeExplainLang, parseTerms, qwenTranscript, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './src/quality.js';
 
@@ -298,6 +298,58 @@ test('W72 hotwordsFromTerms 从术语表与纠错表抽源语词', () => {
   assert.deepEqual(hotwordsFromTerms('东京=东京\n东京=京城', 'a=东京'), { '东京': 4 });
   /* 用户纠错里的误写不再当热词，正写进热词 */
   assert.deepEqual(hotwordsFromTerms('美人妈妈=美伢妈妈', '美人妈妈=美伢妈妈'), { '美伢妈妈': 4 });
+});
+
+test('W73 mergeGlossary / mergeAsrFix 账号级术语并入任务，同键以任务为准', () => {
+  const mine = '术语（原文=译文）：\n神=神\n魔女=魔女';
+  const job = '术语（原文=译文）：\n神=神様\n新=新译';
+  const merged = mergeGlossary(mine, job);
+  assert.equal(merged, '术语（原文=译文）：\n神=神様\n魔女=魔女\n新=新译');
+  assert.equal(mergeGlossary('', ''), '');
+  assert.equal(mergeGlossary(mine, ''), mine);
+  /* 人物行按 '|' 左侧为键 */
+  assert.equal(
+    mergeGlossary('主人公|主角|男', '主人公|主角|女'),
+    '主人公|主角|女'
+  );
+  /* 纠错按「误写=正写」的误写去重，任务覆盖账号；两边不同的都保留 */
+  const fix = mergeAsrFix('越て=超えて\nフリー=フリー', 'フリー=フリース\n新=新');
+  assert.equal(fix, '越て=超えて\nフリー=フリース\n新=新');
+  /* 并入后抽热词：正写进词表，已纠正的误写不进 */
+  assert.deepEqual(hotwordsFromTerms(merged, 'フリー=フリース'), { '神': 4, '魔女': 4, '新': 4, 'フリース': 4 });
+});
+
+test('W73 qwenTranscript 按句末标点分句并换算时长', () => {
+  const payload = {
+    usage: { duration: 12 },
+    output: {
+      sentence: {
+        begin_time: 1000, end_time: 11500,
+        text: '熱い涙や恋の叫びも。Oh baby no maybe。',
+        words: [
+          { begin_time: 1000, end_time: 2000, text: '熱い', punctuation: '' },
+          { begin_time: 2000, end_time: 3000, text: '涙', punctuation: '。' },
+          { begin_time: 3500, end_time: 4000, text: 'Oh', punctuation: '' },
+          { begin_time: 4000, end_time: 4500, text: ' baby', punctuation: '' },
+          { begin_time: 4500, end_time: 5000, text: ' no', punctuation: '' },
+          { begin_time: 5000, end_time: 5500, text: ' maybe', punctuation: '。' }
+        ]
+      }
+    }
+  };
+  const t0 = qwenTranscript(payload);
+  assert.ok(t0 && t0.sentences.length === 2);
+  assert.equal(t0.sentences[0].text, '熱い涙。');
+  assert.equal(t0.sentences[0].begin_time, 1000);
+  assert.equal(t0.sentences[0].end_time, 3000);
+  assert.equal(t0.sentences[1].text, 'Oh baby no maybe。');
+  assert.equal(t0.sentences[1].end_time, 5500);
+  assert.equal(t0.content_duration_in_milliseconds, 12000);
+  const cues = cuesFromTranscript(t0);
+  assert.equal(cues.length, 2);
+  assert.equal(cues[0].text, '熱い涙。');
+  assert.equal(qwenTranscript({ output: {} }), null);
+  assert.equal(qwenTranscript(null), null);
 });
 
 console.log('\n' + passed + ' passed');

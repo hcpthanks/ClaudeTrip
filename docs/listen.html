@@ -372,6 +372,7 @@ body.is-embed .sel-bar { display: none; }
 .ls-terms { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
 .ls-terms summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
 .ls-terms-tip { margin: 8px 0 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.ls-terms-share { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .ls-terms textarea { width: 100%; min-height: 88px; padding: 6px 8px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--paper-2); color: var(--ink);
   font: 12px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
@@ -668,6 +669,8 @@ body.is-embed .sel-bar { display: none; }
         <textarea id="lsTermsInput" rows="5" spellcheck="false"></textarea>
         <p class="ls-terms-tip">识别纠错：每行「误写=正写」。保存后立即修正已出字幕里的这些误写。</p>
         <textarea id="lsFixInput" rows="3" spellcheck="false"></textarea>
+        <label class="ls-terms-share"><input type="checkbox" id="lsTermsShare" checked> <span>以后上传的文件也带上这些译名和纠错</span></label>
+        <p class="ls-terms-tip">勾选后保存在这个账号上：下次上传时译名会作为识别热词，纠错会在出字幕后自动改。取消勾选只改当前这个文件。</p>
         <button type="button" id="lsTermsSave">保存译名与纠错</button>
       </details>
     </section>
@@ -1848,10 +1851,12 @@ body.is-embed .sel-bar { display: none; }
     try { tk = localStorage.getItem('jp-token') || ''; } catch (e) { }
     if (fix === undefined) fix = trackFix;
     if (!tk || !id || POOL_ID || TOPIC_ID || DEMO) { if (then) then({}); return; }
+    var shareEl = document.getElementById('lsTermsShare');
+    var share = !shareEl || shareEl.checked;
     fetch(API + '/ingest-terms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
-      body: JSON.stringify({ id: id, terms: trackTerms, fix: fix || '' })
+      body: JSON.stringify({ id: id, terms: trackTerms, fix: fix || '', share: share })
     }).then(function (r) { return r.json(); }).then(function (d) { if (then) then(d || {}); })
       .catch(function () { if (then) then({}); });
   }
@@ -1885,8 +1890,8 @@ body.is-embed .sel-bar { display: none; }
           setTimeout(function () { location.reload(); }, 600);
           return;
         }
-        msg(T('译名已保存。再点一次「译」，只重译含这些词的句子。',
-              '訳名を保存しました。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
+        msg(T('译名已保存。以后上传也会带上；再点一次「译」，只重译含这些词的句子。',
+              '訳名を保存しました。今後のアップロードにも引き継がれます。もう一度「訳」を押すと、その語を含む文だけ訳し直します。'), 'ok');
       });
     });
   })();

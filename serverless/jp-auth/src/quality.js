@@ -195,6 +195,91 @@ export function hotwordsFromTerms(glossary, fix) {
   return out;
 }
 
+/* ---------- W73：账号级术语 / 纠错跨任务继承 ---------- */
+
+/* 同一键（术语看 '=' 或 '|' 左侧；纠错看 '=' 左侧）以 extra（当前任务已填）为准，
+   其余按出现顺序保留；段标题行（以冒号结尾）去重保留一次。 */
+function termLineKey(line) {
+  const bar = line.indexOf('|');
+  const at = line.indexOf('=');
+  if (bar > 0 && (at < 0 || bar < at)) return line.slice(0, bar).trim();
+  if (at > 0) return line.slice(0, at).trim();
+  return line;
+}
+
+function mergeTermLines(baseText, extraText) {
+  const out = [];
+  const pos = new Map();
+  const heads = new Set();
+  const push = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return;
+    if (/[：:]$/.test(s)) {
+      if (!heads.has(s)) { heads.add(s); out.push(s); }
+      return;
+    }
+    const key = termLineKey(s);
+    if (!key) return;
+    if (pos.has(key)) { out[pos.get(key)] = s; return; }
+    pos.set(key, out.length);
+    out.push(s);
+  };
+  String(baseText || '').replace(/\r/g, '').split('\n').forEach(push);
+  String(extraText || '').replace(/\r/g, '').split('\n').forEach(push);
+  return out.join('\n');
+}
+
+export function mergeGlossary(baseText, extraText) {
+  return mergeTermLines(baseText, extraText);
+}
+
+export function mergeAsrFix(baseText, extraText) {
+  return mergeTermLines(baseText, extraText);
+}
+
+/* ---------- W73：Qwen-Audio ASR 结果适配 ---------- */
+
+/* qwen-audio-3.1-asr-flash（多模态生成接口）返回 {sentence:{text, begin_time, end_time, words:[...]}}，
+   词自带 punctuation（。！？）。按句末标点把词拼回句子，转成 fun-asr 的
+   {sentences, content_duration_in_milliseconds} 形状，后续仍走 cuesFromTranscript。
+   英文词的空格已含在词文本里（如 ' maybe'），这里只做拼接不再补空格。 */
+export function qwenTranscript(payload) {
+  const src = payload && (payload.sentence || (payload.output && payload.output.sentence));
+  if (!src || !Array.isArray(src.words)) return null;
+  const words = src.words.filter((w) => {
+    if (!w || !String(w.text || '').trim()) return false;
+    const a = Number(w.begin_time), b = Number(w.end_time);
+    return isFinite(a) && isFinite(b) && b > a;
+  });
+  if (!words.length) return null;
+  const sentences = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    const text = run.map((w) => String(w.text || '') + String(w.punctuation || '')).join('').trim();
+    if (text) {
+      sentences.push({
+        begin_time: run[0].begin_time, end_time: run[run.length - 1].end_time,
+        text: text, words: run.slice()
+      });
+    }
+    run = [];
+  };
+  for (const w of words) {
+    run.push(w);
+    if (/[。！？!?]/.test(String(w.punctuation || ''))) flush();
+  }
+  flush();
+  if (!sentences.length) return null;
+  const usage = (payload && payload.usage) || {};
+  const dur = Number(usage.duration);
+  const endMs = Number(src.end_time) || sentences[sentences.length - 1].end_time;
+  return {
+    sentences: sentences,
+    content_duration_in_milliseconds: Math.round(isFinite(dur) && dur > 0 ? dur * 1000 : endMs)
+  };
+}
+
 /* 只收「中文简体专用、日语不用」的字；「了」「都」「也」「所」「以」这类
    日语里也出现的字不能放进来，否则京都、完了、以上都会误报。 */
 const CN_ONLY = /[这们说时过还对这个么很没什怎为吧呢啊哦哎呀嘛啦呗咋啥咱甭个儿吗]/;
