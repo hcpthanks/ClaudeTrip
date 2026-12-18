@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   applyAsrFix, collectCueFlags, cuesFromTranscript, explainGenreRule, explainSections, genreRule,
-  hotwordsFromTerms, lineIssues, mergeAsrFix, mergeGlossary, normalizeCues, normalizeExplainLang, parseTerms, qwenTranscript, resolveExplainLang, sanitizeCueFlags,
+  hotwordsFromTerms, lineIssues, mergeAsrFix, mergeGlossary, normalizeCues, normalizeExplainLang, parseTerms, qwenFiletransTranscript, qwenTranscript, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './src/quality.js';
 
@@ -350,6 +350,43 @@ test('W73 qwenTranscript 按句末标点分句并换算时长', () => {
   assert.equal(cues[0].text, '熱い涙。');
   assert.equal(qwenTranscript({ output: {} }), null);
   assert.equal(qwenTranscript(null), null);
+});
+
+test('W73 confidence=0 视为缺失，不标 low_conf（qwen filetrans 占位值）', () => {
+  const cues = cuesFromTranscript({ sentences: [{
+    begin_time: 0, end_time: 3000, text: '熱い涙や恋の叫びも。',
+    words: [
+      { begin_time: 0, end_time: 1500, text: '熱い涙', confidence: 0 },
+      { begin_time: 1500, end_time: 3000, text: 'や恋の叫びも', confidence: 0 }
+    ]
+  }] });
+  assert.ok(cues.length === 1 && !cues[0].flags.includes('low_conf'));
+  /* 真实低置信（>0 且低于阈值）仍要标 */
+  const low = cuesFromTranscript({ sentences: [{
+    begin_time: 0, end_time: 3000, text: '熱い涙や恋の叫びも。',
+    words: [
+      { begin_time: 0, end_time: 1500, text: '熱い涙', confidence: 0.2 },
+      { begin_time: 1500, end_time: 3000, text: 'や恋の叫びも', confidence: 0.2 }
+    ]
+  }] });
+  assert.ok(low[0].flags.includes('low_conf'));
+});
+
+test('W73 qwenFiletransTranscript 把短语碎片按句末标点重新拼句', () => {
+  const t0 = { content_duration_in_milliseconds: 6000, sentences: [
+    { begin_time: 0, end_time: 1000, text: '熱い涙', words: [{ begin_time: 0, end_time: 1000, text: '熱い涙', punctuation: '', confidence: 0 }] },
+    { begin_time: 1000, end_time: 2000, text: 'や恋の', words: [{ begin_time: 1000, end_time: 2000, text: 'や恋の', punctuation: '', confidence: 0 }] },
+    { begin_time: 2000, end_time: 4000, text: '叫びも。', words: [{ begin_time: 2000, end_time: 4000, text: '叫びも', punctuation: '。', confidence: 0 }] },
+    { begin_time: 4000, end_time: 6000, text: '次。', words: [{ begin_time: 4000, end_time: 6000, text: '次', punctuation: '。', confidence: 0 }] }
+  ] };
+  const out = qwenFiletransTranscript(t0);
+  assert.equal(out.sentences.length, 2);
+  assert.equal(out.sentences[0].text, '熱い涙や恋の叫びも。');
+  assert.equal(out.sentences[0].begin_time, 0);
+  assert.equal(out.sentences[0].end_time, 4000);
+  const cues = cuesFromTranscript(out);
+  assert.ok(cues.every(c => !c.flags.includes('low_conf')));
+  assert.deepEqual(qwenFiletransTranscript({}), {});
 });
 
 console.log('\n' + passed + ' passed');

@@ -70,7 +70,8 @@ function cueConfidence(cue) {
   let weight = 0;
   for (const w of (cue.words || [])) {
     const c = w && typeof w.confidence === 'number' ? w.confidence : NaN;
-    if (!isFinite(c)) continue;
+    /* W73：qwen-audio filetrans 的 confidence 固定返回 0.0 占位，按缺失处理，不能全标 low_conf */
+    if (!isFinite(c) || c <= 0) continue;
     const n = String(w.text || '').replace(/\s/g, '').length || 1;
     sum += c * n;
     weight += n;
@@ -243,15 +244,16 @@ export function mergeAsrFix(baseText, extraText) {
    词自带 punctuation（。！？）。按句末标点把词拼回句子，转成 fun-asr 的
    {sentences, content_duration_in_milliseconds} 形状，后续仍走 cuesFromTranscript。
    英文词的空格已含在词文本里（如 ' maybe'），这里只做拼接不再补空格。 */
-export function qwenTranscript(payload) {
-  const src = payload && (payload.sentence || (payload.output && payload.output.sentence));
-  if (!src || !Array.isArray(src.words)) return null;
-  const words = src.words.filter((w) => {
+function qwenWordsOf(rawWords) {
+  return (Array.isArray(rawWords) ? rawWords : []).filter((w) => {
     if (!w || !String(w.text || '').trim()) return false;
     const a = Number(w.begin_time), b = Number(w.end_time);
     return isFinite(a) && isFinite(b) && b > a;
   });
-  if (!words.length) return null;
+}
+
+/* 按句末标点把词拼回句子（同步 3.1 与 filetrans 共用）。 */
+function qwenSentenceChunks(words) {
   const sentences = [];
   let run = [];
   const flush = () => {
@@ -270,6 +272,15 @@ export function qwenTranscript(payload) {
     if (/[。！？!?]/.test(String(w.punctuation || ''))) flush();
   }
   flush();
+  return sentences;
+}
+
+export function qwenTranscript(payload) {
+  const src = payload && (payload.sentence || (payload.output && payload.output.sentence));
+  if (!src || !Array.isArray(src.words)) return null;
+  const words = qwenWordsOf(src.words);
+  if (!words.length) return null;
+  const sentences = qwenSentenceChunks(words);
   if (!sentences.length) return null;
   const usage = (payload && payload.usage) || {};
   const dur = Number(usage.duration);
@@ -278,6 +289,46 @@ export function qwenTranscript(payload) {
     sentences: sentences,
     content_duration_in_milliseconds: Math.round(isFinite(dur) && dur > 0 ? dur * 1000 : endMs)
   };
+}
+
+/* W73：qwen-audio-3.1-asr-flash-filetrans 的转写 JSON 把句子切成无标点的短语碎片
+   （例如把「熱い涙や恋の叫びも」拆成 4 段），直接落库会得到几十条碎字幕。
+   这里把相邻短语按时间贪心合并到 ≤ CUE_MAX_MS（7 秒），超过再开新句；
+   保留原词的 confidence / punctuation，后续仍走 cuesFromTranscript。 */
+export function qwenFiletransTranscript(t0) {
+  const src = (t0 && typeof t0 === 'object') ? t0 : {};
+  const parts = [];
+  for (const s of (Array.isArray(src.sentences) ? src.sentences : [])) {
+    const text = String((s && s.text) || '').trim();
+    const a = Number(s && s.begin_time), b = Number(s && s.end_time);
+    if (!text || !isFinite(a) || !isFinite(b) || b <= a) continue;
+    parts.push({
+      begin_time: a, end_time: b, text: text,
+      words: (Array.isArray(s.words) ? s.words : []).filter(w => w && String(w.text || '').trim())
+    });
+  }
+  if (!parts.length) return src;
+  const merged = [];
+  let cur = null;
+  const start = (s) => ({ begin_time: s.begin_time, end_time: s.end_time, text: s.text, words: s.words.slice() });
+  for (const s of parts) {
+    if (!cur) { cur = start(s); continue; }
+    if (s.end_time - cur.begin_time <= CUE_MAX_MS && !/[。！？!?]$/.test(cur.text)) {
+      cur.end_time = Math.max(cur.end_time, s.end_time);
+      cur.text = (cur.text + s.text).trim();
+      cur.words = cur.words.concat(s.words);
+    } else {
+      merged.push(cur);
+      cur = start(s);
+    }
+  }
+  if (cur) merged.push(cur);
+  const dur = Number(src.content_duration_in_milliseconds) ||
+    Number(merged[merged.length - 1].end_time) || 0;
+  return Object.assign({}, src, {
+    sentences: merged,
+    content_duration_in_milliseconds: dur
+  });
 }
 
 /* 只收「中文简体专用、日语不用」的字；「了」「都」「也」「所」「以」这类
@@ -377,7 +428,7 @@ function toWord(raw) {
     end_ms: Math.round(end),
     text,
     punctuation: String((raw && raw.punctuation) || ''),
-    confidence: isFinite(conf) ? conf : null
+    confidence: isFinite(conf) && conf > 0 ? conf : null
   };
 }
 
@@ -570,7 +621,7 @@ export function cuesFromTranscript(t0, maxCues) {
       punct: String(w.punctuation || ''),
       start: Number(w.begin_time != null ? w.begin_time : w.start_ms),
       end: Number(w.end_time != null ? w.end_time : w.end_ms),
-      confidence: isFinite(Number(w.confidence)) ? Number(w.confidence) : null
+      confidence: isFinite(Number(w.confidence)) && Number(w.confidence) > 0 ? Number(w.confidence) : null
     }))
     .filter(w => w.text.trim() && isFinite(w.start) && isFinite(w.end) && w.end > w.start)
     .sort((a, b) => a.start - b.start);

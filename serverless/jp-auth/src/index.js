@@ -4,7 +4,7 @@ import { isMatroska, needsFaststartFix } from './media.js';
 import { cueConflictsLang, fromOf, guessLangFromCues, langOfSource } from './lang.js';
 import {
   addCueFlag, applyAsrFix, cuesFromTranscript, explainGenreRule, genreRule, hotwordsFromTerms,
-  lineIssues, mergeAsrFix, mergeGlossary, qwenTranscript,
+  lineIssues, mergeAsrFix, mergeGlossary, qwenFiletransTranscript, qwenTranscript,
   markAllCueFlags, normalizeGenre, parseTerms, resolveExplainLang, sanitizeCueFlags,
   sanitizeExplanation, validateExplanation, validateTranslations
 } from './quality.js';
@@ -1899,9 +1899,12 @@ const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
 const ASR_MODEL = 'fun-asr';
 /* W73：qwen-audio-3.1-asr-flash（多模态生成接口，同步返回词级时间戳与标点）。
    2026-12-18 实测：演唱 + 日英混排（明日晴れるかな 297 秒）明显优于 fun-asr，
-   普通朗读主题 CER 0–5%（数字写法差异），代价是接口不支持异步任务且没有 confidence 字段
-   （low_conf 标记只在 fun-asr 路径产生）。≤300 秒的音频走它；更长或调用失败回退 fun-asr。 */
+   普通朗读主题与真值仅写法差异。模型规格：同步接口 ≤5 分钟；长音频用异步
+   qwen-audio-3.1-asr-flash-filetrans（≤12 小时 / 2GB，返回 sentences[].words[] 含 confidence）。
+   路由：≤300 秒走同步（延迟低）；>300 秒或时长未知走 filetrans；两者都失败才回退 fun-asr。
+   三者都支持 terms → parameters.vocabulary 热词。 */
 const QWEN_ASR_MODEL = 'qwen-audio-3.1-asr-flash';
+const QWEN_ASR_FILETRANS_MODEL = 'qwen-audio-3.1-asr-flash-filetrans';
 const QWEN_ASR_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
 const QWEN_ASR_MAX_SEC = 300;
 const QWEN_ASR_CLAIM_STALE_MS = 120000;
@@ -2029,8 +2032,9 @@ async function ingestAsr(env, uid, body, request, cors) {
   }
 
   const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
-  /* W73：≤300 秒的新任务走 qwen-audio-3.1-asr-flash（演唱 / 混排明显更准；
-     同步接口，结果在 /ingest-status 里取回，见 pollQwenAsr）；更长的走 fun-asr */
+  /* W73：≤300 秒走 qwen-audio-3.1-asr-flash 同步接口（结果在 /ingest-status 里取回，见 pollQwenAsr）；
+     超过 300 秒或时长未知走 qwen-audio-3.1-asr-flash-filetrans 异步任务（≤12 小时）；
+     filetrans 提交失败才回退 fun-asr */
   if (est > 0 && est <= QWEN_ASR_MAX_SEC) {
     await env.DB.prepare(
       'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
@@ -2043,7 +2047,12 @@ async function ingestAsr(env, uid, body, request, cors) {
       remainingSeconds: projected.remaining
     }, 200, cors);
   }
-  const sub = await submitFunAsrTask(env, row, fileUrl);
+  let usedModel = QWEN_ASR_FILETRANS_MODEL;
+  let sub = await submitAsyncAsrTask(env, usedModel, row, fileUrl);
+  if (!sub.ok || !sub.taskId) {
+    usedModel = ASR_MODEL;
+    sub = await submitFunAsrTask(env, row, fileUrl);
+  }
   if (!sub.ok || !sub.taskId) {
     if (!paid) {
       /* 没提交成功就退回占用的时长 */
@@ -2057,7 +2066,7 @@ async function ingestAsr(env, uid, body, request, cors) {
   }
   await env.DB.prepare(
     'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('asr', sub.taskId, ASR_MODEL, Date.now(), id).run();
+  ).bind('asr', sub.taskId, usedModel, Date.now(), id).run();
   const projected = ingestQuotaState(asrUsed + est, cap);
   return json({
     ok: true, id, status: 'asr',
@@ -2067,8 +2076,8 @@ async function ingestAsr(env, uid, body, request, cors) {
   }, 200, cors);
 }
 
-/* W73：fun-asr 异步提交（长音频 / qwen 失败回退共用）。 */
-async function submitFunAsrTask(env, row, fileUrl) {
+/* W73：异步提交（qwen filetrans / fun-asr 共用；同一提交接口与轮询接口）。 */
+async function submitAsyncAsrTask(env, model, row, fileUrl) {
   const res = await fetch(ASR_SUBMIT, {
     method: 'POST',
     headers: {
@@ -2076,11 +2085,15 @@ async function submitFunAsrTask(env, row, fileUrl) {
       'Content-Type': 'application/json',
       'X-DashScope-Async': 'enable'
     },
-    body: JSON.stringify(Object.assign({ model: ASR_MODEL, input: { file_urls: [fileUrl] } },
+    body: JSON.stringify(Object.assign({ model: model, input: { file_urls: [fileUrl] } },
       asrParamsFor(row.glossary, row.asr_fix)))
   });
   const d = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, d: d, taskId: d && d.output && d.output.task_id };
+}
+
+function submitFunAsrTask(env, row, fileUrl) {
+  return submitAsyncAsrTask(env, ASR_MODEL, row, fileUrl);
 }
 
 async function saveCues(env, id, cues) {
@@ -2148,6 +2161,17 @@ async function ingestPoll(env, uid, url, cors, request) {
     return json({ ok: true, id, status: 'asr' }, 200, cors);
   }
   if (st !== 'SUCCEEDED') {
+    /* qwen filetrans 失败时再回退 fun-asr 一次，避免长任务直接失败 */
+    if (row.model === QWEN_ASR_FILETRANS_MODEL) {
+      const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
+      const fb = await submitFunAsrTask(env, row, fileUrl);
+      if (fb.ok && fb.taskId) {
+        await env.DB.prepare(
+          'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+        ).bind('asr', fb.taskId, ASR_MODEL, Date.now(), id).run();
+        return json({ ok: true, id, status: 'asr' }, 200, cors);
+      }
+    }
     const err = (d && (d.output && (d.output.message || d.output.task_status))) || '转写失败';
     await ingestReleaseReserved(env, uid, id, row);
     await markIngest(env, id, 'failed', err);
@@ -2162,7 +2186,8 @@ async function ingestPoll(env, uid, url, cors, request) {
     return json({ ok: false, id, status: 'failed', error: '没有拿到转写结果' }, 200, cors);
   }
   const tr = await (await fetch(tu)).json().catch(() => ({}));
-  const t0 = ((tr.transcripts || [])[0]) || {};
+  let t0 = ((tr.transcripts || [])[0]) || {};
+  if (row.model === QWEN_ASR_FILETRANS_MODEL) t0 = qwenFiletransTranscript(t0);
   return await finishIngest(env, uid, id, row, t0, cuesFromTranscript(t0), cors);
 }
 
@@ -2255,6 +2280,9 @@ async function pollQwenAsr(env, uid, row, cors, request) {
   const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
   let t0 = null;
   try {
+    const asp = asrParamsFor(row.glossary, row.asr_fix);
+    const qparams = { format: qwenFormatOfKey(row.object_key) };
+    if (asp.parameters && asp.parameters.vocabulary) qparams.vocabulary = asp.parameters.vocabulary;
     const res = await fetch(QWEN_ASR_URL, {
       method: 'POST',
       headers: {
@@ -2265,7 +2293,7 @@ async function pollQwenAsr(env, uid, row, cors, request) {
       body: JSON.stringify({
         model: QWEN_ASR_MODEL,
         input: { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data: fileUrl } }] }] },
-        parameters: { format: qwenFormatOfKey(row.object_key) }
+        parameters: qparams
       })
     });
     const payload = await res.json().catch(() => ({}));
@@ -2276,12 +2304,17 @@ async function pollQwenAsr(env, uid, row, cors, request) {
   if (t0) {
     return await finishIngest(env, uid, id, row, t0, cuesFromTranscript(t0), cors);
   }
-  /* 回退 fun-asr 异步任务；还不行就按失败处理并退回预占额度 */
-  const sub = await submitFunAsrTask(env, row, fileUrl);
+  /* 同步失败先回退 qwen filetrans 异步任务，再不行回退 fun-asr；都失败才按失败处理并退回预占额度 */
+  let fbModel = QWEN_ASR_FILETRANS_MODEL;
+  let sub = await submitAsyncAsrTask(env, fbModel, row, fileUrl);
+  if (!sub.ok || !sub.taskId) {
+    fbModel = ASR_MODEL;
+    sub = await submitFunAsrTask(env, row, fileUrl);
+  }
   if (sub.ok && sub.taskId) {
     await env.DB.prepare(
       'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
-    ).bind('asr', sub.taskId, ASR_MODEL, Date.now(), id).run();
+    ).bind('asr', sub.taskId, fbModel, Date.now(), id).run();
     return json({ ok: true, id, status: 'asr' }, 200, cors);
   }
   const d = sub.d;
