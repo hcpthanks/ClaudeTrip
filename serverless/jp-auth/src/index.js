@@ -4207,8 +4207,8 @@ function issueText(issues, labels) {
  * /translate（format='single'）与 /translate-track（format='lines'）都调它；
  * 管理员批量接口（/admin/translate-batch）与回译核对同样走它，口径只有一套。
  * 提示词来自 prompts.js，体裁规则来自 quality.js；这里不写任何提示词正文。 */
-async function translateCore(env, cfg, opts) {
-  const o = opts || {};
+export async function translateCore(env, cfg, opts) {
+  const o = opts || {}; const chat = typeof o.chatFn === 'function' ? o.chatFn : function (task, c, s, u, m) { return aiChat(env, task, c, s, u, m); };
   const texts = Array.isArray(o.texts) ? o.texts.map(t => String(t == null ? '' : t)) : [];
   if (!texts.length) return { ok: false, status: 400, error: '没有要翻译的文字' };
   const cueFlags = Array.isArray(o.flags) ? o.flags : [];
@@ -4230,7 +4230,7 @@ async function translateCore(env, cfg, opts) {
 
   if (single) {
     const text = texts[0];
-    let up = await aiChat(env, 'ai.translate', cfg, sys, text, 400);
+    let up = await chat('ai.translate', cfg, sys, text, 400);
     if (!up.ok) return { ok: false, status: up.status, error: up.error };
     let pt = up.pt || Math.round(text.length * 1.2);
     let ct = up.ct || Math.round(text.length * 1.2);
@@ -4239,7 +4239,7 @@ async function translateCore(env, cfg, opts) {
     if (issues.length && retryBudget > 0) {
       const strict = sys + '\n\n上一次译文不合格（' + issueText(issues, TRANSLATE_ISSUE_TEXT) +
         '）。只输出译文：删掉残留的原文字符，数字照原文保留，不要照抄原文。';
-      const again = await aiChat(env, 'ai.translate', cfg, strict, text, 400);
+      const again = await chat('ai.translate', cfg, strict, text, 400);
       if (again.ok) {
         up = again; pt += again.pt || 0; ct += again.ct || 0;
         if (!lineIssues(text, again.reply, direction, null).length) reply = again.reply;
@@ -4254,7 +4254,7 @@ async function translateCore(env, cfg, opts) {
   let pt = 0, ct = 0, usedModel = model;
   const out = new Array(texts.length).fill(null);
   const attempted = new Set();
-  const up = await aiChat(env, 'ai.translate', cfg, sys, lines,
+  const up = await chat('ai.translate', cfg, sys, lines,
     Math.min(4000, texts.length * 80 + 300));
   if (!up.ok) return { ok: false, status: up.status, error: up.error };
   pt += up.pt || 0; ct += up.ct || 0; usedModel = up.model || usedModel;
@@ -4266,7 +4266,7 @@ async function translateCore(env, cfg, opts) {
   texts.forEach(function (t, i) { if (!out[i]) missingIdx.push(i); });
   if (missingIdx.length && retryBudget > 0) {
     const ask = missingIdx.map(function (i, k) { return (k + 1) + '. ' + texts[i]; }).join('\n');
-    const fill = await aiChat(env, 'ai.translate', cfg,
+    const fill = await chat('ai.translate', cfg,
       sys + '\n\n上一次漏了 ' + missingIdx.length + ' 句。下面只列漏掉的句子，' +
       '请按序号从 1 开始逐句补译，输出行数必须等于 ' + missingIdx.length + '。',
       ask, Math.min(4000, missingIdx.length * 80 + 300));
@@ -4299,7 +4299,7 @@ async function translateCore(env, cfg, opts) {
       }).join('\n');
       const strict = sys + '\n\n下面几句上一次未通过校验，只重译这几句：删掉残留的原文字符，' +
         '术语按约定译，数字照原文保留，不要照抄原文。';
-      const fix = await aiChat(env, 'ai.translate', cfg, strict, badLines,
+      const fix = await chat('ai.translate', cfg, strict, badLines,
         Math.min(4000, retryDetails.length * 90 + 300));
       if (fix.ok) {
         pt += fix.pt || 0; ct += fix.ct || 0; review.retried = retryDetails.length;
