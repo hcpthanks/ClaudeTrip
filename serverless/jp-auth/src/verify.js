@@ -7,8 +7,8 @@
  * 纯函数，不联网、不读环境；node test-verify.mjs 覆盖每个 H 项的正负样本。
  */
 
-export const VERIFY_VALIDATOR_VERSION = 1;
-export const VERIFY_PROMPT_VERSION = 2;
+export const VERIFY_VALIDATOR_VERSION = 2;
+export const VERIFY_PROMPT_VERSION = 3;
 
 const KANA = /[぀-ヿ]/;
 const LEN_BOUNDS = {
@@ -204,6 +204,26 @@ export function checkRoundtrip(opts) {
 
 /* judge 输出必须是 JSON 对象：{missing, added, changed, teaching}，每项是短语数组。
    解析失败返回 { ok:false }，调用方判 unknown，绝不猜。 */
+/* 单条差异可能是字符串，也可能是模型偶尔返回的对象 {type, detail, ...}。
+   展示层只读可读文本；原始对象留在 raw 里供后台/审计，不丢掉证据。 */
+export function judgeItemText(x) {
+  if (typeof x === 'string') return x.trim();
+  if (x == null) return '';
+  if (typeof x !== 'object') return String(x).trim();
+  if (Array.isArray(x)) return x.map(judgeItemText).filter(Boolean).join('；');
+  const direct = x.detail || x.message || x.text || x.reason || x.note || x.description;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  const labels = {
+    type: '类型', kind: '类型', before: '原句', after: '回译', from: '原句', to: '回译',
+    source: '原句', target: '回译', original: '原句', back: '回译', term: '词语', severity: '程度'
+  };
+  return Object.keys(x).map(k => {
+    const v = x[k];
+    if (v == null || v === '') return '';
+    return (labels[k] || k) + '：' + judgeItemText(v);
+  }).filter(Boolean).join('；').trim();
+}
+
 export function parseJudge(reply) {
   const text = String(reply || '').trim();
   if (!text) return { ok: false };
@@ -219,10 +239,10 @@ export function parseJudge(reply) {
     const v = data[k];
     if (v == null) { out[k] = []; continue; }
     if (!Array.isArray(v)) return { ok: false };
-    out[k] = v.map(x => typeof x === 'string' ? x : JSON.stringify(x)).filter(Boolean).slice(0, 12);
+    out[k] = v.map(judgeItemText).filter(Boolean).slice(0, 12);
   }
   if (!('missing' in data) && !('added' in data) && !('changed' in data)) return { ok: false };
-  return { ok: true, data: out };
+  return { ok: true, data: out, raw: data };
 }
 
 /* 硬规则 + judge 合成最终判定。
@@ -234,11 +254,13 @@ export function parseJudge(reply) {
 export function combineVerdict(hardResult, judge) {
   const base = hardResult || { verdict: 'unknown', issues: [], hard: [], soft: [] };
   const issues = (base.issues || []).slice();
+  const judgeData = judge && judge.ok ? judge.data : null;
+  const judgeRaw = judge && judge.ok && judge.raw ? judge.raw : null;
   if (base.verdict === 'bad') {
-    return { verdict: 'bad', issues: issues, judge: judge && judge.ok ? judge.data : null };
+    return { verdict: 'bad', issues: issues, judge: judgeData, judgeRaw: judgeRaw };
   }
-  if (base.verdict === 'unknown') return { verdict: 'unknown', issues: issues, judge: null };
-  if (!judge || !judge.ok) return { verdict: 'unknown', issues: issues, judge: null };
+  if (base.verdict === 'unknown') return { verdict: 'unknown', issues: issues, judge: null, judgeRaw: null };
+  if (!judge || !judge.ok) return { verdict: 'unknown', issues: issues, judge: null, judgeRaw: null };
   const d = judge.data;
   const serious = [].concat(
     d.missing.map(x => ({ code: 'J1', detail: '漏译：' + x })),
@@ -247,7 +269,7 @@ export function combineVerdict(hardResult, judge) {
   );
   const teaching = d.teaching.map(x => ({ code: 'J4', detail: '教学相关差异：' + x, soft: true }));
   issues.push.apply(issues, serious.concat(teaching));
-  if (serious.length) return { verdict: 'bad', issues: issues, judge: d };
-  if (teaching.length || base.soft.length) return { verdict: 'partial', issues: issues, judge: d };
-  return { verdict: 'ok', issues: issues, judge: d };
+  if (serious.length) return { verdict: 'bad', issues: issues, judge: d, judgeRaw: judgeRaw };
+  if (teaching.length || base.soft.length) return { verdict: 'partial', issues: issues, judge: d, judgeRaw: judgeRaw };
+  return { verdict: 'ok', issues: issues, judge: d, judgeRaw: judgeRaw };
 }

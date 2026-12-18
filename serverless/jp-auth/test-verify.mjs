@@ -132,6 +132,20 @@ test('judge 解析：带 Markdown 围栏也能取到 JSON', () => {
   assert.deepEqual(p.data.teaching, ['省略主语']);
 });
 
+test('judge 解析：对象条目转成可读文字并保留原始 JSON', () => {
+  const raw = '{"missing":[],"added":[],"changed":[{"type":"changed","detail":"程度副词变化：原句「ちっとも」在回译中变为「少しも」"}],"teaching":[]}';
+  const p = parseJudge(raw);
+  assert.equal(p.ok, true);
+  assert.equal(p.data.changed[0], '程度副词变化：原句「ちっとも」在回译中变为「少しも」');
+  assert.equal(p.data.changed[0].indexOf('{'), -1);
+  assert.equal(p.raw.changed[0].type, 'changed');
+  const v = combineVerdict({ verdict: 'ok', issues: [], hard: [], soft: [] }, p);
+  assert.equal(v.verdict, 'bad');
+  assert.equal(v.issues[0].detail, '语义改变：程度副词变化：原句「ちっとも」在回译中变为「少しも」');
+  assert.equal(v.issues[0].detail.indexOf('{"type"'), -1);
+  assert.equal(v.judgeRaw.changed[0].detail.indexOf('程度副词变化') >= 0, true);
+});
+
 test('judge 解析：非 JSON / 缺字段 / 非数组判失败', () => {
   assert.equal(parseJudge('这句一致。').ok, false);
   assert.equal(parseJudge('{"note":"x"}').ok, false);

@@ -4720,6 +4720,7 @@ async function verifyRoundtripCore(env, o) {
     ok: true, pt: pt, ct: ct, model: backRes.model || model,
     payload: {
       back: back, verdict: final.verdict, issues: final.issues || [], detail: final.judge || null,
+      rawJudge: final.judgeRaw || null,
       direction: from + '>' + to, from: from, to: to, genre: genre, judged: judging
     }
   };

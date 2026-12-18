@@ -4715,7 +4715,7 @@ const WB = (() => {
   window.JPLocal = JPLocal;
 })();
 
-/* ---------- 回译核对（W70/W74）：原文 | 译文 → 先判断 → 回译结果 + 我的译法 / 我的术语 ---------- */
+/* ---------- 回译核对（W70/W74/W75）：原文 | 译文 → 回译结果 → 先判断 → 我的译法 ---------- */
 (function () {
   if (window.JPVerify) return;
   var LABELS = { ok: '一致', partial: '基本一致', bad: '不一致', unknown: '无法判定' };
@@ -4723,14 +4723,22 @@ const WB = (() => {
   var ADVICE = {
     ok: '回译和原句对得上，没有发现明显的漏译、多译或语义变化。',
     partial: '回译和原句基本对得上，仍有少量差异可以留意。',
-    bad: '回译和原句有明显差异，看看下面列出的地方。',
+    bad: '回译和原句有明显差异，看看下面的差异说明。',
     unknown: '这句太短或回译没有产生有效结果，暂时无法判定。'
   };
   var ADVICE_JA = {
     ok: '戻した文は原文と合っています。明らかな抜け・付け足し・意味の変化は見つかりません。',
     partial: '戻した文はほぼ原文と合っています。小さな違いだけ気にかけてください。',
-    bad: '戻した文と原文に明らかな違いがあります。下の項目を見てください。',
+    bad: '戻した文と原文に明らかな違いがあります。下の説明を見てください。',
     unknown: '文が短いか、戻した結果が有効でないため、今は判定できません。'
+  };
+  var ISSUE_LABEL = {
+    H1: '数字', H2: '专名 / 术语', H3: '否定 / 疑问', H4: '语体 / 敬语', H5: '长度', H6: '无法判定',
+    J1: '漏译', J2: '多译', J3: '语义改变', J4: '教学提示'
+  };
+  var ISSUE_PREFIX = {
+    H1: '数字未保留：', H2: '专名 / 术语未保留：', J1: '漏译：', J2: '多出原文没有的内容：',
+    J3: '语义改变：', J4: '教学相关差异：'
   };
   /* W71：来源句 ASR 风险标记（只给用户看原因，不改判定） */
   var FLAG_TEXT = {
@@ -4738,7 +4746,7 @@ const WB = (() => {
     tiny_text: '这句识别得太短，可能漏字', dup_text: '这句可能重复识别了',
     low_conf: '机器对这句没把握'
   };
-  var pop = null, curApi = '';
+  var pop = null, mask = null, curApi = '';
   function T(zh, ja) {
     return document.documentElement.getAttribute('data-ui-lang') === 'ja' ? ja : zh;
   }
@@ -4748,7 +4756,10 @@ const WB = (() => {
     arr.forEach(function (f) { if (FLAG_TEXT[f] && out.indexOf(f) < 0) out.push(f); });
     return out;
   }
-  function close() { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; }
+  function close() {
+    if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
+    mask = null; pop = null;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -4769,11 +4780,18 @@ const WB = (() => {
       code: from === 'zh' ? T('中译日', '中→日') : T('日译中', '日→中'),
       src: from === 'zh' ? T('中文', '中国語') : T('日语', '日本語'),
       dst: to === 'zh' ? T('中文', '中国語') : T('日语', '日本語'),
-      back: to === 'zh' ? T('回译成中文', '中国語に戻す') : T('回译成日语', '日本語に戻す')
+      back: from === 'zh' ? T('回译成中文', '中国語に戻す') : T('回译成日语', '日本語に戻す')
     };
   }
   function verdictLabel(v) {
     return T(LABELS[v] || v || '', LABELS_JA[v] || v || '');
+  }
+  function issueLabel(x) { return T(ISSUE_LABEL[x && x.code] || '差异', ISSUE_LABEL[x && x.code] || '違い'); }
+  function issueText(x) {
+    var raw = (x && typeof x === 'object') ? String(x.detail || x.code || '') : String(x || '');
+    var pre = x && typeof x === 'object' ? ISSUE_PREFIX[x.code] : '';
+    if (pre && raw.indexOf(pre) === 0) raw = raw.slice(pre.length);
+    return raw.replace(/^\s*\{.*"detail"\s*:\s*"/, '').trim();
   }
   function compareText(tag, data) {
     if (!tag) {
@@ -4781,7 +4799,7 @@ const WB = (() => {
         return T('机器回译判定：' + verdictLabel(data.verdict) + '。选一个你的判断，可以对照看看。',
           '照合結果：' + verdictLabel(data.verdict) + '。自分の判断を選んで見比べてみましょう。');
       }
-      return T('先选一个你的判断；也可以直接看下面的回译结果。', 'まず自分の判断を選んでみましょう。下の照合結果を直接見てもよいです。');
+      return T('先选一个你的判断；也可以直接看上面的回译结果。', 'まず自分の判断を選んでみましょう。上の照合結果を直接見てもよいです。');
     }
     var mine = tag === 'ok' ? T('忠于原句', '原文に忠実') : T('有疑问', '疑問あり');
     if (!data || data.loading) return T('已记下你的判断：' + mine + '。等回译结果出来再对照。', '判断を記録しました：' + mine + '。照合結果が出たら見比べましょう。');
@@ -4789,7 +4807,7 @@ const WB = (() => {
     var v = data.verdict || 'unknown', tail;
     if (tag === 'ok' && v === 'ok') tail = T('想法一致。', '見立ては同じです。');
     else if (tag === 'doubt' && v === 'bad') tail = T('你抓住了差异。', '違いに気づけました。');
-    else if (tag === 'ok' && v === 'bad') tail = T('回译指出了差异，可以看看下面列出的地方。', '戻した文に違いがありました。下の項目を見てみましょう。');
+    else if (tag === 'ok' && v === 'bad') tail = T('回译指出了差异，可以看看上面的差异说明。', '戻した文に違いがありました。上の説明を見てみましょう。');
     else if (tag === 'doubt' && v === 'ok') tail = T('回译没有发现明显差异；你的疑问也许在原句或语境里。', '戻した文に明らかな違いはありません。疑問は原文や文脈にあるかもしれません。');
     else tail = T('可以对照回译再想想。', '戻した文と見比べてもう一度考えてみましょう。');
     return T('你的判断：', 'あなたの判断：') + mine + T(' · 回译结果：', ' · 照合結果：') + verdictLabel(v) + ' — ' + tail;
@@ -4842,7 +4860,9 @@ const WB = (() => {
     var root = document.getElementById('jpvLocal');
     if (!root) return;
     var editBox = document.getElementById('jpvEdit');
-    document.getElementById('jpvEditBtn').addEventListener('click', function () { editBox.hidden = !editBox.hidden; });
+    document.getElementById('jpvEditBtn').addEventListener('click', function () {
+      root.open = true; editBox.hidden = !editBox.hidden;
+    });
     document.getElementById('jpvTrSave').addEventListener('click', function () {
       var v = String(document.getElementById('jpvTrTa').value || '').trim();
       var st = document.getElementById('jpvTrStatus');
@@ -4856,10 +4876,10 @@ const WB = (() => {
     });
     var sendBox = document.getElementById('jpvSend');
     document.getElementById('jpvSendBtn').addEventListener('click', function () {
-      sendBox.hidden = !sendBox.hidden;
+      root.open = true; sendBox.hidden = !sendBox.hidden;
       var ta = document.getElementById('jpvSendTa');
       if (!ta.value) {
-        ta.value = T('原句：', '原文：') + (o.text || '') + '\n' + T('译文：', '訳文：') + (o.translation || '') + '\n' + T('我的说明：', 'メモ：');
+        ta.value = T('原句：', '原文：') + (o.text || '') + '\\n' + T('译文：', '訳文：') + (o.translation || '') + '\\n' + T('我的说明：', 'メモ：');
       }
       ta.focus();
     });
@@ -4894,60 +4914,87 @@ const WB = (() => {
       rerender();
     });
   }
+  function nextStep(v, sflags) {
+    var txt;
+    if (v === 'bad') txt = T('下一步：可写下我的译法对比，或把问题发给站方。如果原句有听写问题，先改原句再核对。', '次へ：自分の訳を書いて見比べるか、運営に送れます。原文の聞き取りに問題があれば先に原文を直してください。');
+    else if (v === 'partial') txt = T('下一步：基本一致，仍可展开下方写下我的译法。', '次へ：ほぼ一致です。下で自分の訳も書けます。');
+    else if (v === 'ok') txt = T('下一步：没有发现明显差异，可以继续阅读。', '次へ：明らかな違いはありません。そのまま読み進められます。');
+    else txt = T('下一步：这句太短或模型没有给出结果，可以稍后再试。', '次へ：文が短いか結果が得られませんでした。後でもう一度試せます。');
+    var btn = (v === 'bad' || v === 'partial') ? '<button type="button" class="jpv-b" id="jpvOpenMine">' + T('写下我的译法', '自分の訳を書く') + '</button>' : '';
+    return '<p class="jpv-next">' + esc(txt) + btn + '</p>';
+  }
   function resultHtml(data, dir, o, sflags) {
-    if (data.loading) return '<p class="jpv-note jpv-loading">' + T('正在回译并比对……', '原文に戻して照合しています……') + '</p>';
+    if (data.loading) {
+      return '<div class="jpv-loading"><span class="jpv-spinner" aria-hidden="true"></span>' +
+        T('正在把译文回译成原句语言，并与原句比对……', '訳文を原文の言語に戻して、原文と照合しています……') + '</div>';
+    }
     if (data.error) {
       return '<p class="jpv-err">' + esc(data.error) + '</p>' +
         '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvRetry">' + T('再试一次', 'もう一度') + '</button></div>';
     }
     var v = data.verdict || 'unknown';
-    var html = row(dir.back, data.back, 'jpv-back');
-    html += '<div class="jpv-verdictrow"><span class="jpv-verdict ' + esc(v) + '">' + esc(verdictLabel(v)) + '</span>' +
-      '<span class="jpv-advice">' + esc(T(ADVICE[v] || '', ADVICE_JA[v] || '')) + '</span></div>';
+    var html = '<div class="jpv-sec-head"><span class="jpv-stepnum">1</span><span>' + T('回译结果', '照合結果') + '</span>' +
+      '<span class="jpv-verdict ' + esc(v) + '">' + esc(verdictLabel(v)) + '</span></div>' +
+      '<p class="jpv-advice">' + esc(T(ADVICE[v] || '', ADVICE_JA[v] || '')) + '</p>';
+    html += '<div class="jpv-result-grid"><div class="jpv-back-card">' + row(dir.back, data.back, 'jpv-back') + '</div>';
+    html += '<div class="jpv-issues"><b>' + T('差异说明', '違いの説明') + '</b>';
     var issues = data.issues || [];
     if (issues.length) {
       html += '<ul>';
-      issues.forEach(function (x) { html += '<li>' + esc(x.detail || x.code || x) + '</li>'; });
+      issues.forEach(function (x) {
+        var code = (x && typeof x === 'object' && x.code) ? String(x.code) : '';
+        var cls = code === 'J4' ? 'teach' : ((x && x.soft) || code === 'H5' ? 'soft' : '');
+        html += '<li><span class="jpv-issue-tag ' + cls + '">' + esc(issueLabel(x)) + '</span>' +
+          '<span class="jpv-issue-text">' + esc(issueText(x)) + '</span></li>';
+      });
       html += '</ul>';
+    } else {
+      html += '<p class="jpv-note">' + T('没有发现数字、专名、否定或语义上的明显变化。', '数字・固有名詞・否定・意味に明らかな変化は見つかりません。') + '</p>';
     }
+    html += '</div></div>';
+    html += nextStep(v, sflags);
     html += '<p class="jpv-note">' + T('回译与判定由模型给出，只作核对参考；最后以你的判断为准。', '戻した文と判定はモデルの参考情報です。最後は自分の判断で。') + '</p>';
-    if (v === 'bad' && sflags.length) {
-      html += '<p class="jpv-note">' + T('可能是听写有误，先核对原句再看译文。', '聞き取り違いの可能性があります。先に原文を確かめてください。') + '</p>';
-    }
     return html;
   }
   function render(anchor, data, opts) {
     var o = opts || {};
     curApi = String(o.api || window.JPVerifyApi || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
     close();
+    mask = document.createElement('div');
+    mask.className = 'jpv-mask';
     pop = document.createElement('div');
     pop.className = 'jpv-pop';
     pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-modal', 'true');
     pop.setAttribute('aria-label', T('回译核对', '訳の照合'));
     var dir = dirOf(o, data);
     var sflags = surfaceFlags(o);
     var lsrc = lsrcOf(o), mine = window.JPLocal ? window.JPLocal.get(lsrc, o.text) : null;
     var tag = mine && mine.tag;
     var html = '<h4 class="jpv-h"><span>' + T('回译核对', '訳の照合') + '</span><span class="jpv-dir">' + esc(dir.code) + '</span>' +
+      '<span class="jpv-sub">' + T('把译文回译成原句语言，检查意思是否一致', '訳文を原文の言語に戻し、意味が合うか確かめる') + '</span>' +
       '<button type="button" aria-label="' + T('关闭', '閉じる') + '">×</button></h4><div class="jpv-body">';
     if (sflags.length) {
-      html += '<p class="jpv-flagnote">' + T('这句的来源识别可能有偏差（', '原文の聞き取りに誤りがあるかもしれません（') +
-        esc(sflags.map(function (f) { return FLAG_TEXT[f]; }).join('；')) + T('）', '）') + '</p>';
+      html += '<p class="jpv-flagnote">' + T('可能是听写有误：这句的来源识别可能有偏差（', '聞き取り違いの可能性があります：原文の認識に誤りがあるかもしれません（') +
+        esc(sflags.map(function (f) { return FLAG_TEXT[f]; }).join('；')) + T('）。先核对原句再看译文。', '）。先に原文を確かめてください。') + '</p>';
     }
-    html += '<div class="jpv-card">' + row(T('原文', '原文') + ' <span class="jpv-lang">' + dir.src + '</span>', o.text);
+    html += '<div class="jpv-pair"><div class="jpv-card jpv-card-src">' +
+      row(T('原文', '原文') + ' <span class="jpv-lang">' + dir.src + '</span>', o.text);
     if (typeof o.onPlay === 'function' || typeof o.onFix === 'function') {
       html += '<div class="jpv-tools">';
       if (typeof o.onPlay === 'function') html += '<button type="button" class="jpv-b jpv-play">▶ ' + T('听原句', '原文を聴く') + '</button>';
       if (typeof o.onFix === 'function') html += '<button type="button" class="jpv-b jpv-fix">' + T('原句听错了，改原句', '原文が違うなら直す') + '</button>';
       html += '</div><p class="jpv-note">' + T('核对只查译文是否忠于原句，不查原句是否听对；先听原声确认原句。', '照合は訳文が原文に忠実かだけを見ます。原文が正しいかは音声で確かめてください。') + '</p>';
     }
-    html += '</div><div class="jpv-card">' + row(T('参考译文', '参考訳') + ' <span class="jpv-lang">' + dir.dst + '</span>', o.translation) + '</div>';
-    html += '<div class="jpv-step jpv-judge"><p class="jpv-q">' + T('先自己判断：这句译文忠于原句吗？', 'まず自分で判断：この訳は原文に忠実ですか？') + '</p>';
+    html += '</div><div class="jpv-card jpv-card-tr">' +
+      row(T('参考译文', '参考訳') + ' <span class="jpv-lang">' + dir.dst + '</span>', o.translation) + '</div></div>';
+    html += '<div class="jpv-result jpv-step">' + resultHtml(data, dir, o, sflags) + '</div>';
+    html += '<div class="jpv-practice jpv-step"><div class="jpv-judge"><div class="jpv-sec-head"><span class="jpv-stepnum">2</span>' +
+      T('先自己判断：这句译文忠于原句吗？', 'まず自分で判断：この訳は原文に忠実ですか？') + '</div>';
     html += '<div class="jpv-btns">' +
       '<button type="button" class="jpv-b jpv-tag' + (tag === 'ok' ? ' on' : '') + '" data-tag="ok">' + T('忠于原句', '原文に忠実') + '</button>' +
       '<button type="button" class="jpv-b jpv-tag doubt' + (tag === 'doubt' ? ' on doubt' : '') + '" data-tag="doubt">' + T('有疑问', '疑問あり') + '</button></div>';
-    html += '<p class="jpv-compare" id="jpvCompare" aria-live="polite">' + esc(compareText(tag, data)) + '</p></div>';
-    html += '<div class="jpv-step jpv-result">' + resultHtml(data, dir, o, sflags) + '</div>';
+    html += '<p class="jpv-compare" id="jpvCompare" aria-live="polite">' + esc(compareText(tag, data)) + '</p></div></div>';
     html += localHtml(o) + '</div>';
     pop.innerHTML = html;
     pop.querySelector('h4 button').addEventListener('click', close);
@@ -4957,17 +5004,16 @@ const WB = (() => {
     if (fixBtn) fixBtn.addEventListener('click', function () { close(); try { o.onFix(); } catch (e) { } });
     var retry = pop.querySelector('#jpvRetry');
     if (retry) retry.addEventListener('click', function () { open(anchor, o); });
-    document.body.appendChild(pop);
+    mask.appendChild(pop);
+    document.body.appendChild(mask);
     bindLocal(o, function () { render(anchor, data, o); });
-    var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
-    var w = pop.offsetWidth, h = pop.offsetHeight;
-    var left = r ? Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8))
-                 : (window.innerWidth - w) / 2;
-    var top = r ? r.bottom + 8 : 80;
-    if (r && top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
-    top = Math.min(top, Math.max(8, window.innerHeight - h - 8));
-    pop.style.left = left + 'px';
-    pop.style.top = top + 'px';
+    var openMine = pop.querySelector('#jpvOpenMine');
+    if (openMine) openMine.addEventListener('click', function () {
+      var root = document.getElementById('jpvLocal');
+      var edit = document.getElementById('jpvEdit');
+      if (root) root.open = true;
+      if (edit) { edit.hidden = false; var ta = document.getElementById('jpvTrTa'); if (ta) { ta.focus(); ta.scrollIntoView({ block: 'nearest' }); } }
+    });
   }
   function open(anchor, opts) {
     var o = opts || {};
@@ -5009,6 +5055,9 @@ const WB = (() => {
     if (t && t.closest && t.closest('.jpv-pop, .jpv-btn, .ls-verify')) return;
     close();
   }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && pop) close();
+  });
   window.JPVerify = { open: open, close: close, api: 'https://api.hcpthanks.ccwu.cc' };
 })();
 
@@ -5165,6 +5214,8 @@ const READER_ZH = (() => {
     n.type = 'button';
     n.className = 'tr-ask';
     n.textContent = T('译', '訳');
+    n.title = T('翻译这篇里还没译的段落', 'この章の未訳の段落を翻訳');
+    n.setAttribute('aria-label', T('翻译还没译的段落', '未訳の段落を翻訳'));
     n.addEventListener('click', ev => { ev.stopPropagation(); translateAround(el); });
     const line = lineFor(el);
     line.after(n);
@@ -5207,7 +5258,7 @@ const READER_ZH = (() => {
             tg.setAttribute('data-no-tts', '');
             line.appendChild(tg);
           }
-          if (window.JPVerify) {
+          if (window.JPVerify && text.replace(/\s+/g, '').length >= 4) {
             const vb = document.createElement('button');
             vb.type = 'button';
             vb.className = 'jpv-btn';
