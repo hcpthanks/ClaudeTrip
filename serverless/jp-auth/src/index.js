@@ -24,6 +24,19 @@ import { aiCacheGet, aiCachePut } from './cache_store.js';
 import { cacheCuesHash, termsTagOf, translateCacheKey } from './cache_keys.js';
 import { flagOn, listFlags, loadFlags, setFlag } from './flags.js';
 import { writeJobManifest } from './manifest.js';
+import { r2Presign, hexOf } from './r2_sign.js';
+import {
+  resolveStoragePlan, loadAsrWallet, walletRemaining, asrWalletReserve, asrWalletRefund,
+  grantStorageOrder, grantAsrOrder, initialKeepUntil, finishKeepUntil, cleanupExpiredJobs,
+  STORE_PLANS, ASR_PACKS, DAY_MS, INGEST_MB, ingestAccount, ingestUsed, ingestFreeOn,
+  ingestFreeUsed, ingestMb, ingestQuotaState, walletQuotaState,
+  ingestReserveFree, ingestAdjustFree, ingestReleaseReserved
+} from './entitlements.js';
+import {
+  mediaAccessOk, mediaLinks, signedMediaUrl, cleanSha, findMediaCache, writeMediaCache,
+  bumpCacheHit, retryBlocked, concurrencyState, dispatchIngestAsr, resumeQueued,
+  dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
+} from './ingest_ext.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -872,6 +885,10 @@ export default {
       }
       if ((request.method === 'GET' || request.method === 'HEAD') && path.indexOf('/song-audio/') === 0) {
         const key = decodeURIComponent(path.slice('/song-audio/'.length));
+        /* W78：ingest/ 下的用户文件要带签名（?e=&s=）或管理员密钥；其他前缀仍公开 */
+        if (!(await mediaAccessOk(env, key, url, request))) {
+          return json({ ok: false, error: '链接已过期，请回到精听页重新打开' }, 403, cors);
+        }
         const isHead = request.method === 'HEAD';
         /* 状态码看客户端有没有要 Range，不看 R2 是否回了 range：
            整段取时 R2 也会带 offset 0 的 range，按它判断会把 200 误发成 206。 */
@@ -884,7 +901,8 @@ export default {
         headers.set('X-Content-Type-Options', 'nosniff');
         if (!shown.inline) headers.set('Content-Disposition', 'attachment');
         headers.set('Accept-Ranges', 'bytes');
-        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        headers.set('Cache-Control', key.indexOf('ingest/') === 0
+          ? 'private, max-age=3600' : 'public, max-age=31536000, immutable');
         if (file.etag) headers.set('ETag', file.etag);
         if (file.lastModified) headers.set('Last-Modified', file.lastModified);
         if (hasRange && file.range) {
@@ -1453,7 +1471,7 @@ function parseRange(header) {
 
 /* ---------- W34 音视频导入：上传与回收 ----------
    上传走 Worker 流式写入 R2，不把文件读进内存。
-   Key 规则 ingest/<uid>/<uuid>.<ext>，可被 /song-audio/ 公开路由读取。 */
+   Key 规则 ingest/<free|paid>/<uid>/<uuid>.<ext>；W78 起 /song-audio 只认签名或管理员密钥。 */
 
 const MEDIA_EXT = {
   'video/mp4': 'mp4',
@@ -1484,9 +1502,12 @@ async function ingestUpload(env, uid, request, cors) {
   if (ext === 'mkv') {
     return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
   }
-  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  const { user, paid, plan, limits, gift, freeCap, wallet } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
+  if (plan.inGrace) {
+    return json({ ok: false, error: '存储空间已到期，现在是 30 天只读宽限期，续费后才能继续上传' }, 403, cors);
   }
   const len = Number(request.headers.get('Content-Length') || 0);
   if (!len) return json({ ok: false, error: '缺少文件大小' }, 411, cors);
@@ -1496,8 +1517,9 @@ async function ingestUpload(env, uid, request, cors) {
   const used = await ingestUsed(env, uid, limits.days);
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
   const cap = paid ? limits.asrMin * 60 : freeCap;
-  if (asrUsed >= cap) {
-    return json({ ok: false, error: '转写额度已用完，新的上传需要开通精听包' }, 413, cors);
+  const wq = plan.mode === 'wallet' ? walletQuotaState(wallet, Date.now()) : null;
+  if (wq ? wq.stop : asrUsed >= cap) {
+    return json({ ok: false, error: '转写额度已用完，新的上传需要开通精听包或加购分钟包' }, 413, cors);
   }
   if (used.bytes + len > limits.totalMb * INGEST_MB) {
     return json({
@@ -1528,8 +1550,8 @@ async function ingestUpload(env, uid, request, cors) {
   }
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, uid, key, name, 'uploaded', len, now, now).run();
+    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, bytes, created_at, updated_at, keep_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, name, 'uploaded', len, now, now, initialKeepUntil(plan, now)).run();
   return json({ ok: true, id: id, key: key, size: len }, 200, cors);
 }
 
@@ -1542,108 +1564,7 @@ async function ingestReclaim(env, key) {
   ).bind('deleted', now, now, key).run();
 }
 
-/* ---------- R2 预签名（S3 SigV4，region=auto） ---------- */
-
-function hexOf(buf) {
-  const b = new Uint8Array(buf);
-  let s = '';
-  for (let i = 0; i < b.length; i++) s += b[i].toString(16).padStart(2, '0');
-  return s;
-}
-
-async function hmacBin(keyBytes, msg) {
-  const k = await crypto.subtle.importKey(
-    'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-  );
-  return crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg));
-}
-
-function rfc3986(s) {
-  return encodeURIComponent(s).replace(/[!'()*]/g,
-    (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-}
-
-async function r2Presign(env, method, key, expires) {
-  const ak = env.R2_ACCESS_KEY_ID;
-  const sk = env.R2_SECRET_ACCESS_KEY;
-  const account = env.R2_ACCOUNT_ID;
-  if (!ak || !sk || !account) return null;
-  const host = account + '.r2.cloudflarestorage.com';
-  const bucket = env.R2_BUCKET || 'jp-songs';
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const date = stamp.slice(0, 8);
-  const scope = date + '/auto/s3/aws4_request';
-  const path = '/' + bucket + '/' + key.split('/').map(rfc3986).join('/');
-  const query = [
-    'X-Amz-Algorithm=AWS4-HMAC-SHA256',
-    'X-Amz-Credential=' + rfc3986(ak + '/' + scope),
-    'X-Amz-Date=' + stamp,
-    'X-Amz-Expires=' + expires,
-    'X-Amz-SignedHeaders=host'
-  ].join('&');
-  const canonical = [method, path, query, 'host:' + host, '', 'host', 'UNSIGNED-PAYLOAD'].join('\n');
-  const sts = ['AWS4-HMAC-SHA256', stamp, scope, await sha256Hex(canonical)].join('\n');
-  let k = await hmacBin(new TextEncoder().encode('AWS4' + sk), date);
-  k = await hmacBin(k, 'auto');
-  k = await hmacBin(k, 's3');
-  k = await hmacBin(k, 'aws4_request');
-  const sig = hexOf(await hmacBin(k, sts));
-  return 'https://' + host + path + '?' + query + '&X-Amz-Signature=' + sig;
-}
-
-/* 精听额度：按身份分档。免费档可用 INGEST_FREE=0 整体关掉；
-   数值都能用环境变量覆盖，改档不用改代码。 */
-const INGEST_MB = 1024 * 1024;
-const INGEST_DEFAULTS = {
-  free: { totalMb: 1024, fileMb: 500, asrMin: 60, days: 30 },
-  paid: { totalMb: 10240, fileMb: 1024, asrMin: 600, days: 365 },
-};
-
-function ingestLimits(env, paid) {
-  const tag = paid ? 'PAID' : 'FREE';
-  const d = paid ? INGEST_DEFAULTS.paid : INGEST_DEFAULTS.free;
-  const pick = (key, fallback) => {
-    const v = Number(env['INGEST_' + tag + '_' + key]);
-    return v > 0 ? v : fallback;
-  };
-  return {
-    totalMb: pick('TOTAL_MB', d.totalMb),
-    fileMb: pick('FILE_MB', d.fileMb),
-    asrMin: pick('ASR_MIN', d.asrMin),
-    days: pick('DAYS', d.days),
-  };
-}
-
-async function ingestAccount(env, uid) {
-  const user = await loadUser(env, uid);
-  /* 精听包与阅读通票分开：只看 ingest_until。 */
-  const paid = !!(user && user.ingest_until > Date.now());
-  const limits = ingestLimits(env, paid);
-  /* 通票赠送的转写分钟，只送给阅读通票用户一次，不跟 IP / 设备绑定。 */
-  const gift = Math.max(0, Number(user && user.ingest_gift_sec) || 0);
-  return { user, paid, limits, gift, freeCap: limits.asrMin * 60 + gift };
-}
-
-/* bytes 只算还在的文件（删了就释放空间）；秒数要算所有转写过的任务，
-   包括后来删掉的——转写成本已经花了，删文件不能把分钟退回来。 */
-async function ingestUsed(env, uid, days, skipId) {
-  const since = Date.now() - days * 86400000;
-  const row = await env.DB.prepare(
-    'SELECT COALESCE(SUM(CASE WHEN deleted_at IS NULL THEN bytes ELSE 0 END),0) AS bytes, ' +
-    'COALESCE(SUM(audio_seconds),0) AS secs ' +
-    'FROM ingest_jobs WHERE user_id = ? AND created_at >= ? AND id != ?'
-  ).bind(uid, since, skipId || '').first();
-  return { bytes: Number(row && row.bytes) || 0, seconds: Number(row && row.secs) || 0 };
-}
-
-function ingestFreeOn(env) {
-  return String(env.INGEST_FREE === undefined ? '1' : env.INGEST_FREE) !== '0';
-}
-
-/* 免费转写是一次性的：累计在 users.ingest_free_sec，只增不减。 */
-function ingestFreeUsed(user) {
-  return Math.max(0, Number(user && user.ingest_free_sec) || 0);
-}
+/* 精听额度：免费 / 老精听包 / 存储档，规则和数值见 src/entitlements.js（W78）。 */
 
 async function ingestSha256(s) {
   return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -1717,70 +1638,29 @@ async function ingestClaimFree(env, uid, request, fp) {
 }
 
 /* 提交转写时先占用时长，防止并发提交绕过额度。 */
-async function ingestReserveFree(env, uid, add, cap) {
-  const n = Math.max(0, Math.round(Number(add) || 0));
-  if (!n) return true;
-  const r = await env.DB.prepare(
-    'UPDATE users SET ingest_free_sec = ingest_free_sec + ? ' +
-    'WHERE id = ? AND ingest_free_sec + ? <= ?'
-  ).bind(n, uid, n, cap).run();
-  return !!(r && r.meta && Number(r.meta.changes) > 0);
-}
-
-async function ingestAdjustFree(env, uid, delta) {
-  const d = Math.round(Number(delta) || 0);
-  if (!d) return;
-  await env.DB.prepare(
-    'UPDATE users SET ingest_free_sec = CASE WHEN ingest_free_sec + ? < 0 THEN 0 ' +
-    'ELSE ingest_free_sec + ? END WHERE id = ?'
-  ).bind(d, d, uid).run();
-}
-
 /* 转写额度分级（W55）：95% 提示续费，98% 拒绝新任务，100% 终止。
    只用于「是否还能开始新任务」；已完成任务的实际时长在 ingestPoll 里校正。 */
-const INGEST_WARN_RATIO = 0.95;
-const INGEST_STOP_RATIO = 0.98;
-
-function ingestQuotaState(usedSec, capSec) {
-  const cap = Math.max(1, Number(capSec) || 0);
-  const used = Math.max(0, Number(usedSec) || 0);
-  const ratio = used / cap;
-  return {
-    used: used,
-    cap: cap,
-    ratio: ratio,
-    percent: Math.min(100, Math.round(ratio * 100)),
-    remaining: Math.max(0, cap - used),
-    warn: ratio >= INGEST_WARN_RATIO && ratio < INGEST_STOP_RATIO,
-    stop: ratio >= INGEST_STOP_RATIO
-  };
-}
-
-/* 任务失败时把提交时预占的免费时长退回，避免额度白扣。付费档不预占。 */
-async function ingestReleaseReserved(env, uid, jobId, row) {
-  const reserved = Math.max(0, Number(row && row.reserved_seconds) || 0);
-  if (!reserved) return;
-  await ingestAdjustFree(env, uid, -reserved);
-  await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?')
-    .bind(jobId).run();
-}
-
-function ingestMb(bytes) {
-  return Math.round(bytes / INGEST_MB * 10) / 10;
-}
 
 async function ingestQuota(env, uid, request, cors) {
-  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  const now = Date.now();
+  const { user, paid, plan, limits, gift, freeCap, wallet } = await ingestAccount(env, uid);
   const used = await ingestUsed(env, uid, limits.days);
   const fp = new URL(request.url).searchParams.get('fp') || '';
   const freeUsed = ingestFreeUsed(user);
   /* 通票赠送的额度跟账号走，不受 IP / 设备限制。 */
   const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp);
-  const asrCap = paid ? limits.asrMin * 60 : freeCap;
-  const qs = ingestQuotaState(paid ? used.seconds : freeUsed, asrCap);
+  const walletMode = plan.mode === 'wallet';
+  const walletLeft = walletMode ? walletRemaining(wallet, now) : 0;
+  const asrCap = walletMode ? Math.max(1, walletLeft) : (paid ? limits.asrMin * 60 : freeCap);
+  const qs = walletMode ? walletQuotaState(wallet, now)
+    : ingestQuotaState(paid ? used.seconds : freeUsed, asrCap);
+  const displayDays = plan.mode === 'free' ? plan.keepDays
+    : (plan.mode === 'legacy' ? plan.keepDays
+      : Math.max(0, Math.ceil(((plan.expiresAt || now) - now) / DAY_MS)));
   return json({
     ok: true,
     tier: paid ? 'paid' : 'free',
+    planTier: plan.tier,
     freeOn: ingestFreeOn(env),
     freeBlocked: taken,
     freeUsedSeconds: freeUsed,
@@ -1789,11 +1669,22 @@ async function ingestQuota(env, uid, request, cors) {
     totalBytes: limits.totalMb * INGEST_MB,
     usedBytes: used.bytes,
     asrLimitSeconds: asrCap,
-    asrUsedSeconds: qs.used,
+    asrUsedSeconds: walletMode ? 0 : qs.used,
     asrUsedPercent: qs.percent,
     asrWarn95: qs.warn,
     asrStop98: qs.stop,
-    days: limits.days
+    days: displayDays,
+    plan: {
+      tier: plan.tier, mode: plan.mode, writeOk: plan.writeOk !== false, inGrace: !!plan.inGrace,
+      expiresAt: plan.expiresAt || 0, graceUntil: plan.graceUntil || 0,
+      quotaBytes: plan.quotaBytes, fileBytes: plan.fileBytes, keepDays: plan.keepDays || 0,
+      subtitleDays: 180
+    },
+    asr: {
+      mode: plan.mode, remainingSeconds: walletMode ? walletLeft : qs.remaining,
+      limitSeconds: asrCap, usedSeconds: walletMode ? 0 : qs.used,
+      expiresAt: walletMode && wallet ? Number(wallet.expires_at) || 0 : 0
+    }
   }, 200, cors);
 }
 
@@ -1804,19 +1695,34 @@ async function ingestSign(env, uid, body, request, cors) {
   if (ext === 'mkv') {
     return json({ ok: false, error: 'mkv 浏览器基本放不了，请先转成 mp4（H.264）' }, 415, cors);
   }
-  const { user, paid, limits, gift, freeCap } = await ingestAccount(env, uid);
+  const { user, paid, plan, limits, gift, freeCap, wallet } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
+  if (plan.inGrace) {
+    return json({ ok: false, error: '存储空间已到期，现在是 30 天只读宽限期，续费后才能继续上传' }, 403, cors);
   }
   const size = Number(body.size) || 0;
   if (!size) return json({ ok: false, error: '缺少文件大小' }, 411, cors);
   if (size > limits.fileMb * INGEST_MB) {
     return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
   }
+  /* W78 同用户去重：同一指纹已经转写过就直接复用，不重传、不占额度 */
+  const sha = cleanSha(body.sha256);
+  if (sha) {
+    const hit = await findMediaCache(env, uid, sha, Date.now());
+    if (hit) {
+      await bumpCacheHit(env, hit.id);
+      return json({
+        ok: true, dedupe: true, id: hit.id, status: hit.status,
+        cues: hit.cue_count || 0, name: hit.name || ''
+      }, 200, cors);
+    }
+  }
   const used = await ingestUsed(env, uid, limits.days);
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
   const cap = paid ? limits.asrMin * 60 : freeCap;
-  const qs = ingestQuotaState(asrUsed, cap);
+  const qs = plan.mode === 'wallet' ? walletQuotaState(wallet, Date.now()) : ingestQuotaState(asrUsed, cap);
   if (qs.stop) {
     const full = qs.ratio >= 1;
     return json({
@@ -1848,8 +1754,8 @@ async function ingestSign(env, uid, body, request, cors) {
   if (!putUrl) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
   const now = Date.now();
   await env.DB.prepare(
-    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, uid, key, cleanName(body.name), 'pending_upload', now, now).run();
+    'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at, keep_until, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, uid, key, cleanName(body.name), 'pending_upload', now, now, initialKeepUntil(plan, now), sha || null).run();
   return json({
     ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type,
     quotaWarn: qs.warn, usedPercent: qs.percent, remainingSeconds: qs.remaining
@@ -1874,10 +1780,14 @@ async function ingestDone(env, uid, body, cors) {
     await ingestReclaim(env, row.object_key);
     return json({ ok: false, error: '视频索引在文件末尾，播放会一直缓冲。请重新上传，页面会自动整理。' }, 422, cors);
   }
-  const { paid, limits } = await ingestAccount(env, uid);
+  const { paid, plan, limits } = await ingestAccount(env, uid);
   if (!paid && !ingestFreeOn(env)) {
     await ingestReclaim(env, row.object_key);
     return json({ ok: false, error: '视频精听目前只对付费用户开放' }, 403, cors);
+  }
+  if (plan.inGrace) {
+    await ingestReclaim(env, row.object_key);
+    return json({ ok: false, error: '存储空间已到期，现在是 30 天只读宽限期，续费后才能继续上传' }, 403, cors);
   }
   /* 预签名不校验 Content-Length，body.size 可能是假的；以 R2 里的实际大小为准。 */
   if (head.size > limits.fileMb * INGEST_MB) {
@@ -1934,12 +1844,7 @@ function asrParamsFor(glossary, fix) {
   return { parameters: { vocabulary: vocab } };
 }
 
-/* 媒体播放 / 回源地址：默认与 Worker 同源；接 CDN 时只改 env.MEDIA_BASE，
-   CDN 按同样路径 /song-audio/<key> 回源即可。 */
-function mediaBase(env, request) {
-  const custom = String(env.MEDIA_BASE || '').replace(/\/+$/, '');
-  return custom || new URL(request.url).origin;
-}
+/* 媒体播放 / 回源地址见 ingest_ext.js 的 signedMediaUrl（W78 起 ingest/ 文件带签名） */
 
 async function ingestRow(env, uid, id) {
   if (!id) return null;
@@ -1996,11 +1901,20 @@ async function markIngest(env, id, status, error) {
   }
 }
 
+const asrDispatchDeps = () => ({ submit: submitAsyncAsrTask, fun: submitFunAsrTask, markFailed: markIngest, qwenModel: QWEN_ASR_MODEL, qwenMaxSec: QWEN_ASR_MAX_SEC, filetransModel: QWEN_ASR_FILETRANS_MODEL, asrModel: ASR_MODEL });
+
 async function ingestAsr(env, uid, body, request, cors) {
   const id = String(body.id || '');
   let row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  if (retryBlocked(row)) {
+    return json({
+      ok: false, code: 'retry_limit',
+      error: '这个文件已经重试 ' + INGEST_MAX_RETRY + ' 次都没成功，请换个文件或联系站长'
+    }, 429, cors);
+  }
   if (row.status === 'ready') return json({ ok: true, id, status: 'ready', cues: row.cue_count || 0 }, 200, cors);
+  if (row.status === 'queued') return json({ ok: true, id, status: 'queued' }, 200, cors);
   if (row.status === 'asr' && (row.asr_task_id || row.model === QWEN_ASR_MODEL)) {
     return json({ ok: true, id, status: 'asr' }, 200, cors);
   }
@@ -2008,86 +1922,77 @@ async function ingestAsr(env, uid, body, request, cors) {
   /* W73：提交识别前先继承账号级术语 / 纠错（重传不再丢），热词与转写后纠正都吃这一份 */
   row = await inheritUserTerms(env, uid, row);
 
-  const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
+  const { user, paid, plan, limits, freeCap, wallet } = await ingestAccount(env, uid);
+  const nowMs = Date.now();
   const used = await ingestUsed(env, uid, limits.days);
   const cap = paid ? limits.asrMin * 60 : freeCap;
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
-  const qs = ingestQuotaState(asrUsed, cap);
-  if (qs.stop) {
-    const full = qs.ratio >= 1;
-    return json({
-      ok: false,
-      error: full
-        ? '转写额度已到 100%，已强制停止。续费后再继续'
-        : '转写额度已用到 ' + qs.percent + '%，新的转写已停止。续费未成功，请开通精听包后再试',
-      code: full ? 'quota_stop_100' : 'quota_stop_98',
-      usedPercent: qs.percent,
-      remainingSeconds: qs.remaining
-    }, 403, cors);
-  }
-  /* 客户端报的时长不可全信：免费档先占位、出结果后按实际时长校正；付费档超了才作废。 */
+  const qs = plan.mode === 'wallet' ? walletQuotaState(wallet, nowMs) : ingestQuotaState(asrUsed, cap);
+  /* 客户端报的时长不可全信：先占位、出结果后按实际时长校正；付费档超了才作废。 */
   const est = Number(body.seconds) || Number(row.audio_seconds) || 0;
-  if (est > qs.remaining) {
-    return json({
-      ok: false,
-      error: '剩余转写额度 ' + Math.ceil(qs.remaining / 60) + ' 分钟，不够这个文件；到 100% 会强制停止',
-      code: 'quota_stop_100',
-      usedPercent: qs.percent,
-      remainingSeconds: qs.remaining
-    }, 403, cors);
-  }
-  if (!paid) {
+  const estSec = Math.max(0, Math.round(Number(est) || 0));
+  let source = '';
+  if (plan.mode === 'wallet' || qs.stop || est > qs.remaining) {
+    /* 存储档只吃钱包；免费 / 老精听包在原额度不够时也能用钱包里的分钟（加购包）。 */
+    if (await asrWalletReserve(env, uid, estSec, nowMs, id)) {
+      source = 'wallet';
+    } else if (plan.mode === 'wallet') {
+      const left = walletRemaining(await loadAsrWallet(env, uid), nowMs);
+      return json({
+        ok: false,
+        error: '转写分钟不够：剩余 ' + Math.floor(left / 60) + ' 分钟，不够这个文件。续费或加购分钟包后再试',
+        code: 'quota_stop_100', usedPercent: 100, remainingSeconds: left
+      }, 403, cors);
+    } else if (qs.stop) {
+      const full = qs.ratio >= 1;
+      return json({
+        ok: false,
+        error: full
+          ? '转写额度已到 100%，已强制停止。续费后再继续'
+          : '转写额度已用到 ' + qs.percent + '%，新的转写已停止。续费未成功，请开通精听包后再试',
+        code: full ? 'quota_stop_100' : 'quota_stop_98',
+        usedPercent: qs.percent, remainingSeconds: qs.remaining
+      }, 403, cors);
+    } else {
+      return json({
+        ok: false,
+        error: '剩余转写额度 ' + Math.ceil(qs.remaining / 60) + ' 分钟，不够这个文件；到 100% 会强制停止',
+        code: 'quota_stop_100', usedPercent: qs.percent, remainingSeconds: qs.remaining
+      }, 403, cors);
+    }
+  } else if (!paid) {
     /* 免费档先占住时长，防止同时提交多个任务绕过一次性额度 */
     if (!(await ingestReserveFree(env, uid, est, cap))) {
       return json({ ok: false, error: '剩余转写额度不够这个文件' }, 403, cors);
     }
-    await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
-      .bind(Math.max(0, Math.round(Number(est) || 0)), id).run();
+    source = 'free';
+  } else {
+    source = 'legacy';
   }
-
-  const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
-  /* W73：≤300 秒走 qwen-audio-3.1-asr-flash 同步接口（结果在 /ingest-status 里取回，见 pollQwenAsr）；
-     超过 300 秒或时长未知走 qwen-audio-3.1-asr-flash-filetrans 异步任务（≤12 小时）；
-     filetrans 提交失败才回退 fun-asr */
-  if (est > 0 && est <= QWEN_ASR_MAX_SEC) {
-    await env.DB.prepare(
-      'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
-    ).bind('asr', '', QWEN_ASR_MODEL, Date.now(), id).run();
-    const projected = ingestQuotaState(asrUsed + est, cap);
+  await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ?, asr_source = ? WHERE id = ?')
+    .bind(estSec, source, id).run();
+  if (row.status === 'failed') {
+    await env.DB.prepare('UPDATE ingest_jobs SET retry_count = COALESCE(retry_count, 0) + 1 WHERE id = ?').bind(id).run();
+  }
+  const after = source === 'wallet'
+    ? { warn: false, percent: 0, remaining: Math.max(0, walletRemaining(wallet, nowMs) - estSec) }
+    : (function () {
+      const p2 = ingestQuotaState(asrUsed + est, cap);
+      return { warn: p2.warn || qs.warn, percent: p2.percent, remaining: p2.remaining };
+    })();
+  /* W78 并发队列：全局 / 单用户同时转写数到上限就先排队，进度由轮询或 cron 补发 */
+  const job = Object.assign({}, row, { reserved_seconds: estSec, asr_source: source });
+  const conc = await concurrencyState(env, uid, id);
+  if (conc.full) {
+    await env.DB.prepare("UPDATE ingest_jobs SET status = ?, queued_at = ?, error = NULL, updated_at = ? WHERE id = ?")
+      .bind('queued', nowMs, nowMs, id).run();
     return json({
-      ok: true, id, status: 'asr',
-      quotaWarn: projected.warn || qs.warn,
-      usedPercent: projected.percent,
-      remainingSeconds: projected.remaining
+      ok: true, id, status: 'queued', quotaWarn: after.warn,
+      usedPercent: after.percent, remainingSeconds: after.remaining
     }, 200, cors);
   }
-  let usedModel = QWEN_ASR_FILETRANS_MODEL;
-  let sub = await submitAsyncAsrTask(env, usedModel, row, fileUrl);
-  if (!sub.ok || !sub.taskId) {
-    usedModel = ASR_MODEL;
-    sub = await submitFunAsrTask(env, row, fileUrl);
-  }
-  if (!sub.ok || !sub.taskId) {
-    if (!paid) {
-      /* 没提交成功就退回占用的时长 */
-      await ingestAdjustFree(env, uid, -Math.max(0, Math.round(Number(est) || 0)));
-      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?').bind(id).run();
-    }
-    const d = sub.d;
-    const err = (d && (d.message || (d.output && d.output.message))) || ('提交失败 ' + sub.status);
-    await markIngest(env, id, 'failed', err);
-    return json({ ok: false, error: String(err) }, 502, cors);
-  }
-  await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('asr', sub.taskId, usedModel, Date.now(), id).run();
-  const projected = ingestQuotaState(asrUsed + est, cap);
-  return json({
-    ok: true, id, status: 'asr',
-    quotaWarn: projected.warn || qs.warn,
-    usedPercent: projected.percent,
-    remainingSeconds: projected.remaining
-  }, 200, cors);
+  const out = await dispatchIngestAsr(env, uid, job, request, asrDispatchDeps(), after);
+  return json(out.payload, out.status, cors);
 }
 
 /* W73：异步提交（qwen filetrans / fun-asr 共用；同一提交接口与轮询接口）。 */
@@ -2155,6 +2060,10 @@ async function ingestPoll(env, uid, url, cors, request) {
   const id = String(url.searchParams.get('id') || '');
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  if (row.status === 'queued') {
+    const q = await resumeQueued(env, uid, row, request, asrDispatchDeps());
+    return json(q.payload, q.status, cors);
+  }
   if (row.status !== 'asr') {
     return json({ ok: true, id, status: row.status, cues: row.cue_count || 0, error: row.error || '' }, 200, cors);
   }
@@ -2177,7 +2086,7 @@ async function ingestPoll(env, uid, url, cors, request) {
   if (st !== 'SUCCEEDED') {
     /* qwen filetrans 失败时再回退 fun-asr 一次，避免长任务直接失败 */
     if (row.model === QWEN_ASR_FILETRANS_MODEL) {
-      const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
+      const fileUrl = await signedMediaUrl(env, request, row.object_key);
       const fb = await submitFunAsrTask(env, row, fileUrl);
       if (fb.ok && fb.taskId) {
         await env.DB.prepare(
@@ -2218,10 +2127,27 @@ async function finishIngest(env, uid, id, row, t0, cues, cors) {
 
   const seconds = Math.round(Number(t0.content_duration_in_milliseconds || 0) / 1000) ||
     Math.round((Number(cues[cues.length - 1].end_ms) || 0) / 1000);
-  const { user, paid, limits, freeCap } = await ingestAccount(env, uid);
+  const { user, paid, plan, limits, freeCap } = await ingestAccount(env, uid);
   const cap = paid ? limits.asrMin * 60 : freeCap;
   let usedNow = 0;
-  if (paid) {
+  const isWallet = row.asr_source === 'wallet';
+  if (isWallet) {
+    /* 存储档 / 加购包：按实际时长结算，多退少补 */
+    const reserved = Math.max(0, Number(row.reserved_seconds) || 0);
+    const diff = seconds - reserved;
+    if (diff > 0 && !(await asrWalletReserve(env, uid, diff, Date.now(), id))) {
+      await env.DB.prepare(
+        'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
+      ).bind('failed', seconds, '转写分钟不够，已强制停止', Date.now(), id).run();
+      return json({
+        ok: false, id, status: 'failed', code: 'quota_stop_100',
+        error: '转写分钟不够，已强制停止，结果不交付', usedPercent: 100
+      }, 200, cors);
+    }
+    if (diff < 0) await asrWalletRefund(env, uid, -diff, Date.now(), 'settle', id);
+    await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
+      .bind(seconds, id).run();
+  } else if (paid) {
     const used = await ingestUsed(env, uid, limits.days, id);
     usedNow = used.seconds + seconds;
     if (usedNow > cap) {
@@ -2256,7 +2182,11 @@ async function finishIngest(env, uid, id, row, t0, cues, cors) {
     await saveCues(env, id, cues);
   } catch (e) {
     const err = '写入字幕失败：' + String((e && e.message) || e).slice(0, 200);
-    if (!paid) {
+    if (isWallet) {
+      await asrWalletRefund(env, uid, seconds, Date.now(), 'save_failed', id);
+      await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?')
+        .bind(id).run();
+    } else if (!paid) {
       await ingestAdjustFree(env, uid, -seconds);
       await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = 0 WHERE id = ?')
         .bind(id).run();
@@ -2264,15 +2194,24 @@ async function finishIngest(env, uid, id, row, t0, cues, cors) {
     await markIngest(env, id, 'failed', err);
     return json({ ok: false, id, status: 'failed', error: err }, 200, cors);
   }
+  const nowDone = Date.now();
   await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('ready', cues.length, seconds, lang, Date.now(), id).run();
+    'UPDATE ingest_jobs SET status = ?, cue_count = ?, audio_seconds = ?, lang = ?, error = NULL, updated_at = ?, keep_until = ? WHERE id = ?'
+  ).bind('ready', cues.length, seconds, lang, nowDone, finishKeepUntil(plan, nowDone), id).run();
+  await writeMediaCache(env, uid, row.sha256 || '', id, nowDone);
   try { await writeJobManifest(env, row, cues, { lang: lang, model: row.model || '' }); }
   catch (e) { console.error('manifest write failed', (e && e.message) || e); }
-  const qsNow = ingestQuotaState(usedNow, cap);
+  let quotaInfo = null;
+  if (isWallet) {
+    const left = walletRemaining(await loadAsrWallet(env, uid), nowDone);
+    quotaInfo = { warn: left > 0 && left < 300, percent: 0, remaining: left };
+  } else {
+    const qsNow = ingestQuotaState(usedNow, cap);
+    quotaInfo = { warn: qsNow.warn, percent: qsNow.percent, remaining: qsNow.remaining };
+  }
   return json({
     ok: true, id, status: 'ready', cues: cues.length, seconds,
-    quotaWarn: qsNow.warn, usedPercent: qsNow.percent, remainingSeconds: qsNow.remaining
+    quotaWarn: quotaInfo.warn, usedPercent: quotaInfo.percent, remainingSeconds: quotaInfo.remaining
   }, 200, cors);
 }
 
@@ -2293,7 +2232,7 @@ async function pollQwenAsr(env, uid, row, cors, request) {
   ).bind(QWEN_ASR_TASK_ID, now, id, QWEN_ASR_TASK_ID, now - QWEN_ASR_CLAIM_STALE_MS).run();
   if (!claim.meta || !claim.meta.changes) return json({ ok: true, id, status: 'asr' }, 200, cors);
 
-  const fileUrl = mediaBase(env, request) + '/song-audio/' + row.object_key;
+  const fileUrl = await signedMediaUrl(env, request, row.object_key);
   let t0 = null;
   try {
     const asp = asrParamsFor(row.glossary, row.asr_fix);
@@ -2358,7 +2297,9 @@ async function ingestCues(env, uid, url, cors, request) {
     lang: row.lang || guessLangFromCues(cuesOut),
     country: (request && request.cf && request.cf.country) || '',
     key: row.object_key, terms: row.glossary || mine.glossary || '',
-    fix: row.asr_fix || mine.asr_fix || '', cues: cuesOut
+    fix: row.asr_fix || mine.asr_fix || '', cues: cuesOut,
+    /* W78：ingest/ 媒体要签名才能读，精听页用 media.up / media.low（24 小时有效） */
+    media: await mediaLinks(env, row.object_key)
   }, 200, cors);
 }
 
@@ -2410,7 +2351,7 @@ async function ingestCuesImport(env, uid, body, cors) {
 async function ingestList(env, uid, url, cors) {
   const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 100);
   const rows = await env.DB.prepare(
-    'SELECT id, object_key, name, status, cue_count, audio_seconds, created_at FROM ingest_jobs ' +
+    'SELECT id, object_key, name, status, cue_count, audio_seconds, created_at, retry_count FROM ingest_jobs ' +
     'WHERE user_id = ? AND status != ? ORDER BY created_at DESC LIMIT ?'
   ).bind(uid, 'deleted', limit).all();
   const items = (rows.results || []).map((r) => ({
@@ -2419,6 +2360,7 @@ async function ingestList(env, uid, url, cors) {
     status: r.status,
     cues: r.cue_count || 0,
     seconds: r.audio_seconds || 0,
+    retryCount: r.retry_count || 0,
     createdAt: r.created_at
   }));
   return json({ ok: true, items }, 200, cors);
@@ -3929,7 +3871,18 @@ async function probeAiRoles(env) {
 }
 
 async function scheduled(event, env, ctx) {
+  const cron = String((event && event.cron) || '');
   const run = (async () => {
+    try {
+      const c = await cleanupExpiredJobs(env, Date.now(), 200);
+      if (c && c.removed) console.log('cleanup expired ingest jobs', c.removed);
+      const n = await dispatchQueuedJobs(env, asrDispatchDeps(), 5);
+      if (n) console.log('queued ingest dispatched', n);
+    } catch (e) {
+      console.error('cleanup failed', e && (e.stack || e.message) || e);
+    }
+    /* 每日 cron 只做到期清理；周一 09:00 的那次顺带跑模型探针 */
+    if (cron && cron !== '0 1 * * 1') return;
     try {
       const roles = await probeAiRoles(env);
       const bad = roles.filter(r => !r.ok);
@@ -4982,7 +4935,14 @@ const PAY_SKUS = {
   /* AI 人声按分钟卖：200 分钟 × 300 字/分钟 = 6 万字符。
      定价基准是百炼 qwen-audio-3.1-tts-plus 每万字符 ¥1.4（¥0.042/分钟），
      加 20% 后取整到 ¥0.05/分钟。 */
-  voice: { amount: 10, usd: 2, days: 730, chars: 60000, label: 'AI 人声 · 200 分钟' }
+  voice: { amount: 10, usd: 2, days: 730, chars: 60000, label: 'AI 人声 · 200 分钟' },
+  /* W78（2026-12-19）：存储档年付 + ASR 加购包。数值口径见 src/entitlements.js。 */
+  store100: { amount: 198, usd: 29, days: 365, label: '轻量存储 100G · 一年' },
+  store500: { amount: 898, usd: 129, days: 365, label: '中量存储 500G · 一年' },
+  store1t: { amount: 1798, usd: 259, days: 365, label: '大容量存储 1T · 一年' },
+  asr1000: { amount: 20, usd: 3, days: 365, label: '转写加购 · 1000 分钟' },
+  asr3000: { amount: 58, usd: 9, days: 365, label: '转写加购 · 3000 分钟' },
+  asr10000: { amount: 168, usd: 25, days: 365, label: '转写加购 · 10000 分钟' }
 };
 const PAY_ORDER_DAILY = 5;
 
@@ -5131,6 +5091,19 @@ async function completePayOrder(env, body) {
     mailTitle = 'AI 人声已到账';
     mailBody = '付款已核对，' + Math.round(add / 300) + ' 分钟 AI 朗读已记到账号，'
       + dayLabel(until) + ' 前有效。设置面板里选 AI 音色就能用，同一句重听不重复扣。';
+  } else if (STORE_PLANS[row.sku]) {
+    const g = await grantStorageOrder(env, user.id, row.sku, now);
+    until = g ? g.expiresAt : 0;
+    mailTitle = '存储空间已开通';
+    mailBody = '付款已核对，' + STORE_PLANS[row.sku].label + ' 开通到 ' + dayLabel(until) +
+      '：' + Math.round(g.quotaBytes / (1024 * 1024 * 1024)) + 'GB 空间、单文件 3GB、含 ' +
+      STORE_PLANS[row.sku].asrMin + ' 分钟转写。到期后还有 30 天只读宽限。';
+  } else if (ASR_PACKS[row.sku]) {
+    const g = await grantAsrOrder(env, user.id, row.sku, now, id);
+    until = g ? g.expiresAt : 0;
+    mailTitle = '转写分钟已到账';
+    mailBody = '付款已核对，' + ASR_PACKS[row.sku].label + ' 已记到账号，' +
+      dayLabel(until) + ' 前有效。';
   } else {
     return { ok: false, error: '订单商品不认识' };
   }
@@ -5184,7 +5157,9 @@ async function adminStats(env, days) {
     all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, " +
       'COUNT(*) AS n FROM users WHERE created_at >= ? GROUP BY d', since),
     first('SELECT COUNT(*) AS n, COALESCE(SUM(audio_seconds),0) AS secs, ' +
-      'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END),0) AS failed ' +
+      'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END),0) AS failed, ' +
+      'COALESCE(SUM(cache_hit),0) AS hits, COALESCE(SUM(retry_count),0) AS retries, ' +
+      'COALESCE(SUM(CASE WHEN retry_count >= 3 THEN 1 ELSE 0 END),0) AS retryMax ' +
       'FROM ingest_jobs WHERE created_at >= ?', 'failed', since),
     all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS d, " +
       'COUNT(*) AS n, COALESCE(SUM(audio_seconds),0) AS secs FROM ingest_jobs WHERE created_at >= ? GROUP BY d', since),
@@ -5293,11 +5268,24 @@ async function adminStats(env, days) {
     }
   });
 
+  const storagePlanRows = await all(
+    'SELECT tier, COUNT(*) AS n FROM storage_plans WHERE expires_at > ? GROUP BY tier', now);
+  const walletAgg = await first(
+    'SELECT COUNT(*) AS n, COALESCE(SUM(remaining_sec),0) AS sec FROM asr_wallet WHERE expires_at > ?', now);
+  /* W78 成本告警：队列 / 并发 / 排队时长 / 今日转写成本（阈值见 成本警告表格_20261219） */
+  const todaySec = ((ingestDaily || []).find(r => r.d === dayInShanghai(now)) || {}).secs || 0;
+  const ingestCost = await ingestCostSummary(env, ingestAgg, todaySec, cny);
+
   return {
     ok: true,
     days: span,
     since: since,
     now: now,
+    pricing: {
+      storagePlans: storagePlanRows,
+      walletUsers: Number(walletAgg && walletAgg.n) || 0,
+      walletSeconds: Number(walletAgg && walletAgg.sec) || 0
+    },
     orders: {
       pending: orders.pending,
       done: orders.done,
@@ -5321,8 +5309,11 @@ async function adminStats(env, days) {
       jobs: Number(ingestAgg && ingestAgg.n) || 0,
       seconds: rangeSec,
       failed: Number(ingestAgg && ingestAgg.failed) || 0,
+      cacheHits: Number(ingestAgg && ingestAgg.hits) || 0,
+      retries: Number(ingestAgg && ingestAgg.retries) || 0,
       storedBytes: Number(stored && stored.bytes) || 0,
-      storedFiles: Number(stored && stored.n) || 0
+      storedFiles: Number(stored && stored.n) || 0,
+      cost: ingestCost
     },
     tts: {
       chars: Number(ttsAgg && ttsAgg.chars) || 0,
