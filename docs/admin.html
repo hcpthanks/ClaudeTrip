@@ -202,7 +202,10 @@
   function fmt(n) { return n0(n).toLocaleString('zh-CN'); }
   function mins(sec) { return String(Math.round(n0(sec) / 6) / 10); }
   function gb(bytes) { return (n0(bytes) / 1073741824).toFixed(2) + ' GB'; }
-  function skuLabel(s) { return s === 'pass' ? '通票（两年）' : (s === 'ingest' ? '精听包（一年）' : (s === 'voice' ? 'AI 人声（200 分钟）' : String(s || '—'))); }
+  var SKU_NAMES = { pass: '通票（两年）', ingest: '精听包（一年）', voice: 'AI 人声（200 分钟）',
+    store100: '存储档 100G', store500: '存储档 500G', store1t: '存储档 1T',
+    asr1000: '转写 1000 分钟', asr3000: '转写 3000 分钟', asr10000: '转写 10000 分钟' };
+  function skuLabel(s) { return SKU_NAMES[s] || String(s || '—'); }
   function chLabel(c) { return c === 'paypal' ? 'PayPal' : (c === 'wechat' ? '微信' : String(c || '—')); }
   function stLabel(s) { return s === 'done' ? '已开通' : (s === 'rejected' ? '已驳回' : (s === 'pending' ? '待处理' : String(s || '—'))); }
   function stat(label, val, unit) {
@@ -231,9 +234,15 @@
       + '<tr><td>上传文件</td><td class="n">' + fmt(ig.jobs) + '</td><td class="n">' + (ig.failed ? '失败 ' + fmt(ig.failed) : '—') + '</td></tr>'
       + '<tr><td>转写时长</td><td class="n">' + mins(ig.seconds) + ' 分钟</td><td class="n">成本约 ¥' + c.asrRangeCny + '</td></tr>'
       + '<tr><td>存储占用</td><td class="n">' + gb(ig.storedBytes) + '</td><td class="n">' + fmt(ig.storedFiles) + ' 个文件</td></tr>'
+      + '<tr><td>去重 / 重试</td><td class="n">' + fmt(ig.cacheHits || 0) + ' 次命中</td><td class="n">' + fmt(ig.retries || 0) + ' 次重试</td></tr>'
       + '<tr><td>AI 人声合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人 · 浏览器朗读不计</td></tr>'
       + '<tr><td>阅读时长（登记用户）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人 · 游客不计</td></tr>'
       + '</tbody></table>';
+
+    var ic = ig.cost || {};
+    h += ic.alerts && ic.alerts.length
+      ? '<p class="adm-note">成本告警：' + esc(ic.alerts.map(function (x) { return x.text; }).join('；')) + '</p>'
+      : '<p class="adm-note">成本告警：本期无（失败率、去重命中、重试、排队、今日成本都在阈值内）</p>';
 
     var a = j.ai || {};
     var br = a.breaker || {};

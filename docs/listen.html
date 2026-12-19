@@ -864,6 +864,7 @@ body.is-embed .sel-bar { display: none; }
   var speedEl = document.getElementById('lsSpeed');
   var qualitySel = document.getElementById('lsQuality');
   var upKey = '';
+  var upUrl = '', lowUrl = '';
   var upCountry = '';
   var lowKey = '';
   var lowReady = false;
@@ -1215,6 +1216,14 @@ body.is-embed .sel-bar { display: none; }
   
   /* 上传媒体可能带低码率副本：视频 <key>.540.mp4，音频 <key>.96k.m4a。
      国内默认用副本，日本及其他默认原片；卡顿时自动降，手动选择存本机。 */
+  /* W78：/song-audio 的 ingest/ 文件要签名；upUrl / lowUrl 由 /ingest-cues 的 media 字段下发（24 小时有效），
+     没有时应答（老接口 / 演示 / 主题单元）退回公开路径。 */
+  function mediaPath(low) {
+    var k = low ? lowKey : upKey;
+    var u = low ? lowUrl : upUrl;
+    if (k && u) return u;
+    return '/song-audio/' + k;
+  }
   function lowKeyOf(k) {
     var s = String(k || '');
     var i = s.lastIndexOf('.');
@@ -1229,7 +1238,7 @@ body.is-embed .sel-bar { display: none; }
   }
   function applyQuality(force) {
     if (!media || !upKey) return;
-    var url = MEDIA + '/song-audio/' + (useLowNow() ? lowKey : upKey);
+    var url = MEDIA + mediaPath(useLowNow());
     if (!force && media.src && media.src.indexOf(url) >= 0) return;
     var t = media.currentTime || 0;
     var wasPlaying = !media.paused && media.readyState >= 3;
@@ -1241,7 +1250,7 @@ body.is-embed .sel-bar { display: none; }
     });
   }
   function startSource() {
-    if (!upKey || !lowKey) { media.src = MEDIA + '/song-audio/' + upKey; return; }
+    if (!upKey || !lowKey) { media.src = MEDIA + mediaPath(false); return; }
     var needProbe = (upCountry === 'CN' || qualityMode === 'low');
     var settled = false;
     function settle() {
@@ -1251,7 +1260,7 @@ body.is-embed .sel-bar { display: none; }
       applyQuality(true);
     }
     var timer = setTimeout(settle, needProbe ? 800 : 0);
-    fetch(MEDIA + '/song-audio/' + lowKey, { method: 'HEAD' }).then(function (r) {
+    fetch(MEDIA + mediaPath(true), { method: 'HEAD' }).then(function (r) {
       if (r.ok) lowReady = true;
       clearTimeout(timer);
       if (needProbe) settle();
@@ -1334,6 +1343,8 @@ body.is-embed .sel-bar { display: none; }
     trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
     refreshLangMode();
     upKey = (!DEMO && !TOPIC) ? String(d.key || '') : '';
+    upUrl = (!DEMO && !TOPIC && d.media) ? String(d.media.up || '') : '';
+    lowUrl = (!DEMO && !TOPIC && d.media) ? String(d.media.low || '') : '';
     upCountry = String((d && d.country) || '');
     lowKey = lowKeyOf(upKey);
     lowReady = false;

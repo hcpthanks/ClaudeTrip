@@ -29,6 +29,18 @@
 .im-opt-label { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .im-opt input[type=file] { display: block; margin-top: 5px; font-size: 12px; max-width: 100%; }
 .im-opt-name { margin: 5px 0 0; color: var(--accent); font-size: 12px; }
+.im-dir { margin: 16px 0 0; padding: 14px 14px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.im-dirbtn { display: block; width: 100%; min-height: 40px; border: 1px dashed var(--line-strong, #d3c3a8); border-radius: 10px;
+  background: transparent; color: var(--accent); font-family: inherit; font-size: 14px; cursor: pointer; }
+.im-dirbtn:disabled { opacity: .5; cursor: not-allowed; }
+.im-dirlist { list-style: none; margin: 10px 0 0; padding: 0; max-height: 220px; overflow: auto; }
+.im-dirlist li { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.im-dirlist li:first-child { border-top: 0; }
+.im-dirlist .name { flex: 1; min-width: 0; word-break: break-all; }
+.im-dirlist .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.im-dirlist li.bad .meta, .im-dirlist li.failed .meta { color: var(--accent); }
+.im-dirlist li.done .meta { color: #2f7d50; }
+.im-dir .im-btn { margin-top: 12px; }
 .im-picked { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); line-height: 1.8; word-break: break-all; }
 .im-picked b { font-family: var(--serif); font-weight: 600; }
 .im-len { margin-left: 8px; opacity: .75; }
@@ -262,7 +274,7 @@
   <div class="im-grid">
     <section class="im-card im-side">
       <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
-      <p class="im-tip" style="margin-top:4px"><span data-zh>免费档保留 30 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は 30 日保存。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
+      <p class="im-tip" style="margin-top:4px"><span data-zh>免费档源文件转写后保存 7 天，字幕保存 180 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は元ファイルを転写後 7 日、字幕を 180 日保存します。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
       <div class="im-jobs-wrap"><ul class="im-jobs" id="imJobs"></ul></div>
       <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
     </section>
@@ -287,6 +299,14 @@
         </label>
         <p class="im-picked" id="imPicked" hidden></p>
         <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
+        <div class="im-dir" id="imDirBox" hidden>
+          <p class="im-label" style="margin-top:0"><span data-zh>从网盘导入：先在夸克网盘里把视频下载到本机，再选那个文件夹</span><span data-ja>ネットドライブから：動画をパソコンにダウンロードしてから、そのフォルダを選びます</span></p>
+          <button class="im-dirbtn" id="imDirBtn" type="button"><span data-zh>选择本地文件夹</span><span data-ja>ローカルのフォルダを選ぶ</span></button>
+          <input type="file" id="imDir" webkitdirectory multiple hidden>
+          <p class="im-tip" style="margin:8px 0 0"><span data-zh>网页读不到网盘里的文件，只能读你选中的本地文件夹。只列出能上传的音视频，mkv 请先转成 mp4。</span><span data-ja>Web ページはネットドライブの中身を読めません。選んだローカルフォルダだけを読みます。入れられる動画・音声だけを並べます。mkv は先に mp4 にしてください。</span></p>
+          <ul class="im-dirlist" id="imDirList" hidden></ul>
+          <button class="im-btn" id="imDirSend" type="button" hidden>开始上传选中的文件</button>
+        </div>
         <div class="im-opt">
           <label class="im-opt-label" for="imSubs"><span data-zh>已有字幕（可选，有就跳过转写）</span><span data-ja>字幕がある（任意・入れると転写を省略）</span></label>
           <input type="file" id="imSubs" accept=".srt,.vtt,.lrc,.txt">
@@ -298,7 +318,7 @@
         <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
         <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
-        <p class="im-tip"><span data-zh>单文件上限和转写分钟数以上方额度为准。选好文件会显示时长，超过剩余额度会直接提示。免费档大约够两集动画；文件保留 30 天，到期自动删除，你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限と転写時間は上の枠が基準です。ファイルを選ぶと長さが出て、残りを超えていればその場で知らせます。無料枠はアニメ二話ほど。保存は 30 日で、期限が来ると自動で消えます。手元の元ファイルはそのまま残ります。</span></p>
+        <p class="im-tip"><span data-zh>单文件上限 3GB，转写分钟数以上方额度为准。选好文件会显示时长，超过剩余额度会直接提示。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，到期自动删除，字幕保留 180 天，你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限は 3GB、転写時間は上の枠が基準です。ファイルを選ぶと長さが出て、残りを超えていればその場で知らせます。無料枠は 3GB と 60 分の転写。元ファイルは転写後 7 日、期限が来ると自動で消えます。字幕は 180 日保存され、手元の元ファイルはそのまま残ります。</span></p>
       </div>
     </section>
   </div>
@@ -315,7 +335,7 @@
     mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg',
     flac: 'audio/flac'
   };
-  var MAX_BYTES = 2 * 1024 * 1024 * 1024;
+  var MAX_BYTES = 3 * 1024 * 1024 * 1024;
   var WARN_BPS = 2500000;      /* 2.5 Mbps 以上，手机网络容易卡 */
   var WARN_HEIGHT = 720;
   var quota = null, fileSeconds = 0;
@@ -434,6 +454,8 @@
     return;
   }
   form.hidden = false;
+  var dbox0 = document.getElementById('imDirBox');
+  if (dbox0 && (window.showDirectoryPicker || ('webkitdirectory' in document.createElement('input')))) dbox0.hidden = false;
   /* 先用上次的列表把侧栏填上，网络回来再替换；没有缓存就显示骨架，避免先空一下 */
   var cachedList = readListCache();
   if (cachedList) renderJobs(cachedList); else showSkeleton();
@@ -527,6 +549,7 @@
         warn || stop
       ));
     }
+    if (dirItems.length) { dirMark(); renderDirList(); updateDirSend(); }
   }
   function showPay() { if (payEl) payEl.hidden = false; }
 
@@ -768,7 +791,7 @@
         return;
       }
     } else if (f.size > MAX_BYTES) {
-      msg(T('超过 2 GB 了，先切一段短的。', '2 GB を超えています。短く切ってから送ってください。'), 'err');
+      msg(T('超过 3 GB 了，先切一段短的。', '3 GB を超えています。短く切ってから送ってください。'), 'err');
       return;
     }
     file = f;
@@ -1073,6 +1096,7 @@
           msg(d.error ? T('转写失败：' + d.error, '転写に失敗しました：' + d.error) : T('转写失败，稍后再试一次。', '転写に失敗しました。あとでもう一度。'), 'err');
           return;
         }
+        if (d.status === 'queued') { msg(T('排队中，前面还有任务在转写……', '順番待ちです……')); setTimeout(tick, 5000); return; }
         var s = Math.round((Date.now() - t0) / 1000);
         if (s > 1800) {
           msg(T('转写还在跑，过一会儿刷新这一页看看。', '転写はまだ続いています。しばらくしてから更新してください。'), 'ok');
@@ -1137,6 +1161,7 @@
   function statusText(it) {
     if (it.status === 'ready') return T('已转写 · ' + it.cues + ' 句', '転写済み・' + it.cues + ' 文');
     if (it.status === 'asr') return T('转写中', '転写中');
+    if (it.status === 'queued') return T('排队中', '待機中');
     if (it.status === 'failed') return T('转写失败', '転写に失敗');
     if (it.status === 'pending_upload') return T('还没传完', '未完了');
     return it.status;
@@ -1162,7 +1187,7 @@
         go.href = './listen.html?id=' + encodeURIComponent(it.id);
         go.textContent = T('去听', '聴く');
         li.appendChild(go);
-      } else if (it.status === 'failed') {
+      } else if (it.status === 'failed' && !(Number(it.retryCount) >= 3)) {
         var retry = document.createElement('button');
         retry.type = 'button';
         retry.textContent = T('重试', '再試行');
@@ -1279,16 +1304,22 @@
     /* 本地 8787 的 R2 绑定是本地模拟，预签名却指向真实桶，两者对不上；
        本地一律走 Worker 流式直传，线上仍走预签名。 */
     var chain = prep.then(function () {
-      return LOCAL
-        ? streamUpload(sendFile, type, progress).then(function (d) { finish(d.size, d.id); })
-        : api('/ingest-sign', { contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name, fp: deviceFp() })
-            .then(function (sign) {
-              signed = sign;
-              msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
-              return putFile(sign.url, sendFile, type, progress);
-            })
-            .then(function () { return api('/ingest-done', { id: signed.id }); })
-            .then(function (done) { finish(done.size, signed.id); });
+      if (LOCAL) return streamUpload(sendFile, type, progress).then(function (d) { finish(d.size, d.id); });
+      /* W78：同用户去重（shaOfFile 在 folder_import.py 注入） */
+      return shaOfFile(sendFile).then(function (sha) {
+        return api('/ingest-sign', { contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name, fp: deviceFp(), sha256: sha });
+      }).then(function (sign) {
+        if (sign && sign.dedupe) {
+          msg(T('这个文件之前转过，直接用上次的结果。', 'このファイルは前回転写済みです。前回の結果を使います。'), 'ok');
+          finish(sendFile.size, sign.id);
+          return;
+        }
+        signed = sign;
+        msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
+        return putFile(sign.url, sendFile, type, progress)
+          .then(function () { return api('/ingest-done', { id: signed.id }); })
+          .then(function (done) { finish(done.size, signed.id); });
+      });
     });
 
     chain.catch(function (e) {
@@ -1299,8 +1330,300 @@
         throw e;
       })
       .catch(fail)
-      .then(function () { busy = false; });
+      .then(function () { busy = false; updateDirSend(); });
   });
+
+  
+  /* ---- 选择文件夹：网盘下载到本机后，整目录列出、勾选、按顺序上传 ---- */
+  var SUPPORTED_EXT = ['mp4', 'mov', 'webm', 'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'];
+  var DIR_MAX_FILES = 2000;
+  var DIR_MAX_DEPTH = 3;
+  var dirBtn = document.getElementById('imDirBtn');
+  var dirEl = document.getElementById('imDir');
+  var dirList = document.getElementById('imDirList');
+  var dirSend = document.getElementById('imDirSend');
+  var dirItems = [];
+  var dirRunning = false;
+
+  function isMediaName(name) { return SUPPORTED_EXT.indexOf(extOf(name)) >= 0; }
+  function dirMark() {
+    var fb = quota ? Number(quota.fileBytes) || MAX_BYTES : MAX_BYTES;
+    var rem = quota ? Math.max(0, (Number(quota.totalBytes) || 0) - (Number(quota.usedBytes) || 0)) : MAX_BYTES;
+    dirItems.forEach(function (it) {
+      if (it.state !== 'new') return;
+      it.why = '';
+      if (!it.size) it.why = 'empty';
+      else if (it.size > fb) it.why = 'big';
+      else if (it.size > rem) it.why = 'space';
+      else if (it.checked) rem -= it.size;
+    });
+  }
+  function dirWhyText(why) {
+    if (why === 'big') return T('超过单文件上限', '1 ファイルの上限超え');
+    if (why === 'space') return T('空间放不下', '容量が足りません');
+    if (why === 'empty') return T('空文件', '空のファイル');
+    return '';
+  }
+  function dirStateText(it) {
+    if (it.state === 'uploading') return T('上传中', '送信中');
+    if (it.state === 'done' && it.dedupe) return T('已转过，复用结果', '転写済みを再利用');
+    if (it.state === 'done') return T('已上传', '送信済み');
+    if (it.state === 'failed') return T('失败', '失敗');
+    if (it.state === 'skipped') return T('已跳过', 'スキップ');
+    return dirWhyText(it.why);
+  }
+  function renderDirList() {
+    if (!dirList) return;
+    dirList.textContent = '';
+    dirList.hidden = !dirItems.length;
+    dirItems.forEach(function (it) {
+      var li = document.createElement('li');
+      if (it.why && it.state === 'new') li.className = 'bad';
+      else if (it.state === 'done') li.className = 'done';
+      else if (it.state === 'failed' || it.state === 'skipped') li.className = 'failed';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!it.checked;
+      cb.disabled = !!it.why || it.state !== 'new' || dirRunning;
+      cb.addEventListener('change', function () {
+        it.checked = cb.checked;
+        dirMark();
+        renderDirList();
+        updateDirSend();
+      });
+      li.appendChild(cb);
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      nm.textContent = it.rel;
+      nm.title = it.rel;
+      li.appendChild(nm);
+      var mt = document.createElement('span');
+      mt.className = 'meta';
+      var st = dirStateText(it);
+      mt.textContent = sizeText(it.size) + (st ? ' · ' + st : '') + (it.err ? '：' + it.err : '');
+      li.appendChild(mt);
+      dirList.appendChild(li);
+    });
+  }
+  function dirTodo() {
+    return dirItems.filter(function (it) {
+      return it.checked && !it.why && (it.state === 'new' || it.state === 'failed');
+    });
+  }
+  function updateDirSend() {
+    if (!dirSend) return;
+    var todo = dirTodo();
+    var bytes = todo.reduce(function (a, it) { return a + it.size; }, 0);
+    dirSend.hidden = !dirItems.length;
+    dirSend.disabled = !todo.length || dirRunning || quotaStop();
+    dirSend.textContent = T('开始上传选中的 ' + todo.length + ' 个（' + sizeText(bytes) + '）',
+      '選んだ ' + todo.length + ' 個をアップロード（' + sizeText(bytes) + '）');
+    if (dirBtn) dirBtn.disabled = dirRunning;
+  }
+  function onDirPicked(list, st) {
+    dirItems = list.map(function (x) {
+      return { file: x.file, rel: x.rel, size: x.file.size, checked: true, state: 'new', why: '', err: '' };
+    });
+    dirMark();
+    dirItems.forEach(function (it) { if (it.why) it.checked = false; });
+    renderDirList();
+    updateDirSend();
+    if (!dirItems.length) {
+      msg(T('这个文件夹里没有能上传的音视频。mkv 请先转成 mp4。', 'このフォルダには入れられる動画・音声がありません。mkv は先に mp4 にしてください。'), 'err');
+      return;
+    }
+    var note = T('找到 ' + dirItems.length + ' 个音视频', dirItems.length + ' 個の動画・音声が見つかりました');
+    var extra = [];
+    if (st.ignored) extra.push(T('忽略 ' + st.ignored + ' 个其他文件', 'ほかの ' + st.ignored + ' ファイルは無視'));
+    if (st.mkv) extra.push(T('mkv ' + st.mkv + ' 个请先转成 mp4', 'mkv ' + st.mkv + ' 個は先に mp4 に'));
+    if (st.truncated) extra.push(T('文件太多，只列了前 ' + DIR_MAX_FILES + ' 个', 'ファイルが多すぎるため先頭 ' + DIR_MAX_FILES + ' 個だけ表示'));
+    msg(note + (extra.length ? '；' + extra.join('；') : '') + '。');
+  }
+  function itemsFromInput(fl) {
+    var out = [], st = { ignored: 0, mkv: 0, truncated: false };
+    for (var i = 0; i < fl.length; i++) {
+      var f = fl[i], ext = extOf(f.name);
+      if (ext === 'mkv') { st.mkv++; continue; }
+      if (!isMediaName(f.name)) { st.ignored++; continue; }
+      if (out.length >= DIR_MAX_FILES) { st.truncated = true; continue; }
+      out.push({ file: f, rel: f.webkitRelativePath || f.name });
+    }
+    return { out: out, st: st };
+  }
+  function takeDirFile(name, h, prefix, out, st) {
+    if (h.kind !== 'file') return Promise.resolve();
+    if (extOf(name) === 'mkv') { st.mkv++; return Promise.resolve(); }
+    if (!isMediaName(name)) { st.ignored++; return Promise.resolve(); }
+    if (out.length >= DIR_MAX_FILES) { st.truncated = true; return Promise.resolve(); }
+    return h.getFile().then(function (f) { out.push({ file: f, rel: prefix + name }); }).catch(function () { });
+  }
+  function scanDirHandle(dir, prefix, depth, out, st) {
+    if (!dir || depth > DIR_MAX_DEPTH || st.truncated) return Promise.resolve();
+    var it = dir.entries();
+    function next() {
+      return it.next().then(function (r) {
+        if (r.done || st.truncated) return null;
+        var name = r.value[0], h = r.value[1];
+        if (h.kind === 'directory') {
+          if (depth < DIR_MAX_DEPTH) return scanDirHandle(h, prefix + name + '/', depth + 1, out, st).then(next);
+          return next();
+        }
+        return takeDirFile(name, h, prefix, out, st).then(next);
+      });
+    }
+    return next();
+  }
+  function faststartForFolder(f) {
+    var ext = extOf(f.name);
+    if (!(ext === 'mp4' || ext === 'mov' || ext === 'm4a')) return Promise.resolve(f);
+    return topBoxes(f).then(function (boxes) {
+      var moov = null, mdat = null;
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].type === 'moov') moov = boxes[i];
+        else if (boxes[i].type === 'mdat' && !mdat) mdat = boxes[i];
+      }
+      if (!(moov && mdat && moov.start > mdat.start)) return f;
+      return faststartFile(f).then(function (fixed) { return fixed || f; }).catch(function () { return f; });
+    }).catch(function () { return f; });
+  }
+  /* W78 同用户去重指纹：大文件只哈希「大小 + 头 1MB + 尾 1MB」，避免整读 3GB 文件 */
+  function shaOfFile(f) {
+    try {
+      if (!window.crypto || !crypto.subtle || !f || !f.size) return Promise.resolve('');
+      var CH = 1048576, big = f.size > CH * 2;
+      var a = (big ? f.slice(0, CH) : f).arrayBuffer();
+      var b = big ? f.slice(f.size - CH).arrayBuffer() : Promise.resolve(new ArrayBuffer(0));
+      return Promise.all([a, b]).then(function (bufs) {
+        var h = new Uint8Array(bufs[0]), t = new Uint8Array(bufs[1]);
+        var out = new Uint8Array(8 + h.length + t.length), sz = f.size, i;
+        for (i = 7; i >= 0; i--) { out[i] = sz % 256; sz = Math.floor(sz / 256); }
+        out.set(h, 8); out.set(t, 8 + h.length);
+        return crypto.subtle.digest('SHA-256', out);
+      }).then(function (d) {
+        var u = new Uint8Array(d), s = '';
+        for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16);
+        return s;
+      }).catch(function () { return ''; });
+    } catch (e) { return Promise.resolve(''); }
+  }
+  function uploadFolderItem(it, idx, total) {
+    var f = it.file, type = mimeOf(f);
+    msg(T('正在上传 ' + (idx + 1) + '/' + total + '：' + it.rel, (idx + 1) + '/' + total + ' を送信中：' + it.rel));
+    barFill.style.width = '0%';
+    upStart = 0;
+    return Promise.all([faststartForFolder(f), shaOfFile(f)]).then(function (pair) {
+      var sendFile = pair[0], sha = pair[1], signed = null;
+      function after(id) {
+        try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
+        return api('/ingest-asr', { id: id, seconds: 0 }).then(function (r) {
+          if (r && r.quotaWarn && quota) {
+            quota.asrWarn95 = true;
+            quota.asrUsedPercent = r.usedPercent;
+          }
+        });
+      }
+      if (LOCAL) {
+        return streamUpload(sendFile, type, progress).then(function (d) { return after(d.id); });
+      }
+      return api('/ingest-sign', { contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name, fp: deviceFp(), sha256: sha })
+        .then(function (sign) {
+          signed = sign;
+          if (sign && sign.dedupe) {
+            it.dedupe = true;
+            try { localStorage.setItem('jp-ingest-last', sign.id || ''); } catch (e) { }
+            return null;
+          }
+          msg(T('正在上传 ' + (idx + 1) + '/' + total + '，别关这一页。', (idx + 1) + '/' + total + ' を送信中です。ページを閉じないでください。'));
+          return putFile(sign.url, sendFile, type, progress);
+        })
+        .then(function () {
+          if (signed && signed.dedupe) return null;
+          return api('/ingest-done', { id: signed.id }).then(function () { return after(signed.id); });
+        })
+        .catch(function (e) {
+          if (!signed && e && (e.status >= 500 || e.status === 0)) {
+            return streamUpload(sendFile, type, progress).then(function (d) { return after(d.id); });
+          }
+          throw e;
+        });
+    });
+  }
+  function runDirUpload() {
+    if (dirRunning) return;
+    if (quotaStop()) {
+      msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
+        '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
+      showPay();
+      return;
+    }
+    var todo = dirTodo();
+    if (!todo.length) return;
+    dirRunning = true;
+    busy = true;
+    hideGo();
+    barEl.hidden = false;
+    barFill.style.width = '0%';
+    upStart = 0;
+    if (sendBtn) sendBtn.disabled = true;
+    renderDirList();
+    updateDirSend();
+    var okN = 0, failN = 0, stop = false;
+    function step(i) {
+      if (i >= todo.length) return Promise.resolve();
+      var it = todo[i];
+      if (stop) { it.state = 'skipped'; renderDirList(); return step(i + 1); }
+      it.state = 'uploading';
+      it.err = '';
+      renderDirList();
+      return uploadFolderItem(it, i, todo.length).then(function () {
+        it.state = 'done';
+        okN++;
+        renderDirList();
+        return step(i + 1);
+      }).catch(function (e) {
+        it.state = 'failed';
+        failN++;
+        it.err = (e && e.error) || T('没传成功', '送信できませんでした');
+        if (e && e.status === 401) stop = true;
+        else if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100' || /额度|付费|升级|上限|领取/.test(it.err))) { stop = true; showPay(); }
+        renderDirList();
+        return step(i + 1);
+      });
+    }
+    step(0).then(function () {
+      dirRunning = false;
+      busy = false;
+      if (sendBtn) sendBtn.disabled = !file;
+      renderDirList();
+      updateDirSend();
+      loadJobs();
+      loadQuota();
+      if (stop && failN) msg(T('已上传 ' + okN + ' 个，' + failN + ' 个失败（额度或登录问题），剩下的跳过了。', okN + ' 個を送信、' + failN + ' 個は失敗し、残りはスキップしました。'), 'err');
+      else if (failN) msg(T('已上传 ' + okN + ' 个，' + failN + ' 个没成功。失败的那几行还留着，再点一次上传。', okN + ' 個送信、' + failN + ' 個は失敗しました。もう一度押すと再試行します。'), 'err');
+      else msg(T('已上传 ' + okN + ' 个，转写在后台继续，好了会在左边列出来。', okN + ' 個を送信しました。転写は裏で続き、左の一覧に並びます。'), 'ok');
+    });
+  }
+  if (dirEl) dirEl.addEventListener('change', function () {
+    var r = itemsFromInput(Array.prototype.slice.call(dirEl.files || []));
+    dirEl.value = '';
+    onDirPicked(r.out, r.st);
+  });
+  if (dirBtn) dirBtn.addEventListener('click', function () {
+    if (dirRunning) return;
+    if (window.showDirectoryPicker) {
+      window.showDirectoryPicker({ id: 'jp-ingest-dir', mode: 'read' }).then(function (dir) {
+        var out = [], st = { ignored: 0, mkv: 0, truncated: false };
+        return scanDirHandle(dir, '', 0, out, st).then(function () { onDirPicked(out, st); });
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        dirEl.click();
+      });
+      return;
+    }
+    dirEl.click();
+  });
+  if (dirSend) dirSend.addEventListener('click', runDirUpload);
+
 
   if (window.UI) UI.onChange(function () {
     dropText.textContent = T('点这里选文件，也可以把文件拖进窗口', 'ここを押して選ぶか、ファイルをウィンドウへドラッグ');
@@ -1312,6 +1635,7 @@
     if (readyPair) readyTitle.textContent = T(readyPair.zh, readyPair.ja);
     if (lastItems) renderJobs(lastItems);
     if (lastMsgGoId) showGo(lastMsgGoId);
+    if (dirItems.length) { renderDirList(); updateDirSend(); }
   });
 
   /* 测试用：?debug=1 才挂，正常页面不出现在 window 上 */
@@ -1320,7 +1644,8 @@
       quota: function (q) { quota = q; renderQuota(); },
       length: function (s) { fileSeconds = s; showLength(); },
       tooLong: tooLong,
-      faststart: faststartFile
+      faststart: faststartFile,
+      dirItems: function () { return dirItems; }
     };
   }
 })();
