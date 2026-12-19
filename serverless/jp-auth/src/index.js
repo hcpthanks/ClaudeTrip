@@ -24,7 +24,7 @@ import { aiCacheGet, aiCachePut } from './cache_store.js';
 import { cacheCuesHash, termsTagOf, translateCacheKey } from './cache_keys.js';
 import { flagOn, listFlags, loadFlags, setFlag } from './flags.js';
 import { writeJobManifest } from './manifest.js';
-import { r2Presign, hexOf } from './r2_sign.js';
+import { r2Presign } from './r2_sign.js';
 import {
   resolveStoragePlan, loadAsrWallet, walletRemaining, asrWalletReserve, asrWalletRefund,
   grantStorageOrder, grantAsrOrder, initialKeepUntil, finishKeepUntil, cleanupExpiredJobs,
@@ -37,6 +37,7 @@ import {
   bumpCacheHit, retryBlocked, concurrencyState, dispatchIngestAsr, resumeQueued,
   dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
 } from './ingest_ext.js';
+import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -1528,7 +1529,7 @@ async function ingestUpload(env, uid, request, cors) {
     }, 413, cors);
   }
   if (!paid && !gift && !(await ingestClaimFree(env, uid, request,
-    new URL(request.url).searchParams.get('fp') || ''))) {
+    new URL(request.url).searchParams.get('fp') || '', user))) {
     return json({
       ok: false,
       error: '免费体验每个网络和设备只能领取一次；新的上传需要开通精听包'
@@ -1565,77 +1566,7 @@ async function ingestReclaim(env, key) {
 }
 
 /* 精听额度：免费 / 老精听包 / 存储档，规则和数值见 src/entitlements.js（W78）。 */
-
-async function ingestSha256(s) {
-  return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-}
-
-/* 线上由 Cloudflare 填 CF-Connecting-IP，不可伪造；本地 dev 它是回环地址，
-   这时才用 X-Real-IP 模拟不同来源，方便测试。 */
-function ingestClientIp(request) {
-  const cf = String(request.headers.get('CF-Connecting-IP') || '').trim();
-  const real = String(request.headers.get('X-Real-IP') || '').trim();
-  const loop = !cf || cf === '127.0.0.1' || cf === '::1' || cf === '::ffff:127.0.0.1';
-  if (real && loop) return real;
-  return cf || real;
-}
-
-/* IP 和设备指纹都先加盐哈希再落库，库里不留明文。 */
-async function ingestGrantPairs(env, request, fp) {
-  const salt = String(env.AUTH_SECRET || 'jp-ingest');
-  const pairs = [];
-  const ip = ingestClientIp(request);
-  if (ip) pairs.push(['ip', 'ip:' + await ingestSha256(salt + '|ip|' + ip)]);
-  const f = String(fp || '').replace(/\s+/g, '').slice(0, 300);
-  if (f) pairs.push(['fp', 'fp:' + await ingestSha256(salt + '|fp|' + f)]);
-  return pairs;
-}
-
-async function ingestGrantRows(env, pairs) {
-  if (!pairs.length) return [];
-  const ph = pairs.map(() => '?').join(',');
-  const rows = await env.DB.prepare(
-    'SELECT key, user_id FROM ingest_free_grants WHERE key IN (' + ph + ')'
-  ).bind(...pairs.map(p => p[1])).all();
-  return rows.results || [];
-}
-
-async function ingestHasGrant(env, uid) {
-  const own = await env.DB.prepare(
-    'SELECT 1 AS x FROM ingest_free_grants WHERE user_id = ? LIMIT 1'
-  ).bind(uid).first();
-  return !!own;
-}
-
-/* 只读判断：这个 IP / 设备是不是已经被别的账号领过。 */
-async function ingestFreeTaken(env, uid, request, fp) {
-  if (await ingestHasGrant(env, uid)) return false;
-  const rows = await ingestGrantRows(env, await ingestGrantPairs(env, request, fp));
-  return rows.some(r => r.user_id !== uid);
-}
-
-/* 首次使用免费档时把 IP / 设备登记下来；已被别人占用则拒绝。 */
-async function ingestClaimFree(env, uid, request, fp) {
-  if (await ingestHasGrant(env, uid)) return true;
-  const pairs = await ingestGrantPairs(env, request, fp);
-  if (!pairs.length) return true;   /* 拿不到 IP 和设备信息时不拦 */
-  const now = Date.now();
-  for (const p of pairs) {
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO ingest_free_grants (key, kind, user_id, created_at) VALUES (?, ?, ?, ?)'
-    ).bind(p[1], p[0], uid, now).run();
-  }
-  const rows = await ingestGrantRows(env, pairs);
-  if (rows.some(r => r.user_id !== uid)) {
-    /* 只回滚本次写进去、属于自己、且被冲突挡住的那几行 */
-    for (const p of pairs) {
-      await env.DB.prepare('DELETE FROM ingest_free_grants WHERE key = ? AND user_id = ?')
-        .bind(p[1], uid).run();
-    }
-    return false;
-  }
-  return true;
-}
+/* 免费体验领取限制见 src/free_grants.js（W79）。 */
 
 /* 提交转写时先占用时长，防止并发提交绕过额度。 */
 /* 转写额度分级（W55）：95% 提示续费，98% 拒绝新任务，100% 终止。
@@ -1648,7 +1579,7 @@ async function ingestQuota(env, uid, request, cors) {
   const fp = new URL(request.url).searchParams.get('fp') || '';
   const freeUsed = ingestFreeUsed(user);
   /* 通票赠送的额度跟账号走，不受 IP / 设备限制。 */
-  const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp);
+  const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp, user);
   const walletMode = plan.mode === 'wallet';
   const walletLeft = walletMode ? walletRemaining(wallet, now) : 0;
   const asrCap = walletMode ? Math.max(1, walletLeft) : (paid ? limits.asrMin * 60 : freeCap);
@@ -1741,7 +1672,7 @@ async function ingestSign(env, uid, body, request, cors) {
       error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
     }, 413, cors);
   }
-  if (!paid && !gift && !(await ingestClaimFree(env, uid, request, body.fp))) {
+  if (!paid && !gift && !(await ingestClaimFree(env, uid, request, body.fp, user))) {
     return json({
       ok: false,
       error: '免费体验每个网络和设备只能领取一次；新的上传需要开通精听包'
