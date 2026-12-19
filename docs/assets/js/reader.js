@@ -640,6 +640,22 @@ function toggleTheme() {
   }
 })();
 markFontBtns();
+/* W80：选中条「打」——把选中的句子带到打字页（按 display 文本匹配） */
+(function () {
+  var btn = document.getElementById('rcType');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+    var frag = sel.getRangeAt(0).cloneContents();
+    var rts = frag.querySelectorAll('rt, rp');
+    for (var i = 0; i < rts.length; i++) rts[i].parentNode.removeChild(rts[i]);
+    var text = (frag.textContent || '').replace(/\s+/g, '');
+    if (!text) return;
+    var lang = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text);
+  });
+})();
 
 /* ---------- 播放器内核（W28）----------
    与内容无关的播放引擎：状态、索引、策略、范围、事件。

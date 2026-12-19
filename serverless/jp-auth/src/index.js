@@ -38,6 +38,7 @@ import {
   dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
+import { saveTypingAttempt, typingProgress } from './typing.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -1058,6 +1059,18 @@ export default {
         else if (action === 'rollback' && request.method === 'POST') out = await rollbackModel(env, key, body, 'admin');
         else out = { ok: false, code: 404, error: '没有这个接口' };
         return json(out, out.code || 200, cors);
+      }
+      if (request.method === 'POST' && path === '/typing/attempts') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        const out = await saveTypingAttempt(env, uid, body);
+        if (out.error) return json({ ok: false, error: out.error }, 400, cors);
+        return json({ ok: true, saved: out.saved }, 200, cors);
+      }
+      if (request.method === 'GET' && path === '/typing/progress') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return json(Object.assign({ ok: true }, await typingProgress(env, uid, url)), 200, cors);
       }
       return json({ ok: false, error: '没有这个接口' }, 404, cors);
     } catch (err) {
