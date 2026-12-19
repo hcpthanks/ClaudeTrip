@@ -106,53 +106,161 @@ a.pattern-ex:hover{background:var(--paper);}
 button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pool-view .pool-back{display:inline-block;margin:0 0 14px}
 
-.ty-page{max-width:820px;margin:0 auto;padding:46px 20px 80px}
-.ty-h1{font-family:var(--serif);font-size:30px;margin:6px 0 4px}
-.ty-sub{color:var(--muted);margin:0 0 18px}
-.ty-tabs{display:flex;gap:8px;margin:14px 0}
-.ty-tab{border:1px solid var(--line-strong);background:var(--paper-2);color:var(--ink);
-  padding:6px 16px;border-radius:999px;cursor:pointer;font-size:14px}
-.ty-tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.ty-meta{color:var(--muted);font-size:13px;margin:6px 0}
-.ty-list{display:flex;flex-direction:column;gap:6px;margin:12px 0 22px;max-height:280px;overflow:auto}
-.ty-item{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;
-  padding:8px 12px;cursor:pointer;font-size:14px;color:var(--ink);line-height:1.6}
-.ty-item:hover{border-color:var(--accent)}
-.ty-card{border:1px solid var(--line);background:var(--paper-2);border-radius:14px;padding:18px 20px;margin:10px 0 18px}
-.ty-target{font-family:var(--serif);font-size:22px;line-height:1.9;margin-bottom:6px}
-.ty-reading{color:var(--muted);font-size:14px;margin-bottom:10px;letter-spacing:.02em}
-.ty-units{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.ty-unit{display:inline-flex;flex-direction:column;align-items:center;min-width:34px;
-  padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}
+/* W81 打字页（S2 UI 重做）：颜色只用站点变量，深浅主题共用一套规则。 */
+.ty-page{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+.ty-page [hidden]{display:none!important}
+body.dark{--paper:#16181c;--paper-2:#23262b;--ink:#d9d6cf;--ink-soft:#c9c2b6;--muted:#a9a49b;
+  --line:#33363c;--line-strong:#4a4d53;--accent:#e08a7e;--accent-soft:#3a2a28;background-image:none}
+body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
+@media (prefers-color-scheme:dark){
+  body:not(.ty-light){--paper:#16181c;--paper-2:#23262b;--ink:#d9d6cf;--ink-soft:#c9c2b6;
+    --muted:#a9a49b;--line:#33363c;--line-strong:#4a4d53;--accent:#e08a7e;--accent-soft:#3a2a28;
+    background-image:none}
+  body:not(.ty-light) .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
+}
+.ty-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:16px}
+.ty-pickbtn{flex:none}
+.ty-crumbwrap{flex:1 1 200px;min-width:160px}
+.ty-crumb{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ty-bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
+.ty-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.ty-topstats{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.ty-sep{color:var(--muted)}
+.ty-tabs{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;padding:2px;background:var(--paper-2)}
+.ty-tab{border:0;background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;
+  cursor:pointer;font-size:13px;font-family:inherit;min-height:32px}
+.ty-tab[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.ty-cont{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);
+  cursor:pointer;white-space:nowrap}
+.ty-cont input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.ty-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line-strong);
+  background:var(--paper-2);color:var(--ink);border-radius:10px;padding:8px 16px;font-size:14px;
+  font-family:inherit;line-height:1.4;cursor:pointer;min-height:38px;
+  transition:border-color .15s,background .15s,color .15s}
+.ty-btn:hover{border-color:var(--accent);color:var(--accent)}
+.ty-btn-primary{background:var(--accent);border-color:var(--accent);color:var(--paper-2);font-weight:600}
+.ty-btn-primary:hover{background:color-mix(in oklab,var(--accent) 88%,var(--ink));color:var(--paper-2);
+  border-color:var(--accent)}
+.ty-themebtn{padding:4px 10px;font-size:15px}
+.ty-page button:focus-visible,.ty-page input:focus-visible,.ty-page textarea:focus-visible,
+.ty-page summary:focus-visible,.ty-stage:focus-visible,.ty-result:focus{outline:2px solid var(--accent);
+  outline-offset:2px}
+.ty-work{position:relative}
+.ty-empty{border:1px dashed var(--line-strong);border-radius:16px;background:var(--paper-2);
+  padding:28px 20px;text-align:center;color:var(--ink-soft);font-size:15px;line-height:1.8}
+.ty-empty p{margin:0 0 14px}
+.ty-stage{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:28px;outline:none}
+.ty-stage.is-wrong{animation:tyflash .2s linear 1}
+@keyframes tyflash{50%{border-color:var(--accent);
+  background:color-mix(in oklab,var(--accent) 10%,var(--paper-2))}}
+.ty-target{font-family:var(--serif);font-size:29px;line-height:2;letter-spacing:.02em;color:var(--ink);
+  overflow-wrap:anywhere}
+.ty-target.is-long{font-size:24px}
+.ty-target .ty-ch{transition:color .15s}
+.ty-target .ty-ch.is-punct{color:var(--muted)}
+.ty-target .ty-ch.is-done{color:var(--muted)}
+.ty-target .ty-ch.is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
+.ty-target .ty-ch.is-bad{color:var(--accent);background:color-mix(in oklab,var(--accent) 14%,transparent);
+  border-radius:3px}
+.ty-reading{font-family:var(--serif);font-size:15px;line-height:1.7;color:var(--muted);margin-top:4px;
+  letter-spacing:.02em}
+.ty-reading .is-done{opacity:.5}
+.ty-reading .is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
+.ty-zhcount{font-size:13px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.ty-inputwrap{position:relative;margin-top:16px}
+.ty-units{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.ty-unit{flex:none;display:inline-flex;flex-direction:column;align-items:center;min-width:38px;
+  padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--paper);
+  font-size:13px;line-height:1.3}
 .ty-unit i{font-style:normal;color:var(--muted);font-size:11px}
-.ty-unit b{font-weight:600;letter-spacing:.03em}
+.ty-unit b{font-weight:600;letter-spacing:.03em;color:var(--ink)}
 .ty-unit.done{opacity:.45}
-.ty-unit.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.ty-input{width:100%;font-size:17px;line-height:1.7;padding:10px 12px;border:1px solid var(--line-strong);
-  border-radius:10px;font-family:var(--serif);background:#fff;color:var(--ink)}
-.ty-actions{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
-.ty-btn{border:1px solid var(--line-strong);background:#fff;border-radius:10px;padding:7px 16px;
-  cursor:pointer;font-size:14px;color:var(--ink)}
-.ty-btn:hover{border-color:var(--accent)}
-.ty-btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.ty-clock{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.ty-status{color:var(--accent);font-size:13px}
-.ty-card.is-wrong{animation:tyflash .18s linear 1}
-@keyframes tyflash{50%{background:#f8e1dd}}
-.ty-result{border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:10px 0 18px;background:#fff}
-.ty-stats{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:10px}
-.ty-stats span{font-size:13px;color:var(--muted)}
-.ty-stats b{font-size:22px;color:var(--ink);margin-right:4px}
+.ty-unit.cur{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,transparent);
+  box-shadow:0 0 0 1px var(--accent) inset}
+.ty-unit.cur b{color:var(--accent)}
+.ty-alias{font-size:13px;color:var(--muted);margin:-2px 0 8px;letter-spacing:.02em}
+.ty-alias b{color:var(--ink);font-weight:700}
+.ty-input{display:block;width:100%;font-family:var(--serif);font-size:18px;line-height:1.8;
+  padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);
+  color:var(--ink);resize:vertical;min-height:calc(3 * 1.8em + 20px)}
+.ty-input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ty-input.ty-overlay{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;
+  padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;resize:none;
+  font-size:16px;z-index:3}
+.ty-actions{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.ty-hint{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 2px 0;min-height:1.6em}
+.ty-hint.is-warn{color:var(--accent)}
+.ty-result{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:24px 28px;
+  outline:none}
+.ty-result-flag{margin:0 0 10px;font-size:13px;color:var(--accent);letter-spacing:.02em}
+.ty-result-flag.is-ok{color:var(--muted)}
+.ty-stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:8px}
+.ty-stats span{font-size:13px;color:var(--muted);display:flex;align-items:baseline;gap:6px}
+.ty-stats b{font-size:24px;line-height:1.2;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .ty-stats em{font-style:normal}
-.ty-diff{display:flex;flex-wrap:wrap;gap:4px;line-height:1.8;font-size:16px;font-family:var(--serif)}
-.ty-op{padding:1px 3px;border-radius:4px}
+.ty-note{margin:0 0 12px;font-size:12px;color:var(--muted)}
+.ty-diff{display:flex;flex-wrap:wrap;gap:2px 3px;line-height:1.9;font-size:16px;font-family:var(--serif);
+  color:var(--ink)}
+.ty-op{padding:1px 4px;border-radius:4px}
 .ty-op.ty-match{color:var(--ink)}
-.ty-op.ty-replace{background:#f1d6d0;color:#8c2f24}
-.ty-op.ty-missing{background:#e9e2d3;color:#6b5a3e;text-decoration:line-through}
-.ty-op.ty-extra{background:#e0e8d6;color:#3c5a2c;text-decoration:underline}
-.ty-wrong{border-top:1px solid var(--line);margin-top:26px;padding-top:16px}
-.ty-wrong h2{font-family:var(--serif);font-size:18px;margin:0 0 6px}
-.ty-wrong-list{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.ty-op.ty-replace{background:color-mix(in oklab,var(--accent) 18%,transparent);color:var(--ink)}
+.ty-op.ty-missing{background:var(--accent-soft);color:var(--muted);text-decoration:line-through}
+.ty-op.ty-extra{background:color-mix(in oklab,var(--ink) 10%,transparent);color:var(--ink);
+  text-decoration:underline}
+.ty-tr{margin:12px 0 0;font-family:var(--serif);font-size:15px;line-height:1.8;color:var(--ink-soft)}
+.ty-wrong{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.ty-wrong summary{cursor:pointer;font-family:var(--serif);font-size:17px;color:var(--ink);min-height:32px}
+.ty-wrong-n{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:6px}
+.ty-wrong-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 12px}
+.ty-picker{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;
+  padding:6vh 12px}
+.ty-mask{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 40%,transparent)}
+.ty-pickcard{position:relative;width:min(640px,100%);max-height:80vh;display:flex;flex-direction:column;
+  background:var(--paper-2);border:1px solid var(--line-strong);border-radius:16px;padding:16px;
+  box-shadow:0 12px 40px color-mix(in oklab,var(--ink) 22%,transparent)}
+.ty-pickhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ty-pickhead h2{margin:0;font-family:var(--serif);font-size:19px;font-weight:600;color:var(--ink)}
+.ty-x{min-width:36px;padding:4px 10px;font-size:17px;line-height:1}
+.ty-pickbook{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.ty-picktools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.ty-picktools input[type="search"]{flex:1 1 180px;min-height:38px;padding:6px 10px;
+  border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);
+  font-size:14px;font-family:inherit}
+.ty-chips{display:inline-flex;gap:6px}
+.ty-chip{border:1px solid var(--line-strong);background:var(--paper);color:var(--muted);
+  border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:34px;font-family:inherit}
+.ty-chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.ty-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;flex:1;padding-right:2px}
+.ty-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;
+  border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:9px 12px;cursor:pointer;
+  font-size:14px;font-family:inherit;line-height:1.6;color:var(--ink);flex:none}
+.ty-item:hover{border-color:var(--accent)}
+.ty-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ty-item-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ty-item-d{flex:none;width:8px;height:8px;border-radius:50%;background:var(--line)}
+.ty-item-d.is-seen{background:var(--muted)}
+.ty-item-d.is-wrong{background:var(--accent)}
+@media (max-width:720px){
+  .ty-page{padding:16px 12px calc(48px + env(safe-area-inset-bottom))}
+  .ty-crumbwrap{order:5;flex-basis:100%}
+  .ty-top{gap:8px}
+  .ty-stage{padding:16px;border-radius:14px}
+  .ty-result{padding:18px 16px;border-radius:14px}
+  .ty-target{font-size:21px}
+  .ty-target.is-long{font-size:18px}
+  .ty-btn{min-height:44px;padding:10px 18px;font-size:15px}
+  .ty-tab{min-height:40px;padding:6px 14px}
+  .ty-chip{min-height:40px;padding:7px 14px}
+  .ty-themebtn{min-width:44px;min-height:44px}
+  .ty-inputbar{position:sticky;bottom:0;z-index:5;background:var(--paper-2);
+    padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:8px -4px -8px;border-radius:12px}
+  .ty-inputwrap{margin-top:8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ty-stage.is-wrong{animation:none;border-color:var(--accent)}
+  .ty-bar i,.ty-target .ty-ch,.ty-btn{transition:none}
+}
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
@@ -318,48 +426,93 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></nav></header><main role="main">
 <section class="ty-page">
-  <p class="lp-kicker" data-zh="把读过的句子，亲手打一遍" data-ja="読んだ文を、手で打つ"></p>
-  <h1 class="ty-h1" data-zh="打字练习" data-ja="タイピング練習"></h1>
-  <p class="ty-sub" data-zh="句子来自书库。日语用罗马字逐键输入，中文打完提交。" data-ja="文は書庫から。日本語はローマ字で一鍵ずつ、中国語は入力して送信。"></p>
-  <div class="ty-tabs" id="tyLang">
-    <button type="button" class="ty-tab" data-lang="ja" aria-pressed="true">日本語</button>
-    <button type="button" class="ty-tab" data-lang="zh" aria-pressed="false">中文</button>
+  <header class="ty-top" id="tyTop">
+    <button type="button" id="tyPickBtn" class="ty-btn ty-pickbtn" aria-haspopup="dialog" aria-controls="tyPicker" aria-expanded="false">☰ <span data-zh="选题" data-ja="選ぶ">选题</span></button>
+    <div class="ty-crumbwrap">
+      <div class="ty-crumb" id="tyMeta"></div>
+      <div class="ty-bar" aria-hidden="true"><i id="tyBar"></i></div>
+    </div>
+    <div class="ty-topstats">
+      <span id="tyClock">0:00</span>
+      <span class="ty-sep" aria-hidden="true">·</span>
+      <span id="tyTopAcc">—</span>
+      <span class="ty-sep" aria-hidden="true">·</span>
+      <span id="tyTopCpm">— CPM</span>
+    </div>
+    <div class="ty-tabs" id="tyLang" role="group" aria-label="语言">
+      <button type="button" class="ty-tab" data-lang="ja" aria-pressed="true" data-zh="日语" data-ja="日本語">日本語</button>
+      <button type="button" class="ty-tab" data-lang="zh" aria-pressed="false" data-zh="中文" data-ja="中国語">中文</button>
+    </div>
+    <label class="ty-cont"><input type="checkbox" id="tyCont" checked><span data-zh="连续练习" data-ja="続けて練習">连续练习</span></label>
+    <button type="button" id="tyTheme" class="ty-btn ty-themebtn" aria-label="切换深色浅色" aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替え" title="深色 / 浅色">◐</button>
+  </header>
+
+  <div class="ty-work">
+    <div class="ty-empty" id="tyEmpty" hidden>
+      <p id="tyEmptyText"></p>
+      <button type="button" id="tyEmptyPick" class="ty-btn" data-zh="选题" data-ja="選ぶ">选题</button>
+    </div>
+
+    <section class="ty-stage" id="tyPractice" tabindex="0" hidden>
+      <div class="ty-target" id="tyTarget"></div>
+      <div class="ty-reading" id="tyReading" hidden></div>
+      <div class="ty-zhcount" id="tyZhCount" hidden></div>
+      <div class="ty-inputbar" id="tyInputBar">
+        <div class="ty-inputwrap" id="tyInputWrap">
+          <div class="ty-units" id="tyUnits" hidden></div>
+          <div class="ty-alias" id="tyAlias" hidden></div>
+          <textarea id="tyInput" class="ty-input" hidden rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+        </div>
+        <div class="ty-actions">
+          <button type="button" id="tySubmit" class="ty-btn ty-btn-primary" hidden data-zh="提交" data-ja="提出">提交</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="ty-result" id="tyResult" tabindex="-1" hidden>
+      <p class="ty-result-flag" id="tyResultFlag"></p>
+      <div class="ty-stats">
+        <span><b id="tyAcc">-</b><em data-zh="准确率" data-ja="正確率">准确率</em></span>
+        <span><b id="tyTime">-</b><em data-zh="用时" data-ja="時間">用时</em></span>
+        <span><b id="tyCpm">-</b><em>CPM</em></span>
+        <span><b id="tyErr">-</b><em data-zh="错处" data-ja="誤り">错处</em></span>
+      </div>
+      <p class="ty-note" data-zh="CPM 口径：每分钟完成的单元 / 字素" data-ja="CPM：1 分あたりに完了したユニット／文字">CPM 口径：每分钟完成的单元 / 字素</p>
+      <div class="ty-diff" id="tyDiff"></div>
+      <p class="ty-tr" id="tyTr" hidden></p>
+      <div class="ty-actions">
+        <button type="button" id="tyNext" class="ty-btn ty-btn-primary" data-zh="下一句 →" data-ja="次の文 →">下一句 →</button>
+        <button type="button" id="tyRetry" class="ty-btn" data-zh="重做这句" data-ja="もう一度">重做这句</button>
+      </div>
+    </section>
+
+    <p class="ty-hint" id="tyStatus" aria-live="polite"></p>
   </div>
-  <p class="ty-meta" id="tyMeta"></p>
-  <div class="ty-list" id="tyList"></div>
 
-  <section class="ty-card" id="tyPractice" hidden>
-    <div class="ty-target" id="tyTarget"></div>
-    <div class="ty-reading" id="tyReading"></div>
-    <div class="ty-units" id="tyUnits"></div>
-    <textarea id="tyInput" class="ty-input" hidden rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
-    <div class="ty-actions">
-      <button type="button" id="tySubmit" class="ty-btn ty-btn-primary" hidden data-zh="提交" data-ja="提出"></button>
-      <span class="ty-clock" id="tyClock"></span>
-      <span class="ty-status" id="tyStatus"></span>
-    </div>
-  </section>
-
-  <section class="ty-result" id="tyResult" hidden>
-    <div class="ty-stats">
-      <span><b id="tyAcc">-</b><em data-zh="准确率" data-ja="正確率"></em></span>
-      <span><b id="tyTime">-</b><em data-zh="用时" data-ja="時間"></em></span>
-      <span><b id="tyCpm">-</b><em>CPM</em></span>
-      <span><b id="tyErr">-</b><em data-zh="错处" data-ja="誤り"></em></span>
-    </div>
-    <div class="ty-diff" id="tyDiff"></div>
-    <div class="ty-actions">
-      <button type="button" id="tyRetry" class="ty-btn" data-zh="重做这句" data-ja="もう一度"></button>
-      <button type="button" id="tyNext" class="ty-btn ty-btn-primary" data-zh="下一句" data-ja="次の文"></button>
-    </div>
-  </section>
-
-  <section class="ty-wrong" id="tyWrong" hidden>
-    <h2 data-zh="错题本" data-ja="間違い帳"></h2>
-    <p class="ty-meta" id="tyWrongMeta"></p>
+  <details class="ty-wrong" id="tyWrong" hidden>
+    <summary><span data-zh="错题本" data-ja="間違い帳">错题本</span> <span class="ty-wrong-n" id="tyWrongMeta"></span></summary>
     <div class="ty-wrong-list" id="tyWrongList"></div>
-    <button type="button" id="tyWrongPractice" class="ty-btn" data-zh="练错题" data-ja="間違いを練習"></button>
-  </section>
+    <button type="button" id="tyWrongPractice" class="ty-btn" data-zh="练错题" data-ja="間違いを練習">练错题</button>
+  </details>
+
+  <div class="ty-picker" id="tyPicker" hidden>
+    <div class="ty-mask" id="tyMask"></div>
+    <section class="ty-pickcard" role="dialog" aria-modal="true" aria-labelledby="tyPickTitle">
+      <header class="ty-pickhead">
+        <h2 id="tyPickTitle" data-zh="选一句" data-ja="文を選ぶ">选一句</h2>
+        <button type="button" id="tyPickClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+      </header>
+      <p class="ty-pickbook" id="tyPickBook"></p>
+      <div class="ty-picktools">
+        <input type="search" id="tySearch" placeholder="搜汉字或假名" data-zh-placeholder="搜汉字或假名" data-ja-placeholder="漢字・かなで検索" autocomplete="off">
+        <div class="ty-chips" id="tyFilter" role="group">
+          <button type="button" class="ty-chip" data-f="all" aria-pressed="true" data-zh="全部" data-ja="すべて">全部</button>
+          <button type="button" class="ty-chip" data-f="wrong" aria-pressed="false" data-zh="错题" data-ja="間違い">错题</button>
+        </div>
+      </div>
+      <div class="ty-list" id="tyList"></div>
+    </section>
+  </div>
 
   <script>window.TYPING_API = "https://api.hcpthanks.ccwu.cc";</script>
   <script src="assets/js/typing-engine.js"></script>
