@@ -55,6 +55,8 @@ AI_PRICE_OUT = "2.7"
 # 单个出口 IP 每天的讲解上限；先只记账不拦截，观察一周后把 ENFORCE 改成 1
 AI_IP_DAILY = "100"
 AI_IP_ENFORCE = "0"
+# W83 双语助手对话（/chat）：每人每天次数（通票 ×10）；Turnstile 密钥走 secret TURNSTILE_SECRET，不写这里
+CHAT_DAILY = "20"
 
 # TTS 默认模型已移到 D1 model_config（W25，key = tts.default），改表即热切换。
 # 这里只作迁移前的兜底；没有表时才读它。

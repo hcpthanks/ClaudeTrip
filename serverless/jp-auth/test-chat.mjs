@@ -1,0 +1,144 @@
+// W83：/chat 对话接口纯函数与流程本地测试。
+// 运行：node --test test-chat.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CHAT_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX,
+  buildChatRequest, buildChatSystem, chatDailyBase, cleanChatContext, cleanChatHistory, handleChat
+} from './src/chat.js';
+import { CHAT_SYS } from './src/prompts.js';
+
+test('chatDailyBase 读 CHAT_DAILY，非法值回落 20', () => {
+  assert.equal(chatDailyBase({}), CHAT_DAILY_DEFAULT);
+  assert.equal(chatDailyBase({ CHAT_DAILY: '35' }), 35);
+  assert.equal(chatDailyBase({ CHAT_DAILY: 'abc' }), CHAT_DAILY_DEFAULT);
+});
+
+test('buildChatRequest 校验问题', () => {
+  assert.equal(buildChatRequest({}).error, '请先输入问题');
+  assert.equal(buildChatRequest({ question: '   ' }).error, '请先输入问题');
+  assert.equal(buildChatRequest({ question: 'あ'.repeat(CHAT_QUESTION_MAX + 1) }).error, '问题太长了，请分两次问');
+  const ok = buildChatRequest({ question: ' 这句什么意思？ ' });
+  assert.equal(ok.question, '这句什么意思？');
+  assert.deepEqual(ok.history, []);
+});
+
+test('cleanChatHistory 过滤角色、单条截断、最多 12 条、超长丢最旧', () => {
+  const list = [{ role: 'system', content: 'x' }, ...Array.from({ length: 15 }, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user', content: 'm' + i
+  }))];
+  const h = cleanChatHistory(list);
+  assert.equal(h.length, CHAT_HISTORY_MAX);
+  assert.equal(h[0].content, 'm3');
+  assert.equal(cleanChatHistory([{ role: 'user', content: 'a'.repeat(5000) }])[0].content.length, 1500);
+  const big = Array.from({ length: 8 }, () => ({ role: 'user', content: 'b'.repeat(1400) }));
+  assert.ok(cleanChatHistory(big).reduce((n, m) => n + m.content.length, 0) <= 6000);
+});
+
+test('cleanChatContext 只收白名单字段并按上限截断', () => {
+  const c = cleanChatContext({
+    stage: 'typing', book: '坊っちゃん', sentence: 'あ'.repeat(2000), before: 'b'.repeat(300),
+    after: 'c', explanation: 'e'.repeat(2000), typed: 't'.repeat(600), errors: '2 错', evil: 'x'
+  });
+  assert.equal(c.stage, 'typing');
+  assert.equal(c.sentence.length, 1200);
+  assert.equal(c.before.length, 200);
+  assert.equal(c.explanation.length, 1400);
+  assert.equal(c.typed.length, 400);
+  assert.equal(c.after, 'c');
+  assert.equal('evil' in c, false);
+  assert.equal(cleanChatContext({ stage: 'other' }).stage, 'reader');
+});
+
+test('buildChatSystem 没上下文只用 CHAT_SYS，有上下文附在当前内容里', () => {
+  assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS);
+  const sys = buildChatSystem(cleanChatContext({
+    book: '坊っちゃん', sentence: '親譲りの無鉄砲で', explanation: '【句意】…', typed: 'oyayuzuri', errors: '1 错'
+  }));
+  assert.ok(sys.startsWith(CHAT_SYS));
+  assert.ok(sys.includes('书名：坊っちゃん'));
+  assert.ok(sys.includes('当前句：親譲りの無鉄砲で'));
+  assert.ok(sys.includes('用户打字输入：oyayuzuri'));
+});
+
+function fakeDeps(over) {
+  const calls = { reserve: 0, release: 0, settle: 0, chat: null };
+  const deps = {
+    json: (obj, status) => ({ obj: obj, status: status }),
+    withCors: (res) => res,
+    rateLimited: (msg) => ({ obj: { ok: false, error: msg }, status: 429 }),
+    aiClientIp: () => '9.9.9.9',
+    loadUser: async () => ({ id: 'u1' }),
+    aiTierOf: () => 'registered',
+    dayInShanghai: () => '2026-12-20',
+    aiLimit: (env, kind, tier) => (tier === 'paid' ? 200 : 20),
+    aiUsed: async () => 0,
+    aiIpKey: async () => '',
+    aiIpOn: () => false,
+    ipDaily: 100,
+    aiBudgetOpen: async () => true,
+    aiReserve: async () => { calls.reserve++; return { ok: true }; },
+    aiRelease: async () => { calls.release++; },
+    aiSettle: async () => { calls.settle++; },
+    aiBump: async () => { },
+    aiAfterSpend: async () => { },
+    aiCostMicro: () => 123,
+    modelFor: async () => ({ model: 'qwen3.8-flash' }),
+    aiChat: async (env, key, cfg, sys, question, maxTokens, history) => {
+      calls.chat = { key: key, sys: sys, question: question, maxTokens: maxTokens, history: history };
+      return { ok: true, reply: '这是解释。', pt: 10, ct: 5 };
+    },
+    defaultModel: 'qwen3.8-flash',
+    estIn: 1,
+    estOut: 1
+  };
+  Object.assign(deps, over || {});
+  return { deps: deps, calls: calls };
+}
+
+test('handleChat 正常流程：占位、带历史调用、结算、返回剩余次数', async () => {
+  const { deps, calls } = fakeDeps();
+  const res = await handleChat({}, 'u1', {
+    question: '再给个例句',
+    history: [{ role: 'user', content: '前问' }, { role: 'assistant', content: '前答' }],
+    context: { book: '坊っちゃん', sentence: '親譲りの無鉄砲で' }
+  }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.ok, true);
+  assert.equal(res.obj.reply, '这是解释。');
+  assert.equal(res.obj.remaining, 19);
+  assert.equal(calls.reserve, 1);
+  assert.equal(calls.settle, 1);
+  assert.equal(calls.release, 0);
+  assert.equal(calls.chat.key, 'ai.chat');
+  assert.equal(calls.chat.history.length, 2);
+  assert.ok(calls.chat.sys.includes('当前句：親譲りの無鉄砲で'));
+});
+
+test('handleChat 问题为空 400，不占额度', async () => {
+  const { deps, calls } = fakeDeps();
+  const res = await handleChat({}, 'u1', { question: '' }, '*', {}, deps);
+  assert.equal(res.status, 400);
+  assert.equal(calls.reserve, 0);
+});
+
+test('handleChat 次数用完 429', async () => {
+  const { deps } = fakeDeps({ aiUsed: async () => 20 });
+  const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
+  assert.equal(res.status, 429);
+});
+
+test('handleChat 模型失败释放占位', async () => {
+  const { deps, calls } = fakeDeps({ aiChat: async () => ({ ok: false, status: 502, error: 'AI 服务暂时不可用' }) });
+  const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
+  assert.equal(res.status, 502);
+  assert.equal(calls.reserve, 1);
+  assert.equal(calls.release, 1);
+  assert.equal(calls.settle, 0);
+});
+
+test('handleChat 占位失败（db）返回 503', async () => {
+  const { deps } = fakeDeps({ aiReserve: async () => ({ ok: false, reason: 'db' }) });
+  const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
+  assert.equal(res.status, 503);
+});

@@ -38,6 +38,7 @@ import {
   dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
+import { chatDailyBase, handleChat } from './chat.js';
 import { saveTypingAttempt, typingProgress } from './typing.js';
 
 /* 日语小说站 · 账号与权限服务
@@ -976,6 +977,11 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiExplain(env, uid, body, cors, request);
+      }
+      if (request.method === 'POST' && path === '/chat') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await aiChatTurn(env, uid, body, cors, request);
       }
       if (request.method === 'POST' && path === '/translate') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -3359,6 +3365,7 @@ function aiLimit(env, kind, tier) {
   const paid = tier === 'paid';
   let base;
   if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
+  else if (kind === 'chat') base = chatDailyBase(env);
   else if (kind === 'verify') base = parseInt(env.VERIFY_DAILY, 10) || 20;
   else base = parseInt(env.TRANSLATE_DAILY, 10) || 60;
   return paid ? base * 10 : base;
@@ -3374,15 +3381,17 @@ async function aiUsed(env, uid, day, kind) {
 /* 讲解 / 翻译今天还剩多少：前端只用来显示，额度判定仍在各接口里 */
 async function aiQuota(env, uid, tier) {
   const day = dayInShanghai(Date.now());
-  const [explain, translate, verify] = await Promise.all([
+  const [explain, translate, verify, chat] = await Promise.all([
     aiUsed(env, uid, day, 'explain'),
     aiUsed(env, uid, day, 'translate'),
-    aiUsed(env, uid, day, 'verify')
+    aiUsed(env, uid, day, 'verify'),
+    aiUsed(env, uid, day, 'chat')
   ]);
   return {
     explain: { used: explain, limit: aiLimit(env, 'explain', tier) },
     translate: { used: translate, limit: aiLimit(env, 'translate', tier) },
-    verify: { used: verify, limit: aiLimit(env, 'verify', tier) }
+    verify: { used: verify, limit: aiLimit(env, 'verify', tier) },
+    chat: { used: chat, limit: aiLimit(env, 'chat', tier) }
   };
 }
 
@@ -3686,7 +3695,7 @@ async function aiDaySpend(env, day) {
     const row = await env.DB.prepare(
       'SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits FROM ai_usage '
-      + "WHERE day = ? AND kind IN ('explain','translate','verify')"
+      + "WHERE day = ? AND kind IN ('explain','translate','verify','chat')"
     ).bind(day).first();
     return {
       cost: Number(row && row.cost) || 0,
@@ -3845,7 +3854,7 @@ async function scheduled(event, env, ctx) {
   else await run;
 }
 
-async function aiCall(env, model, system, user, maxTokens) {
+async function aiCallMessages(env, model, messages, maxTokens) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
   const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
@@ -3856,7 +3865,7 @@ async function aiCall(env, model, system, user, maxTokens) {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
       body: JSON.stringify({
         model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        messages,
         temperature: 0.3,
         max_tokens: maxTokens,
         // qwen3.8-flash 默认带思考，讲解这种任务不需要；关掉能省一半以上的输出 token
@@ -3885,19 +3894,26 @@ async function aiCall(env, model, system, user, maxTokens) {
   };
 }
 
+async function aiCall(env, model, system, user, maxTokens) {
+  return aiCallMessages(env, model, [{ role: 'system', content: system }, { role: 'user', content: user }], maxTokens);
+}
+
 /* 主模型「不存在 / 无权限 / 已下线」时用备用模型补一次，并给站长发信。
-   5xx 不回退，避免把临时故障放大。 */
-async function aiChat(env, key, cfg, system, user, maxTokens) {
+   5xx 不回退，避免把临时故障放大。history 只在对话接口（/chat）里传。 */
+async function aiChat(env, key, cfg, system, user, maxTokens, history) {
   const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
   const fallback = (cfg && cfg.fallback)
     || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
-  const out = await aiCall(env, primary, system, user, maxTokens);
+  const msgs = [{ role: 'system', content: system }]
+    .concat(Array.isArray(history) ? history : [])
+    .concat([{ role: 'user', content: user }]);
+  const out = await aiCallMessages(env, primary, msgs, maxTokens);
   if (out.ok) return out;
   const canFallback = fallback && fallback !== primary
     && (out.status === 400 || out.status === 403 || out.status === 404);
   if (!canFallback) return out;
   console.error('ai model fallback', primary, fallback, out.status);
-  const second = await aiCall(env, fallback, system, user, maxTokens);
+  const second = await aiCallMessages(env, fallback, msgs, maxTokens);
   if (!second.ok) return out;
   second.fellBack = true;
   await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));
@@ -3911,6 +3927,18 @@ async function aiChat(env, key, cfg, system, user, maxTokens) {
     ]);
   }
   return second;
+}
+
+/* /chat 的依赖在这里注入，对话逻辑和提示词在 src/chat.js、src/prompts.js。 */
+function aiChatTurn(env, uid, body, cors, request) {
+  return handleChat(env, uid, body, cors, request, {
+    json: json, withCors: withCors, rateLimited: rateLimited, aiClientIp: aiClientIp,
+    loadUser: loadUser, aiTierOf: aiTierOf, dayInShanghai: dayInShanghai, aiLimit: aiLimit,
+    aiUsed: aiUsed, aiIpKey: aiIpKey, aiIpOn: aiIpOn, ipDaily: AI_IP_DAILY, aiBudgetOpen: aiBudgetOpen,
+    aiReserve: aiReserve, aiRelease: aiRelease, aiSettle: aiSettle, aiBump: aiBump,
+    aiAfterSpend: aiAfterSpend, aiCostMicro: aiCostMicro, modelFor: modelFor, aiChat: aiChat,
+    defaultModel: AI_MODEL_DEFAULT, estIn: AI_EST_IN, estOut: AI_EST_OUT
+  });
 }
 
 /* 上传任务：以 D1 里的 cue 原文为准，避免客户端把译文 / 改写当原文传进来。
@@ -5115,14 +5143,14 @@ async function adminStats(env, days) {
     first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince),
     first('SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits, COUNT(DISTINCT user_id) AS users FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate')", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat')", daySince),
     all('SELECT day, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(hits),0) AS hits, '
       + 'COALESCE(SUM(cost_micro),0) AS cost FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate') GROUP BY day ORDER BY day DESC", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat') GROUP BY day ORDER BY day DESC", daySince),
     all('SELECT tier, kind, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(cost_micro),0) AS cost '
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') GROUP BY tier, kind", daySince),
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat') GROUP BY tier, kind", daySince),
     all("SELECT user_id, COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls "
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate') "
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat') "
       + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince),
     /* 今日每人的讲解 / 翻译次数，用来看免费额度打满率（额度按档位算，见 aiLimit） */
     all("SELECT user_id, kind, tier, n FROM ai_usage WHERE day = ? "

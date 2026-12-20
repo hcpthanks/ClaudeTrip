@@ -1,0 +1,139 @@
+'use strict';
+
+/* W83：阅读页「理解」追问 / 打字页「问」入口的对话接口 POST /chat。
+ * 额度 kind = 'chat'（免费 20 次/日、通票 ×10），和讲解共用 aiReserve 原子占位。
+ * 不写回答缓存：对话带上下文，复读同一句也应当按新问题回答。 */
+
+import { CHAT_SYS } from './prompts.js';
+import { verifyTurnstile } from './turnstile.js';
+
+export const CHAT_DAILY_DEFAULT = 20;
+export const CHAT_MAX_TOKENS = 700;
+export const CHAT_HISTORY_MAX = 12;
+export const CHAT_HISTORY_CHARS = 6000;
+export const CHAT_MSG_CHARS = 1500;
+export const CHAT_QUESTION_MAX = 1000;
+
+export function chatDailyBase(env) {
+  return parseInt(env && env.CHAT_DAILY, 10) || CHAT_DAILY_DEFAULT;
+}
+
+function clipLine(v, n) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+}
+
+function clipBlock(v, n) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim().slice(0, n);
+}
+
+/* 历史只留 user / assistant 两种角色，单条截断，最多 12 条，合计超 6000 字丢最旧的。 */
+export function cleanChatHistory(list) {
+  const out = [];
+  for (const m of Array.isArray(list) ? list : []) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    const content = clipBlock(m.content, CHAT_MSG_CHARS);
+    if (content) out.push({ role: m.role, content });
+  }
+  const keep = out.slice(-CHAT_HISTORY_MAX);
+  let total = keep.reduce((n, m) => n + m.content.length, 0);
+  while (keep.length > 1 && total > CHAT_HISTORY_CHARS) {
+    total -= keep[0].content.length;
+    keep.shift();
+  }
+  return keep;
+}
+
+export function cleanChatContext(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  return {
+    stage: c.stage === 'typing' ? 'typing' : 'reader',
+    book: clipLine(c.book, 80),
+    sentence: clipBlock(c.sentence, 1200),
+    reading: clipLine(c.reading, 300),
+    before: clipBlock(c.before, 200),
+    after: clipBlock(c.after, 200),
+    explanation: clipBlock(c.explanation, 1400),
+    typed: clipBlock(c.typed, 400),
+    errors: clipLine(c.errors, 120)
+  };
+}
+
+export function buildChatRequest(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const question = clipBlock(b.question, CHAT_QUESTION_MAX + 1);
+  if (!question) return { error: '请先输入问题' };
+  if (question.length > CHAT_QUESTION_MAX) return { error: '问题太长了，请分两次问' };
+  return {
+    question,
+    history: cleanChatHistory(b.history),
+    context: cleanChatContext(b.context)
+  };
+}
+
+/* 上下文块拼在系统提示词后面；没有上下文就只用 CHAT_SYS。 */
+export function buildChatSystem(ctx) {
+  const c = ctx || {};
+  const lines = [];
+  const add = (label, v) => { if (v) lines.push(label + '：' + v); };
+  add('书名', c.book);
+  add('当前句', c.sentence);
+  add('读音', c.reading);
+  add('前一句', c.before);
+  add('后一句', c.after);
+  if (c.explanation) lines.push('【已有讲解】\n' + c.explanation);
+  add('用户打字输入', c.typed);
+  add('打字结果', c.errors);
+  if (!lines.length) return CHAT_SYS;
+  return CHAT_SYS + '\n\n【当前内容】（用户正在看或正在练的材料，只用它理解问题，不要复述整段）\n' + lines.join('\n');
+}
+
+async function ipOverLimit(env, day, ipKey, tier, ai) {
+  if (!ipKey || tier === 'paid') return false;
+  const ipMax = parseInt(env.AI_IP_DAILY, 10) || ai.ipDaily || 100;
+  const ipUsed = await ai.aiUsed(env, ipKey, day, 'chat_ip');
+  return ai.aiIpOn(env) && ipUsed >= ipMax;
+}
+
+export async function handleChat(env, uid, body, cors, request, ai) {
+  const req = buildChatRequest(body);
+  if (req.error) return ai.json({ ok: false, error: req.error }, 400, cors);
+  const ip = ai.aiClientIp(request);
+  const ts = await verifyTurnstile(env, body && body.turnstileToken, ip);
+  if (!ts.ok) return ai.json({ ok: false, error: ts.error }, ts.status || 403, cors);
+
+  const user = await ai.loadUser(env, uid);
+  const tier = ai.aiTierOf(user, Date.now());
+  const day = ai.dayInShanghai(Date.now());
+  const max = ai.aiLimit(env, 'chat', tier);
+  const used = await ai.aiUsed(env, uid, day, 'chat');
+  if (used >= max) return ai.withCors(ai.rateLimited('今天的提问次数用完了', 3600), cors);
+  const ipKey = await ai.aiIpKey(ip);
+  if (await ipOverLimit(env, day, ipKey, tier, ai)) {
+    return ai.json({ ok: false, error: '这个网络今天的提问次数用完了，明天再来' }, 429, cors);
+  }
+  if (!(await ai.aiBudgetOpen(env, day))) {
+    return ai.json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+  }
+  const rsv = await ai.aiReserve(env, uid, day, 'chat', max, tier);
+  if (!rsv.ok) {
+    if (rsv.reason === 'db') return ai.json({ ok: false, error: '额度服务暂时不可用，请稍后再试' }, 503, cors);
+    return ai.withCors(ai.rateLimited('今天的提问次数用完了', 3600), cors);
+  }
+  return await callChat(env, uid, day, max, used, ipKey, req, cors, ai);
+}
+
+async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
+  const cfg = await ai.modelFor(env, 'ai.chat', env.CHAT_MODEL || env.EXPLAIN_MODEL || ai.defaultModel);
+  const sys = buildChatSystem(req.context);
+  const up = await ai.aiChat(env, 'ai.chat', cfg, sys, req.question, CHAT_MAX_TOKENS, req.history);
+  if (!up.ok) {
+    await ai.aiRelease(env, uid, day, 'chat');
+    return ai.json({ ok: false, error: up.error }, up.status, cors);
+  }
+  const pt = up.pt || ai.estIn;
+  const ct = up.ct || ai.estOut;
+  await ai.aiSettle(env, uid, day, 'chat', { pt: pt, ct: ct, cost: ai.aiCostMicro(env, pt, ct) });
+  if (ipKey) await ai.aiBump(env, ipKey, day, 'chat_ip', {});
+  await ai.aiAfterSpend(env, day);
+  return ai.json({ ok: true, reply: up.reply, remaining: Math.max(0, max - used - 1) }, 200, cors);
+}
