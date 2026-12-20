@@ -241,6 +241,27 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-item-d{flex:none;width:8px;height:8px;border-radius:50%;background:var(--line)}
 .ty-item-d.is-seen{background:var(--muted)}
 .ty-item-d.is-wrong{background:var(--accent)}
+/* W83 常驻「问」入口：桌面右侧抽屉、手机底部抽屉；气泡样式在 chat_ui.CHAT_CSS */
+.ty-ask{position:fixed;inset:0;z-index:70;display:flex;justify-content:flex-end}
+.ty-ask[hidden]{display:none!important}
+.ty-ask-mask{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 36%,transparent)}
+.ty-askcard{position:relative;width:min(420px,100%);height:100%;display:flex;flex-direction:column;gap:8px;
+  background:var(--paper-2);border-left:1px solid var(--line-strong);padding:14px;
+  box-shadow:-12px 0 40px color-mix(in oklab,var(--ink) 22%,transparent)}
+.ty-askhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ty-askhead h2{margin:0;font-family:var(--serif);font-size:18px;font-weight:600;color:var(--ink)}
+.ty-askctx{margin:0;font-size:12px;line-height:1.6;color:var(--muted);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.ty-ask .jpchat-log{flex:1 1 auto}
+.ty-ask .jpchat-chips,.ty-ask .jpchat-form{margin-top:0}
+.ty-askbtn{flex:none}
+@media (max-width:720px){
+  .ty-ask{justify-content:stretch;align-items:flex-end}
+  .ty-askcard{width:auto;height:76vh;max-height:76vh;border-left:0;border-top:1px solid var(--line-strong);
+    border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));
+    box-shadow:0 -12px 34px color-mix(in oklab,var(--ink) 22%,transparent)}
+  .ty-ask .jpchat-input{font-size:16px}
+}
 @media (max-width:720px){
   .ty-page{padding:16px 12px calc(48px + env(safe-area-inset-bottom))}
   .ty-crumbwrap{order:5;flex-basis:100%}
@@ -260,6 +281,46 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 @media (prefers-reduced-motion:reduce){
   .ty-stage.is-wrong{animation:none;border-color:var(--accent)}
   .ty-bar i,.ty-target .ty-ch,.ty-btn{transition:none}
+}
+
+/* W83 双语助手对话：阅读页与打字页共用；颜色走各自主题变量，带回退。 */
+.jpchat-log{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
+  scrollbar-width:thin}
+.jpchat-row{display:flex;flex-direction:column;gap:4px}
+.jpchat-row.is-user{align-items:flex-end}
+.jpchat-row.is-bot{align-items:flex-start}
+.jpchat-bubble{max-width:90%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.75;
+  white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line,#ddd);
+  background:var(--paper-2,var(--surface,#f4f0e8));color:var(--ink,var(--fg,#222));
+  font-family:var(--sans,inherit)}
+.jpchat-row.is-user .jpchat-bubble{background:var(--accent-weak,var(--accent-soft,#f3e6d8));
+  border-color:transparent}
+.jpchat-row.is-bot .jpchat-bubble{font-family:var(--sans,inherit)}
+.jpchat-acts{display:flex;gap:6px;flex-wrap:wrap}
+.jpchat-act{border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--muted,#666);
+  border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.4;cursor:pointer;font-family:inherit}
+.jpchat-act:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
+.jpchat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jpchat-chip{border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--ink-soft,#444);
+  border-radius:999px;padding:4px 10px;font-size:12px;line-height:1.4;cursor:pointer;font-family:inherit}
+.jpchat-chip:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
+.jpchat-form{display:flex;gap:6px;align-items:flex-end;margin-top:8px}
+.jpchat-input{flex:1;min-width:0;resize:none;font:inherit;font-size:14px;line-height:1.6;
+  padding:7px 10px;border-radius:10px;border:1px solid var(--line-strong,#bbb);
+  background:var(--paper,var(--bg,#fff));color:var(--ink,var(--fg,#222));max-height:112px}
+.jpchat-send{flex:none;border:1px solid var(--accent,#b8433a);background:var(--accent,#b8433a);
+  color:#fff;border-radius:10px;padding:7px 14px;font-size:14px;line-height:1.4;font-family:inherit;
+  cursor:pointer;min-height:36px}
+.jpchat-send[disabled]{opacity:.55;cursor:default}
+.jpchat-hint{font-size:12px;line-height:1.6;color:var(--muted,#777);margin:6px 0 0}
+.jpchat-hint a{color:var(--accent,#b8433a)}
+/* 阅读页「理解」面板里的追问区：限高，别把上方讲解正文挤没 */
+.ai-chat{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;max-height:48%;
+  padding:10px 12px 8px;border-top:1px solid var(--line,#ddd)}
+.ai-chat[hidden]{display:none}
+.ai-chat .jpchat-log{flex:1 1 auto;max-height:26vh}
+@media (prefers-reduced-motion:no-preference){
+  .jpchat-act,.jpchat-chip,.jpchat-send{transition:border-color .15s,color .15s,background .15s}
 }
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
@@ -421,7 +482,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
   else apply();
 })();
-</script></head><body><header class="nav"><a class="brand" href="./">読<em>書</em></a><nav><a href="index.html"><span data-zh>首页</span><span data-ja>ホーム</span></a><a href="index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+</script></head><body><header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html" aria-current="page"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></nav></header><main role="main">
@@ -444,6 +505,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       <button type="button" class="ty-tab" data-lang="zh" aria-pressed="false" data-zh="中文" data-ja="中国語">中文</button>
     </div>
     <label class="ty-cont"><input type="checkbox" id="tyCont" checked><span data-zh="连续练习" data-ja="続けて練習">连续练习</span></label>
+    <button type="button" id="tyAsk" class="ty-btn ty-askbtn" aria-controls="tyAskPanel" aria-expanded="false" data-zh-title="问学习助手" data-ja-title="学習アシスタントに聞く" data-zh-aria-label="问学习助手" data-ja-aria-label="学習アシスタントに聞く" title="问学习助手"><span data-zh>问</span><span data-ja>問</span></button>
     <button type="button" id="tyTheme" class="ty-btn ty-themebtn" aria-label="切换深色浅色" aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替え" title="深色 / 浅色">◐</button>
   </header>
 
@@ -495,6 +557,24 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     <button type="button" id="tyWrongPractice" class="ty-btn" data-zh="练错题" data-ja="間違いを練習">练错题</button>
   </details>
 
+  <div class="ty-ask" id="tyAskPanel" hidden>
+    <div class="ty-ask-mask" id="tyAskMask"></div>
+    <section class="ty-askcard" role="dialog" aria-modal="true" aria-labelledby="tyAskTitle">
+      <header class="ty-askhead">
+        <h2 id="tyAskTitle" data-zh="学习助手" data-ja="学習アシスタント">学习助手</h2>
+        <button type="button" id="tyAskClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+      </header>
+      <p class="ty-askctx" id="tyAskCtx"></p>
+      <div class="jpchat-log" id="tyAskLog"></div>
+      <div class="jpchat-chips" id="tyAskChips"></div>
+      <div class="jpchat-form">
+        <textarea id="tyAskInput" class="jpchat-input" rows="2" maxlength="1000" placeholder="问这句的意思、语法或错在哪里" data-zh-placeholder="问这句的意思、语法或错在哪里" data-ja-placeholder="この文の意味・文法・間違いを聞く"></textarea>
+        <button type="button" id="tyAskSend" class="jpchat-send" data-zh="发送" data-ja="送信">发送</button>
+      </div>
+      <p class="jpchat-hint" id="tyAskHint"></p>
+    </section>
+  </div>
+
   <div class="ty-picker" id="tyPicker" hidden>
     <div class="ty-mask" id="tyMask"></div>
     <section class="ty-pickcard" role="dialog" aria-modal="true" aria-labelledby="tyPickTitle">
@@ -515,7 +595,9 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   </div>
 
   <script>window.TYPING_API = "https://api.hcpthanks.ccwu.cc";</script>
+  <script src="assets/js/chat.js"></script>
   <script src="assets/js/typing-engine.js"></script>
   <script src="assets/js/typing.js"></script>
+  <script src="assets/js/typing-ask.js"></script>
 </section>
 </main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer></body></html>

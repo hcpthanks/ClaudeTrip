@@ -43,12 +43,20 @@ export function cleanChatHistory(list) {
   return keep;
 }
 
+export const CHAT_SCOPES = ['sent', 'para', 'sel', 'cue'];
+
 export function cleanChatContext(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
+  const stage = c.stage === 'typing' ? 'typing' : (c.stage === 'listen' ? 'listen' : 'reader');
+  let scope = CHAT_SCOPES.includes(c.scope) ? c.scope : '';
+  if (!scope) scope = stage === 'listen' ? 'cue' : (stage === 'typing' ? '' : 'sent');
   return {
-    stage: c.stage === 'typing' ? 'typing' : 'reader',
+    stage: stage,
+    scope: scope,
     book: clipLine(c.book, 80),
     sentence: clipBlock(c.sentence, 1200),
+    selection: clipBlock(c.selection, 600),
+    translation: clipBlock(c.translation, 1200),
     reading: clipLine(c.reading, 300),
     before: clipBlock(c.before, 200),
     after: clipBlock(c.after, 200),
@@ -70,16 +78,36 @@ export function buildChatRequest(body) {
   };
 }
 
-/* 上下文块拼在系统提示词后面；没有上下文就只用 CHAT_SYS。 */
+/* 上下文块拼在系统提示词后面；没有上下文就只用 CHAT_SYS。
+   阅读页按范围分「当前句 / 整段 / 选区」，精听页是「当前字幕 + 译文 + 前后条」。 */
 export function buildChatSystem(ctx) {
   const c = ctx || {};
   const lines = [];
   const add = (label, v) => { if (v) lines.push(label + '：' + v); };
+  const stage = c.stage || 'reader';
+  const scope = c.scope || '';
   add('书名', c.book);
-  add('当前句', c.sentence);
-  add('读音', c.reading);
-  add('前一句', c.before);
-  add('后一句', c.after);
+  if (stage === 'listen') {
+    add('当前字幕', c.sentence);
+    add('字幕译文', c.translation);
+    add('上一条字幕', c.before);
+    add('下一条字幕', c.after);
+  } else if (stage !== 'typing' && scope === 'para') {
+    add('当前段落', c.sentence);
+    add('段落译文', c.translation);
+  } else if (stage !== 'typing' && scope === 'sel') {
+    add('所在句', c.sentence);
+    add('选中文字', c.selection);
+    add('译文', c.translation);
+    add('前一句', c.before);
+    add('后一句', c.after);
+  } else {
+    add('当前句', c.sentence);
+    if (stage !== 'typing') add('译文', c.translation);
+    add('读音', c.reading);
+    add('前一句', c.before);
+    add('后一句', c.after);
+  }
   if (c.explanation) lines.push('【已有讲解】\n' + c.explanation);
   add('用户打字输入', c.typed);
   add('打字结果', c.errors);

@@ -3801,7 +3801,7 @@ async function aiAfterSpend(env, day) {
 
 /* 模型探针：每周一次，确认配置里的模型还在架。
    只发一条 1 token 的请求，成本可以忽略。 */
-const AI_HEALTH_KEYS = ['ai.explain', 'ai.translate'];
+const AI_HEALTH_KEYS = ['ai.explain', 'ai.translate', 'ai.chat'];
 
 async function probeAiRoles(env) {
   const out = [];

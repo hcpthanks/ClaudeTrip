@@ -162,7 +162,7 @@ body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
 .read-cluster .rc-study:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .read-cluster .rc-act { font-size: 13px; letter-spacing: .04em; }
 /* 中文书没有 AI 译 / 解，控制台上不显示这两个键 */
-html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcExplain { display: none; }
+html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcExplain, html[data-reader-lang="zh"] #rcAssist { display: none; }
 /* 三档模式：三个按钮直接排进控制台网格，尺寸和播放键一致（60×44） */
 .read-cluster .rc-mode, .read-cluster .rc-mode .tts-mode { display: contents; }
 .read-cluster .rc-mode button { font-size: 13px; letter-spacing: .04em; }
@@ -779,7 +779,7 @@ body.ai-open .wb-panel { display: none; }
 .wb-hint { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
 .wb-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0;
   padding: 8px 12px 14px; list-style: none; }
-.wb-item { position: relative; padding: 9px 44px 9px 12px; border-radius: 10px;
+.wb-item { position: relative; padding: 9px 78px 9px 12px; border-radius: 10px;
   cursor: pointer; line-height: 1.85; }
 .wb-item + .wb-item { margin-top: 2px; }
 .wb-item:hover { background: var(--surface); }
@@ -791,6 +791,7 @@ body.wb-tr-on .wb-item .wb-zh { display: block; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
   color: var(--muted); font-size: 12px; cursor: pointer; }
 .wb-ask:hover { border-color: var(--accent); color: var(--accent); }
+.wb-ask.wb-type { right: 40px; }
 .wb-foot { display: flex; flex-direction: column; gap: 6px;
   padding: 9px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; }
 .wb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -939,3 +940,45 @@ p:hover + .tr-line + .tr-ask, h2:hover + .tr-line + .tr-ask,
 .jpv-terms{margin:6px 0 0;font-size:12px;color:#6f665a}
 .jpv-terms code{background:#f3ecdf;border-radius:4px;padding:1px 5px;margin:0 6px 3px 0;cursor:pointer}
 .jpv-status{font-size:11.5px;color:#1f5a2a}
+
+/* ---------- W84 双语助手交接纸签（阅读页讲解面板 / 精听页讲解盒） ---------- */
+.ask-handoff {
+  position: relative; padding: 12px 14px 11px; border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-2, var(--paper-2, #fbf8f1)), var(--surface, var(--paper, #fff)) 70%);
+  flex: 0 0 auto;
+}
+.ask-handoff::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px;
+  width: 3px; border-radius: 2px; background: var(--accent);
+}
+.ask-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+.ask-head h3 {
+  margin: 0; font-family: var(--serif, inherit); font-size: 15px; font-weight: 600;
+  color: var(--ink, var(--fg)); letter-spacing: .02em;
+}
+.ask-sub { font-size: 11px; color: var(--muted); }
+.ask-lead { margin: 0 0 9px; font-size: 12.5px; line-height: 1.75; color: var(--ink-soft); }
+.ask-acts-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ask-go {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px;
+  border: 1px solid var(--accent); border-radius: 9px;
+  background: var(--surface, var(--paper, #fff)); color: var(--accent);
+  font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; line-height: 1.4;
+}
+.ask-go:hover { background: var(--accent-weak, var(--accent-soft)); }
+.ask-alt {
+  display: inline-flex; align-items: center; padding: 6px 4px; border: 0; border-bottom: 1px solid transparent;
+  background: transparent; color: var(--muted); font-size: 12.5px; text-decoration: none; cursor: pointer; line-height: 1.4;
+}
+.ask-alt:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.ask-alt[hidden] { display: none !important; }
+.ask-note { margin: 6px 0 0; font-size: 11px; line-height: 1.65; color: var(--muted); }
+.ls-handoff .ask-head h3 { font-size: 16px; }
+/* 讲解盒里多了一张纸签后，打开「译名与识别纠错」时让这一块自己收缩滚动，保存键不能被挤出屏幕 */
+.ls-explain .ls-terms { overflow: auto; min-height: 0; }
+.ls-ico-assist { font-size: 13px; font-weight: 600; line-height: 1; pointer-events: none; }
+body.is-embed #lsAssist, body.is-embed #lsHandoff { display: none !important; }
+@media (max-width: 560px) {
+  .ask-handoff { padding: 10px 12px 9px; }
+  .ask-go, .ask-alt { min-height: 40px; }
+}

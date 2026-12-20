@@ -2456,6 +2456,12 @@ const TTS = (() => {
     /* 正文后追加了新内容（分批加载的书）时重建句子队列，已读位置不变 */
     refreshQueue() { queue = []; if (getState() !== 'idle') buildQueue(); },
     getTarget: explainTarget,
+    /* W84：当前朗读 / 光标句（助手交接用） */
+    currentItem() {
+      if (!queue.length) buildQueue();
+      const q = queue[idx];
+      return q ? { text: q.text, el: q.el, start: q.start, end: q.end } : null;
+    },
     togglePanel() { panel.classList.toggle('open'); },
     /* 自动化测试用：把光标移到指定句（不播放） */
     debugGoTo(i) {

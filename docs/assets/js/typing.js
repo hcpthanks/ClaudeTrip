@@ -13,8 +13,11 @@
     lang: "ja", items: [], byId: {}, meta: null, current: null, index: -1,
     feed: null, typed: "", startedAt: 0, done: false, composing: false, cont: true,
     loadToken: 0, pickerOpen: false, filter: "all", query: "", shown: [], rendered: 0,
-    seen: {}
+    seen: {}, last: null
   };
+  /* W83：常驻「问」入口在 typing_ask.js（单独文件，避免本文件超过 800 行），这里只暴露它需要的状态与工具 */
+  window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T };
+  function refreshAsk() { if (window.TypingAsk && window.TypingAsk.refresh) window.TypingAsk.refresh(); }
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return UI && UI.t ? UI.t(zh, ja) : zh; }
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
@@ -50,7 +53,6 @@
     var st = S.feed;
     $("tyTopAcc").textContent = (st && st.totalKeys) ? Math.round(st.correctKeys / st.totalKeys * 100) + "%" : "—";
   }
-
   /* ---------- 深浅主题：沿用阅读页的 jp-theme-dark；没存过就跟随系统 ---------- */
   function applySavedTheme() {
     var v = null;
@@ -70,7 +72,6 @@
     document.body.classList.toggle("ty-light", next === "0");
     $("tyTheme").setAttribute("aria-pressed", next === "1" ? "true" : "false");
   }
-
   /* ---------- 顶栏 / 题库 ---------- */
   function setActiveTab() {
     var tabs = document.querySelectorAll("#tyLang .ty-tab");
@@ -111,6 +112,8 @@
     hideEmpty();
     $("tyPractice").hidden = true;
     $("tyResult").hidden = true;
+    S.last = null;
+    refreshAsk();
     $("tyMeta").textContent = T("正在翻题库……", "問題を読み込み中……");
     $("tyBar").style.width = "0%";
     setTopStats(0, null, null);
@@ -171,7 +174,6 @@
     startItem(hits[0]);
     return true;
   }
-
   /* ---------- 选题弹层 ---------- */
   function openPicker() {
     S.pickerOpen = true; if (!S.current) setHint("", "normal");
@@ -241,7 +243,6 @@
     for (var i = S.rendered; i < end; i++) box.appendChild(listRow(S.shown[i], i, wrong));
     S.rendered = end;
   }
-
   /* ---------- 练习舞台 ---------- */
   function startItem(it) {
     if (!it) return;
@@ -254,6 +255,8 @@
     S.startedAt = 0;
     S.feed = null;
     S.composing = false;
+    S.last = null;
+    refreshAsk();
     $("tyResult").hidden = true;
     $("tyPractice").hidden = false;
     $("tyPractice").classList.remove("is-wrong");
@@ -311,7 +314,6 @@
     var q = "?lang=" + S.lang + (it ? "&item=" + encodeURIComponent(it.id) : "");
     try { history.replaceState(null, "", location.pathname + q); } catch (e) {}
   }
-
   /* ---------- 日语：单元条 / 读音行 / 别名提示 ---------- */
   function renderUnits() {
     var box = $("tyUnits");
@@ -414,7 +416,6 @@
     };
     showResult(res, S.typed);
   }
-
   /* ---------- 中文：逐字高亮 / 计数 / 提交 ---------- */
   function updateZhCount(text) {
     if (!S.current) return;
@@ -472,7 +473,6 @@
     };
     showResult(res, text);
   }
-
   /* ---------- 结果 ---------- */
   function isWrong(res) { return res.errors > 0 || res.accuracy < 90; }
   function showResult(res, typedText) {
@@ -499,6 +499,9 @@
     $("tyResultFlag").classList.toggle("is-ok", !wrong);
     setTopStats(res.durationMs, res.accuracy, res.cpm);
     setHint(T("Enter 下一句 · Esc 重做", "Enter で次の文 · Esc でもう一度"), "normal");
+    S.last = { itemId: S.current ? S.current.id : "", typed: String(typedText || "").slice(0, 400),
+      errors: res.errors, accuracy: Math.round(res.accuracy) };
+    refreshAsk();
     record(S.current, res, typedText, wrong);
     try { (S.cont ? $("tyNext") : $("tyResult")).focus(); } catch (e) {}
   }
@@ -520,7 +523,6 @@
     var next = S.items[(S.index + 1) % S.items.length];
     startItem(next);
   }
-
   /* ---------- 记录 / 错题本 / 提交 ---------- */
   function record(item, res, typedText, wrong) {
     var store = readJSON(WRONG_KEY, {});
@@ -612,7 +614,6 @@
     };
     send(payload, tok).catch(function () { queuePending(payload); });
   }
-
   /* ---------- 键盘 ---------- */
   function typingTarget(el) {
     if (!el) return true;
@@ -650,21 +651,22 @@
   function onKeyDown(e) {
     if (e.key === "Escape" || e.key === "Esc") {
       if (e.isComposing || S.composing) return;
+      if (window.TypingAsk && window.TypingAsk.handleKey && window.TypingAsk.handleKey(e)) return;
       if (S.pickerOpen) { e.preventDefault(); closePicker(); return; }
       if (S.current) { e.preventDefault(); startItem(S.current); return; }
     }
+    if (window.TypingAsk && window.TypingAsk.isOpen && window.TypingAsk.isOpen()) return;
     if (S.pickerOpen) return;
     if (S.lang === "ja") onJaKey(e);
     else onZhDocKey(e);
   }
   function onCompStart(e) {
     if (S.lang !== "ja" || S.pickerOpen || !S.current || S.done) return;
-    if (e.target === $("tySearch")) return;
+    if (e.target === $("tySearch") || (e.target && e.target.id === "tyAskInput")) return;
     S.composing = true;
     setHint(imeHint(), "warn");
   }
   function onCompEnd() { S.composing = false; }
-
   /* ---------- 输入框事件 ---------- */
   function onInput() {
     var input = $("tyInput");
@@ -703,7 +705,6 @@
     if (!S.current || S.done || !S.startedAt) return;
     $("tyClock").textContent = fmtClock(now() - S.startedAt);
   }
-
   /* ---------- 绑定 ---------- */
   function bindTop() {
     var tabs = document.querySelectorAll("#tyLang .ty-tab");

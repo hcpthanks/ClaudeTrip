@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-zh="双语助手 — 读书" data-ja="アシスタント — 読書">双语助手 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+/* W83 双语助手对话：阅读页与打字页共用；颜色走各自主题变量，带回退。 */
+.jpchat-log{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
+  scrollbar-width:thin}
+.jpchat-row{display:flex;flex-direction:column;gap:4px}
+.jpchat-row.is-user{align-items:flex-end}
+.jpchat-row.is-bot{align-items:flex-start}
+.jpchat-bubble{max-width:90%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.75;
+  white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line,#ddd);
+  background:var(--paper-2,var(--surface,#f4f0e8));color:var(--ink,var(--fg,#222));
+  font-family:var(--sans,inherit)}
+.jpchat-row.is-user .jpchat-bubble{background:var(--accent-weak,var(--accent-soft,#f3e6d8));
+  border-color:transparent}
+.jpchat-row.is-bot .jpchat-bubble{font-family:var(--sans,inherit)}
+.jpchat-acts{display:flex;gap:6px;flex-wrap:wrap}
+.jpchat-act{border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--muted,#666);
+  border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.4;cursor:pointer;font-family:inherit}
+.jpchat-act:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
+.jpchat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.jpchat-chip{border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--ink-soft,#444);
+  border-radius:999px;padding:4px 10px;font-size:12px;line-height:1.4;cursor:pointer;font-family:inherit}
+.jpchat-chip:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
+.jpchat-form{display:flex;gap:6px;align-items:flex-end;margin-top:8px}
+.jpchat-input{flex:1;min-width:0;resize:none;font:inherit;font-size:14px;line-height:1.6;
+  padding:7px 10px;border-radius:10px;border:1px solid var(--line-strong,#bbb);
+  background:var(--paper,var(--bg,#fff));color:var(--ink,var(--fg,#222));max-height:112px}
+.jpchat-send{flex:none;border:1px solid var(--accent,#b8433a);background:var(--accent,#b8433a);
+  color:#fff;border-radius:10px;padding:7px 14px;font-size:14px;line-height:1.4;font-family:inherit;
+  cursor:pointer;min-height:36px}
+.jpchat-send[disabled]{opacity:.55;cursor:default}
+.jpchat-hint{font-size:12px;line-height:1.6;color:var(--muted,#777);margin:6px 0 0}
+.jpchat-hint a{color:var(--accent,#b8433a)}
+/* 阅读页「理解」面板里的追问区：限高，别把上方讲解正文挤没 */
+.ai-chat{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;max-height:48%;
+  padding:10px 12px 8px;border-top:1px solid var(--line,#ddd)}
+.ai-chat[hidden]{display:none}
+.ai-chat .jpchat-log{flex:1 1 auto;max-height:26vh}
+@media (prefers-reduced-motion:no-preference){
+  .jpchat-act,.jpchat-chip,.jpchat-send{transition:border-color .15s,color .15s,background .15s}
+}
+/* W84 双语助手独立页：与原型 v5 同一套布局，颜色走站点变量 */
+:root { --bg: var(--paper); --surface: #fff; --surface-2: var(--paper-2);
+  --fg: var(--ink); --accent-strong: #8e352d; --accent-weak: var(--accent-soft); --nav-h: 60px; }
+[hidden] { display: none !important; }
+.as-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); max-width: 1180px; margin: 0 auto;
+  height: calc(100dvh - var(--nav-h)); min-height: 460px; }
+.as-context { background: var(--surface-2); border-right: 1px solid var(--line); overflow-y: auto;
+  padding: 26px 24px 22px; min-width: 0; }
+.ctx-kicker { margin: 0 0 4px; font-size: 11.5px; letter-spacing: .16em; color: var(--muted); font-weight: 600; }
+.ctx-source { margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.6; }
+.ctx-source b { color: var(--fg); font-weight: 600; }
+.scope-bar { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); margin: 14px 0 16px; }
+.scope-bar button { flex: 1 1 0; border: 0; background: transparent; color: var(--muted); font-size: 12.5px;
+  padding: 6px 4px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.scope-bar button:hover { color: var(--accent); }
+.scope-bar button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.ctx-card { margin: 0 0 14px; padding: 18px 18px 16px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 8px 22px rgba(60,45,25,.05); }
+.ctx-sentence { margin: 0; font-family: var(--serif); font-size: 18.5px; line-height: 2; word-break: break-word; }
+.ctx-para .ctx-sentence { font-size: 16.5px; line-height: 1.95; margin: 0 0 8px; padding-left: 12px; border-left: 2px solid var(--line); }
+.ctx-para .ctx-sentence:last-child { margin-bottom: 0; }
+.ctx-para .ctx-sentence.is-pick { border-left-color: var(--accent); }
+.ctx-trans { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px;
+  line-height: 1.82; color: var(--ink-soft); }
+.ctx-trans b { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: .12em; color: var(--muted); font-weight: 600; }
+.ctx-inline { margin: 12px 0 0; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
+.ctx-inline q { font-family: var(--serif); color: var(--ink-soft); quotes: "「" "」"; }
+.ctx-expl { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.55); }
+.ctx-expl summary { cursor: pointer; list-style: none; padding: 10px 14px; font-size: 12.5px; color: var(--ink-soft);
+  display: flex; align-items: center; gap: 8px; }
+.ctx-expl summary::-webkit-details-marker { display: none; }
+.ctx-expl summary::before { content: "+"; color: var(--accent); font-weight: 600; width: 12px; }
+.ctx-expl[open] summary::before { content: "−"; }
+.ctx-expl-body { padding: 0 14px 12px; font-size: 12.5px; line-height: 1.85; color: var(--ink-soft); }
+.ctx-expl-body p { margin: 0 0 6px; }
+.ctx-expl-body p:last-child { margin-bottom: 0; }
+.ctx-links { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+.ctx-open { font-size: 13px; text-decoration: none; border-bottom: 1px solid transparent; padding: 4px 0; }
+.ctx-open:hover { border-bottom-color: var(--accent); }
+.ctx-clear { border: 0; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer;
+  padding: 4px 0; border-bottom: 1px solid transparent; }
+.ctx-clear:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.ctx-note { margin: 12px 0 0; font-size: 11.5px; line-height: 1.75; color: var(--muted); }
+.ctx-none { padding: 18px 0 0; }
+.ctx-none h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.4; }
+.ctx-none p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.85; color: var(--ink-soft); }
+.ctx-none ol { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.9; color: var(--muted); }
+.ctx-toggle { display: none; }
+
+.as-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.as-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  padding: 20px 32px 14px; border-bottom: 1px solid var(--line); }
+.as-title h1 { margin: 0; font-family: var(--serif); font-size: 29px; font-weight: 600; letter-spacing: .04em; line-height: 1.2; }
+.as-title p { margin: 5px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.as-head-right { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.as-quota { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.as-new { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-soft); border-radius: 999px;
+  padding: 6px 14px; font-size: 12.5px; line-height: 1.4; cursor: pointer; white-space: nowrap; }
+.as-new:hover { border-color: var(--accent); color: var(--accent); }
+
+.as-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 32px 10px; display: flex;
+  flex-direction: column; gap: 18px; scrollbar-width: thin; }
+.as-empty { margin: auto 0; max-width: 640px; padding: 4px 0 12px; }
+.as-kicker { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .16em; color: var(--accent); font-weight: 600; }
+.as-empty h2 { margin: 0 0 8px; font-family: var(--serif); font-size: clamp(23px, 2.4vw, 30px); font-weight: 600;
+  line-height: 1.38; letter-spacing: .01em; }
+.as-empty-lead { margin: 0 0 16px; font-size: 14px; line-height: 1.8; color: var(--ink-soft); }
+.as-sugg { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.as-sugg li { border-bottom: 1px solid var(--line); }
+.as-sugg button { width: 100%; display: flex; gap: 14px; align-items: baseline; text-align: left; background: transparent;
+  border: 0; padding: 11px 4px; cursor: pointer; color: var(--fg); font-size: 14.5px; line-height: 1.65; }
+.as-sugg button:hover { background: var(--surface-2); }
+.as-sugg .no { flex: none; font-family: var(--serif); font-size: 12.5px; color: var(--accent); letter-spacing: .06em;
+  font-variant-numeric: tabular-nums; }
+.as-sugg .q { flex: 1 1 auto; min-width: 0; }
+.as-sugg .arrow { flex: none; color: var(--muted); font-size: 13px; }
+.as-sugg button:hover .arrow { color: var(--accent); }
+.as-empty-foot { margin: 14px 0 0; font-size: 12px; line-height: 1.8; color: var(--muted); }
+
+/* 对话气泡走 chat_ui.CHAT_CSS（.jpchat-*），这里只按助手页的版面加一层 */
+#thread .jpchat-row { gap: 8px; }
+#thread .jpchat-row.is-bot { width: min(86%, 680px); max-width: 86%; align-self: flex-start; }
+#thread .jpchat-row.is-user { align-self: flex-end; }
+#thread .jpchat-row.is-bot::before { content: "助手"; padding-left: 12px; font-size: 11px; letter-spacing: .12em;
+  color: var(--muted); background: radial-gradient(circle at 3px 50%, var(--accent) 0 3px, transparent 3.5px) no-repeat; }
+#thread .jpchat-bubble { max-width: 100%; padding: 12px 16px; border-radius: 16px; font-size: 15px; line-height: 1.85;
+  background: var(--surface); border: 1px solid var(--line); }
+#thread .jpchat-row.is-user .jpchat-bubble { max-width: 82%; background: var(--accent-weak); color: var(--fg);
+  border-color: transparent; border-bottom-right-radius: 5px; }
+#thread .jpchat-row.is-bot .jpchat-bubble { border-bottom-left-radius: 5px; }
+#thread .jpchat-row.is-pending .jpchat-bubble { color: var(--muted); font-style: italic; }
+#thread .jpchat-acts { margin-top: 8px; gap: 8px; }
+#thread .jpchat-act { padding: 4px 12px; font-size: 12px; line-height: 1.5; background: transparent; }
+
+.as-compose { flex: none; padding: 10px 32px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.as-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+.as-chips button { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-soft);
+  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; line-height: 1.4; cursor: pointer; white-space: nowrap; }
+.as-chips button:hover { border-color: var(--accent); color: var(--accent); }
+.as-form { display: flex; gap: 10px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: 14px; padding: 7px 7px 7px 14px; box-shadow: 0 6px 18px rgba(60,45,25,.05); }
+.as-form:focus-within { border-color: var(--accent); }
+.as-input { flex: 1 1 auto; min-width: 0; resize: none; border: 0; background: transparent; font: inherit; font-size: 15px;
+  line-height: 1.7; padding: 6px 0; max-height: 118px; color: var(--fg); }
+.as-input:focus { outline: none; }
+.as-input::placeholder { color: var(--muted); opacity: .85; }
+.as-send { flex: none; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 10px;
+  padding: 9px 18px; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; min-height: 40px; }
+.as-send:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.as-send[disabled] { opacity: .5; cursor: default; }
+.as-hint { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 2px 0;
+  font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  max-width: min(92vw, 600px); padding: 10px 14px; border-radius: 10px; background: #2a2520; color: #f4efe4;
+  font-size: 13px; line-height: 1.6; z-index: 300; transition: opacity .18s, transform .18s; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 未登录态：整页提示登录 */
+.as-gate { display: flex; align-items: center; justify-content: center; padding: clamp(36px, 7vh, 84px) 18px 56px;
+  min-height: calc(100dvh - var(--nav-h)); }
+.as-gate-card { width: min(540px, 100%); padding: clamp(24px, 3.6vw, 38px); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 44px rgba(60,45,25,.08); }
+.as-gate-card .as-kicker { margin-bottom: 8px; }
+.as-gate-card h1 { margin: 0 0 14px; font-family: var(--serif); font-size: clamp(26px, 3vw, 34px); font-weight: 600; line-height: 1.35; }
+.as-gate-card p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.85; color: var(--ink-soft); }
+.as-gate-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 22px; }
+.as-gate-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px;
+  padding: 10px 24px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent); color: #fff;
+  font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.as-gate-btn:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.as-gate-note { margin: 20px 0 0 !important; padding-top: 14px; border-top: 1px dashed var(--line);
+  font-size: 12px !important; line-height: 1.75 !important; color: var(--muted) !important; }
+
+@media (max-height: 680px) and (min-width: 901px) {
+  .as-head { padding: 12px 28px 10px; }
+  .as-title h1 { font-size: 25px; }
+  .as-title p { margin-top: 3px; font-size: 12.5px; }
+  .as-thread { padding: 14px 28px 8px; }
+  .as-empty h2 { font-size: 23px; margin-bottom: 5px; }
+  .as-empty-lead { margin-bottom: 10px; font-size: 13px; }
+  .as-sugg button { padding: 8px 4px; font-size: 14px; }
+  .as-empty-foot { margin-top: 10px; }
+  .as-compose { padding: 8px 28px 10px; }
+  .as-hint { margin-top: 5px; }
+}
+
+@media (max-width: 900px) {
+  .as-shell { display: block; height: auto; min-height: 0; max-width: none; }
+  .as-context { border-right: 0; border-bottom: 1px solid var(--line); padding: 0; overflow: visible; }
+  .ctx-toggle { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: transparent;
+    padding: 11px 14px; text-align: left; cursor: pointer; }
+  .ctx-toggle:hover { background: var(--surface); }
+  .ctx-tg-main { flex: 1 1 auto; min-width: 0; }
+  .ctx-tg-src { display: block; font-size: 11px; letter-spacing: .1em; color: var(--muted); line-height: 1.5; }
+  .ctx-tg-text { display: block; font-family: var(--serif); font-size: 14.5px; line-height: 1.6; color: var(--fg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx-tg-ico { flex: none; font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .ctx-body { padding: 4px 14px 16px; }
+  .as-context:not(.is-open) .ctx-body { display: none; }
+  .as-context.no-ctx .ctx-toggle { display: none; }
+  .as-context.no-ctx .ctx-body { display: block; padding-top: 14px; }
+  .ctx-card { padding: 15px 15px 14px; }
+  .ctx-sentence { font-size: 17.5px; }
+  .ctx-para .ctx-sentence { font-size: 15.5px; }
+  .as-main { min-height: 66vh; }
+  .as-head { padding: 16px 14px 10px; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .as-title h1 { font-size: 25px; }
+  .as-title p { font-size: 12.5px; }
+  .as-thread { padding: 16px 14px 8px; overflow: visible; flex: 1 1 auto; }
+  .as-empty { margin: 0; }
+  .as-empty h2 { font-size: 24px; }
+  .as-sugg button { padding: 12px 2px; font-size: 14.5px; }
+  #thread .jpchat-row { max-width: 94%; }
+  #thread .jpchat-row.is-bot { width: 100%; max-width: 100%; }
+  #thread .jpchat-bubble { font-size: 14.5px; padding: 11px 14px; }
+  .as-compose { position: sticky; bottom: 0; padding: 8px 12px max(10px, env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 22px rgba(40,30,20,.08); z-index: 30; }
+  .as-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .as-chips::-webkit-scrollbar { display: none; }
+  .as-send { min-height: 44px; padding: 9px 16px; }
+  .as-new { min-height: 36px; }
+  .as-hint { font-size: 11px; }
+  .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .as-gate { min-height: calc(100dvh - var(--nav-h)); padding: 28px 14px 40px; align-items: flex-start; }
+  .as-gate-card { padding: 22px 18px; border-radius: 16px; }
+}
+</style>
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
+<script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+</head>
+<body>
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" aria-current="page" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div></nav></header>
+<main class="as-shell" id="asShell" hidden>
+  <aside class="as-context" id="ctxCol" aria-label="上下文">
+    <button type="button" class="ctx-toggle" id="ctxToggle" aria-expanded="false">
+      <span class="ctx-tg-main"><span class="ctx-tg-src" id="ctxTgSrc"></span><span class="ctx-tg-text" id="ctxTgText"></span></span>
+      <span class="ctx-tg-ico" id="ctxTgIco">展开 ▾</span>
+    </button>
+    <div class="ctx-body">
+      <p class="ctx-kicker">上下文</p>
+      <p class="ctx-source" id="ctxSource"></p>
+      <div class="scope-bar" id="ctxScopes" role="group" aria-label="提问范围"></div>
+      <div id="ctxCard"></div>
+      <details class="ctx-expl" id="ctxExpl" hidden>
+        <summary id="ctxExplTitle">阅读页里这一句的讲解（已生成）</summary>
+        <div class="ctx-expl-body" id="ctxExplBody"></div>
+      </details>
+      <div class="ctx-links" id="ctxLinks">
+        <a class="ctx-open" id="ctxOpen" href="#">在原文中打开 →</a>
+        <button type="button" class="ctx-clear" id="ctxClear">清掉上下文</button>
+      </div>
+      <p class="ctx-note" id="ctxNote">助手只看到这里的内容，不检索整本书。</p>
+      <div class="ctx-none" id="ctxNone" hidden>
+        <h2>没有带上下文</h2>
+        <p>可以直接在右边贴一段日文或中文来问。</p>
+        <ol>
+          <li>在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」</li>
+          <li>在精听页点「助手」或「问这条字幕」</li>
+          <li>句子、段落、选区、字幕会一起带到这里</li>
+        </ol>
+      </div>
+    </div>
+  </aside>
+
+  <section class="as-main" id="asMain" aria-label="双语助手">
+    <header class="as-head">
+      <div class="as-title">
+        <h1>双语助手</h1>
+        <p>问语法、语气、译法。中文问，日本語で聞いても。</p>
+      </div>
+      <div class="as-head-right">
+        <span class="as-quota" id="quotaText">今日提问 —/20</span>
+        <button type="button" class="as-new" id="asNew">新对话</button>
+      </div>
+    </header>
+    <div class="as-thread" id="thread" aria-live="polite"></div>
+    <footer class="as-compose" id="composer">
+      <div class="as-chips" id="chips" hidden></div>
+      <form class="as-form" id="chatForm">
+        <textarea class="as-input" id="chatInput" rows="1" maxlength="1000" placeholder="贴一句日文或中文，或者直接问…" aria-label="问双语助手"></textarea>
+        <button type="submit" class="as-send" id="chatSend">发送</button>
+      </form>
+      <p class="as-hint"><span id="asHintKey">Enter 发送 · Shift+Enter 换行 · 回答一次给出整段</span><span>每次提问计 1 次，失败不扣</span></p>
+    </footer>
+  </section>
+</main>
+
+<section class="as-gate" id="asGate" hidden aria-labelledby="gateTitle">
+  <div class="as-gate-card">
+    <p class="as-kicker">双语助手</p>
+    <h1 id="gateTitle">登录后使用双语助手</h1>
+    <p>助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 20 次/日，通票 ×10；回答失败不扣次数。</p>
+    <p>登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。</p>
+    <div class="as-gate-actions">
+      <a class="as-gate-btn" id="gateLogin" href="./login.html?next=./assistant.html">去登录 →</a>
+    </div>
+    <p class="as-gate-note">未登录时整页只显示这张提示，不加载对话、不读取上下文。登录成功后回到这一页。</p>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="assets/js/chat.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* W84 双语助手独立页：读 sessionStorage['jp-assistant-ctx']，走 JPChat.ask → POST /chat。 */
+  var API = 'https://api.hcpthanks.ccwu.cc';
+  var STORE_KEY = 'jp-assistant-ctx';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };
+  var state = { ctx: null, scope: 'none', msgs: [], history: [], busy: false, seq: 0,
+                used: 0, max: 20, loaded: false };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function clip(s, n) {
+    s = String(s == null ? '' : s).replace(/\r\n?/g, '\n').trim();
+    return s.length > n ? s.slice(0, n) : s;
+  }
+  function line(s, n) { return clip(s, n).replace(/\s+/g, ' '); }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+  function isMobile() { return window.matchMedia('(max-width: 900px)').matches; }
+  function toast(text, ms) {
+    var t = $('#toast');
+    if (!t) return;
+    t.textContent = text; t.hidden = false; t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.hidden = true; }, 200); }, ms || 3200);
+  }
+  var toastEl = $('#toast');
+  if (toastEl) toastEl.addEventListener('click', function () { this.hidden = true; this.classList.remove('show'); });
+
+  function showGate() {
+    var sh = $('#asShell'), g = $('#asGate');
+    if (sh) sh.hidden = true;
+    if (g) g.hidden = false;
+  }
+  function clearToken() {
+    try { localStorage.removeItem('jp-token'); localStorage.removeItem('jp-ent'); } catch (e) { }
+  }
+  function fitNav() {
+    var nav = document.querySelector('header.nav');
+    if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+  }
+
+  /* ---------- 上下文 / 范围 ---------- */
+  function ctxIsCue(ctx) { return !!ctx && (ctx.src === 'listen' || ctx.scope === 'cue' || !!ctx.cue); }
+  function scopesFor(ctx) {
+    if (!ctx) return [];
+    if (ctxIsCue(ctx)) return [['cue', '这条字幕']];
+    var out = [['sent', '当前句']];
+    if (ctx.sentences && ctx.sentences.length > 1) out.push(['para', '整段']);
+    if (ctx.sel && ctx.sel.text) out.push(['sel', '选区']);
+    return out;
+  }
+  function scopeLabel(scope) {
+    return { sent: '当前句', para: '整段', sel: '选区', cue: '这条字幕', none: '文字' }[scope] || '当前句';
+  }
+  function sentenceAt(ctx, idx) {
+    if (!ctx || !ctx.sentences || !ctx.sentences.length) return null;
+    return ctx.sentences[Math.max(0, Math.min(ctx.sentences.length - 1, idx || 0))];
+  }
+  function currentText(ctx, scope) {
+    if (!ctx) return '';
+    if (scope === 'cue') return ctx.cue ? (ctx.cue.text || '') : (ctx.sentence || '');
+    if (scope === 'sel') return (ctx.sel && ctx.sel.text) || '';
+    if (scope === 'para') return (ctx.sentences || []).map(function (s) { return s.text; }).join('');
+    var s = sentenceAt(ctx, ctx.idx);
+    return s ? s.text : (ctx.sentence || '');
+  }
+  function currentTr(ctx, scope) {
+    if (!ctx) return '';
+    if (scope === 'cue') return ctx.cue ? (ctx.cue.tr || ctx.translation || '') : (ctx.translation || '');
+    if (scope === 'para') {
+      if (ctx.translation) return ctx.translation;
+      return (ctx.sentences || []).map(function (s) { return s.tr || ''; }).join('');
+    }
+    var s = sentenceAt(ctx, ctx.idx);
+    return (s && s.tr) || ctx.translation || '';
+  }
+  function activeSentence(ctx, scope) {
+    if (!ctx) return '';
+    if (scope === 'cue') return ctx.cue ? (ctx.cue.text || '') : (ctx.sentence || '');
+    if (scope === 'sel') {
+      var s = sentenceAt(ctx, ctx.idx);
+      return s ? s.text : (ctx.sentence || '');
+    }
+    return currentText(ctx, scope);
+  }
+  function targetSentence() {
+    var c = state.ctx;
+    if (!c) return '';
+    if (ctxIsCue(c)) return (c.cue && c.cue.text) || c.sentence || '';
+    var s = sentenceAt(c, c.idx);
+    return s ? s.text : (c.sentence || '');
+  }
+  function safeUrl(u) {
+    u = String(u || '').trim();
+    if (!u || /^[a-z][a-z0-9+.-]*:/i.test(u) || u.indexOf('//') === 0) return '';
+    return (u.charAt(0) === '/' || /^\.\.?\//.test(u)) ? u : '';
+  }
+  function openHref(ctx) { return ctx ? safeUrl(ctx.url) : ''; }
+  function sourceText(ctx) {
+    if (!ctx) return '未带上下文';
+    if (ctxIsCue(ctx)) {
+      var c = ctx.cue || {};
+      return '精听 · <b>' + esc(ctx.book || '当前材料') + '</b> · 第 ' + ((c.index || 0) + 1) + ' 条 · ' + fmt(c.start) + '–' + fmt(c.end);
+    }
+    var para = ctx.paraNo ? ' · 第 ' + esc(ctx.paraNo) + ' 段' : '';
+    return '阅读 · <b>' + esc(ctx.book || '当前书籍') + '</b>' + para;
+  }
+  function readContext() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+      if (saved && saved.v === 1 && (saved.src === 'reader' || saved.src === 'listen')) return saved;
+    } catch (e) { }
+    return null;
+  }
+
+  /* ---------- 渲染上下文 ---------- */
+  function renderContext() {
+    var ctx = state.ctx, scope = state.scope;
+    var col = $('#ctxCol');
+    col.classList.toggle('no-ctx', !ctx);
+    $('#ctxSource').innerHTML = sourceText(ctx);
+    $('#ctxSource').hidden = !ctx;
+    var href = openHref(ctx);
+    $('#ctxOpen').href = href || '#';
+    $('#ctxOpen').hidden = !href;
+    $('#ctxLinks').hidden = !ctx;
+    $('#ctxNote').textContent = ctx
+      ? (ctxIsCue(ctx)
+        ? '助手只看到这条字幕、译文、前后条字幕和带上的讲解，不检索整段视频。'
+        : '助手只看到这里的内容，不检索整本书。')
+      : '';
+
+    var scopes = $('#ctxScopes');
+    scopes.textContent = '';
+    var opts = scopesFor(ctx);
+    scopes.hidden = opts.length <= 1;
+    opts.forEach(function (row) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.dataset.scope = row[0];
+      b.textContent = row[1];
+      b.setAttribute('aria-pressed', String(row[0] === scope));
+      b.addEventListener('click', function () { switchScope(row[0]); });
+      scopes.appendChild(b);
+    });
+
+    var card = $('#ctxCard');
+    if (!ctx) {
+      card.innerHTML = '';
+      $('#ctxNone').hidden = false;
+      $('#ctxExpl').hidden = true;
+      $('#ctxExplBody').textContent = '';
+      $('#ctxTgSrc').textContent = '';
+      $('#ctxTgText').textContent = '';
+      return;
+    }
+    $('#ctxNone').hidden = true;
+    var html = '';
+    if (scope === 'cue') {
+      var cue = ctx.cue || {};
+      html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(cue.text || ctx.sentence || '') + '</p>';
+      var ctr = cue.tr || ctx.translation || '';
+      if (ctr) html += '<p class="ctx-trans"><b>字幕译文</b>' + esc(ctr) + '</p>';
+      html += '</div>';
+    } else if (scope === 'para') {
+      html += '<div class="ctx-card"><div class="ctx-para">';
+      (ctx.sentences || []).forEach(function (s, i) {
+        html += '<p class="ctx-sentence' + (i === ctx.idx ? ' is-pick' : '') + '">' + esc(s.text) + '</p>';
+      });
+      html += '</div>';
+      var ptr = currentTr(ctx, 'para');
+      if (ptr) html += '<p class="ctx-trans"><b>段译文</b>' + esc(ptr) + '</p>';
+      html += '</div>';
+    } else if (scope === 'sel') {
+      var st = (ctx.sel && ctx.sel.text) || '';
+      var s = sentenceAt(ctx, ctx.idx);
+      var selSent = (ctx.sel && ctx.sel.sentence) || (s ? s.text : '');
+      html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(st) + '</p>';
+      if (selSent) html += '<p class="ctx-inline">所在句：<q>' + esc(selSent) + '</q></p>';
+      var tr = currentTr(ctx, 'sent');
+      if (tr) html += '<p class="ctx-trans"><b>译文</b>' + esc(tr) + '</p>';
+      html += '</div>';
+    } else {
+      html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(currentText(ctx, 'sent')) + '</p>';
+      var t = currentTr(ctx, 'sent');
+      if (t) html += '<p class="ctx-trans"><b>译文</b>' + esc(t) + '</p>';
+      html += '</div>';
+    }
+    card.innerHTML = html;
+
+    var expl = $('#ctxExpl');
+    if (ctx.explanation) {
+      expl.hidden = false;
+      $('#ctxExplTitle').textContent = ctxIsCue(ctx)
+        ? '精听页里这一条的讲解（已生成）' : '阅读页里这一句的讲解（已生成）';
+      $('#ctxExplBody').innerHTML = String(ctx.explanation).split('\n').map(function (ln) {
+        return '<p>' + esc(ln) + '</p>';
+      }).join('');
+    } else {
+      expl.hidden = true;
+      $('#ctxExplBody').textContent = '';
+    }
+
+    var prev = scope === 'sel' ? ((ctx.sel && ctx.sel.text) || '')
+      : scope === 'para' ? ((ctx.sentences || [])[0] ? ctx.sentences[0].text + '…' : '')
+      : currentText(ctx, scope);
+    $('#ctxTgSrc').textContent = sourceText(ctx).replace(/<[^>]+>/g, '');
+    $('#ctxTgText').textContent = prev;
+  }
+
+  /* ---------- 推荐问句 / 快捷 chips ---------- */
+  var SUGG = {
+    sent: [
+      '这句的主干是什么？',
+      '这句的语法怎么拆？',
+      '换个更自然的译法试试。',
+      '给两个同类例句。'
+    ],
+    para: [
+      '这几句在段落里怎么连起来？',
+      '哪一句最难，为什么？',
+      '把它们连成一段更口语的中文。',
+      '挑一个语法点讲讲。'
+    ],
+    sel: [
+      '这几个字在句子里作什么成分？',
+      '给两个同样用法的例句。',
+      '换一种更自然的说法。',
+      '和整句是什么关系？'
+    ],
+    cue: [
+      '这条字幕的语法怎么拆？',
+      '标一下这句的读音。',
+      '换个更自然的译法。',
+      '给一个同类例句。'
+    ],
+    none: [
+      '「〜なければならない」和「〜てはいけない」有什么区别？给两个例句。',
+      '把「今日は早く家を出た。」译成自然的中文，再说说直译和调整之处。',
+      '「気が利く」是什么意思？怎么用在句子里？'
+    ]
+  };
+  function suggestions() {
+    var ctx = state.ctx;
+    if (!ctx) return SUGG.none;
+    if (ctxIsCue(ctx)) return SUGG.cue;
+    if (state.scope === 'para') return SUGG.para;
+    if (state.scope === 'sel') return SUGG.sel;
+    return SUGG.sent;
+  }
+  function chipLabels() {
+    if (!state.ctx) return ['拆语法', '比译法', '练例句', '解释一个词'];
+    if (ctxIsCue(state.ctx)) return ['这句的语法', '读音标一下', '换个译法', '给个例句'];
+    if (state.scope === 'para') return ['这段的结构', '挑难句讲', '换个译法', '给个例句'];
+    if (state.scope === 'sel') return ['在这里做什么成分', '给个同用法例句', '换个说法', '和整句什么关系'];
+    return ['这句的语法', '给个例句', '简单点说', '换个译法'];
+  }
+  function renderChips() {
+    var box = $('#chips');
+    if (!box) return;
+    box.textContent = '';
+    var full = state.used >= state.max;
+    var show = state.msgs.length > 0 && !full && !state.busy;
+    box.hidden = !show;
+    if (!show) return;
+    chipLabels().forEach(function (label) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', function () { send(label); });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- 空态与回答 ---------- */
+  function emptyState() {
+    var ctx = state.ctx, scope = state.scope;
+    var kicker, h2, lead, foot;
+    if (!ctx) {
+      kicker = '自由提问';
+      h2 = '贴一段，或者直接问。';
+      lead = '日文、中文都可以；贴原文、贴译文，或者只问一个语法点。';
+      foot = '助手只做语言学习方面的问答。它看不到整本书，只认你贴进来或从阅读页带过来的文字。';
+    } else if (ctxIsCue(ctx)) {
+      kicker = '围绕这条字幕';
+      h2 = '从这条字幕开始问。';
+      lead = '原字幕、译文和前后条字幕都带在左边了。点一个常见问法，或在下面自己问。';
+      foot = '助手只看到这条字幕、译文和前后条字幕；不会检索整段视频，也不记得上次对话。';
+    } else if (scope === 'para') {
+      kicker = '围绕这一段';
+      h2 = '从这一段开始问。';
+      lead = '整段已经带在左边。可以问结构、难点，也可以挑一句细问。';
+      foot = '助手只看到这一段和带上的讲解，不检索整本书；回答一次给出整段。';
+    } else if (scope === 'sel') {
+      kicker = '围绕选区';
+      h2 = '关于选中的这几个字。';
+      lead = '选中的文字已经带在左边，连同它所在的句子和上面的讲解。';
+      foot = '助手只看到选区、所在句和带上的讲解，不检索整本书；回答一次给出整段。';
+    } else {
+      kicker = '围绕当前句';
+      h2 = '从这一句开始问。';
+      lead = '这一句、前后句和上面的讲解都带在左边了。点一个常见问法，或在下面自己问。';
+      foot = '助手只看到这一句、前后句和带上的讲解，不检索整本书；回答一次给出整段。';
+    }
+    var items = suggestions().map(function (q, i) {
+      return '<li><button type="button" data-q="' + esc(q) + '"><span class="no">0' + (i + 1) + '</span>'
+        + '<span class="q">' + esc(q) + '</span><span class="arrow">↗</span></button></li>';
+    }).join('');
+    return '<div class="as-empty"><p class="as-kicker">' + esc(kicker) + '</p><h2>' + esc(h2) + '</h2>'
+      + '<p class="as-empty-lead">' + esc(lead) + '</p>'
+      + '<ul class="as-sugg">' + items + '</ul>'
+      + '<p class="as-empty-foot">' + esc(foot) + '</p></div>';
+  }
+  function showEmpty() {
+    var thread = $('#thread');
+    thread.innerHTML = emptyState();
+  }
+  function scrollThread() {
+    var thread = $('#thread');
+    if (isMobile()) {
+      var last = thread.lastElementChild;
+      if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else {
+      thread.scrollTop = thread.scrollHeight;
+    }
+  }
+  function appendMsg(role, text, actions) {
+    var thread = $('#thread');
+    var empty = thread.querySelector('.as-empty');
+    if (empty) empty.remove();
+    var row = JPChat.addMessage(thread, role, text, actions || null);
+    if (role !== 'user') scrollThread();
+    return row;
+  }
+  function replyActions() {
+    var acts = [];
+    var s = targetSentence();
+    if (s) acts.push({ label: '练这句', onClick: function () { goType(s); } });
+    var href = state.ctx ? openHref(state.ctx) : '';
+    if (href) acts.push({ label: '回原文', onClick: function () { location.href = href; } });
+    return acts;
+  }
+  function goType(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    var lang = state.ctx && state.ctx.lang === 'zh' ? 'zh' : 'ja';
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(t.slice(0, 300));
+  }
+
+  /* ---------- 发给 /chat 的上下文 ---------- */
+  function buildChatContext() {
+    var c = state.ctx, scope = state.scope;
+    if (!c) return {};
+    var book = line(c.book, 80);
+    var exp = clip(c.explanation, 1400);
+    if (ctxIsCue(c)) {
+      var cue = c.cue || {};
+      return { stage: 'listen', scope: 'cue', book: book,
+        sentence: clip(cue.text || c.sentence, 1200),
+        translation: clip(cue.tr || c.translation, 1200),
+        before: clip(c.before, 200), after: clip(c.after, 200),
+        explanation: exp };
+    }
+    var sents = Array.isArray(c.sentences) ? c.sentences : [];
+    var s = sentenceAt(c, c.idx);
+    var base = { stage: 'reader', book: book, translation: clip(currentTr(c, scope === 'para' ? 'para' : 'sent'), 1200),
+      before: clip(c.before, 200), after: clip(c.after, 200), explanation: exp };
+    if (scope === 'para') {
+      base.scope = 'para';
+      base.sentence = clip(sents.map(function (x) { return x.text || ''; }).join('') || c.sentence, 1200);
+      base.before = ''; base.after = '';
+      return base;
+    }
+    if (scope === 'sel') {
+      base.scope = 'sel';
+      base.sentence = clip((c.sel && c.sel.sentence) || (s ? s.text : c.sentence), 1200);
+      base.selection = clip(c.sel && c.sel.text, 600);
+      return base;
+    }
+    base.scope = 'sent';
+    base.sentence = clip(s ? s.text : c.sentence, 1200);
+    return base;
+  }
+
+  /* ---------- 额度 / 发送 / 对话操作 ---------- */
+  function renderQuota() {
+    var full = state.used >= state.max;
+    var qt = $('#quotaText');
+    if (qt) qt.textContent = '今日提问 ' + (state.loaded ? state.used : '—') + '/' + state.max;
+    var input = $('#chatInput'), sendBtn = $('#chatSend');
+    if (input) {
+      input.disabled = full;
+      input.placeholder = full ? '今天的提问次数用完了，明天再来。'
+        : (state.ctx ? '问这一句的意思、语法或换个说法…' : '贴一句日文或中文，或者直接问…');
+    }
+    if (sendBtn) sendBtn.disabled = full || state.busy;
+    var hint = $('#asHintKey');
+    if (hint) hint.textContent = full ? '今天的提问次数用完了，明天再来' : 'Enter 发送 · Shift+Enter 换行 · 回答一次给出整段';
+  }
+  function loadQuota() {
+    if (!token()) return;
+    fetch(API + '/ai-quota', { headers: { Authorization: 'Bearer ' + token() } })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { return { s: r.status, d: d }; });
+      })
+      .then(function (res) {
+        if (res.s === 401) { clearToken(); showGate(); return; }
+        if (res.d && res.d.ok && res.d.chat) {
+          state.used = Number(res.d.chat.used) || 0;
+          state.max = Number(res.d.chat.limit) || 20;
+          state.loaded = true;
+          renderQuota();
+          renderChips();
+        }
+      })
+      .catch(function () { });
+  }
+  function resetThread() {
+    state.seq++;
+    state.busy = false;
+    state.msgs = [];
+    state.history = [];
+    var thread = $('#thread');
+    thread.textContent = '';
+    showEmpty();
+    renderChips();
+    renderQuota();
+  }
+  function send(q) {
+    q = String(q || '').trim();
+    if (!q || state.busy) return;
+    if (state.used >= state.max) { toast('今天的提问次数用完了，明天再来'); return; }
+    if (typeof JPChat === 'undefined') { toast('聊天脚本没有加载，请刷新页面再试'); return; }
+    state.busy = true;
+    state.msgs.push({ role: 'user', text: q });
+    var pending = appendMsg('bot', '正在想…');
+    pending.classList.add('is-pending');
+    var my = ++state.seq;
+    var input = $('#chatInput');
+    input.value = '';
+    autoGrow();
+    renderChips();
+    renderQuota();
+    var ctx = buildChatContext();
+    JPChat.ask({ apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx })
+      .then(function (r) {
+        if (my !== state.seq) return;
+        pending.remove();
+        state.busy = false;
+        if (!r.ok) {
+          if (r.status === 401) { clearToken(); showGate(); return; }
+          if (r.status === 429) state.used = state.max;
+          appendMsg('bot', '提问失败：' + r.error);
+          renderChips();
+          renderQuota();
+          return;
+        }
+        state.history.push({ role: 'user', content: q }, { role: 'assistant', content: r.reply });
+        state.msgs.push({ role: 'bot', text: r.reply });
+        if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
+        else state.used = Math.min(state.max, state.used + 1);
+        state.loaded = true;
+        var acts = replyActions();
+        appendMsg('bot', r.reply, acts);
+        renderChips();
+        renderQuota();
+        scrollThread();
+      });
+  }
+  function switchScope(scope) {
+    if (!state.ctx || scope === state.scope) return;
+    var valid = scopesFor(state.ctx).map(function (r) { return r[0]; });
+    if (valid.indexOf(scope) < 0) return;
+    state.scope = scope;
+    resetThread();
+    renderContext();
+    toast('已换成「' + scopeLabel(scope) + '」，开始新对话');
+  }
+  function clearContext() {
+    state.ctx = null;
+    state.scope = 'none';
+    try { sessionStorage.removeItem(STORE_KEY); } catch (e) { }
+    resetThread();
+    renderContext();
+  }
+  function autoGrow() {
+    var ta = $('#chatInput');
+    if (!ta) return;
+    ta.style.height = 'auto';
+    var h = Math.min(ta.scrollHeight, 118);
+    ta.style.height = (h > 0 ? h : 24) + 'px';
+  }
+
+  /* ---------- 绑定 ---------- */
+  function bind() {
+    $('#chatForm').addEventListener('submit', function (ev) { ev.preventDefault(); send($('#chatInput').value); });
+    $('#chatInput').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('#chatInput').value); }
+    });
+    $('#chatInput').addEventListener('input', autoGrow);
+    $('#asNew').addEventListener('click', function () { resetThread(); });
+    $('#ctxClear').addEventListener('click', clearContext);
+    $('#thread').addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-q]') : null;
+      if (b) send(b.dataset.q);
+    });
+    $('#ctxToggle').addEventListener('click', function () {
+      var col = $('#ctxCol');
+      var open = !col.classList.contains('is-open');
+      col.classList.toggle('is-open', open);
+      this.setAttribute('aria-expanded', String(open));
+      $('#ctxTgIco').textContent = open ? '收起 ▴' : '展开 ▾';
+    });
+    window.addEventListener('resize', fitNav);
+  }
+
+  if (!token()) {
+    showGate();
+    return;
+  }
+  $('#asShell').hidden = false;
+  fitNav();
+  state.ctx = readContext();
+  state.scope = state.ctx ? (state.ctx.scope || (ctxIsCue(state.ctx) ? 'cue' : 'sent')) : 'none';
+  var validScopes = scopesFor(state.ctx).map(function (r) { return r[0]; });
+  if (state.ctx && validScopes.indexOf(state.scope) < 0) state.scope = validScopes[0] || 'sent';
+  bind();
+  renderContext();
+  showEmpty();
+  renderChips();
+  renderQuota();
+  loadQuota();
+})();
+</script>
+</body>
+</html>

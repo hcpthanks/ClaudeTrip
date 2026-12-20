@@ -61,6 +61,49 @@ test('buildChatSystem 没上下文只用 CHAT_SYS，有上下文附在当前内�
   assert.ok(sys.includes('用户打字输入：oyayuzuri'));
 });
 
+test('cleanChatContext 支持 listen / 选区 / 整段 与译文', () => {
+  const listen = cleanChatContext({
+    stage: 'listen', scope: 'cue', book: '走れメロス', sentence: '女房も無い。',
+    translation: '也没有妻子。', before: 'メロスには父も、母も無い。', after: '十六の、内気な妹と二人暮しだ。',
+    explanation: '【句意】…'
+  });
+  assert.equal(listen.stage, 'listen');
+  assert.equal(listen.scope, 'cue');
+  assert.equal(listen.translation, '也没有妻子。');
+  const sel = cleanChatContext({
+    stage: 'reader', scope: 'sel', sentence: 'きょう未明メロスは村を出発し、野を越え山越え、十里はなれた此のシラクスの市にやって来た。',
+    selection: '野を越え山越え', translation: '今天天还没亮……', before: '', after: 'メロスには父も、母も無い。'
+  });
+  assert.equal(sel.scope, 'sel');
+  assert.equal(sel.selection, '野を越え山越え');
+  const para = cleanChatContext({ stage: 'reader', scope: 'para', sentence: '第一句。第二句。', translation: '译文' });
+  assert.equal(para.scope, 'para');
+  assert.equal(cleanChatContext({ stage: 'listen' }).scope, 'cue');
+  assert.equal(cleanChatContext({ stage: 'reader', scope: 'bogus' }).scope, 'sent');
+  assert.equal(cleanChatContext({ stage: 'typing' }).scope, '');
+});
+
+test('buildChatSystem 精听 / 选区 / 整段 用各自的标签', () => {
+  const listen = buildChatSystem(cleanChatContext({
+    stage: 'listen', book: '走れメロス', sentence: '女房も無い。', translation: '也没有妻子。',
+    before: 'メロスには父も、母も無い。', after: '十六の、内気な妹と二人暮しだ。'
+  }));
+  assert.ok(listen.includes('当前字幕：女房も無い。'));
+  assert.ok(listen.includes('字幕译文：也没有妻子。'));
+  assert.ok(listen.includes('上一条字幕：メロスには父も、母も無い。'));
+  assert.ok(listen.includes('下一条字幕：十六の、内気な妹と二人暮しだ。'));
+  const sel = buildChatSystem(cleanChatContext({
+    stage: 'reader', scope: 'sel', sentence: '全文。', selection: '野を越え山越え', translation: '译文'
+  }));
+  assert.ok(sel.includes('所在句：全文。'));
+  assert.ok(sel.includes('选中文字：野を越え山越え'));
+  const para = buildChatSystem(cleanChatContext({
+    stage: 'reader', scope: 'para', sentence: '第一句。第二句。', translation: '整段译文'
+  }));
+  assert.ok(para.includes('当前段落：第一句。第二句。'));
+  assert.ok(para.includes('段落译文：整段译文'));
+});
+
 function fakeDeps(over) {
   const calls = { reserve: 0, release: 0, settle: 0, chat: null };
   const deps = {

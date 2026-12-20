@@ -488,6 +488,50 @@ body.is-embed .sel-bar { display: none; }
 .jpv-terms{margin:6px 0 0;font-size:12px;color:#6f665a}
 .jpv-terms code{background:#f3ecdf;border-radius:4px;padding:1px 5px;margin:0 6px 3px 0;cursor:pointer}
 .jpv-status{font-size:11.5px;color:#1f5a2a}
+
+
+/* ---------- W84 双语助手交接纸签（阅读页讲解面板 / 精听页讲解盒） ---------- */
+.ask-handoff {
+  position: relative; padding: 12px 14px 11px; border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-2, var(--paper-2, #fbf8f1)), var(--surface, var(--paper, #fff)) 70%);
+  flex: 0 0 auto;
+}
+.ask-handoff::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px;
+  width: 3px; border-radius: 2px; background: var(--accent);
+}
+.ask-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+.ask-head h3 {
+  margin: 0; font-family: var(--serif, inherit); font-size: 15px; font-weight: 600;
+  color: var(--ink, var(--fg)); letter-spacing: .02em;
+}
+.ask-sub { font-size: 11px; color: var(--muted); }
+.ask-lead { margin: 0 0 9px; font-size: 12.5px; line-height: 1.75; color: var(--ink-soft); }
+.ask-acts-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ask-go {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px;
+  border: 1px solid var(--accent); border-radius: 9px;
+  background: var(--surface, var(--paper, #fff)); color: var(--accent);
+  font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; line-height: 1.4;
+}
+.ask-go:hover { background: var(--accent-weak, var(--accent-soft)); }
+.ask-alt {
+  display: inline-flex; align-items: center; padding: 6px 4px; border: 0; border-bottom: 1px solid transparent;
+  background: transparent; color: var(--muted); font-size: 12.5px; text-decoration: none; cursor: pointer; line-height: 1.4;
+}
+.ask-alt:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.ask-alt[hidden] { display: none !important; }
+.ask-note { margin: 6px 0 0; font-size: 11px; line-height: 1.65; color: var(--muted); }
+.ls-handoff .ask-head h3 { font-size: 16px; }
+/* 讲解盒里多了一张纸签后，打开「译名与识别纠错」时让这一块自己收缩滚动，保存键不能被挤出屏幕 */
+.ls-explain .ls-terms { overflow: auto; min-height: 0; }
+.ls-ico-assist { font-size: 13px; font-weight: 600; line-height: 1; pointer-events: none; }
+body.is-embed #lsAssist, body.is-embed #lsHandoff { display: none !important; }
+@media (max-width: 560px) {
+  .ask-handoff { padding: 10px 12px 9px; }
+  .ask-go, .ask-alt { min-height: 40px; }
+}
+
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -652,17 +696,10 @@ body.is-embed .sel-bar { display: none; }
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="./index.html">読<em>書</em></a>
-  <nav>
-    <a href="./import.html"><span data-zh>导入</span><span data-ja>取り込み</span></a>
-    <a href="./index.html"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a>
-    <div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html" aria-current="page"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
-</div>
-  </nav>
-</header>
+</div></nav></header>
 <main class="ls-main" role="main">
   <div class="ls-card">
     <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
@@ -714,6 +751,19 @@ body.is-embed .sel-bar { display: none; }
         <button type="button" id="lsExplainClose" aria-label="关闭">×</button>
       </div>
       <pre id="lsExplainBody"></pre>
+      <div class="ask-handoff ls-handoff" id="lsHandoff">
+        <div class="ask-head">
+          <h3><span data-zh>还有没听懂的？</span><span data-ja>まだわからない？</span></h3>
+          <span class="ask-sub"><span data-zh>双语助手 · 每天 20 问 · 登录后可用</span><span data-ja>バイリンガルアシスタント・一日20問・ログイン後</span></span>
+        </div>
+        <p class="ask-lead" data-zh>把这条字幕、译文和上面的讲解一起带过去，接着问语法、读音、语气或译法。</p>
+        <p class="ask-lead" data-ja>この字幕・訳・上の解説を一緒に持っていって、文法や読み方、ニュアンス、訳し方を続けて聞けます。</p>
+        <div class="ask-acts-row">
+          <a class="ask-go" id="askGo" href="/assistant.html"><span data-zh>问这条字幕 →</span><span data-ja>この字幕を聞く →</span></a>
+        </div>
+        <p class="ask-note" data-zh>助手只看到你带过去的字幕和讲解，不检索整段视频；回答一次给出整段。</p>
+        <p class="ask-note" data-ja>アシスタントが見るのは持っていった字幕と解説だけ。動画全体は検索しません。回答は一度にまとめて返ります。</p>
+      </div>
       <details class="ls-terms" id="lsTermsBox" hidden>
         <summary>译名与识别纠错</summary>
         <p class="ls-terms-tip">每行「原文=译文」。改完再点「译」，只重译含这个词的句子。</p>
@@ -725,7 +775,7 @@ body.is-embed .sel-bar { display: none; }
         <button type="button" id="lsTermsSave">保存译名与纠错</button>
       </details>
     </section>
-    <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsStop" type="button" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><select class="ls-speed" id="lsMode" aria-label="阅读模式" data-zh-aria="阅读模式" data-ja-aria="読み方"><option value="listen" data-zh="听" data-ja="聴く">听</option><option value="read" selected data-zh="读" data-ja="読む">读</option><option value="shadow" data-zh="跟读" data-ja="あと読み">跟读</option></select><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名" data-zh-title="假名" data-ja-title="ふりがな" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏" data-zh-title="全屏" data-ja-title="全画面" title="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsQuality" hidden aria-label="画质" data-zh-aria="画质" data-ja-aria="画質"><option value="auto" selected data-zh="自动" data-ja="自動">自动</option><option value="low" data-zh="流畅" data-ja="軽い">流畅</option><option value="orig" data-zh="原画" data-ja="原画">原画</option></select><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div>
+    <div class="ls-bar" id="lsBar" hidden><button class="ls-btn ls-ibtn primary" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsStop" type="button" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><select class="ls-speed" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><select class="ls-speed" id="lsMode" aria-label="阅读模式" data-zh-aria="阅读模式" data-ja-aria="読み方"><option value="listen" data-zh="听" data-ja="聴く">听</option><option value="read" selected data-zh="读" data-ja="読む">读</option><option value="shadow" data-zh="跟读" data-ja="あと読み">跟读</option></select><button class="ls-btn ls-ibtn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名" data-zh-title="假名" data-ja-title="ふりがな" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-btn ls-ibtn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译" data-ja-aria="訳" aria-label="译" data-zh-title="整片译：带上下文翻译全部字幕" data-ja-title="全体を訳す：前後を踏まえて字幕全体を翻訳" title="整片译：带上下文翻译全部字幕"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 5v2.2c0 2.8-1.6 5-3.5 6.3"/><path d="M5.2 9.5c1 1.9 2.6 3.3 4.4 4.1"/><path d="M13 19l3.4-9.5L20 19"/><path d="M14.3 15.6h4.6"/></svg></button><button class="ls-btn ls-ibtn" id="lsExplain" type="button" data-zh-aria="解" data-ja-aria="解" aria-label="解" data-zh-title="讲解这一句" data-ja-title="この文を解説" title="讲解这一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.2 6.2 0 0 1 3.7 11.2c-.6.5-.7 1-.7 1.8h-6c0-.8-.1-1.3-.7-1.8A6.2 6.2 0 0 1 12 3z"/></svg></button><button class="ls-btn ls-ibtn" id="lsAssist" type="button" data-zh-aria="助手" data-ja-aria="アシスタント" aria-label="助手" data-zh-title="双语助手：带上这条字幕去提问" data-ja-title="バイリンガルアシスタント：この字幕を持って質問" title="双语助手：带上这条字幕去提问"><span class="ls-ico-assist" aria-hidden="true">助</span></button><button class="ls-btn ls-ibtn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 11h4.5M12.5 11H17M6.5 15h3.5"/></svg></button><button class="ls-btn ls-ibtn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg></button><button class="ls-btn ls-ibtn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏" data-zh-title="全屏" data-ja-title="全画面" title="全屏"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed" id="lsQuality" hidden aria-label="画质" data-zh-aria="画质" data-ja-aria="画質"><option value="auto" selected data-zh="自动" data-ja="自動">自动</option><option value="low" data-zh="流畅" data-ja="軽い">流畅</option><option value="orig" data-zh="原画" data-ja="原画">原画</option></select><select class="ls-speed" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></div>
     <p class="ls-msg" id="lsMsg" role="status"></p>
     <p class="ls-empty" id="lsEmpty" hidden></p>
     <div class="ls-list-head" id="lsListHead" hidden>
@@ -1104,6 +1154,37 @@ body.is-embed .sel-bar { display: none; }
     if (/iPad|iPhone|iPod/.test(ua)) return true;
     return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   }
+
+  /* W84：双语助手交接上下文（读当前 cue / 译文 / 前后条 / 已生成的讲解） */
+  window.__listenAssist = {
+    context: function (withExplain) {
+      var i = cur >= 0 ? cur : currentCueIndex();
+      if (i < 0) i = 0;
+      var c = cues[i];
+      if (!c) return null;
+      var text = stripRubyMark(c.text);
+      var tr = aiCache[trKey(i)] || aiCache[trCacheKey(c.orig || c.text)] || c.zh || '';
+      var before = i > 0 ? stripRubyMark(cues[i - 1].text) : '';
+      var after = i + 1 < cues.length ? stripRubyMark(cues[i + 1].text) : '';
+      var ex = '';
+      if (withExplain) {
+        var key = aiCacheKey('ex', explainLangOf() + '|' + srcLangOf() + '|' + genreOf() + '|' + text);
+        ex = aiCache[key] || '';
+      }
+      return {
+        v: 1, src: 'listen',
+        book: (titleEl && titleEl.textContent || '').trim(),
+        scope: 'cue',
+        cue: { index: i, start: (Number(c.start) || 0) / 1000, end: (Number(c.end) || 0) / 1000,
+               total: cues.length, text: text, tr: tr },
+        sentence: text, translation: tr,
+        before: before, after: after,
+        explanation: ex,
+        url: location.pathname + location.search + (location.hash || ''),
+        lang: srcLangOf()
+      };
+    }
+  };
 
   /* ?debug=1：给自动化测试用，暴露几个纯函数，不改变正常行为。
      放在各处 early return 之前，演示模式（字幕读不到时）也能拿到。 */
@@ -4421,6 +4502,275 @@ body.is-embed .sel-bar { display: none; }
     if (ev.key === 'Escape' && pop) close();
   });
   window.JPVerify = { open: open, close: close, api: 'https://api.hcpthanks.ccwu.cc' };
+})();
+</script>
+<script>
+/* W84 双语助手交接：阅读页（#rcAssist / 讲解面板 #askGo / #askPara）与精听页（#lsAssist / #askGo） */
+(function () {
+  'use strict';
+  var STORE_KEY = 'jp-assistant-ctx';
+  var ASSIST_URL = '/assistant.html';
+  var pendingSel = null;
+
+  function info() {
+    if (typeof EXPLAIN !== 'undefined' && EXPLAIN && EXPLAIN.info) return EXPLAIN.info();
+    return { open: false, sentence: '', block: '', explanation: '' };
+  }
+  function liveSel() {
+    if (typeof EXPLAIN === 'undefined' || !EXPLAIN || !EXPLAIN.selection) return null;
+    var s = EXPLAIN.selection();
+    if (!s || !s.text) return null;
+    var t = String(s.text).replace(/\s+/g, ' ').trim();
+    if (t.length < 2) return null;
+    return { text: t, block: s.block || '', before: s.before || '', after: s.after || '' };
+  }
+  function selForClick() {
+    var s = liveSel();
+    if (s) return s;
+    if (pendingSel && pendingSel.text && pendingSel.text.length >= 2) return pendingSel;
+    return null;
+  }
+  function norm(s) { return String(s || '').replace(/\s+/g, ''); }
+  function readerLang() {
+    return document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
+  }
+  function bookName() {
+    return (document.body && document.body.getAttribute('data-book')) || document.title || '';
+  }
+  function blockItems(el) {
+    if (!el || typeof TTS === 'undefined' || !TTS || !TTS.blockRange) return [];
+    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
+    var i = blocks.indexOf(el);
+    if (i < 0) return [];
+    try {
+      var r = TTS.blockRange(i, i);
+      return r && r.items ? r.items : [];
+    } catch (e) { return []; }
+  }
+  function viewportBlock() {
+    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
+    for (var i = 0; i < blocks.length; i++) {
+      var el = blocks[i];
+      if (el.tagName !== 'P') continue;
+      var r = el.getBoundingClientRect();
+      if (r.bottom > 80 && r.top < innerHeight - 140) return el;
+    }
+    for (var j = 0; j < blocks.length; j++) {
+      var rr = blocks[j].getBoundingClientRect();
+      if (rr.bottom > 80 && rr.top < innerHeight - 140) return blocks[j];
+    }
+    return blocks[0] || null;
+  }
+  function blockById(id) {
+    return id ? document.getElementById(id) : null;
+  }
+  function pickBlock(opts) {
+    opts = opts || {};
+    var inf = info();
+    var sel = opts.sel || null;
+    if (sel && sel.block) {
+      var se = blockById(sel.block);
+      if (se) return se;
+    }
+    if (opts.block) {
+      var oe = blockById(opts.block);
+      if (oe) return oe;
+    }
+    if (inf.open && inf.block) {
+      var ie = blockById(inf.block);
+      if (ie) return ie;
+    }
+    var hl = document.querySelector('.tts-hl');
+    if (hl && hl.closest) {
+      var he = hl.closest('p, h2');
+      if (he) return he;
+    }
+    return viewportBlock();
+  }
+  function findSentenceIdx(items, text) {
+    var want = norm(text);
+    if (!want) return -1;
+    var k;
+    for (k = 0; k < items.length; k++) {
+      var t = norm(items[k].text);
+      if (t === want) return k;
+    }
+    for (k = 0; k < items.length; k++) {
+      var tt = norm(items[k].text);
+      if (tt.indexOf(want) >= 0 || want.indexOf(tt) >= 0) return k;
+    }
+    var head = want.slice(0, 12);
+    if (head.length >= 4) {
+      for (k = 0; k < items.length; k++) {
+        if (norm(items[k].text).indexOf(head) >= 0) return k;
+      }
+    }
+    return -1;
+  }
+  function translationOf(el) {
+    if (!el || typeof READER_ZH === 'undefined' || !READER_ZH || !READER_ZH.translationOf) return '';
+    try { return READER_ZH.translationOf(el) || ''; } catch (e) { return ''; }
+  }
+  function buildReaderCtx(scope, opts) {
+    opts = opts || {};
+    var inf = info();
+    var sel = opts.sel || null;
+    if (scope === 'sel' && !sel) scope = 'sent';
+    var blockEl = pickBlock(opts);
+    var items = blockItems(blockEl);
+    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
+    var bi = blockEl ? blocks.indexOf(blockEl) : -1;
+    var idx = 0;
+    var sentence = '';
+    var selIdx = 0;
+    var selSentence = '';
+    if (scope === 'sel') {
+      var at = findSentenceIdx(items, sel.text);
+      if (at < 0) at = findSentenceIdx(items, opts.sentence || inf.sentence || '');
+      selIdx = at >= 0 ? at : 0;
+      idx = selIdx;
+      selSentence = items[selIdx] ? items[selIdx].text : (sel.text || inf.sentence || '');
+      sentence = selSentence;
+    } else if (scope === 'para') {
+      var anchor = opts.sentence || inf.sentence || '';
+      var pi = anchor ? findSentenceIdx(items, anchor) : -1;
+      idx = pi >= 0 ? pi : 0;
+      sentence = items.map(function (it) { return it.text; }).join('') || anchor;
+    } else {
+      var target = opts.sentence || inf.sentence || '';
+      if (!target && typeof TTS !== 'undefined' && TTS && TTS.currentItem) {
+        var cur = TTS.currentItem();
+        if (cur && cur.text) target = cur.text;
+      }
+      var si = findSentenceIdx(items, target);
+      idx = si >= 0 ? si : 0;
+      sentence = items[idx] ? items[idx].text : target;
+    }
+    var before = (scope !== 'para' && idx > 0 && items[idx - 1]) ? items[idx - 1].text : '';
+    var after = (scope !== 'para' && items[idx + 1]) ? items[idx + 1].text : '';
+    var sentences = items.map(function (it) { return { text: it.text, tr: '' }; });
+    if (!sentences.length && sentence) sentences = [{ text: sentence, tr: '' }];
+    var url = location.pathname + location.search + (blockEl && blockEl.id ? '#' + blockEl.id : '');
+    return {
+      v: 1, src: 'reader',
+      book: bookName(),
+      paraNo: bi >= 0 ? bi + 1 : 0,
+      paraCount: blocks.length,
+      scope: scope,
+      idx: idx,
+      sentence: sentence,
+      translation: translationOf(blockEl),
+      before: before,
+      after: after,
+      sentences: sentences,
+      sel: scope === 'sel' ? { text: sel.text, idx: selIdx, sentence: selSentence } : null,
+      explanation: inf.open ? (inf.explanation || '') : '',
+      url: url,
+      lang: readerLang()
+    };
+  }
+  function navigate(ctx) {
+    try {
+      if (ctx) sessionStorage.setItem(STORE_KEY, JSON.stringify(ctx));
+      else sessionStorage.removeItem(STORE_KEY);
+    } catch (e) { }
+    location.href = ASSIST_URL;
+  }
+  function goReader(scope, opts) {
+    navigate(buildReaderCtx(scope, opts || {}));
+  }
+  function goAuto() {
+    var sel = selForClick();
+    if (sel) { goReader('sel', { sel: sel }); pendingSel = null; return; }
+    goClusterOrPanel();
+    pendingSel = null;
+  }
+  function goClusterOrPanel() {
+    var inf = info();
+    if (inf.open && inf.sentence) {
+      goReader('sent', { sentence: inf.sentence, block: inf.block });
+      return;
+    }
+    if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && document.querySelector('.tts-hl')) {
+      var it = TTS.currentItem();
+      if (it && it.text) {
+        goReader('sent', { sentence: it.text, block: it.el && it.el.id ? it.el.id : '' });
+        return;
+      }
+    }
+    goReader('sent', {});
+  }
+  function goPara() {
+    var inf = info();
+    var sel = liveSel();
+    if (inf.open && inf.block) {
+      goReader('para', { block: inf.block, sentence: inf.sentence, sel: sel });
+      return;
+    }
+    goReader('para', { sel: sel, sentence: inf.sentence });
+  }
+  function uiJa() {
+    return document.documentElement.getAttribute('data-ui-lang') === 'ja';
+  }
+  function updateHandoff() {
+    var go = document.getElementById('askGo');
+    if (!go || !document.getElementById('aiPanel')) return;
+    var inf = info();
+    if (!inf.open) return;
+    var sel = liveSel();
+    var lead = document.getElementById('askLead');
+    if (sel) {
+      go.textContent = uiJa()
+        ? '選択範囲を聞く（' + sel.text.length + ' 字）→'
+        : '问选区（' + sel.text.length + ' 字）→';
+      if (lead) lead.textContent = uiJa()
+        ? '選んだ文字と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
+        : '把选中的文字和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
+    } else {
+      go.textContent = uiJa() ? 'この文を聞く →' : '问这一句 →';
+      if (lead) lead.textContent = uiJa()
+        ? 'この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
+        : '把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
+    }
+    var para = document.getElementById('askPara');
+    if (para) {
+      var items = blockItems(pickBlock({ sel: sel, block: inf.block, sentence: inf.sentence }));
+      para.hidden = !(items.length > 1);
+    }
+  }
+
+  /* 精听页：上下文由 listen_page.py 的 window.__listenAssist.context 组装 */
+  function goListen(withExplain) {
+    var api = window.__listenAssist;
+    var ctx = api && api.context ? api.context(withExplain) : null;
+    navigate(ctx);
+  }
+
+  /* ---------- 绑定 ---------- */
+  var isListen = !!document.getElementById('lsExplainBox');
+  if (isListen) {
+    var lgo = document.getElementById('askGo');
+    if (lgo) lgo.addEventListener('click', function (ev) { ev.preventDefault(); goListen(true); });
+    var lassist = document.getElementById('lsAssist');
+    if (lassist) lassist.addEventListener('click', function () { goListen(false); });
+    return;
+  }
+
+  window.__readerAssist = { go: function (kind) { if (kind === 'para') goPara(); else goAuto(); }, updateHandoff: updateHandoff };
+  var rc = document.getElementById('rcAssist');
+  if (rc) rc.addEventListener('click', goAuto);
+
+  document.addEventListener('pointerdown', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('#askGo, #rcAssist') : null;
+    if (!t) return;
+    pendingSel = liveSel();
+  }, true);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateHandoff);
+  } else {
+    updateHandoff();
+  }
 })();
 </script>
 </body>
