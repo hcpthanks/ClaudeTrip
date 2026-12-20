@@ -479,6 +479,8 @@
   'use strict';
   /* W84 双语助手独立页：读 sessionStorage['jp-assistant-ctx']，走 JPChat.ask → POST /chat。 */
   var API = 'https://api.hcpthanks.ccwu.cc';
+  var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  if (localish) API = 'http://127.0.0.1:8787';
   var STORE_KEY = 'jp-assistant-ctx';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };

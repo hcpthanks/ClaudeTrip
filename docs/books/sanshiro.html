@@ -207,37 +207,43 @@ document.documentElement.classList.add('jp-full');
 <div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
 <div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel"></span> <b id="jpChipTime">15:00</b></div>
 
-<div class="read-cluster" id="readCluster" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
-  <span class="rc-grip" id="rcGrip" aria-hidden="true"></span>
-  <div class="rc-mode" id="readModeField">
-    <div class="tts-mode" id="readMode" role="group" data-zh-aria-label="阅读模式" data-ja-aria-label="読み方">
-      <button type="button" data-read-mode="listen" data-zh-title="听" data-ja-title="聴く" data-zh="听" data-ja="聴く"></button>
+<div class="dock" id="dock" role="toolbar" data-zh-aria-label="阅读工具条" data-ja-aria-label="読書ツールバー">
+  <div class="dock-group dock-play">
+    <div class="seg" id="readMode" role="group" data-zh-aria-label="阅读模式" data-ja-aria-label="読み方">
+      <button type="button" data-read-mode="listen" aria-pressed="false" data-zh-title="听：只高亮当前句" data-ja-title="聴く：今の文だけ強調" data-zh="听" data-ja="聴く"></button>
       <button type="button" data-read-mode="read" aria-pressed="true" data-zh-title="读" data-ja-title="読む" data-zh="读" data-ja="読む"></button>
-      <button type="button" data-read-mode="shadow" data-zh-title="跟读" data-ja-title="あと読み" data-zh="跟读" data-ja="あと読み"></button>
+      <button type="button" data-read-mode="shadow" aria-pressed="false" data-zh-title="跟读：读一句，留白" data-ja-title="あと読み：一読して余白" data-zh="跟读" data-ja="あと読み"></button>
+    </div>
+    <div class="transport" role="group" data-zh-aria-label="朗读控制" data-ja-aria-label="朗読コントロール">
+      <button type="button" id="rcPrev" onclick="TTS.prev()" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM19 6.2v11.6L9.6 12z"/></svg></button>
+      <button type="button" class="play rc-play" id="rcPlay" onclick="TTS.playPause()" data-zh-aria-label="朗读" data-ja-aria-label="朗読" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.6v12.8L19 12z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+      <button type="button" id="rcNext" onclick="TTS.next()" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM5 6.2v11.6L14.4 12z"/></svg></button>
+      <button type="button" id="rcStop" onclick="TTS.stop()" data-zh-aria-label="停止朗读" data-ja-aria-label="朗読を止める" data-zh-title="停止朗读" data-ja-title="朗読を止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+    </div>
+    <div class="pills">
+      <select class="pill" id="ttsRate" data-zh-aria-label="语速" data-ja-aria-label="速さ" data-zh-title="语速" data-ja-title="速さ">
+        <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option>
+        <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+        <option value="1.75">1.75×</option><option value="2">2×</option>
+      </select>
+      <select class="pill pill-repeat" id="ttsRepeat" data-zh-aria-label="重复次数" data-ja-aria-label="くり返し" data-zh-title="重复次数" data-ja-title="くり返し">
+        <option value="1" data-zh="1 次" data-ja="1回">1 次</option>
+        <option value="3" data-zh="3 次" data-ja="3回">3 次</option>
+        <option value="5" data-zh="5 次" data-ja="5回">5 次</option>
+        <option value="10" data-zh="10 次" data-ja="10回">10 次</option>
+        <option value="20" data-zh="20 次" data-ja="20回">20 次</option>
+        <option value="-1" data-zh="无限" data-ja="無限">无限</option>
+      </select>
     </div>
   </div>
-  <button type="button" onclick="TTS.prev()" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-  <button type="button" class="rc-play" id="rcPlay" onclick="TTS.playPause()" data-zh-aria-label="朗读" data-ja-aria-label="朗読" data-zh-title="朗读 / 暂停" data-ja-title="朗読 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.4v13.2c0 .8.9 1.3 1.6.9l10.1-6.6c.6-.4.6-1.3 0-1.7L9.6 4.5c-.7-.4-1.6.1-1.6.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-  <button type="button" onclick="TTS.next()" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-  <button type="button" class="rc-stop" id="rcStop" onclick="TTS.stop()" data-zh-aria-label="停止朗读" data-ja-aria-label="朗読を止める" data-zh-title="停止朗读" data-ja-title="朗読を止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
-  <select id="ttsRate" data-zh-aria-label="语速" data-ja-aria-label="速さ">
-    <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option>
-    <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
-    <option value="1.75">1.75×</option><option value="2">2×</option>
-  </select>
-  <select id="ttsRepeat" data-zh-aria-label="重复次数" data-ja-aria-label="くり返し">
-    <option value="1" data-zh="1 次" data-ja="1回"></option>
-    <option value="3" data-zh="3 次" data-ja="3回"></option>
-    <option value="5" data-zh="5 次" data-ja="5回"></option>
-    <option value="10" data-zh="10 次" data-ja="10回"></option>
-    <option value="20" data-zh="20 次" data-ja="20回"></option>
-    <option value="-1" data-zh="无限" data-ja="無限"></option>
-  </select>
-  <button type="button" id="rcStudy" class="rc-study" data-zh-aria-label="精读" data-ja-aria-label="精読" data-zh-title="精读这一段" data-ja-title="この段落を精読"><span data-zh>精读</span><span data-ja>精読</span></button>
-  <button type="button" id="rcTrans" class="rc-act" data-zh-aria-label="翻译" data-ja-aria-label="翻訳" data-zh-title="翻译选段 / 当前句" data-ja-title="選択範囲 / 今の文を訳す"><span data-zh>译</span><span data-ja>訳</span></button>
-  <button type="button" id="rcExplain" class="rc-act" data-zh-aria-label="讲解" data-ja-aria-label="解説" data-zh-title="讲解选段 / 当前句" data-ja-title="選択範囲 / 今の文を解説"><span data-zh>解</span><span data-ja>解</span></button>
-  <button type="button" id="rcType" class="rc-act" data-zh-aria-label="练这句" data-ja-aria-label="この文を打つ" data-zh-title="用这句练打字" data-ja-title="この文でタイピング"><span data-zh>打</span><span data-ja>打</span></button>
-  <button type="button" id="rcAssist" class="rc-act" data-zh-aria-label="助手" data-ja-aria-label="アシスタント" data-zh-title="双语助手：带上这一句去提问" data-ja-title="バイリンガルアシスタント：この文を持って質問"><span data-zh>助</span><span data-ja>助</span></button>
+  <div class="dock-sep" aria-hidden="true"></div>
+  <div class="dock-group dock-study" role="group" data-zh-aria-label="学习动作" data-ja-aria-label="学習">
+    <button type="button" class="dock-act" id="rcTrans" aria-pressed="false" data-zh-title="显示 / 隐藏译文，并翻译当前段" data-ja-title="訳の表示・非表示と今の段落の翻訳"><span data-zh>译文</span><span data-ja>訳</span></button>
+    <button type="button" class="dock-act" id="rcStudy" aria-pressed="false" data-zh-title="精读这一句：译文、讲解、练句" data-ja-title="この文を精読：訳・解説・入力"><span data-zh>精读</span><span data-ja>精読</span></button>
+    <button type="button" class="dock-act" id="rcAssist" data-zh-title="双语助手：带上这一句去提问" data-ja-title="バイリンガルアシスタント：この文を持って質問"><span data-zh>助手</span><span data-ja>助手</span></button>
+    <button type="button" class="dock-act" id="rcType" data-zh-title="用这一句练打字" data-ja-title="この文でタイピング"><span data-zh>练句</span><span data-ja>入力</span></button>
+    <button type="button" class="dock-gear tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button>
+  </div>
 </div>
 
 <div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
@@ -331,8 +337,97 @@ document.documentElement.classList.add('jp-full');
   <button id="themeBtn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐</button>
   <div class="fs-toast" id="fsToast"></div>
 </div>
-<button type="button" class="tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
-<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" data-zh-aria-label="编曲工作台" data-ja-aria-label="編曲ワークベンチ" aria-hidden="true">
+<div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="study-panel" id="studyPanel" role="dialog" aria-label="精读" data-zh-aria="精读" data-ja-aria="精読" aria-hidden="true">
+  <header class="panel-head">
+    <div class="panel-title"><h2><span data-zh>精读</span><span data-ja>精読</span></h2><span class="panel-meta" id="panelMeta"></span></div>
+    <button type="button" class="x-btn" id="panelClose" aria-label="关闭" data-zh-aria="关闭" data-ja-aria="閉じる">✕</button>
+  </header>
+  <div class="panel-scroll" id="panelScroll">
+    <div class="sentence-nav" aria-label="句子导航" data-zh-aria="句子导航" data-ja-aria="文の移動">
+      <button type="button" class="nav-btn" id="sentPrev"><span data-zh>‹ 上一句</span><span data-ja>‹ 前の文</span></button>
+      <span class="sent-pos" id="sentPos"></span>
+      <button type="button" class="nav-btn" id="sentNext"><span data-zh>下一句 ›</span><span data-ja>次の文 ›</span></button>
+    </div>
+    <div class="sent-chips" id="sentChips" role="tablist" aria-label="句子导航" data-zh-aria="句子导航" data-ja-aria="文の移動"></div>
+    <p class="target-sentence" id="panelSentence"></p>
+    <div class="tr-card" id="panelTrCard">
+      <div class="tr-card-head"><span class="tr-card-lbl"><span data-zh>译文</span><span data-ja>訳</span></span><span class="tr-badge" id="panelTrMine" hidden><span data-zh>我的</span><span data-ja>自分</span></span></div>
+      <p class="tr-card-text" id="panelTrText"></p>
+      <div class="tr-card-acts">
+        <button type="button" class="link-btn-2" id="panelTrRewrite"><span data-zh>改写</span><span data-ja>書き換え</span></button>
+        <button type="button" class="link-btn-2" id="panelTrVerify"><span data-zh>核对</span><span data-ja>照合</span></button>
+        <button type="button" class="btn sm" id="panelTrAsk" hidden><span data-zh>译这句</span><span data-ja>この文を訳す</span></button>
+      </div>
+    </div>
+    <section class="explain-wrap" aria-labelledby="explainHead">
+      <div class="sec-title-row">
+        <h3 class="sec-title" id="explainHead"><span data-zh>讲解</span><span data-ja>解説</span></h3>
+        <span class="ai-status" id="aiStatus"></span>
+        <span class="ai-acts">
+          <button type="button" class="ai-mini" id="aiRetry" hidden><span data-zh>重试</span><span data-ja>再試行</span></button>
+          <button type="button" class="ai-mini" id="aiCopyQ" hidden><span data-zh>复制给外部 AI</span><span data-ja>外部 AI にコピー</span></button>
+          <button type="button" class="ai-mini" id="aiStop" style="display:none"><span data-zh>停止</span><span data-ja>停止</span></button>
+        </span>
+      </div>
+      <div class="explain-body" id="explainBody"></div>
+    </section>
+    <section class="ask-handoff" id="studyHandoff" aria-labelledby="askTitle">
+      <div class="ask-head"><h3 id="askTitle"><span data-zh>还有没看懂的？</span><span data-ja>まだわからない？</span></h3><span class="ask-sub"><span data-zh>双语助手 · 每天 20 问 · 登录后可用</span><span data-ja>バイリンガルアシスタント・一日20問・ログイン後</span></span></div>
+      <p class="ask-lead" id="askLead"><span data-zh>把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。</span><span data-ja>この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。</span></p>
+      <div class="ask-acts-row">
+        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这一句 →</span><span data-ja>この文を聞く →</span></a>
+        <a class="ask-alt" id="askPara" href="./assistant.html"><span data-zh>问整段</span><span data-ja>段落ごと聞く</span></a>
+      </div>
+      <p class="ask-note"><span data-zh>助手只看到你带过去的内容，不检索整本书；回答一次给出整段。</span><span data-ja>アシスタントが見るのは持っていった内容だけ。本全体は検索しません。回答は一度にまとめて返ります。</span></p>
+    </section>
+  </div>
+  <footer class="panel-foot">
+    <div class="foot-main">
+      <button type="button" class="cta-btn" id="panelType"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h6M17 14l3 3-3 3"/></svg><span data-zh>练这句 · 打字</span><span data-ja>この文を入力</span></button>
+      <button type="button" class="foot-link" id="panelGlossary"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></button>
+    </div>
+    <p class="foot-quota" id="panelQuota"></p>
+  </footer>
+</aside>
+
+<div class="overlay" id="studyOverlay" hidden></div>
+<section class="dialog dialog-sm" id="dlgRewrite" role="dialog" aria-modal="true" aria-labelledby="rewriteTitle" hidden>
+  <header class="dlg-head">
+    <div><h3 id="rewriteTitle"><span data-zh>改写译文</span><span data-ja>訳を書き換える</span></h3><p class="dlg-sub"><span data-zh>只保存在这台设备，不改站方译文</span><span data-ja>この端末にだけ保存します。サイトの訳は変えません</span></p></div>
+    <button type="button" class="x-btn" data-close="dlgRewrite" aria-label="关闭">✕</button>
+  </header>
+  <div class="dlg-body">
+    <div class="quote" id="rewriteSrc"></div>
+    <label class="field-lbl" for="rewriteTa"><span data-zh>我的译文</span><span data-ja>自分の訳</span></label>
+    <textarea class="ta" id="rewriteTa" rows="4"></textarea>
+    <p class="hint"><span data-zh>只改这台设备上的显示，换设备不会跟过去。</span><span data-ja>この端末の表示だけ変えます。別の端末には引き継がれません。</span></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="rewriteSave"><span data-zh>保存（只在本机）</span><span data-ja>保存（この端末のみ）</span></button>
+      <button type="button" class="btn" id="rewriteReset"><span data-zh>恢复站方译文</span><span data-ja>元の訳に戻す</span></button>
+      <span class="status" id="rewriteStatus"></span>
+    </div>
+  </div>
+</section>
+<section class="dialog dialog-gloss" id="dlgGlossary" role="dialog" aria-modal="true" aria-labelledby="glossaryTitle" hidden>
+  <header class="dlg-head">
+    <div><h3 id="glossaryTitle"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></h3><p class="dlg-sub" id="glossarySub"></p></div>
+    <button type="button" class="x-btn" data-close="dlgGlossary" aria-label="关闭">✕</button>
+  </header>
+  <div class="dlg-body">
+    <p class="hint" style="margin-top:0">AI 翻译按这张表；显示已有译文时也按它替换。旧版的「我的术语」和「译名约定」会并到这里。</p>
+    <div id="glossaryRows"></div>
+    <button type="button" class="btn ghost sm" id="glossaryAdd">＋ 添加一行</button>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="glossarySave"><span data-zh>保存（只在本机）</span><span data-ja>保存（この端末のみ）</span></button>
+      <button type="button" class="btn" id="glossaryReset"><span data-zh>恢复默认</span><span data-ja>既定に戻す</span></button>
+      <span class="status" id="glossaryStatus"></span>
+    </div>
+  </div>
+</section>
+<div class="study-toast" id="studyToast" role="status" aria-live="polite" hidden></div>
+<aside class="ai-panel song-panel" id="songPanel" role="dialog" data-zh-aria-label="编曲工作台" data-ja-aria-label="編曲ワークベンチ" aria-hidden="true">
   <div class="ai-head">
     <b><span data-zh>编曲工作台</span><span data-ja>編曲ワークベンチ</span></b>
     <span class="ai-status" id="songStatus"></span>

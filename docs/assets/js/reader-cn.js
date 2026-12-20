@@ -103,12 +103,15 @@ const THEME_KEY = 'jp-theme-dark';
 function bookBlocks() {
   return Array.from(document.querySelectorAll('h2, p')).filter(el =>
     !el.closest('.toolbar') && !el.closest('.jp-btip') && !el.closest('.jp-btip-mask')
-    && !el.closest('.ai-panel') && !el.closest('.provenance'));
+    && !el.closest('.ai-panel') && !el.closest('.provenance')
+    && !el.closest('.study-panel') && !el.closest('.dock') && !el.closest('.dialog')
+    && !el.closest('.jpv-mask') && !el.closest('.overlay'));
 }
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
-  + ' .toolbar, .tool-gear, .read-cluster, .jp-player, .gate, .ai-panel,'
+  + ' .toolbar, .tool-gear, .dock, .read-cluster, .jp-player, .gate, .ai-panel,'
+  + ' .study-panel, .dialog, .overlay, .scrim, .jpv-mask,'
   + ' .tts-repeat-badge, .read-progress, .trial-chip, .book-back, .ui-switch, .skip-link,'
   + ' .range-chip, .range-action, .range-toast';
 function isUiTarget(el) {
@@ -355,11 +358,8 @@ function toggleTheme() {
   const panel = document.getElementById('ttsPanel');
   if (!gear || !sheet) return;
   function closeSheet() {
-    const was = document.body.classList.contains('tools-open');
     document.body.classList.remove('tools-open');
     if (panel) panel.classList.remove('open');
-    /* 别在理解 / 精读还开着时把它们的停靠也解掉 */
-    if (was && typeof window.__undockCluster === 'function') window.__undockCluster();
   }
   window.closeToolSheet = closeSheet;
 
@@ -421,253 +421,13 @@ function toggleTheme() {
     place(r.left, r.top);
   });
 
-  /* 朗读控制台：桌面从任意空白处拖，触屏从顶部把手拖，双击空白处复位；
-     位置记在 jp-cluster-pos。桌面从按钮上按下也算起点，但移动超过 6px 才真的拖。 */
-  const cluster = document.getElementById('readCluster');
-  const CPOS = 'jp-cluster-pos';
-  let clusterMoved = false;
-  const clusterNarrow = () => window.matchMedia('(pointer: coarse), (max-width: 820px)').matches;
-  /* 面板打开时把控制台停到面板左侧；用户拖过的位置先记着，面板关掉再放回去。
-     拖过的位置如果正好被右栏面板盖住，停靠优先——否则控制台会整个消失。 */
-  let autoDocked = false, dockedPanel = null;
-  function dockCluster(panel) {
-    if (!cluster || !panel) return;
-    if (clusterNarrow()) return;
-    const r = panel.getBoundingClientRect();
-    if (!r.width) return;
-    /* 设置抽屉离右边还有 16px，多让这一截；右栏面板贴边，留 12px 就够 */
-    const pad = panel.classList.contains('toolbar') ? 28 : 12;
-    /* 面板是右侧滑入的，过渡期间 left 还在屏幕外；用宽度算最终位置。
-       控制台的 right 有过渡，量 rect 前先关掉，否则齿轮会按旧位置摆。 */
-    const prev = cluster.style.transition;
-    cluster.style.transition = 'none';
-    cluster.classList.remove('dragged');
-    cluster.style.left = cluster.style.top = cluster.style.bottom = '';
-    cluster.style.right = Math.round(r.width + pad) + 'px';
-    autoDocked = true;
-    dockedPanel = panel;
-    placeGear();
-    requestAnimationFrame(() => { cluster.style.transition = prev; });
-  }
-  function undockCluster() {
-    if (!cluster) return;
-    /* 不只认 autoDocked：面板关闭时如果内联 right 还在，也要清掉，
-       否则偶发情况下控制台会停在停靠位置不回原位。 */
-    const right = cluster.style.right;
-    if (!autoDocked && (!right || right === 'auto')) return;
-    autoDocked = false;
-    dockedPanel = null;
-    const prev = cluster.style.transition;
-    cluster.style.transition = 'none';
-    cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
-    /* 用户拖过就放回他拖到的位置，没拖过回 CSS 默认的右下角 */
-    let p = null;
-    try { p = JSON.parse(JP_LS.getItem(CPOS) || 'null'); } catch (e) { p = null; }
-    if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
-    else { cluster.classList.remove('dragged'); placeGear(); }
-    requestAnimationFrame(() => { cluster.style.transition = prev; });
-  }
-  window.__dockCluster = dockCluster;
-  window.__undockCluster = undockCluster;
-
-  /* 窄屏：设置 / 理解 / 选段 / 精读占住底部时控制台不消失，自动浮到右上角；
-     用户仍可自己拖走，关掉后回到原来的位置。桌面靠停靠解决，不走这里。 */
-  let narrowFloated = false, floatPrev = '', floatMoved = false;
-  function narrowBusy() {
-    const b = document.body.classList;
-    return b.contains('tools-open') || b.contains('ai-open') || b.contains('wb-open')
-      || b.contains('song-open');
-  }
-  const BANNER_KEY = 'jp-cluster-banner';
-  const DOCK_SIDE_KEY = 'jp-cluster-dock-side';
-  if (document.body && JP_LS.getItem(BANNER_KEY) === '0') document.body.classList.add('jp-banner-off');
-  const playingBanner = () => document.body.classList.contains('jp-playing')
-    && !document.body.classList.contains('jp-banner-off');
-  function toggleBodyClass(name, on) {
-    if (document.body.classList.contains(name) !== on) document.body.classList.toggle(name, on);
-  }
-  function desiredDockSide() {
-    let side = 'right';
-    try { side = JP_LS.getItem(DOCK_SIDE_KEY) || 'right'; } catch (e) { }
-    if (side !== 'left' && side !== 'right') side = 'right';
-    /* 面板在右侧 / 底部时把条幅移到左边，避免被面板压住 */
-    return narrowBusy() ? 'left' : side;
-  }
-  function syncPlayingDock() {
-    if (!cluster || !document.body) return;
-    const on = playingBanner();
-    const side = on ? desiredDockSide() : '';
-    toggleBodyClass('jp-dock-left', side === 'left');
-    toggleBodyClass('jp-dock-right', side === 'right');
-    let reserve = false;
-    if (on) {
-      const bodyRect = document.body.getBoundingClientRect();
-      const fs = parseFloat(getComputedStyle(document.body).fontSize) || 19;
-      const basePad = fs * 1.3;
-      const stripW = 72;
-      reserve = side === 'right'
-        ? bodyRect.right - basePad > innerWidth - stripW
-        : bodyRect.left + basePad < stripW;
-    }
-    toggleBodyClass('jp-playing-reserve', reserve);
-  }
-  window.__syncPlayingDock = syncPlayingDock;
-  function syncNarrowFloat() {
-    if (!cluster) return;
-    if (playingBanner()) return;
-    const want = clusterNarrow() && !autoDocked && narrowBusy();
-    if (want === narrowFloated) return;
-    narrowFloated = want;
-    const prev = cluster.style.transition;
-    cluster.style.transition = 'none';
-    if (want) {
-      floatPrev = cluster.getAttribute('style') || '';
-      floatMoved = false;
-      cluster.style.left = 'auto';
-      cluster.style.right = '10px';
-      cluster.style.top = 'calc(env(safe-area-inset-top, 0px) + 8px)';
-      cluster.style.bottom = 'auto';
-      cluster.style.zIndex = '70';
-    } else if (floatMoved) {
-      cluster.style.zIndex = '';
-    } else if (floatPrev) {
-      cluster.setAttribute('style', floatPrev);
-    } else {
-      cluster.removeAttribute('style');
-    }
-    if (!want) floatPrev = '';
-    requestAnimationFrame(() => { cluster.style.transition = prev; });
-  }
-  window.__syncNarrowFloat = syncNarrowFloat;
-  function syncBodyModes() { syncNarrowFloat(); syncPlayingDock(); }
-  if (document.body) {
-    new MutationObserver(syncBodyModes)
-      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    syncPlayingDock();
-  }
-
-  function placeCluster(x, y) {
-    const r = cluster.getBoundingClientRect();
-    const w = r.width || 200, h = r.height || 160;
-    const px = Math.max(8, Math.min(x, innerWidth - w - 8));
-    // 把手伸出控制台顶部 18px，别让它被拖到屏幕外
-    const py = Math.max(24, Math.min(y, innerHeight - h - 8));
-    cluster.style.left = px + 'px';
-    cluster.style.top = py + 'px';
-    cluster.style.right = 'auto';
-    cluster.style.bottom = 'auto';
-    cluster.classList.add('dragged');
-    placeGear();
-    return { x: px, y: py };
-  }
-  function resetCluster() {
-    try { JP_LS.removeItem(CPOS); } catch (e) { }
-    autoDocked = false;
-    dockedPanel = null;
-    cluster.style.left = cluster.style.top = cluster.style.right = cluster.style.bottom = '';
-    cluster.classList.remove('dragged');
-    placeGear();
-    /* 浮在右上角时复位：交回默认位置，再按当前状态重新浮 */
-    if (narrowFloated) { narrowFloated = false; syncNarrowFloat(); }
-  }
-  /* 小齿轮跟着控制台走：控制台拖到哪，齿轮就贴在它旁边；复位时交还给 CSS 默认位置 */
-  function placeGear() {
-    const g = document.querySelector('.tool-gear');
-    if (!g || !cluster) return;
-    if (!cluster.classList.contains('dragged') && !autoDocked) {
-      g.style.left = g.style.top = g.style.right = g.style.bottom = '';
-      return;
-    }
-    const r = cluster.getBoundingClientRect();
-    const gw = g.offsetWidth || 40, gh = g.offsetHeight || 40;
-    // 默认贴右上；控制台拖到顶部时改贴左侧；左也没位置就放下面，避免压住按钮
-    let gl, gt;
-    if (r.top >= gh + 20) { gl = r.right - gw - 10; gt = r.top - gh - 12; }
-    else if (r.left >= gw + 18) { gl = r.left - gw - 10; gt = r.top; }
-    else { gl = r.right - gw - 10; gt = r.bottom + 12; }
-    g.style.left = Math.max(8, Math.min(gl, innerWidth - gw - 8)) + 'px';
-    g.style.top = Math.max(8, Math.min(gt, innerHeight - gh - 8)) + 'px';
-    g.style.right = 'auto';
-    g.style.bottom = 'auto';
-  }
-  if (cluster) {
-    try {
-      const p = JSON.parse(JP_LS.getItem(CPOS) || 'null');
-      if (p && typeof p.x === 'number') placeCluster(p.x, p.y);
-    } catch (e) { }
-    /* 选区还在时点控制台（尤其「精读」）不要让浏览器把选区收掉 */
-    cluster.addEventListener('mousedown', ev => {
-      if (!(ev.target.closest && ev.target.closest('button'))) return;
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) ev.preventDefault();
-    });
-    cluster.addEventListener('pointerdown', ev => {
-      if (playingBanner()) return;
-      const coarse = clusterNarrow();
-      // 触屏只能从顶部把手拖：从按钮区按下照常点击，也不会被当成翻页手势
-      if (coarse && !(ev.target.closest && ev.target.closest('.rc-grip'))) return;
-      if (!coarse && ev.button !== 0) return;
-      if (ev.target.closest && ev.target.closest('select')) return;
-      if (coarse) ev.preventDefault();
-      const r = cluster.getBoundingClientRect();
-      const sx = ev.clientX, sy = ev.clientY;
-      const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
-      clusterMoved = false;
-      const move = e => {
-        if (!clusterMoved && Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6) return;
-        clusterMoved = true;
-        autoDocked = false;
-        if (narrowFloated) floatMoved = true;
-        placeCluster(e.clientX - dx, e.clientY - dy);
-      };
-      const up = () => {
-        document.removeEventListener('pointermove', move);
-        document.removeEventListener('pointerup', up);
-        document.removeEventListener('pointercancel', up);
-        if (clusterMoved) {
-          const r2 = cluster.getBoundingClientRect();
-          try { JP_LS.setItem(CPOS, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
-        }
-      };
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', up);
-      document.addEventListener('pointercancel', up);
-    });
-    /* 拖完浏览器还会补一次 click：吞掉它，别让按钮被误触 */
-    cluster.addEventListener('click', ev => {
-      if (!clusterMoved) return;
-      clusterMoved = false;
-      ev.stopPropagation();
-      ev.preventDefault();
-    }, true);
-    cluster.addEventListener('dblclick', ev => {
-      if (ev.target.closest('button, select') || playingBanner()) return;
-      resetCluster();
-    });
-    addEventListener('resize', () => {
-      syncPlayingDock();
-      /* 从桌面缩到窄屏：先解除停靠，交给右上角浮层 */
-      if (clusterNarrow() && autoDocked) undockCluster();
-      syncNarrowFloat();
-      if (playingBanner()) return;
-      if (autoDocked) { dockCluster(dockedPanel); return; }
-      if (narrowFloated) { syncNarrowFloat(); return; }
-      if (!cluster.classList.contains('dragged')) return;
-      const r = cluster.getBoundingClientRect();
-      placeCluster(r.left, r.top);
-    });
-  }
-
   gear.addEventListener('click', ev => {
     ev.stopPropagation();
-    /* 三图层互斥：设置打开前关掉理解与精读，避免面板叠在一起 */
-    if (typeof EXPLAIN !== 'undefined' && EXPLAIN.close) EXPLAIN.close();
-    if (typeof window.__wbClose === 'function') window.__wbClose();
+    /* 设置与精读面板互斥：打开设置前先收起面板 */
+    if (window.STUDY && window.STUDY.isOpen && window.STUDY.isOpen()) window.STUDY.close();
     restorePos();
     document.body.classList.add('tools-open');
     if (panel) panel.classList.add('open');
-    /* 桌面：控制台停到抽屉左侧，不跟抽屉拖动走 */
-    if (typeof window.__dockCluster === 'function') window.__dockCluster(sheet);
   });
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
@@ -727,8 +487,9 @@ function toggleTheme() {
   }
 })();
 markFontBtns();
-/* W80：选中条「打」——把选中的句子带到打字页（按 display 文本匹配） */
+/* W80：中文书选中条「打」——把选中的句子带到打字页（日文页由 STUDY 接管） */
 (function () {
+  if (document.getElementById('studyPanel')) return;
   var btn = document.getElementById('rcType');
   if (!btn) return;
   btn.addEventListener('click', function () {
