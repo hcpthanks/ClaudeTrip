@@ -14,11 +14,11 @@ import {
   EXPLAIN_VALIDATOR_VERSION, EXPLAIN_VALIDATOR_VERSION_PREV,
   EXPLAIN_SYS, EXPLAIN_SYS_JA, TRANSLATE_SYS, TRANSLATE_SYS_ZH,
   TRACK_SYS, TRACK_SYS_ZH2JA, GLOSSARY_SYS,
-  VERIFY_BACK_RULE, VERIFY_JUDGE_SYS
+  VERIFY_BACK_RULE, VERIFY_BACK_LITERAL_RULE, VERIFY_TWO_JUDGE_SYS
 } from './prompts.js';
 import {
   VERIFY_VALIDATOR_VERSION, VERIFY_PROMPT_VERSION,
-  checkRoundtrip, parseJudge, combineVerdict
+  checkRoundtrip, parseTwoJudge, combineVerdict, ruleChips, worstVerdict
 } from './verify.js';
 import { aiCacheGet, aiCachePut } from './cache_store.js';
 import { cacheCuesHash, termsTagOf, translateCacheKey } from './cache_keys.js';
@@ -4641,44 +4641,75 @@ async function verifyRoundtripCore(env, o) {
   const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const judgeCfg = await modelFor(env, 'ai.explain', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const model = cfg.model || AI_MODEL_DEFAULT;
+  const termLine = matched.length ? matched.map(k => k + '=' + termMap[k]).join('\n') : '';
 
   let pt = 0, ct = 0;
-  /* ① 回译：把译文译回原文语言。 */
-  const backRes = await translateCore(env, cfg, {
-    texts: [translation], to: from, genre: genre, format: 'single',
-    terms: matched.length ? matched.map(k => k + '=' + termMap[k]).join('\n') : '',
-    extraSys: VERIFY_BACK_RULE
-  });
-  if (!backRes.ok) return { ok: false, status: backRes.status, error: backRes.error };
-  pt += backRes.pt || 0;
-  ct += backRes.ct || 0;
-  const back = backRes.out[0];
+  /* ① 两份回译：A 直译（保留原句结构）/ B 自然（流畅表达）。 */
+  const backBase = { texts: [translation], to: from, genre: genre, format: 'single', terms: termLine };
+  const backPair = await Promise.all([
+    translateCore(env, cfg, Object.assign({ extraSys: VERIFY_BACK_LITERAL_RULE }, backBase)),
+    translateCore(env, cfg, Object.assign({ extraSys: VERIFY_BACK_RULE }, backBase))
+  ]);
+  const resA = backPair[0], resB = backPair[1];
+  if (!resA.ok) return { ok: false, status: resA.status, error: resA.error };
+  if (!resB.ok) return { ok: false, status: resB.status, error: resB.error };
+  pt += (resA.pt || 0) + (resB.pt || 0);
+  ct += (resA.ct || 0) + (resB.ct || 0);
+  const backA = resA.out[0];
+  const backB = resB.out[0];
 
-  /* ② 硬规则。 */
-  const hard = checkRoundtrip({
-    src: text, back: back, translation: translation,
-    from: from, to: to, genre: genre, terms: termMap
-  });
+  /* ② 硬规则：两份回译各算一遍。 */
+  const hardA = checkRoundtrip({ src: text, back: backA, translation: translation, from: from, to: to, genre: genre, terms: termMap });
+  const hardB = checkRoundtrip({ src: text, back: backB, translation: translation, from: from, to: to, genre: genre, terms: termMap });
 
-  /* ③ judge：只在硬规则没判 bad / unknown 时调用，省一次模型调用。 */
-  let judge = null;
+  /* ③ judge：一次同时评审 A / B，并给出「两份都出现 / 只有一份出现」的对比；两份都硬失败时跳过。 */
+  let judgeA = null, judgeB = null, judgeRaw = null;
+  let compare = { stable: [], single: [] };
   let judging = false;
-  if (hard.verdict === 'ok' || hard.verdict === 'partial') {
+  const needJudge = hardA.verdict === 'ok' || hardA.verdict === 'partial'
+    || hardB.verdict === 'ok' || hardB.verdict === 'partial';
+  if (needJudge) {
     judging = true;
-    const prompt = '【原句】\n' + text + '\n\n【译文】\n' + translation + '\n\n【回译】\n' + back;
-    const jr = await aiChat(env, 'ai.explain', judgeCfg, VERIFY_JUDGE_SYS, prompt, 500);
+    const prompt = '【原句】\n' + text + '\n\n【译文】\n' + translation +
+      '\n\n【回译 A】\n' + backA + '\n\n【回译 B】\n' + backB;
+    const jr = await aiChat(env, 'ai.explain', judgeCfg, VERIFY_TWO_JUDGE_SYS, prompt, 900);
     if (jr.ok) {
       pt += jr.pt || 0;
       ct += jr.ct || 0;
-      judge = parseJudge(jr.reply);
+      const pj = parseTwoJudge(jr.reply);
+      if (pj.ok) {
+        judgeA = { ok: true, data: pj.data.a, raw: null };
+        judgeB = { ok: true, data: pj.data.b, raw: null };
+        judgeRaw = pj.raw;
+        compare = { stable: pj.data.both, single: pj.data.single };
+      }
     }
   }
-  const final = combineVerdict(hard, judge);
+  const finA = combineVerdict(hardA, judgeA);
+  const finB = combineVerdict(hardB, judgeB);
+  const final = {
+    verdict: worstVerdict([finA.verdict, finB.verdict]),
+    issues: [],
+    judge: finA.judge || finB.judge || null,
+    judgeRaw: judgeRaw
+  };
+  const seen = {};
+  [finA.issues || [], finB.issues || []].forEach(list => list.forEach(it => {
+    const key = (it && it.code ? it.code : '') + '|' + (it && it.detail ? it.detail : '');
+    if (seen[key]) return;
+    seen[key] = true;
+    final.issues.push(it);
+  }));
   return {
-    ok: true, pt: pt, ct: ct, model: backRes.model || model,
+    ok: true, pt: pt, ct: ct, model: resA.model || resB.model || model,
     payload: {
-      back: back, verdict: final.verdict, issues: final.issues || [], detail: final.judge || null,
+      back: backA, verdict: final.verdict, issues: final.issues || [], detail: final.judge || null,
       rawJudge: final.judgeRaw || null,
+      backs: {
+        a: { back: backA, verdict: finA.verdict, chips: ruleChips(hardA), issues: finA.issues || [] },
+        b: { back: backB, verdict: finB.verdict, chips: ruleChips(hardB), issues: finB.issues || [] }
+      },
+      compare: compare,
       direction: from + '>' + to, from: from, to: to, genre: genre, judged: judging
     }
   };

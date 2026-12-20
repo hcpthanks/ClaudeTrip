@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {
   checkNumbers, checkEntities, checkPolarity, checkRegister, checkLength,
-  checkRoundtrip, parseJudge, combineVerdict, numbersIn
+  checkRoundtrip, parseJudge, parseTwoJudge, combineVerdict, ruleChips, worstVerdict, numbersIn
 } from './src/verify.js';
 
 let passed = 0;
@@ -198,6 +198,57 @@ test('合成：全空 → ok', () => {
   });
   const v = combineVerdict(hard, parseJudge('{"missing":[],"added":[],"changed":[],"teaching":[]}'));
   assert.equal(v.verdict, 'ok');
+});
+
+/* W86：两份回译对比 */
+test('规则芯片：H1/H3 失败时只有对应芯片为 warn', () => {
+  const hard = checkRoundtrip({
+    src: '3時に来ないでください。', back: '4時に来てください。',
+    translation: '请三点来。', from: 'ja', genre: 'speech'
+  });
+  const chips = ruleChips(hard);
+  assert.deepEqual(chips.map(c => c.ok), [false, true, false, true]);
+  assert.deepEqual(chips.map(c => c.code), ['H1', 'H2', 'H3', 'H4']);
+  assert.deepEqual(ruleChips({ issues: [] }).map(c => c.ok), [true, true, true, true]);
+});
+
+test('合成判定：取两份里最差的一份', () => {
+  assert.equal(worstVerdict(['ok', 'ok']), 'ok');
+  assert.equal(worstVerdict(['ok', 'partial']), 'partial');
+  assert.equal(worstVerdict(['ok', 'bad']), 'bad');
+  assert.equal(worstVerdict(['unknown', 'unknown']), 'unknown');
+  assert.equal(worstVerdict(['ok', 'unknown']), 'unknown');
+  assert.equal(worstVerdict([]), 'unknown');
+});
+
+test('parseTwoJudge：解析 A / B 与 both / single', () => {
+  const raw = JSON.stringify({
+    a: { missing: ['野を越え'], added: ['x'], changed: [], teaching: [] },
+    b: { missing: [], added: [], changed: [], teaching: ['省略主语'] },
+    both: [{ type: '教学提示', text: '「翻山越岭」合并了动作，两份回译都还原出来了。' }],
+    single: [{ type: '漏译', text: '「此の」在 B 里没有出现。', which: 'B' }, { type: '漏译', text: '没说哪份', which: 'C' }]
+  });
+  const p = parseTwoJudge('```json\n' + raw + '\n```');
+  assert.equal(p.ok, true);
+  assert.deepEqual(p.data.a.missing, ['野を越え']);
+  assert.deepEqual(p.data.b.teaching, ['省略主语']);
+  assert.equal(p.data.both.length, 1);
+  assert.equal(p.data.both[0].which, 'both');
+  assert.equal(p.data.single.length, 1);
+  assert.equal(p.data.single[0].which, 'B');
+  assert.equal(p.data.single[0].type, '漏译');
+  assert.ok(p.raw && p.raw.a);
+});
+
+test('parseTwoJudge：坏输出一律 ok=false', () => {
+  assert.equal(parseTwoJudge('不是 JSON').ok, false);
+  assert.equal(parseTwoJudge('{"a":{"missing":[],"added":[],"changed":[]}}').ok, false);
+  assert.equal(parseTwoJudge('{"a":{"missing":"x"},"b":{"missing":[]}}').ok, false);
+  assert.equal(parseTwoJudge('{"a":{"missing":[],"added":[],"changed":[]},"b":{"missing":[],"added":[],"changed":[]},"both":"x"}').ok, false);
+  const empty = parseTwoJudge('{"a":{"missing":[],"added":[],"changed":[],"teaching":[]},"b":{"missing":[],"added":[],"changed":[],"teaching":[]}}');
+  assert.equal(empty.ok, true);
+  assert.deepEqual(empty.data.both, []);
+  assert.deepEqual(empty.data.single, []);
 });
 
 console.log('passed ' + passed);

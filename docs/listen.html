@@ -513,7 +513,7 @@ select.pill {
 .dock .tool-gear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .dock .tool-gear:hover { color: var(--sp-accent); border-color: var(--sp-accent); }
 body.tools-open .dock .tool-gear { display: grid; }
-.toolbar { bottom: calc(var(--dock-h, 60px) + 14px); z-index: 70; }
+.toolbar { z-index: 70; }
 
 /* 阅读页：面板打开时正文左移让出面板 */
 @media (min-width: 821px) {
@@ -991,66 +991,68 @@ body.is-embed .ls-bar { margin-top: 0; }
   padding:16px;background:rgba(28,22,16,.44);animation:jpvFade .16s ease}
 @keyframes jpvFade{from{opacity:0}to{opacity:1}}
 @keyframes jpvRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.jpv-pop{position:relative;width:min(860px,calc(100vw - 32px));max-height:min(90vh,820px);overflow:hidden;
+.jpv-pop{position:relative;width:min(860px,calc(100vw - 32px));max-height:min(90vh,860px);overflow:hidden;
   display:flex;flex-direction:column;border-radius:16px;background:#fbf8f1;color:#241f18;
   box-shadow:0 24px 70px rgba(0,0,0,.32);border:1px solid #e2d9c7;
   font-family:system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;font-size:13.5px;line-height:1.7;text-align:left;
   animation:jpvRise .18s ease}
 .jpv-pop h4{margin:0;font-size:14px;letter-spacing:.04em;color:#3f362b;font-weight:600;display:flex;justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap}
 .jpv-pop h4>span:first-child{white-space:nowrap}
+.jpv-pop [hidden]{display:none !important}
 .jpv-pop h4 button{margin-left:auto;border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#807667;padding:0 2px}
 .jpv-h{padding:13px 20px;background:#f7f1e6;border-bottom:1px solid #e8decb}
 .jpv-sub{flex-basis:100%;order:4;font-size:11.5px;font-weight:400;color:#8a7d6b;letter-spacing:0;margin-top:-2px}
 .jpv-body{padding:16px 20px 18px;overflow:auto}
 .jpv-dir{display:inline-block;padding:1px 9px;border-radius:999px;background:#e9dcc6;color:#5c4a32;font-size:11.5px;font-weight:600;white-space:nowrap}
 .jpv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
-.jpv-card{border:1px solid #e8decb;background:#fffdf8;border-radius:12px;padding:11px 14px 9px;margin:0;min-width:0;max-height:180px;overflow:auto}
-.jpv-card .jpv-row{margin:0}
+.jpv-card{border:1px solid #e8decb;background:#fffdf8;border-radius:12px;padding:11px 14px 9px;margin:0;min-width:0;max-height:190px;overflow:auto}
 .jpv-card-src{border-left:3px solid #a8443a}
 .jpv-card-tr{border-left:3px solid #5f7e58}
-.jpv-result{border:1px solid #e8decb;background:#fffdf8;border-radius:12px;padding:12px 14px 11px;margin:0 0 12px}
-.jpv-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:2px 0 6px}
-.jpv-back-card{min-width:0}
-.jpv-issues{min-width:0}
-.jpv-issues b{display:block;font-size:11px;color:#807667;font-weight:600;letter-spacing:.04em;margin-bottom:3px}
-.jpv-issues ul{margin:0;padding:0;list-style:none}
-.jpv-issues li{display:flex;gap:6px;align-items:flex-start;margin:0 0 6px;font-size:12.5px;line-height:1.65}
+.jpv-card-lbl{display:flex;align-items:center;gap:5px;font-size:11px;color:#807667;font-weight:600;letter-spacing:.04em;margin-bottom:3px}
+.jpv-card-body{word-break:break-word;color:#241f18}
+.jpv-lang{font-weight:400;font-size:10.5px;color:#9a8f7e}
+.jpv-result{border:1px solid #e8decb;background:#fffdf8;border-radius:12px;padding:12px 14px 11px;margin:0 0 10px}
+.jpv-backs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.jpv-back-panel{min-width:0;border:1px solid #ece2d0;border-radius:11px;padding:9px 11px 9px;background:#fffefb}
+.jpv-back-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.jpv-back-name{font-size:12px;font-weight:600;color:#3f362b;letter-spacing:.02em}
+.jpv-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px}
+.jpv-chip{display:inline-block;padding:0 7px;border-radius:999px;font-size:10.5px;line-height:1.75;background:#e3f1e2;color:#1f5a2a}
+.jpv-chip.warn{background:#fbe2de;color:#97231a;font-weight:600}
+.jpv-back-text{margin:4px 0 0;font-size:13px;line-height:1.7;color:#2c251d;word-break:break-word}
+.jpv-compare-card{margin-top:10px;padding-top:9px;border-top:1px dashed #e2d9c7}
+.jpv-cmp-group+.jpv-cmp-group{margin-top:9px}
+.jpv-cmp-head{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:600;color:#5f564a;letter-spacing:.03em}
+.jpv-cmp-sub{font-weight:400;font-size:11px;color:#8a7d6b}
+.jpv-cmp-count{margin-left:auto;font-weight:400;font-size:11px;color:#8a7d6b}
+.jpv-cmp-list{margin:5px 0 0;padding:0;list-style:none}
+.jpv-cmp-list li{display:flex;gap:6px;align-items:flex-start;margin:0 0 6px;font-size:12.5px;line-height:1.65}
 .jpv-issue-tag{flex:none;display:inline-block;margin-top:2px;padding:0 6px;border-radius:4px;background:#fbe2de;color:#97231a;font-size:10.5px;font-weight:600;line-height:1.7}
 .jpv-issue-tag.teach{background:#efe9dc;color:#7a5a18}
 .jpv-issue-tag.soft{background:#fbf0d4;color:#7a5410}
 .jpv-issue-text{word-break:break-word;color:#3a332a}
-.jpv-step{margin:0}
-.jpv-judge{padding:10px 12px;border-radius:12px;background:#f7f1e5;margin:0 0 8px}
-.jpv-sec-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;font-weight:600;color:#6f665a;letter-spacing:.03em;margin:0 0 6px}
-.jpv-stepnum{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;
-  background:#e9dcc6;color:#6b5436;font-size:11px;font-weight:700}
-.jpv-compare{margin:6px 0 0;font-size:12px;color:#5b5044;line-height:1.6}
-.jpv-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-.jpv-play,.jpv-fix{font-size:11.5px;padding:2px 9px}
-.jpv-verdictrow{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
-.jpv-advice{font-size:12.5px;color:#4e463c;line-height:1.65;margin:0 0 4px}
-.jpv-next{font-size:12px;color:#6f665a;margin:7px 0 0;padding-top:7px;border-top:1px dashed #e8decb;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.jpv-lang{font-weight:400;font-size:10.5px;color:#9a8f7e;margin-left:4px}
-.jpv-more{border-top:1px dashed #e2d9c7;margin-top:8px;padding-top:8px}
-.jpv-more summary{cursor:pointer;font-size:12px;color:#6f665a;font-weight:600}
-.jpv-more-body{padding-top:8px}
+.jpv-where{flex:none;font-size:11px;color:#8a7d6b;white-space:nowrap}
+.jpv-noissue{margin:3px 0 0;font-size:12px;color:#8a837a}
 .jpv-row{margin:0 0 8px}
 .jpv-row b{display:block;font-size:11px;color:#807667;font-weight:600;letter-spacing:.04em}
 .jpv-row span{display:block;word-break:break-word}
-.jpv-row.jpv-back span{color:#3a2f24}
-.jpv-verdict{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.jpv-verdict{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .jpv-verdict.ok{background:#e3f1e2;color:#1f5a2a}.jpv-verdict.partial{background:#fbf0d4;color:#7a5410}
 .jpv-verdict.bad{background:#fbe2de;color:#97231a}.jpv-verdict.unknown{background:#e9e6e1;color:#5c554c}
-.jpv-pop ul{margin:4px 0 6px;padding-left:18px}
-.jpv-pop li{margin:2px 0}
+.jpv-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.jpv-play,.jpv-fix{font-size:11.5px;padding:2px 9px}
 .jpv-note{margin:6px 0 0;font-size:11.5px;color:#8a837a;line-height:1.6}
+.jpv-foot-note{margin:2px 0 0;font-size:11.5px;color:#8a7d6b;line-height:1.6}
+.jpv-foot-link{margin:6px 0 0;text-align:right}
+.jpv-foot-link .jpv-b.link{font-size:12px}
+.jpv-report-box{margin-top:8px;border-top:1px dashed #e2d9c7;padding-top:8px}
 .jpv-flagnote{margin:0 0 10px;padding:5px 10px;border-radius:8px;background:#f7efdc;color:#7a5a18;font-size:12px}
 .jpv-err{color:#97231a;margin:0 0 6px}
 .jpv-loading{display:flex;align-items:center;gap:8px;margin:0;padding:4px 0;color:#6f665a}
 .jpv-spinner{width:14px;height:14px;border:2px solid #dfd4bf;border-top-color:#a8443a;border-radius:50%;animation:jpvSpin .8s linear infinite}
 @keyframes jpvSpin{to{transform:rotate(360deg)}}
 @media (max-width:640px){.jpv-mask{padding:8px}.jpv-pop{width:calc(100vw - 16px);max-height:92vh}.jpv-h{padding:11px 14px}.jpv-body{padding:12px 14px 14px}
-  .jpv-pair,.jpv-result-grid{grid-template-columns:1fr}.jpv-card{max-height:140px}}
+  .jpv-pair,.jpv-backs-grid{grid-template-columns:1fr}.jpv-card{max-height:150px}}
 @media print{.jpv-mask,.jpv-btn{display:none}}
 .jpv-mine{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#e8eefa;color:#35578a;font-size:10.5px;line-height:1.7;vertical-align:middle}
 .jpv-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;font-size:10.5px;line-height:1.7;vertical-align:middle}
@@ -4412,7 +4414,7 @@ window.JPStudyUI = (function () {
     }
     if (!panelTrVerify || !window.JPVerify) return;
     window.JPVerify.open(panelTrVerify, {
-      text: c.text, translation: tr, genre: genreOf(), src: cardSrcId(),
+      text: c.text, translation: shownTr(i) || tr, genre: genreOf(), src: cardSrcId(),
       from: srcLangOf(), localSrc: localSrcKey(), sourceFlags: cueFlags(i),
       terms: (typeof trackTerms !== 'undefined' && trackTerms) ? trackTerms : '', api: API,
       onPlay: function () { playCueOnce(i); },
@@ -4699,7 +4701,7 @@ window.JPStudyUI = (function () {
       if (!tr) { msg(T('这一句还没有译文，先打开「译」。', 'この文にはまだ訳がありません。')); return; }
       if (!window.JPVerify) return;
       window.JPVerify.open(vb, {
-        text: cues[i].text, translation: tr, genre: genreOf(), src: cardSrcId(),
+        text: cues[i].text, translation: shownTr(i) || tr, genre: genreOf(), src: cardSrcId(),
         from: srcLangOf(), localSrc: localSrcKey(), sourceFlags: cueFlags(i),
         terms: (typeof trackTerms !== 'undefined' && trackTerms) ? trackTerms : '', api: API,
         onPlay: function () { playCueOnce(i); },
@@ -5336,23 +5338,11 @@ window.JPStudyUI = (function () {
 })();
 </script>
 <script>
-/* ---------- 回译核对（W70/W74/W75）：原文 | 译文 → 回译结果 → 先判断 → 我的译法 ---------- */
+/* ---------- 核对译文（W70/W74/W75/W86）：原文 | 译文 → 两份回译对比 ---------- */
 (function () {
   if (window.JPVerify) return;
   var LABELS = { ok: '一致', partial: '基本一致', bad: '不一致', unknown: '无法判定' };
   var LABELS_JA = { ok: '一致', partial: 'ほぼ一致', bad: '不一致', unknown: '判定不能' };
-  var ADVICE = {
-    ok: '回译和原句对得上，没有发现明显的漏译、多译或语义变化。',
-    partial: '回译和原句基本对得上，仍有少量差异可以留意。',
-    bad: '回译和原句有明显差异，看看下面的差异说明。',
-    unknown: '这句太短或回译没有产生有效结果，暂时无法判定。'
-  };
-  var ADVICE_JA = {
-    ok: '戻した文は原文と合っています。明らかな抜け・付け足し・意味の変化は見つかりません。',
-    partial: '戻した文はほぼ原文と合っています。小さな違いだけ気にかけてください。',
-    bad: '戻した文と原文に明らかな違いがあります。下の説明を見てください。',
-    unknown: '文が短いか、戻した結果が有効でないため、今は判定できません。'
-  };
   var ISSUE_LABEL = {
     H1: '数字', H2: '专名 / 术语', H3: '否定 / 疑问', H4: '语体 / 敬语', H5: '长度', H6: '无法判定',
     J1: '漏译', J2: '多译', J3: '语义改变', J4: '教学提示'
@@ -5361,6 +5351,7 @@ window.JPStudyUI = (function () {
     H1: '数字未保留：', H2: '专名 / 术语未保留：', J1: '漏译：', J2: '多出原文没有的内容：',
     J3: '语义改变：', J4: '教学相关差异：'
   };
+  var CHIP_LABEL = { H1: ['数字', '数字'], H2: ['专名', '固有名詞'], H3: ['否定', '否定'], H4: ['语体', '語体'] };
   /* W71：来源句 ASR 风险标记（只给用户看原因，不改判定） */
   var FLAG_TEXT = {
     long_unfixed: '这句太长没切开', lang_conflict: '语言方向可能识别错了',
@@ -5400,8 +5391,7 @@ window.JPStudyUI = (function () {
       from: from, to: to,
       code: from === 'zh' ? T('中译日', '中→日') : T('日译中', '日→中'),
       src: from === 'zh' ? T('中文', '中国語') : T('日语', '日本語'),
-      dst: to === 'zh' ? T('中文', '中国語') : T('日语', '日本語'),
-      back: from === 'zh' ? T('回译成中文', '中国語に戻す') : T('回译成日语', '日本語に戻す')
+      dst: to === 'zh' ? T('中文', '中国語') : T('日语', '日本語')
     };
   }
   function verdictLabel(v) {
@@ -5414,168 +5404,103 @@ window.JPStudyUI = (function () {
     if (pre && raw.indexOf(pre) === 0) raw = raw.slice(pre.length);
     return raw.replace(/^\s*\{.*"detail"\s*:\s*"/, '').trim();
   }
-  function compareText(tag, data) {
-    if (!tag) {
-      if (data && !data.loading && !data.error) {
-        return T('机器回译判定：' + verdictLabel(data.verdict) + '。选一个你的判断，可以对照看看。',
-          '照合結果：' + verdictLabel(data.verdict) + '。自分の判断を選んで見比べてみましょう。');
-      }
-      return T('先选一个你的判断；也可以直接看上面的回译结果。', 'まず自分の判断を選んでみましょう。上の照合結果を直接見てもよいです。');
+  function chipText(c) {
+    var p = CHIP_LABEL[c && c.code];
+    var label = p ? T(p[0], p[1]) : String((c && c.label) || '');
+    return (c && c.ok ? '✓ ' : '! ') + label;
+  }
+  function chipsFromIssues(issues) {
+    var codes = {};
+    (issues || []).forEach(function (x) { if (x && x.code) codes[x.code] = true; });
+    return ['H1', 'H2', 'H3', 'H4'].map(function (code) { return { code: code, ok: !codes[code] }; });
+  }
+  /* 服务端新形状（backs.a / backs.b）优先；旧形状只有单份 back 时退化为一张回译 A 卡。 */
+  function backsOf(data) {
+    var b = data && data.backs;
+    var pack = function (src) {
+      if (!src) return null;
+      return {
+        back: src.back, verdict: src.verdict || 'unknown',
+        chips: Array.isArray(src.chips) && src.chips.length ? src.chips : chipsFromIssues(src.issues),
+        issues: src.issues || []
+      };
+    };
+    if (b && b.a) return { a: pack(b.a), b: pack(b.b), legacy: false };
+    if (data && data.back != null) return { a: pack({ back: data.back, verdict: data.verdict, chips: null, issues: data.issues || [] }), b: null, legacy: true };
+    return { a: null, b: null, legacy: false };
+  }
+  function compareOf(data, legacy) {
+    if (data && data.compare && (Array.isArray(data.compare.stable) || Array.isArray(data.compare.single))) {
+      return { stable: data.compare.stable || [], single: data.compare.single || [], legacy: false };
     }
-    var mine = tag === 'ok' ? T('忠于原句', '原文に忠実') : T('有疑问', '疑問あり');
-    if (!data || data.loading) return T('已记下你的判断：' + mine + '。等回译结果出来再对照。', '判断を記録しました：' + mine + '。照合結果が出たら見比べましょう。');
-    if (data.error) return T('已记下你的判断：' + mine + '。', '判断を記録しました：' + mine + '。');
-    var v = data.verdict || 'unknown', tail;
-    if (tag === 'ok' && v === 'ok') tail = T('想法一致。', '見立ては同じです。');
-    else if (tag === 'doubt' && v === 'bad') tail = T('你抓住了差异。', '違いに気づけました。');
-    else if (tag === 'ok' && v === 'bad') tail = T('回译指出了差异，可以看看上面的差异说明。', '戻した文に違いがありました。上の説明を見てみましょう。');
-    else if (tag === 'doubt' && v === 'ok') tail = T('回译没有发现明显差异；你的疑问也许在原句或语境里。', '戻した文に明らかな違いはありません。疑問は原文や文脈にあるかもしれません。');
-    else tail = T('可以对照回译再想想。', '戻した文と見比べてもう一度考えてみましょう。');
-    return T('你的判断：', 'あなたの判断：') + mine + T(' · 回译结果：', ' · 照合結果：') + verdictLabel(v) + ' — ' + tail;
+    if (legacy && Array.isArray(data.issues) && data.issues.length) {
+      return { stable: data.issues.map(function (x) { return { type: issueLabel(x), text: issueText(x), which: 'both', raw: x }; }), single: [], legacy: true };
+    }
+    return { stable: [], single: [], legacy: false };
   }
-  function localHtml(o) {
-    var L = window.JPLocal, lsrc = lsrcOf(o);
-    var mine = L ? L.get(lsrc, o.text) : null;
-    var terms = L ? L.terms() : {};
-    var tkeys = Object.keys(terms);
-    var termList = tkeys.map(function (k) {
-      return '<code data-term-del="' + esc(k) + '" title="点一下删掉这条术语">' + esc(k) + ' → ' + esc(terms[k]) + ' ×</code>';
+  function backHtml(name, b) {
+    if (!b) return '';
+    var v = b.verdict || 'unknown';
+    var chips = (b.chips || []).map(function (c) {
+      return '<span class="jpv-chip' + (c.ok ? '' : ' warn') + '">' + esc(chipText(c)) + '</span>';
     }).join('');
-    return '<details class="jpv-more" id="jpvLocal">' +
-      '<summary>' + T('我的译法 · 我的术语 · 反馈（只存本机）', '自分の訳・用語・送信（この端末だけ）') + '</summary>' +
-      '<div class="jpv-more-body">' +
-      '<p class="jpv-q">' + T('我的译法（只保存在这台设备）', '自分の訳（この端末にだけ保存）') + '</p>' +
-      '<div class="jpv-btns">' +
-      '<button type="button" class="jpv-b" id="jpvEditBtn">' + T('写下我的译法', '自分の訳を書く') + '</button>' +
-      '<button type="button" class="jpv-b" id="jpvSendBtn">' + T('发给站方', '運営に送る') + '</button>' +
-      '</div>' +
-      '<div id="jpvEdit" hidden>' +
-      '<textarea class="jpv-ta" id="jpvTrTa" aria-label="我的译法">' + esc((mine && mine.tr) || o.translation || '') + '</textarea>' +
-      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvTrSave">' + T('保存我的译法', '自分の訳を保存') + '</button>' +
-      '<button type="button" class="jpv-b" id="jpvTrReset">' + T('恢复站方译文', 'サイトの訳に戻す') + '</button>' +
-      '<span class="jpv-status" id="jpvTrStatus"></span></div></div>' +
-      '<div id="jpvSend" hidden>' +
-      '<textarea class="jpv-ta" id="jpvSendTa" aria-label="发给站方"></textarea>' +
-      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvSendGo">' + T('发送', '送信') + '</button>' +
-      '<span class="jpv-status" id="jpvSendStatus"></span></div></div>' +
-      '<p class="jpv-q" style="margin-top:10px">' + T('我的术语（本机：原句里的词 → 我的译法）', '自分の用語（この端末：原文の語 → 自分の訳）') + '</p>' +
-      '<div><input class="jpv-in" id="jpvTermFrom" placeholder="' + T('原文里的词', '原文の語') + '">' +
-      '<input class="jpv-in" id="jpvTermTo" placeholder="' + T('我的译法', '自分の訳') + '">' +
-      '<button type="button" class="jpv-b" id="jpvTermSave">' + T('保存术语', '用語を保存') + '</button></div>' +
-      '<div class="jpv-terms" id="jpvTermsList">' + termList + '</div>' +
-      '<p class="jpv-note">' + T('修改只影响这台设备上的显示，不改站方译文，也不影响核对判定。', '変更はこの端末の表示だけで、サイトの訳や照合判定は変わりません。') + '</p>' +
-      '<div class="jpv-btns" style="margin-top:6px"><button type="button" class="jpv-b link" id="jpvClearAll">' + T('清除本机修改', 'この端末の変更を消す') + '</button>' +
-      '<span class="jpv-status" id="jpvClearStatus"></span></div>' +
-      '</div></details>';
+    return '<div class="jpv-back-panel"><div class="jpv-back-head"><span class="jpv-back-name">' + esc(name) +
+      '</span><span class="jpv-verdict ' + esc(v) + '">' + esc(verdictLabel(v)) + '</span></div>' +
+      '<div class="jpv-chips">' + chips + '</div>' +
+      '<p class="jpv-back-text">' + esc(b.back || '') + '</p></div>';
   }
-  function bindLocal(o, rerender) {
-    if (!window.JPLocal) return;
-    var L = window.JPLocal, lsrc = lsrcOf(o);
-    if (pop) Array.prototype.forEach.call(pop.querySelectorAll('[data-tag]'), function (b) {
-      b.addEventListener('click', function () {
-        var mine = L.get(lsrc, o.text), tag = b.getAttribute('data-tag');
-        L.set(lsrc, o.text, { tag: (mine && mine.tag === tag) ? null : tag });
-        rerender();
-      });
-    });
-    var root = document.getElementById('jpvLocal');
-    if (!root) return;
-    var editBox = document.getElementById('jpvEdit');
-    document.getElementById('jpvEditBtn').addEventListener('click', function () {
-      root.open = true; editBox.hidden = !editBox.hidden;
-    });
-    document.getElementById('jpvTrSave').addEventListener('click', function () {
-      var v = String(document.getElementById('jpvTrTa').value || '').trim();
-      var st = document.getElementById('jpvTrStatus');
-      if (!v || v === String(o.translation || '').trim()) { L.set(lsrc, o.text, { tr: null }); st.textContent = T('已恢复站方译文', 'サイトの訳に戻しました'); }
-      else { L.set(lsrc, o.text, { tr: v }); st.textContent = T('已保存（只在本机）', '保存しました（この端末だけ）'); }
-    });
-    document.getElementById('jpvTrReset').addEventListener('click', function () {
-      L.set(lsrc, o.text, { tr: null });
-      document.getElementById('jpvTrTa').value = String(o.translation || '');
-      document.getElementById('jpvTrStatus').textContent = T('已恢复站方译文', 'サイトの訳に戻しました');
-    });
-    var sendBox = document.getElementById('jpvSend');
-    document.getElementById('jpvSendBtn').addEventListener('click', function () {
-      root.open = true; sendBox.hidden = !sendBox.hidden;
-      var ta = document.getElementById('jpvSendTa');
-      if (!ta.value) {
-        ta.value = T('原句：', '原文：') + (o.text || '') + '\\n' + T('译文：', '訳文：') + (o.translation || '') + '\\n' + T('我的说明：', 'メモ：');
-      }
-      ta.focus();
-    });
-    document.getElementById('jpvSendGo').addEventListener('click', function () {
-      var st = document.getElementById('jpvSendStatus');
-      var token = '';
-      try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
-      if (!token) { st.textContent = T('先登录才能发给站方', '送るにはログインが必要です'); return; }
-      var msg = String(document.getElementById('jpvSendTa').value || '').trim();
-      if (!msg) { st.textContent = T('写一点说明再发', 'メモを書いてから送ってください'); return; }
-      st.textContent = T('发送中……', '送信中……');
-      fetch(curApi + '/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ kind: 'content', page: location.pathname + location.search, text: msg, ua: navigator.userAgent })
-      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
-        if (d && d.ok) st.textContent = T('已发给站方', '運営に送りました');
-        else st.textContent = (d && d.error) || T('发送失败，稍后再试', '送信できませんでした。後でもう一度');
-      }).catch(function () { st.textContent = T('发送失败，稍后再试', '送信できませんでした。後でもう一度'); });
-    });
-    document.getElementById('jpvTermSave').addEventListener('click', function () {
-      var from = document.getElementById('jpvTermFrom').value, to = document.getElementById('jpvTermTo').value;
-      if (L.setTerm(from, to)) rerender();
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('[data-term-del]'), function (c) {
-      c.addEventListener('click', function () { L.clearTerm(c.getAttribute('data-term-del')); rerender(); });
-    });
-    document.getElementById('jpvClearAll').addEventListener('click', function () {
-      if (!window.confirm(T('清除这台设备上所有译文标记、我的译法和我的术语？', 'この端末の訳の印・自分の訳・用語をすべて消しますか？'))) return;
-      L.clearAll();
-      document.getElementById('jpvClearStatus').textContent = T('已清除', '消しました');
-      rerender();
-    });
+  function cmpItem(it, legacy) {
+    var type, text, which;
+    if (legacy) {
+      type = String((it && it.type) || '差异');
+      text = String((it && it.text) || '');
+      which = '';
+    } else {
+      type = String((it && it.type) || '差异');
+      text = String((it && it.text) || '');
+      which = it && it.which === 'both' ? '两份都有' : (it && it.which === 'A' ? '仅回译 A' : (it && it.which === 'B' ? '仅回译 B' : ''));
+    }
+    var cls = /教学/.test(type) ? 'teach' : '';
+    return '<li><span class="jpv-issue-tag ' + cls + '">' + esc(type) + '</span>' +
+      '<span class="jpv-issue-text">' + esc(text) + '</span>' +
+      (which ? '<span class="jpv-where">（' + esc(which) + '）</span>' : '') + '</li>';
   }
-  function nextStep(v, sflags) {
-    var txt;
-    if (v === 'bad') txt = T('下一步：可写下我的译法对比，或把问题发给站方。如果原句有听写问题，先改原句再核对。', '次へ：自分の訳を書いて見比べるか、運営に送れます。原文の聞き取りに問題があれば先に原文を直してください。');
-    else if (v === 'partial') txt = T('下一步：基本一致，仍可展开下方写下我的译法。', '次へ：ほぼ一致です。下で自分の訳も書けます。');
-    else if (v === 'ok') txt = T('下一步：没有发现明显差异，可以继续阅读。', '次へ：明らかな違いはありません。そのまま読み進められます。');
-    else txt = T('下一步：这句太短或模型没有给出结果，可以稍后再试。', '次へ：文が短いか結果が得られませんでした。後でもう一度試せます。');
-    var btn = (v === 'bad' || v === 'partial') ? '<button type="button" class="jpv-b" id="jpvOpenMine">' + T('写下我的译法', '自分の訳を書く') + '</button>' : '';
-    return '<p class="jpv-next">' + esc(txt) + btn + '</p>';
+  function cmpGroup(title, sub, items, legacy, emptyText) {
+    var html = '<div class="jpv-cmp-group"><div class="jpv-cmp-head"><span>' + esc(title) + '</span>' +
+      '<span class="jpv-cmp-sub">' + esc(sub) + '</span><span class="jpv-cmp-count">' + items.length + T(' 处', ' 箇所') + '</span></div>';
+    if (items.length) {
+      html += '<ul class="jpv-cmp-list">' + items.map(function (it) { return cmpItem(it, legacy); }).join('') + '</ul>';
+    } else {
+      html += '<p class="jpv-noissue">' + esc(emptyText) + '</p>';
+    }
+    return html + '</div>';
   }
   function resultHtml(data, dir, o, sflags) {
     if (data.loading) {
       return '<div class="jpv-loading"><span class="jpv-spinner" aria-hidden="true"></span>' +
-        T('正在把译文回译成原句语言，并与原句比对……', '訳文を原文の言語に戻して、原文と照合しています……') + '</div>';
+        T('正在用两种方式回译……', '二通りの訳し戻しで照合しています……') + '</div>';
     }
     if (data.error) {
       return '<p class="jpv-err">' + esc(data.error) + '</p>' +
         '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvRetry">' + T('再试一次', 'もう一度') + '</button></div>';
     }
-    var v = data.verdict || 'unknown';
-    var html = '<div class="jpv-sec-head"><span class="jpv-stepnum">1</span><span>' + T('回译结果', '照合結果') + '</span>' +
-      '<span class="jpv-verdict ' + esc(v) + '">' + esc(verdictLabel(v)) + '</span></div>' +
-      '<p class="jpv-advice">' + esc(T(ADVICE[v] || '', ADVICE_JA[v] || '')) + '</p>';
-    html += '<div class="jpv-result-grid"><div class="jpv-back-card">' + row(dir.back, data.back, 'jpv-back') + '</div>';
-    html += '<div class="jpv-issues"><b>' + T('差异说明', '違いの説明') + '</b>';
-    var issues = data.issues || [];
-    if (issues.length) {
-      html += '<ul>';
-      issues.forEach(function (x) {
-        var code = (x && typeof x === 'object' && x.code) ? String(x.code) : '';
-        var cls = code === 'J4' ? 'teach' : ((x && x.soft) || code === 'H5' ? 'soft' : '');
-        html += '<li><span class="jpv-issue-tag ' + cls + '">' + esc(issueLabel(x)) + '</span>' +
-          '<span class="jpv-issue-text">' + esc(issueText(x)) + '</span></li>';
-      });
-      html += '</ul>';
-    } else {
-      html += '<p class="jpv-note">' + T('没有发现数字、专名、否定或语义上的明显变化。', '数字・固有名詞・否定・意味に明らかな変化は見つかりません。') + '</p>';
-    }
-    html += '</div></div>';
-    html += nextStep(v, sflags);
-    html += '<p class="jpv-note">' + T('回译与判定由模型给出，只作核对参考；最后以你的判断为准。', '戻した文と判定はモデルの参考情報です。最後は自分の判断で。') + '</p>';
+    var backs = backsOf(data), cmp = compareOf(data, backs.legacy);
+    var cards = backHtml(T('回译 A · 直译回译', '回訳 A・直訳'), backs.a) +
+      backHtml(T('回译 B · 自然回译', '回訳 B・自然'), backs.b);
+    var html = (cards ? '<div class="jpv-backs-grid">' + cards + '</div>' : '');
+    html += '<div class="jpv-compare-card">' +
+      cmpGroup(T('两份回译都出现', '二つの回訳に共通'), T('较可信', '信頼度やや高'),
+        cmp.stable, cmp.legacy, T('两份回译没有共同指出的差异。', '二つの回訳が共通して指摘した違いはありません。')) +
+      cmpGroup(T('只有一份出现', '片方の回訳だけ'), T('可能是回译偏差', '訳し戻しの癖かもしれません'),
+        cmp.single, false, T('没有只出现在一份回译里的差异。', '片方の回訳にだけ現れた違いはありません。')) +
+      '</div>';
     return html;
+  }
+  function reportBoxHtml() {
+    return '<div class="jpv-report-box" id="jpvReportBox" hidden>' +
+      '<textarea class="jpv-ta" id="jpvReportTa" aria-label="' + T('发给站方', '運営に送る') + '"></textarea>' +
+      '<div class="jpv-btns"><button type="button" class="jpv-b" id="jpvReportGo">' + T('发送', '送信') + '</button>' +
+      '<span class="jpv-status" id="jpvReportStatus"></span></div></div>';
   }
   function render(anchor, data, opts) {
     var o = opts || {};
@@ -5587,20 +5512,21 @@ window.JPStudyUI = (function () {
     pop.className = 'jpv-pop';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-modal', 'true');
-    pop.setAttribute('aria-label', T('回译核对', '訳の照合'));
+    pop.setAttribute('aria-label', T('核对译文', '訳の照合'));
     var dir = dirOf(o, data);
     var sflags = surfaceFlags(o);
-    var lsrc = lsrcOf(o), mine = window.JPLocal ? window.JPLocal.get(lsrc, o.text) : null;
-    var tag = mine && mine.tag;
-    var html = '<h4 class="jpv-h"><span>' + T('回译核对', '訳の照合') + '</span><span class="jpv-dir">' + esc(dir.code) + '</span>' +
-      '<span class="jpv-sub">' + T('把译文回译成原句语言，检查意思是否一致', '訳文を原文の言語に戻し、意味が合うか確かめる') + '</span>' +
+    var lsrc = lsrcOf(o), mine = window.JPLocal ? window.JPLocal.get(lsrc, o.localKey || o.text) : null;
+    var hasMine = !!(mine && mine.tr);
+    var html = '<h4 class="jpv-h"><span>' + T('核对译文', '訳の照合') + '</span><span class="jpv-dir">' + esc(dir.code) + '</span>' +
+      '<span class="jpv-sub">' + T('把译文用两种方式回译成原文，对照差异', '訳文を二通りの訳し戻しで原文に戻し、違いを見比べます') + '</span>' +
       '<button type="button" aria-label="' + T('关闭', '閉じる') + '">×</button></h4><div class="jpv-body">';
     if (sflags.length) {
       html += '<p class="jpv-flagnote">' + T('可能是听写有误：这句的来源识别可能有偏差（', '聞き取り違いの可能性があります：原文の認識に誤りがあるかもしれません（') +
         esc(sflags.map(function (f) { return FLAG_TEXT[f]; }).join('；')) + T('）。先核对原句再看译文。', '）。先に原文を確かめてください。') + '</p>';
     }
     html += '<div class="jpv-pair"><div class="jpv-card jpv-card-src">' +
-      row(T('原文', '原文') + ' <span class="jpv-lang">' + dir.src + '</span>', o.text);
+      '<div class="jpv-card-lbl">' + T('原文', '原文') + ' <span class="jpv-lang">' + dir.src + '</span></div>' +
+      '<div class="jpv-card-body">' + esc(o.text || '') + '</div>';
     if (typeof o.onPlay === 'function' || typeof o.onFix === 'function') {
       html += '<div class="jpv-tools">';
       if (typeof o.onPlay === 'function') html += '<button type="button" class="jpv-b jpv-play">▶ ' + T('听原句', '原文を聴く') + '</button>';
@@ -5608,15 +5534,15 @@ window.JPStudyUI = (function () {
       html += '</div><p class="jpv-note">' + T('核对只查译文是否忠于原句，不查原句是否听对；先听原声确认原句。', '照合は訳文が原文に忠実かだけを見ます。原文が正しいかは音声で確かめてください。') + '</p>';
     }
     html += '</div><div class="jpv-card jpv-card-tr">' +
-      row(T('参考译文', '参考訳') + ' <span class="jpv-lang">' + dir.dst + '</span>', o.translation) + '</div></div>';
+      '<div class="jpv-card-lbl">' + T('译文', '訳') + ' <span class="jpv-lang">' + dir.dst + '</span>' +
+      '<span class="tr-badge jpv-mine" id="jpvMine"' + (hasMine ? '' : ' hidden') + '>' + T('我的', '自分') + '</span></div>' +
+      '<div class="jpv-card-body">' + esc(o.translation || '') + '</div></div></div>';
     html += '<div class="jpv-result jpv-step">' + resultHtml(data, dir, o, sflags) + '</div>';
-    html += '<div class="jpv-practice jpv-step"><div class="jpv-judge"><div class="jpv-sec-head"><span class="jpv-stepnum">2</span>' +
-      T('先自己判断：这句译文忠于原句吗？', 'まず自分で判断：この訳は原文に忠実ですか？') + '</div>';
-    html += '<div class="jpv-btns">' +
-      '<button type="button" class="jpv-b jpv-tag' + (tag === 'ok' ? ' on' : '') + '" data-tag="ok">' + T('忠于原句', '原文に忠実') + '</button>' +
-      '<button type="button" class="jpv-b jpv-tag doubt' + (tag === 'doubt' ? ' on doubt' : '') + '" data-tag="doubt">' + T('有疑问', '疑問あり') + '</button></div>';
-    html += '<p class="jpv-compare" id="jpvCompare" aria-live="polite">' + esc(compareText(tag, data)) + '</p></div></div>';
-    html += localHtml(o) + '</div>';
+    html += '<p class="jpv-foot-note">' + T('两份回译互相印证只是参考，不等于译文正确。', '二つの訳し戻しが重なることは参考情報で、訳が正しい証拠ではありません。') + '</p>';
+    html += '<p class="jpv-foot-link"><button type="button" class="jpv-b link" id="jpvReport">' +
+      T('译文有问题，发给站方 →', '訳に問題があれば運営へ →') + '</button></p>';
+    html += reportBoxHtml();
+    html += '</div>';
     pop.innerHTML = html;
     pop.querySelector('h4 button').addEventListener('click', close);
     var playBtn = pop.querySelector('.jpv-play');
@@ -5625,25 +5551,46 @@ window.JPStudyUI = (function () {
     if (fixBtn) fixBtn.addEventListener('click', function () { close(); try { o.onFix(); } catch (e) { } });
     var retry = pop.querySelector('#jpvRetry');
     if (retry) retry.addEventListener('click', function () { open(anchor, o); });
+    var rp = pop.querySelector('#jpvReport');
+    if (rp) rp.addEventListener('click', function () {
+      var box = pop.querySelector('#jpvReportBox');
+      var ta = pop.querySelector('#jpvReportTa');
+      if (!box) return;
+      box.hidden = !box.hidden;
+      if (!box.hidden && ta && !ta.value) {
+        ta.value = T('原句：', '原文：') + (o.text || '') + '\n' + T('译文：', '訳文：') + (o.translation || '') + '\n' + T('我的说明：', 'メモ：');
+        ta.focus();
+      }
+    });
+    var go = pop.querySelector('#jpvReportGo');
+    if (go) go.addEventListener('click', function () {
+      var st = pop.querySelector('#jpvReportStatus');
+      var token = '';
+      try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
+      if (!token) { st.textContent = T('先登录才能发给站方', '送るにはログインが必要です'); return; }
+      var msg = String((pop.querySelector('#jpvReportTa') || {}).value || '').trim();
+      if (!msg) { st.textContent = T('写一点说明再发', 'メモを書いてから送ってください'); return; }
+      st.textContent = T('发送中……', '送信中……');
+      fetch(curApi + '/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ kind: 'content', page: location.pathname + location.search, text: msg, ua: navigator.userAgent })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+        if (d && d.ok) st.textContent = T('已发给站方', '運営に送りました');
+        else st.textContent = (d && d.error) || T('发送失败，稍后再试', '送信できませんでした。後でもう一度');
+      }).catch(function () { st.textContent = T('发送失败，稍后再试', '送信できませんでした。後でもう一度'); });
+    });
     mask.appendChild(pop);
     document.body.appendChild(mask);
-    bindLocal(o, function () { render(anchor, data, o); });
-    var openMine = pop.querySelector('#jpvOpenMine');
-    if (openMine) openMine.addEventListener('click', function () {
-      var root = document.getElementById('jpvLocal');
-      var edit = document.getElementById('jpvEdit');
-      if (root) root.open = true;
-      if (edit) { edit.hidden = false; var ta = document.getElementById('jpvTrTa'); if (ta) { ta.focus(); ta.scrollIntoView({ block: 'nearest' }); } }
-    });
   }
   function open(anchor, opts) {
     var o = opts || {};
     var api = String(o.api || window.JPVerifyApi || 'https://api.hcpthanks.ccwu.cc').replace(/\/+$/, '');
     var token = '';
     try { token = localStorage.getItem('jp-token') || ''; } catch (e) { }
-    /* 没登录也能用「我的判断 / 我的译法 / 我的术语」；只有回译核对要登录 */
+    /* 改写译文在精读面板 / 正文译文行；核对要登录 */
     if (!token) {
-      render(anchor, { error: T('登录后可以回译核对；下面的判断和我的译法不登录也能用', 'ログインすると照合できます。下の判断と自分の訳はログインなしでも使えます') }, o);
+      render(anchor, { error: T('登录后可以核对译文', 'ログインすると照合できます') }, o);
       return Promise.resolve(null);
     }
     render(anchor, { loading: true }, o);

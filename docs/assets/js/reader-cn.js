@@ -362,75 +362,28 @@ function toggleTheme() {
     if (panel) panel.classList.remove('open');
   }
   window.closeToolSheet = closeSheet;
-
-  /* 桌面端可拖动：拖标题栏移动，双击标题栏复位；位置记在 jp-sheet-pos */
-  const POS_KEY = 'jp-sheet-pos';
-  const isNarrow = () => window.matchMedia('(max-width: 719px)').matches;
-  function place(x, y) {
-    const r = sheet.getBoundingClientRect();
-    const w = r.width || Math.min(620, innerWidth - 32);
-    const h = r.height || 200;
-    const maxX = Math.max(8, innerWidth - w - 8);
-    const maxY = Math.max(8, innerHeight - Math.min(h, 120) - 8);
-    const px = Math.max(8, Math.min(x, maxX));
-    const py = Math.max(8, Math.min(y, maxY));
-    sheet.style.left = px + 'px';
-    sheet.style.top = py + 'px';
-    sheet.style.right = 'auto';
-    sheet.style.bottom = 'auto';
-    sheet.classList.add('dragged');
-    return { x: px, y: py };
-  }
-  function restorePos() {
-    if (isNarrow()) return;
-    try {
-      const p = JSON.parse(JP_LS.getItem(POS_KEY) || 'null');
-      if (p && typeof p.x === 'number') place(p.x, p.y);
-    } catch (e) { }
-  }
-  function resetPos() {
-    try { JP_LS.removeItem(POS_KEY); } catch (e) { }
-    sheet.style.left = sheet.style.top = sheet.style.right = sheet.style.bottom = '';
-    sheet.classList.remove('dragged');
-  }
-  const head = sheet.querySelector('.tool-sheet-head');
-  if (head) {
-    head.addEventListener('dblclick', resetPos);
-    head.addEventListener('pointerdown', ev => {
-      if (isNarrow() || ev.button !== 0) return;
-      if (ev.target.closest('.tool-sheet-x, .tool-conn')) return;
-      const r = sheet.getBoundingClientRect();
-      const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
-      const move = e => place(e.clientX - dx, e.clientY - dy);
-      const up = () => {
-        document.removeEventListener('pointermove', move);
-        document.removeEventListener('pointerup', up);
-        document.removeEventListener('pointercancel', up);
-        const r2 = sheet.getBoundingClientRect();
-        try { JP_LS.setItem(POS_KEY, JSON.stringify({ x: r2.left, y: r2.top })); } catch (e) { }
-      };
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', up);
-      document.addEventListener('pointercancel', up);
-      ev.preventDefault();
-    });
-  }
-  addEventListener('resize', () => {
-    if (!sheet.classList.contains('dragged') || !document.body.classList.contains('tools-open')) return;
-    const r = sheet.getBoundingClientRect();
-    place(r.left, r.top);
-  });
-
-  gear.addEventListener('click', ev => {
-    ev.stopPropagation();
+  const overlay = document.getElementById('toolOverlay');
+  function openSheet() {
     /* 设置与精读面板互斥：打开设置前先收起面板 */
     if (window.STUDY && window.STUDY.isOpen && window.STUDY.isOpen()) window.STUDY.close();
-    restorePos();
     document.body.classList.add('tools-open');
     if (panel) panel.classList.add('open');
+  }
+  gear.addEventListener('click', ev => {
+    ev.stopPropagation();
+    openSheet();
   });
+  if (overlay) overlay.addEventListener('click', closeSheet);
   const x = sheet.querySelector('.tool-sheet-x');
   if (x) x.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && document.body.classList.contains('tools-open')) closeSheet();
+  });
+  const glossaryBtn = document.getElementById('setGlossary');
+  if (glossaryBtn) glossaryBtn.addEventListener('click', function () {
+    closeSheet();
+    if (window.STUDY && window.STUDY.openGlossary) window.STUDY.openGlossary();
+  });
   const connBtn = document.getElementById('aiConnBtn');
   if (connBtn) {
     const connMode = document.getElementById('aiConnMode');

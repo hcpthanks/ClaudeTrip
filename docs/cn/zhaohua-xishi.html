@@ -717,81 +717,98 @@ document.documentElement.classList.add('jp-full');
   </div>
 </div>
 
-<div class="toolbar" role="group" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
-  <div class="tool-sheet-head"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b><button type="button" class="tool-sheet-x" data-zh-aria-label="收起设置" data-ja-aria-label="設定を閉じる">×</button></div>
+<div class="tool-overlay" id="toolOverlay" aria-hidden="true"></div>
+<div class="toolbar" role="dialog" aria-modal="true" data-zh-aria-label="阅读设置" data-ja-aria-label="読む設定">
+  <div class="tool-sheet-head">
+    <div class="tool-sheet-title"><b><span data-zh>阅读设置</span><span data-ja>読む設定</span></b>
+      <span class="tool-sheet-sub"><span data-zh>只放偏好与显示；播放控制在底部工具条</span><span data-ja>表示と好みだけ。再生は下のツールバーで</span></span></div>
+    <button type="button" class="tool-sheet-top" onclick="jpTop()" data-zh-title="回到顶部" data-ja-title="先頭へ" data-zh-aria-label="回到顶部" data-ja-aria-label="先頭へ">↑</button>
+    <button type="button" class="tool-sheet-x" data-zh-aria-label="关闭设置" data-ja-aria-label="設定を閉じる">×</button>
+  </div>
   <div class="tts-panel" id="ttsPanel">
-    <div class="tts-field tts-wide">
-      <label for="uiLangSel" data-zh="界面语言" data-ja="表示言語"></label>
-      <select id="uiLangSel">
-        <option value="auto" data-zh="自动" data-ja="自動"></option>
-        <option value="zh">中文</option>
-        <option value="ja">日本語</option>
-      </select>
-    </div>
-    <div class="tts-field">
-      <label for="ttsVoice" data-zh="语音" data-ja="声"></label>
-      <div class="tts-voice-row">
-        <select id="ttsVoice"></select>
-        <button type="button" class="tts-audition" id="ttsAudition" data-zh="试听" data-ja="試聴" hidden></button>
+    <section class="tsg">
+      <h4><span data-zh>显示</span><span data-ja>表示</span></h4>
+      <div class="tts-field ts-row tts-wide">
+        <label for="uiLangSel" data-zh="界面语言" data-ja="表示言語"></label>
+        <select id="uiLangSel">
+          <option value="auto" data-zh="自动" data-ja="自動"></option>
+          <option value="zh">中文</option>
+          <option value="ja">日本語</option>
+        </select>
       </div>
-      <p class="tts-voice-note" id="ttsVoiceNote"></p>
-    </div>
-    <div class="tts-field">
-      <label for="ttsMode" data-zh="重复方式" data-ja="くり返し方"></label>
-      <select id="ttsMode">
-        <option value="sentence" data-zh="每句重复（精听）" data-ja="文ごと（精聴）"></option>
-        <option value="passage" data-zh="整段循环（背诵）" data-ja="段落くり返し（暗唱）"></option>
-        <option value="recall" data-zh="跟读留白（听一遍再留白）" data-ja="あと読み（一度聞いて余白）"></option>
-      </select>
-    </div>
-    <div class="tts-field">
-      <label for="ttsGap" data-zh="句间停顿" data-ja="文の間"></label>
-      <select id="ttsGap">
-        <option value="0" data-zh="不停顿" data-ja="間隔なし"></option>
-        <option value="1">1 秒</option>
-        <option value="2">2 秒</option>
-        <option value="3">3 秒</option>
-      </select>
-    </div>
-    <div class="tts-field">
-      <label for="ttsBreak" data-zh="长句自动停顿" data-ja="長文の間"></label>
-      <select id="ttsBreak">
-        <option value="on" data-zh="长句才加" data-ja="長文のみ入れる"></option>
-        <option value="off" data-zh="不加（原句）" data-ja="入れない（原文）"></option>
-      </select>
-    </div>
-    <div class="tts-field tts-wide tts-inline" id="rubyField">
-      <label for="rubyMode" data-zh="拼音标注" data-ja="ピンイン"></label>
-      <select id="rubyMode">
-        <option value="on" data-zh="显示全篇" data-ja="全体に表示"></option>
-        <option value="chapter" data-zh="只显示本章" data-ja="この章だけ表示"></option>
-        <option value="off" data-zh="隐藏" data-ja="非表示"></option>
-      </select>
-    </div>
-    <div class="tts-field tts-wide">
-      <label data-zh="朗读范围" data-ja="読む範囲"></label>
-      <div class="tts-range">
-        <div class="tts-range-info">
-          <span><span data-zh>起点</span><span data-ja>始め</span>：<span id="ttsStartInfo"></span></span>
-          <span><span data-zh>终点</span><span data-ja>終わり</span>：<span id="ttsEndInfo"></span></span>
+      <div class="tts-field ts-row tts-wide" id="rubyField">
+        <label for="rubyMode" data-zh="拼音标注" data-ja="ピンイン"></label>
+        <div class="tts-inline">
+          <select id="rubyMode">
+            <option value="on" data-zh="显示全篇" data-ja="全体に表示"></option>
+            <option value="chapter" data-zh="只显示本章" data-ja="この章だけ表示"></option>
+            <option value="off" data-zh="隐藏" data-ja="非表示"></option>
+          </select>
+          <button type="button" id="rubyBtn" class="on ts-btn" onclick="toggleRuby()" aria-label="显示拼音" aria-pressed="true">拼</button>
         </div>
-        <div class="tts-pick">
-          <button class="tts-mini" type="button" onclick="TTS.setPick('start')" data-zh="设起点" data-ja="始点"></button>
-          <button class="tts-mini" type="button" onclick="TTS.setPick('end')" data-zh="设终点" data-ja="終点"></button>
-        </div>
-        <button class="tts-mini" type="button" onclick="TTS.clearRange()" data-zh="清除范围" data-ja="範囲を消す"></button>
       </div>
-    </div>
-    <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
+      <div class="ts-row ts-wide"><label data-zh="字号" data-ja="文字サイズ"></label>
+        <div class="fs-group" role="group" data-zh-aria-label="字号" data-ja-aria-label="文字サイズ">
+          <button type="button" id="fsBtn0" onclick="setFont(19)" data-zh-title="标准字号 19px" data-ja-title="標準 19px" data-zh-aria-label="标准字号 19 像素" data-ja-aria-label="標準文字サイズ 19 ピクセル">A</button>
+          <button type="button" id="fsBtn1" onclick="setFont(22)" data-zh-title="大字号 22px" data-ja-title="大きめ 22px" data-zh-aria-label="大字号 22 像素" data-ja-aria-label="大きめ文字サイズ 22 ピクセル">A+</button>
+          <button type="button" id="fsBtn2" onclick="setFont(25)" data-zh-title="超大字号 25px" data-ja-title="特大 25px" data-zh-aria-label="超大字号 25 像素" data-ja-aria-label="特大文字サイズ 25 ピクセル">A++</button>
+        </div>
+      </div>
+      <div class="ts-row ts-wide"><label data-zh="主题" data-ja="テーマ"></label>
+        <button type="button" id="themeBtn" class="ts-btn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐ <span data-zh>深色 / 浅色</span><span data-ja>ダーク / ライト</span></button>
+      </div>
+    </section>
+    <section class="tsg">
+      <h4><span data-zh>朗读</span><span data-ja>朗読</span></h4>
+      <div class="tts-field ts-col tts-wide">
+        <label for="ttsVoice" data-zh="语音" data-ja="声"></label>
+        <div class="tts-voice-row">
+          <select id="ttsVoice"></select>
+          <button type="button" class="tts-audition" id="ttsAudition" data-zh="试听" data-ja="試聴" hidden></button>
+        </div>
+        <p class="tts-voice-note" id="ttsVoiceNote"></p>
+      </div>
+      <div class="tts-field ts-row tts-wide">
+        <label for="ttsMode" data-zh="重复方式" data-ja="くり返し方"></label>
+        <select id="ttsMode">
+          <option value="sentence" data-zh="每句重复（精听）" data-ja="文ごと（精聴）"></option>
+          <option value="passage" data-zh="整段循环（背诵）" data-ja="段落くり返し（暗唱）"></option>
+          <option value="recall" data-zh="跟读留白（听一遍再留白）" data-ja="あと読み（一度聞いて余白）"></option>
+        </select>
+      </div>
+      <div class="tts-field ts-row tts-wide">
+        <label for="ttsGap" data-zh="句间停顿" data-ja="文の間"></label>
+        <select id="ttsGap">
+          <option value="0" data-zh="不停顿" data-ja="間隔なし"></option>
+          <option value="1">1 秒</option>
+          <option value="2">2 秒</option>
+          <option value="3">3 秒</option>
+        </select>
+      </div>
+      <div class="tts-field ts-row tts-wide">
+        <label for="ttsBreak" data-zh="长句自动停顿" data-ja="長文の間"></label>
+        <select id="ttsBreak">
+          <option value="on" data-zh="长句才加" data-ja="長文のみ入れる"></option>
+          <option value="off" data-zh="不加（原句）" data-ja="入れない（原文）"></option>
+        </select>
+      </div>
+      <div class="tts-field ts-col tts-wide">
+        <label data-zh="朗读范围" data-ja="読む範囲"></label>
+        <div class="tts-range">
+          <div class="tts-range-info">
+            <span><span data-zh>起点</span><span data-ja>始め</span>：<span id="ttsStartInfo"></span></span>
+            <span><span data-zh>终点</span><span data-ja>終わり</span>：<span id="ttsEndInfo"></span></span>
+          </div>
+          <div class="tts-pick">
+            <button class="tts-mini" type="button" onclick="TTS.setPick('start')" data-zh="设起点" data-ja="始点"></button>
+            <button class="tts-mini" type="button" onclick="TTS.setPick('end')" data-zh="设终点" data-ja="終点"></button>
+          </div>
+          <button class="tts-mini" type="button" onclick="TTS.clearRange()" data-zh="清除范围" data-ja="範囲を消す"></button>
+        </div>
+      </div>
+      <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
+    </section>
   </div>
-  <button onclick="jpTop()" data-zh-title="回到顶部" data-ja-title="先頭へ" data-zh-aria-label="回到顶部" data-ja-aria-label="先頭へ">↑</button>
-  <div class="fs-group" role="group" data-zh-aria-label="字号" data-ja-aria-label="文字サイズ">
-    <button id="fsBtn0" onclick="setFont(19)" data-zh-title="标准字号 19px" data-ja-title="標準 19px" data-zh-aria-label="标准字号 19 像素" data-ja-aria-label="標準文字サイズ 19 ピクセル">A</button>
-    <button id="fsBtn1" onclick="setFont(22)" data-zh-title="大字号 22px" data-ja-title="大きめ 22px" data-zh-aria-label="大字号 22 像素" data-ja-aria-label="大きめ文字サイズ 22 ピクセル">A+</button>
-    <button id="fsBtn2" onclick="setFont(25)" data-zh-title="超大字号 25px" data-ja-title="特大 25px" data-zh-aria-label="超大字号 25 像素" data-ja-aria-label="特大文字サイズ 25 ピクセル">A++</button>
-  </div>
-  <button id="rubyBtn" class="on" onclick="toggleRuby()" aria-label="显示拼音" aria-pressed="true">拼</button>
-  <button id="themeBtn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐</button>
   <div class="fs-toast" id="fsToast"></div>
 </div>
 <div class="tts-repeat-badge" id="ttsRepeatBadge" aria-live="off"></div><aside class="ai-panel song-panel" id="songPanel" role="dialog" data-zh-aria-label="编曲工作台" data-ja-aria-label="編曲ワークベンチ" aria-hidden="true">

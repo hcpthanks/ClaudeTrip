@@ -7,8 +7,28 @@
  * 纯函数，不联网、不读环境；node test-verify.mjs 覆盖每个 H 项的正负样本。
  */
 
-export const VERIFY_VALIDATOR_VERSION = 2;
-export const VERIFY_PROMPT_VERSION = 3;
+export const VERIFY_VALIDATOR_VERSION = 3;
+export const VERIFY_PROMPT_VERSION = 4;
+
+/* 两份回译对比（W86）：每份回译头部四枚规则芯片（数字 / 专名 / 否定 / 语体）。 */
+const CHIP_DEFS = [['H1', '数字'], ['H2', '专名'], ['H3', '否定'], ['H4', '语体']];
+export function ruleChips(hardResult) {
+  const issues = (hardResult && (hardResult.issues || hardResult.hard || hardResult)) || [];
+  const codes = {};
+  (Array.isArray(issues) ? issues : []).forEach(x => { if (x && x.code) codes[x.code] = true; });
+  return CHIP_DEFS.map(d => ({ code: d[0], label: d[1], ok: !codes[d[0]] }));
+}
+
+/* 两份回译的合成判定：任何一份 bad 就是 bad；两份都 ok 才 ok；其余按 partial / unknown 处理。 */
+export function worstVerdict(list) {
+  const vs = (list || []).map(v => (v === 'bad' || v === 'partial' || v === 'ok') ? v : 'unknown');
+  if (!vs.length) return 'unknown';
+  if (vs.indexOf('bad') >= 0) return 'bad';
+  if (vs.every(v => v === 'ok')) return 'ok';
+  if (vs.every(v => v === 'unknown')) return 'unknown';
+  if (vs.indexOf('partial') >= 0) return 'partial';
+  return 'unknown';
+}
 
 const KANA = /[぀-ヿ]/;
 const LEN_BOUNDS = {
@@ -243,6 +263,64 @@ export function parseJudge(reply) {
   }
   if (!('missing' in data) && !('added' in data) && !('changed' in data)) return { ok: false };
   return { ok: true, data: out, raw: data };
+}
+
+/* 两份回译对比（W86）的 judge 输出：
+   { a:{missing,added,changed,teaching}, b:{...}, both:[{type,text}], single:[{type,text,which}] }
+   解析失败返回 { ok:false }，调用方按「无可解释」处理，绝不猜。 */
+function normJudgeGroup(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  if (!('missing' in v) && !('added' in v) && !('changed' in v)) return null;
+  const out = {};
+  for (const k of ['missing', 'added', 'changed', 'teaching']) {
+    const arr = v[k];
+    if (arr == null) { out[k] = []; continue; }
+    if (!Array.isArray(arr)) return null;
+    out[k] = arr.map(judgeItemText).filter(Boolean).slice(0, 12);
+  }
+  return out;
+}
+
+function normCompareList(v, single) {
+  if (v == null) return [];
+  if (!Array.isArray(v)) return null;
+  const out = [];
+  for (const it of v) {
+    let type = '', text = '', which = single ? '' : 'both';
+    if (typeof it === 'string') {
+      text = it.trim();
+      type = single ? '' : '差异';
+    } else if (it && typeof it === 'object') {
+      type = judgeItemText(it.type || it.kind || '') || '差异';
+      text = judgeItemText(it.text || it.detail || it.note || it.description || '');
+      if (single) {
+        const w = String(it.which || it.side || it.source || '').trim().toUpperCase();
+        which = w.charAt(0) === 'A' ? 'A' : (w.charAt(0) === 'B' ? 'B' : '');
+        if (!which) continue;
+      }
+    }
+    if (!text) continue;
+    out.push({ type: type || '差异', text: text, which: which });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+export function parseTwoJudge(reply) {
+  const text = String(reply || '').trim();
+  if (!text) return { ok: false };
+  const a = text.indexOf('{');
+  const b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) return { ok: false };
+  let data;
+  try { data = JSON.parse(text.slice(a, b + 1)); } catch (e) { return { ok: false }; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false };
+  const ga = normJudgeGroup(data.a), gb = normJudgeGroup(data.b);
+  if (!ga || !gb) return { ok: false };
+  const both = normCompareList(data.both, false);
+  const single = normCompareList(data.single, true);
+  if (both === null || single === null) return { ok: false };
+  return { ok: true, data: { a: ga, b: gb, both: both, single: single }, raw: data };
 }
 
 /* 硬规则 + judge 合成最终判定。
