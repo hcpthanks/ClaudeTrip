@@ -4424,7 +4424,7 @@ window.JPStudyUI = (function () {
   function panelGoType() {
     if (panelCur < 0 || !cues[panelCur]) return;
     var lang = srcLangOf() === 'zh' ? 'zh' : 'ja';
-    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[panelCur].text));
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[panelCur].text)) + '&src=ingest';
   }
   function panelOpenGlossary() {
     if (!window.JPStudyUI || !JPStudyUI.openGlossary) return;
@@ -4972,7 +4972,7 @@ window.JPStudyUI = (function () {
       var ti = cur >= 0 ? cur : currentCueIndex();
       if (ti < 0 || !cues[ti]) return;
       var lang = srcLangOf() === 'zh' ? 'zh' : 'ja';
-      location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[ti].text));
+      location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[ti].text)) + '&src=ingest';
     });
     var gearBtn = document.getElementById('lsGear');
     if (gearBtn) gearBtn.addEventListener('click', openSettings);

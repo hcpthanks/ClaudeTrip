@@ -107,7 +107,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pool-view .pool-back{display:inline-block;margin:0 0 14px}
 
 /* W81 打字页（S2 UI 重做）：颜色只用站点变量，深浅主题共用一套规则。 */
-.ty-page{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+.ty-page{max-width:860px;margin:0 auto;padding:18px 16px 48px}
 .ty-page [hidden]{display:none!important}
 body.dark{--paper:#16181c;--paper-2:#23262b;--ink:#d9d6cf;--ink-soft:#c9c2b6;--muted:#a9a49b;
   --line:#33363c;--line-strong:#4a4d53;--accent:#e08a7e;--accent-soft:#3a2a28;background-image:none}
@@ -118,7 +118,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     background-image:none}
   body:not(.ty-light) .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 }
-.ty-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:16px}
+.ty-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:10px}
 .ty-pickbtn{flex:none}
 .ty-crumbwrap{flex:1 1 200px;min-width:160px}
 .ty-crumb{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -150,36 +150,83 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-empty{border:1px dashed var(--line-strong);border-radius:16px;background:var(--paper-2);
   padding:28px 20px;text-align:center;color:var(--ink-soft);font-size:15px;line-height:1.8}
 .ty-empty p{margin:0 0 14px}
-.ty-stage{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:28px;outline:none}
+.ty-stage{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:18px 24px 20px;outline:none}
 .ty-stage.is-wrong{animation:tyflash .2s linear 1}
 @keyframes tyflash{50%{border-color:var(--accent);
   background:color-mix(in oklab,var(--accent) 10%,var(--paper-2))}}
-.ty-target{font-family:var(--serif);font-size:29px;line-height:2;letter-spacing:.02em;color:var(--ink);
+.ty-target{font-family:var(--serif);font-size:27px;line-height:1.7;letter-spacing:.02em;color:var(--ink);
   overflow-wrap:anywhere}
-.ty-target.is-long{font-size:24px}
+.ty-target.is-long{font-size:23px}
 .ty-target .ty-ch{transition:color .15s}
 .ty-target .ty-ch.is-punct{color:var(--muted)}
 .ty-target .ty-ch.is-done{color:var(--muted)}
 .ty-target .ty-ch.is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
 .ty-target .ty-ch.is-bad{color:var(--accent);background:color-mix(in oklab,var(--accent) 14%,transparent);
   border-radius:3px}
-.ty-reading{font-family:var(--serif);font-size:15px;line-height:1.7;color:var(--muted);margin-top:4px;
+.ty-reading{font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--muted);margin-top:2px;
   letter-spacing:.02em}
 .ty-reading .is-done{opacity:.5}
 .ty-reading .is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
+/* W87：中文拼音行与日语读音行同在原文下方（::after 不进 innerText） */
+.ty-target.has-py{line-height:1.3}
+.ty-target.has-py .ty-ch{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;
+  line-height:1.25;padding:2px 1px}
+.ty-target.has-py .ty-ch::after{content:attr(data-py);font:400 11px/1.5 var(--sans);letter-spacing:0;
+  color:var(--muted)}
+.ty-target.has-py .ty-ch.is-cur::after{color:var(--accent)}
+/* W87：方式条（ローマ字/かな；入力/書き写し/聞き取り）与开关 */
+.ty-modes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px;font-size:13px;
+  color:var(--muted)}
+.ty-modes-label{color:var(--muted)}
+.ty-seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;padding:2px;
+  background:var(--paper)}
+.ty-modes-tip{font-size:12px;color:var(--muted)}
+.ty-switch{border:1px solid var(--line-strong);background:var(--paper);color:var(--muted);border-radius:999px;
+  padding:4px 12px;font-size:12px;cursor:pointer;font-family:inherit;min-height:30px}
+.ty-switch[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.ty-skipbtn{margin-left:auto;padding:4px 12px;min-height:30px;font-size:13px}
+.ty-combo{color:var(--accent)}
+/* W87：屏幕键盘 + 指法分区 + 下一键 */
+.ty-kbd{margin-top:6px;border-top:1px solid var(--line);padding-top:5px}
+.ty-kbd[hidden]{display:none!important}
+.ty-kbd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;
+  color:var(--muted);margin-bottom:2px}
+.ty-kbd-next b{color:var(--accent);font-size:14px}
+.ty-kbd-act{border:1px solid var(--line-strong);background:var(--paper);color:var(--muted);border-radius:999px;
+  padding:1px 8px;font-size:11px;cursor:pointer;font-family:inherit;min-height:22px}
+.ty-kbd-body{display:flex;flex-direction:column;gap:4px;align-items:center}
+.ty-kbd.is-fold .ty-kbd-body{display:none}
+.ty-kbd-row{display:flex;gap:4px}
+.ty-kbd-r2{padding-left:14px}
+.ty-kbd-r3{padding-left:30px}
+.ty-key{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;
+  border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink-soft);font-size:12px;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1;
+  transition:border-color .15s,background .15s,color .15s,opacity .15s}
+.ty-key.ty-f1{background:color-mix(in oklab,var(--accent) 30%,var(--paper))}
+.ty-key.ty-f2{background:color-mix(in oklab,var(--accent) 20%,var(--paper))}
+.ty-key.ty-f3{background:color-mix(in oklab,var(--accent) 12%,var(--paper))}
+.ty-key.ty-f4{background:color-mix(in oklab,var(--accent) 5%,var(--paper))}
+.ty-key.ty-f5{background:color-mix(in oklab,var(--ink) 5%,var(--paper))}
+.ty-key.ty-f6{background:color-mix(in oklab,var(--ink) 12%,var(--paper))}
+.ty-key.ty-f7{background:color-mix(in oklab,var(--ink) 20%,var(--paper))}
+.ty-key.ty-f8{background:color-mix(in oklab,var(--ink) 30%,var(--paper))}
+.ty-key.is-done{opacity:.5}
+.ty-key.is-next{border-color:var(--accent);color:var(--accent);font-weight:700;opacity:1;
+  box-shadow:0 0 0 2px color-mix(in oklab,var(--accent) 35%,transparent)}
 .ty-zhcount{font-size:13px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .ty-inputwrap{position:relative;margin-top:16px}
-.ty-units{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
-.ty-unit{flex:none;display:inline-flex;flex-direction:column;align-items:center;min-width:38px;
-  padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--paper);
-  font-size:13px;line-height:1.3}
+.ty-units{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;padding:0 0 4px;scrollbar-width:thin}
+.ty-unit{flex:none;display:inline-flex;flex-direction:column;align-items:center;min-width:36px;
+  padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);
+  font-size:13px;line-height:1.25}
 .ty-unit i{font-style:normal;color:var(--muted);font-size:11px}
 .ty-unit b{font-weight:600;letter-spacing:.03em;color:var(--ink)}
 .ty-unit.done{opacity:.45}
 .ty-unit.cur{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,transparent);
   box-shadow:0 0 0 1px var(--accent) inset}
 .ty-unit.cur b{color:var(--accent)}
-.ty-alias{font-size:13px;color:var(--muted);margin:-2px 0 8px;letter-spacing:.02em}
+.ty-alias{font-size:13px;color:var(--muted);margin:-1px 0 4px;letter-spacing:.02em}
 .ty-alias b{color:var(--ink);font-weight:700}
 .ty-input{display:block;width:100%;font-family:var(--serif);font-size:18px;line-height:1.8;
   padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);
@@ -188,7 +235,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-input.ty-overlay{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;
   padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;resize:none;
   font-size:16px;z-index:3}
-.ty-actions{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.ty-actions{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
 .ty-hint{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 2px 0;min-height:1.6em}
 .ty-hint.is-warn{color:var(--accent)}
 .ty-result{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:24px 28px;
@@ -209,10 +256,14 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-op.ty-extra{background:color-mix(in oklab,var(--ink) 10%,transparent);color:var(--ink);
   text-decoration:underline}
 .ty-tr{margin:12px 0 0;font-family:var(--serif);font-size:15px;line-height:1.8;color:var(--ink-soft)}
+.ty-resreading{margin:8px 0 0;font-family:var(--serif);font-size:14px;line-height:1.7;color:var(--muted)}
+.ty-delta{font-size:12px;color:var(--muted);margin-left:6px}
+.ty-opinfo{flex-basis:100%;font-family:var(--sans);font-size:12px;color:var(--muted)}
 .ty-wrong{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
 .ty-wrong summary{cursor:pointer;font-family:var(--serif);font-size:17px;color:var(--ink);min-height:32px}
 .ty-wrong-n{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:6px}
 .ty-wrong-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 12px}
+.ty-wrong-meta{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ty-picker{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;
   padding:6vh 12px}
 .ty-mask{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 40%,transparent)}
@@ -277,10 +328,16 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   .ty-inputbar{position:sticky;bottom:0;z-index:5;background:var(--paper-2);
     padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:8px -4px -8px;border-radius:12px}
   .ty-inputwrap{margin-top:8px}
+  .ty-kbd{display:none}
+  /* W87 软键盘弹出时（visualViewport 缩小）：输入区贴在键盘上方，不被遮挡 */
+  body.ty-kb-open .ty-inputbar{position:fixed;left:0;right:0;bottom:var(--ty-kb,0px);z-index:30;
+    background:var(--paper-2);border-top:1px solid var(--line);border-radius:0;margin:0;padding:8px 12px;
+    max-height:46vh;overflow:auto;box-shadow:0 -6px 18px color-mix(in oklab,var(--ink) 14%,transparent)}
+  body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 }
 @media (prefers-reduced-motion:reduce){
   .ty-stage.is-wrong{animation:none;border-color:var(--accent)}
-  .ty-bar i,.ty-target .ty-ch,.ty-btn{transition:none}
+  .ty-bar i,.ty-target .ty-ch,.ty-btn,.ty-key{transition:none}
 }
 
 /* W83 双语助手对话：阅读页与打字页共用；颜色走各自主题变量，带回退。 */
@@ -499,6 +556,8 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       <span id="tyTopAcc">—</span>
       <span class="ty-sep" aria-hidden="true">·</span>
       <span id="tyTopCpm">— CPM</span>
+      <span class="ty-sep" id="tyComboSep" aria-hidden="true" hidden>·</span>
+      <span id="tyCombo" class="ty-combo" hidden></span>
     </div>
     <div class="ty-tabs" id="tyLang" role="group" aria-label="语言">
       <button type="button" class="ty-tab" data-lang="ja" aria-pressed="true" data-zh="日语" data-ja="日本語">日本語</button>
@@ -516,6 +575,21 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     </div>
 
     <section class="ty-stage" id="tyPractice" tabindex="0" hidden>
+      <div class="ty-modes" id="tyModes" hidden>
+        <span class="ty-modes-label" id="tyModesLabel" data-zh="方式" data-ja="方法">方式</span>
+        <div class="ty-seg" id="tyImSeg" role="group" aria-label="输入方式" hidden>
+          <button type="button" class="ty-tab" data-im="romaji" aria-pressed="true">ローマ字</button>
+          <button type="button" class="ty-tab" data-im="kana" aria-pressed="false">かな</button>
+        </div>
+        <div class="ty-seg" id="tyFormSeg" role="group" aria-label="练习方式" hidden>
+          <button type="button" class="ty-tab" data-form="type" aria-pressed="true" data-zh="输入" data-ja="入力">输入</button>
+          <button type="button" class="ty-tab" data-form="hand" aria-pressed="false" data-zh="手写临摹" data-ja="書き写し">手写临摹</button>
+          <button type="button" class="ty-tab" data-form="dict" aria-pressed="false" data-zh="听写句子" data-ja="聞き取り">听写句子</button>
+        </div>
+        <span class="ty-modes-tip" id="tyModesTip" hidden></span>
+        <button type="button" class="ty-switch" id="tyHintToggle" aria-pressed="true">读音提示</button>
+        <button type="button" class="ty-switch" id="tyKbdToggle" aria-pressed="true" hidden>键盘提示</button>
+      </div>
       <div class="ty-target" id="tyTarget"></div>
       <div class="ty-reading" id="tyReading" hidden></div>
       <div class="ty-zhcount" id="tyZhCount" hidden></div>
@@ -523,15 +597,17 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
         <div class="ty-inputwrap" id="tyInputWrap">
           <div class="ty-units" id="tyUnits" hidden></div>
           <div class="ty-alias" id="tyAlias" hidden></div>
-          <textarea id="tyInput" class="ty-input" hidden rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+          <textarea id="tyInput" class="ty-input" hidden rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></textarea>
         </div>
         <div class="ty-actions">
           <button type="button" id="tySubmit" class="ty-btn ty-btn-primary" hidden data-zh="提交" data-ja="提出">提交</button>
+          <button type="button" id="tySkip" class="ty-btn ty-skipbtn" data-zh="跳过本题" data-ja="スキップ">跳过本题</button>
         </div>
       </div>
+      <div class="ty-kbd" id="tyKeyboard" hidden></div>
     </section>
 
-    <section class="ty-result" id="tyResult" tabindex="-1" hidden>
+    <section class="ty-result" id="tyResult" tabindex="-1" role="status" aria-live="polite" hidden>
       <p class="ty-result-flag" id="tyResultFlag"></p>
       <div class="ty-stats">
         <span><b id="tyAcc">-</b><em data-zh="准确率" data-ja="正確率">准确率</em></span>
@@ -541,10 +617,12 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       </div>
       <p class="ty-note" data-zh="CPM 口径：每分钟完成的单元 / 字素" data-ja="CPM：1 分あたりに完了したユニット／文字">CPM 口径：每分钟完成的单元 / 字素</p>
       <div class="ty-diff" id="tyDiff"></div>
+      <p class="ty-resreading" id="tyResReading" hidden></p>
       <p class="ty-tr" id="tyTr" hidden></p>
       <div class="ty-actions">
         <button type="button" id="tyNext" class="ty-btn ty-btn-primary" data-zh="下一句 →" data-ja="次の文 →">下一句 →</button>
         <button type="button" id="tyRetry" class="ty-btn" data-zh="重做这句" data-ja="もう一度">重做这句</button>
+        <button type="button" id="tyWrongOnly" class="ty-btn" hidden data-zh="只练错题" data-ja="間違いだけ練習">只练错题</button>
       </div>
     </section>
 
@@ -597,6 +675,14 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   <script>window.TYPING_API = "https://api.hcpthanks.ccwu.cc";</script>
   <script src="assets/js/chat.js"></script>
   <script src="assets/js/typing-engine.js"></script>
+  <script src="assets/js/typing-kana.js"></script>
+  <script src="assets/js/typing-keyboard.js"></script>
+  <script src="assets/js/typing-whole.js"></script>
+  <script src="assets/js/typing-modes.js"></script>
+  <script src="assets/js/typing-result.js"></script>
+  <script src="assets/js/typing-wrong.js"></script>
+  <script src="assets/js/typing-adhoc.js"></script>
+  <script src="assets/js/typing-picker.js"></script>
   <script src="assets/js/typing.js"></script>
   <script src="assets/js/typing-ask.js"></script>
 </section>

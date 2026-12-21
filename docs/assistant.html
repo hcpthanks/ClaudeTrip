@@ -827,7 +827,8 @@
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
     var lang = state.ctx && state.ctx.lang === 'zh' ? 'zh' : 'ja';
-    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(t.slice(0, 300));
+    var src = state.ctx && state.ctx.src === 'listen' ? 'ingest' : 'book';
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(t.slice(0, 300)) + '&src=' + src;
   }
 
   /* ---------- 发给 /chat 的上下文 ---------- */

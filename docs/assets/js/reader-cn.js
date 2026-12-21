@@ -454,7 +454,7 @@ markFontBtns();
     var text = (frag.textContent || '').replace(/\s+/g, '');
     if (!text) return;
     var lang = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
-    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text);
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text.slice(0, 300)) + '&src=book';
   });
 })();
 

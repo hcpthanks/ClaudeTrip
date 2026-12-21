@@ -367,7 +367,7 @@ markFontBtns();
     var text = (frag.textContent || '').replace(/\s+/g, '');
     if (!text) return;
     var lang = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
-    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text);
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text.slice(0, 300)) + '&src=book';
   });
 })();
 
@@ -5235,7 +5235,7 @@ const STUDY = (() => {
     }
     if (!s) return;
     var lang = isJa ? 'ja' : 'zh';
-    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(s.slice(0, 300));
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(s.slice(0, 300)) + '&src=book';
   }
   function openGlossary() {
     if (!ui() || !ui().openGlossary) return;

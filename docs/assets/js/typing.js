@@ -1,21 +1,34 @@
-/* 打字页交互（W81 / S2 UI 重做）：读题 / 输入 / 判分 / 记录 / 错题本 / 选题弹层。
-   DOM id 与存储键沿用 W80；判分函数在 typing-engine.js（window.TypingEngine）。 */
+/* 打字页交互（W81 / S2；W87 体验改造）：读题 / 输入 / 判分 / 记录 / 错题本 / 方式条。
+   DOM id 与存储键沿用 W80；判分函数在 typing-engine.js（window.TypingEngine），
+   选题弹层 typing_picker.js、屏幕键盘 typing_keyboard.js、かな整句 typing_kana.js、
+   本机临时题 typing_adhoc.js。 */
 (function () {
   "use strict";
   var TE = window.TypingEngine;
   var UI = window.UI;
+  var KN = window.TypingKana;
+  var KB = window.TypingKeyboard;
+  var PK = window.TypingPicker;
+  var AD = window.TypingAdhoc;
+  var WH = window.TypingWhole;
+  var MD = window.TypingModes;
+  var RS = window.TypingResult;
+  var WR = window.TypingWrong;
   var API = typeof window.TYPING_API === "string" ? window.TYPING_API : "";
   var WRONG_KEY = "jp-typing-wrong-v1", PENDING_KEY = "jp-typing-pending-v1";
-  var THEME_KEY = "jp-theme-dark", PAGE = 50;
+  var THEME_KEY = "jp-theme-dark", HINT_KEY = "jp-typing-hint-v1", IM_KEY = "jp-typing-im";
+  var PAGE = 50;
   var localish = location.protocol === "file:" || location.hostname === "127.0.0.1" || location.hostname === "localhost";
   if (localish) API = "http://127.0.0.1:8787";
   var S = {
     lang: "ja", items: [], byId: {}, meta: null, current: null, index: -1,
     feed: null, typed: "", startedAt: 0, done: false, composing: false, cont: true,
     loadToken: 0, pickerOpen: false, filter: "all", query: "", shown: [], rendered: 0,
-    seen: {}, last: null
+    seen: {}, last: null,
+    im: "romaji", whole: false, hint: { ja: true, zh: true }, combo: 0,
+    queue: null, compEndedAt: -1e9
   };
-  /* W83：常驻「问」入口在 typing_ask.js（单独文件，避免本文件超过 800 行），这里只暴露它需要的状态与工具 */
+  /* W83：常驻「问」入口在 typing_ask.js（单独文件），这里暴露它需要的状态与工具 */
   window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T };
   function refreshAsk() { if (window.TypingAsk && window.TypingAsk.refresh) window.TypingAsk.refresh(); }
   function $(id) { return document.getElementById(id); }
@@ -34,12 +47,14 @@
     var sec = Math.max(0, Math.floor((ms || 0) / 1000));
     return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
   }
+  function hintOn() { return S.hint[S.lang] !== false; }
   function setHint(text, tone) {
     var el = $("tyStatus");
     el.textContent = text || "";
     el.className = "ty-hint" + (tone === "warn" ? " is-warn" : "");
   }
   function defaultHint() {
+    if (S.whole && S.lang === "ja") return T("用日语输入法打完这一句，上屏后按「提交」或 Enter。", "日本語 IME で打ち終えたら「提出」か Enter。");
     if (S.lang === "zh") return T("把这一句打完，点「提交」或按 Enter。", "この文を打ち終えたら「提出」か Enter。");
     return T("用英文键输入，切到输入法时这里会提示", "英字キーで入力。IME のときはここに表示します。");
   }
@@ -48,6 +63,14 @@
     $("tyClock").textContent = fmtClock(ms || 0);
     $("tyTopAcc").textContent = acc == null ? "—" : Math.round(acc) + "%";
     $("tyTopCpm").textContent = cpm == null ? "— CPM" : Math.round(cpm) + " CPM";
+  }
+  function setCombo(n) {
+    var el = $("tyCombo"), sep = $("tyComboSep");
+    if (!el) return;
+    var show = !!n && S.lang === "ja" && !S.whole;
+    el.hidden = !show;
+    if (sep) sep.hidden = !show;
+    el.textContent = show ? T("连击 " + n, "コンボ " + n) : "";
   }
   function updateTopLive() {
     var st = S.feed;
@@ -80,16 +103,22 @@
     }
   }
   function renderMeta() {
-    if (!S.meta) return;
+    if (!S.meta && !(S.current && S.current.adhoc)) return;
     var total = S.items.length;
-    if (S.current && S.index >= 0) {
+    if (S.current && S.current.adhoc) {
+      var d = S.current.display;
+      $("tyMeta").textContent = T("临时练这句 · 只记本机", "臨時の文 · この端末だけ") + " · " +
+        d.slice(0, 24) + (d.length > 24 ? "…" : "");
+    } else if (S.current && S.index >= 0) {
       $("tyMeta").textContent = S.meta.title + " · " +
         T("第 " + (S.index + 1) + " / " + total + " 句", (S.index + 1) + " / " + total + " 文");
     } else {
       $("tyMeta").textContent = S.meta.title + " · " + T(total + " 句", total + " 文");
     }
-    $("tyPickBook").textContent = S.meta.title + " · " + (S.meta.author || "") + " · " +
-      T(total + " 句", total + " 文");
+    if ($("tyPickBook")) {
+      $("tyPickBook").textContent = S.meta ? S.meta.title + " · " + (S.meta.author || "") + " · " +
+        T(total + " 句", total + " 文") : "";
+    }
   }
   function showEmpty(text, withPick) {
     $("tyEmpty").hidden = false; $("tyEmptyText").textContent = text; $("tyEmptyPick").hidden = !withPick;
@@ -99,21 +128,21 @@
   function loadLang(lang, opts) {
     opts = opts || {};
     S.lang = lang;
-    S.current = null;
-    S.index = -1;
-    S.done = false;
-    S.feed = null;
-    S.typed = "";
-    S.startedAt = 0;
-    S.query = "";
-    S.filter = "all";
+    S.current = null; S.index = -1; S.done = false; S.feed = null; S.typed = "";
+    S.startedAt = 0; S.query = ""; S.filter = "all"; S.queue = null; S.combo = 0; S.whole = false;
+    S.composing = false;
     setActiveTab();
     closePicker();
     hideEmpty();
     $("tyPractice").hidden = true;
     $("tyResult").hidden = true;
+    $("tyReading").hidden = true; $("tyReading").textContent = "";
+    $("tyTarget").textContent = ""; $("tyTarget").classList.remove("is-long", "has-py");
+    $("tyModes").hidden = true;
     S.last = null;
     refreshAsk();
+    setCombo(0);
+    if (KB) KB.update();
     $("tyMeta").textContent = T("正在翻题库……", "問題を読み込み中……");
     $("tyBar").style.width = "0%";
     setTopStats(0, null, null);
@@ -132,23 +161,36 @@
       showEmpty(T("题库没加载出来，刷新一下再试。", "問題集を読み込めませんでした。更新してからもう一度。"), false);
     });
   }
+  function findRef(ref) {
+    if (!ref) return null;
+    for (var i = 0; i < S.items.length; i++) if (S.items[i].sentence_id === ref) return S.items[i];
+    return null;
+  }
   function onLoaded(data, opts) {
     S.meta = data;
     S.items = data.items || [];
     S.byId = {};
     S.items.forEach(function (it) { S.byId[it.id] = it; });
     renderMeta();
-    renderWrong();
+    WR.render();
     if (opts.item) {
       if (S.byId[opts.item]) { startItem(S.byId[opts.item]); return; }
-      unmatchedText();
-      return;
+      if (!opts.text && !opts.ref) { unmatchedText(); return; }
+    }
+    if (opts.ref) {
+      var hit = findRef(opts.ref);
+      if (hit) { startItem(hit); return; }
     }
     if (opts.text) {
       if (startByText(opts.text)) return;
+      if (AD) {
+        var ad = AD.make(S.lang, opts.text, opts.src, opts.ref);
+        if (ad) { startItem(ad); return; }
+      }
       unmatchedText();
       return;
     }
+    if (opts.ref) { unmatchedText(); return; }
     openPicker();
   }
   function unmatchedText() {
@@ -174,104 +216,39 @@
     startItem(hits[0]);
     return true;
   }
-  /* ---------- 选题弹层 ---------- */
-  function openPicker() {
-    S.pickerOpen = true; if (!S.current) setHint("", "normal");
-    $("tyPicker").hidden = false;
-    $("tyPickBtn").setAttribute("aria-expanded", "true");
-    renderPickerFilter();
-    renderList(true);
-    $("tySearch").value = S.query;
-    setTimeout(function () {
-      try { if (document.activeElement === document.body) $("tySearch").focus(); } catch (e) {}
-    }, 0);
-  }
-  function closePicker() {
-    S.pickerOpen = false;
-    $("tyPicker").hidden = true;
-    $("tyPickBtn").setAttribute("aria-expanded", "false");
-  }
-  function renderPickerFilter() {
-    var chips = document.querySelectorAll("#tyFilter .ty-chip");
-    for (var i = 0; i < chips.length; i++) {
-      chips[i].setAttribute("aria-pressed", chips[i].getAttribute("data-f") === S.filter ? "true" : "false");
-    }
-  }
-  function currentFiltered() {
-    var q = TE.normalize(S.query || "");
-    var wrong = readJSON(WRONG_KEY, {})[S.lang] || {};
-    return S.items.filter(function (it) {
-      if (S.filter === "wrong" && !wrong[it.id]) return false;
-      if (!q) return true;
-      if (TE.normalize(it.display).indexOf(q) >= 0) return true;
-      return !!(it.reading && it.reading.indexOf(q) >= 0);
-    });
-  }
-  function listRow(it, i, wrong) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "ty-item";
-    b.setAttribute("data-id", it.id);
-    var txt = document.createElement("span");
-    txt.className = "ty-item-t";
-    txt.textContent = (i + 1) + ". " + it.display;
-    var dot = document.createElement("span");
-    dot.className = "ty-item-d" + (wrong[it.id] ? " is-wrong" : (S.seen[it.id] ? " is-seen" : ""));
-    dot.title = wrong[it.id] ? T("错题", "間違い") : (S.seen[it.id] ? T("已练", "練習済み") : "");
-    dot.setAttribute("aria-hidden", dot.title ? "false" : "true");
-    b.appendChild(txt);
-    b.appendChild(dot);
-    b.addEventListener("click", function () { startItem(it); });
-    return b;
-  }
-  function renderList(reset) {
-    var box = $("tyList");
-    if (reset) {
-      box.textContent = "";
-      S.rendered = 0;
-      S.shown = currentFiltered();
-      if (!S.shown.length) {
-        var p = document.createElement("p");
-        p.className = "ty-crumb";
-        p.textContent = T("没有匹配的句子。", "該当する文がありません。");
-        box.appendChild(p);
-        return;
-      }
-    }
-    var wrong = readJSON(WRONG_KEY, {})[S.lang] || {};
-    var end = Math.min(S.rendered + PAGE, S.shown.length);
-    for (var i = S.rendered; i < end; i++) box.appendChild(listRow(S.shown[i], i, wrong));
-    S.rendered = end;
-  }
+  function openPicker() { PK.open(); }
+  function closePicker() { PK.close(); }
+  function renderModes() { MD.render(); }
   /* ---------- 练习舞台 ---------- */
-  function startItem(it) {
+  function startItem(it, fromQueue) {
     if (!it) return;
+    if (fromQueue !== true) S.queue = null;
     closePicker();
     hideEmpty();
+    if (it.lang) S.lang = it.lang;
     S.current = it;
     S.index = S.items.indexOf(it);
-    S.done = false;
-    S.typed = "";
-    S.startedAt = 0;
-    S.feed = null;
-    S.composing = false;
-    S.last = null;
+    S.done = false; S.typed = ""; S.startedAt = 0; S.feed = null; S.composing = false;
+    S.last = null; S.combo = 0; S.compEndedAt = -1e9;
+    S.whole = S.lang === "zh" || !!it.adhoc || (S.lang === "ja" && S.im === "kana");
     refreshAsk();
     $("tyResult").hidden = true;
     $("tyPractice").hidden = false;
     $("tyPractice").classList.remove("is-wrong");
     $("tyTarget").setAttribute("lang", S.lang === "zh" ? "zh-CN" : "ja");
+    $("tyTarget").classList.remove("is-long", "has-py");
     $("tyTarget").textContent = it.display;
-    fitTarget();
     $("tyBar").style.width = (S.index >= 0 ? Math.round((S.index + 1) / Math.max(1, S.items.length) * 100) : 0) + "%";
     renderMeta();
     setTopStats(0, null, null);
+    setCombo(0);
     setHint(defaultHint(), "normal");
     var input = $("tyInput");
     var units = $("tyUnits");
     var alias = $("tyAlias");
     input.value = "";
-    if (S.lang === "ja") {
+    input.setAttribute("enterkeyhint", "done");
+    if (!S.whole) {
       S.feed = { unit: 0, typed: "", totalKeys: 0, correctKeys: 0, errors: 0, done: false };
       units.hidden = false;
       $("tySubmit").hidden = true;
@@ -280,21 +257,23 @@
       var overlay = isCoarse();
       input.hidden = !overlay;
       input.classList.toggle("ty-overlay", overlay);
+      input.setAttribute("inputmode", "latin");
       renderUnits();
-      focusStage();
     } else {
-      units.hidden = true;
-      units.textContent = "";
-      alias.hidden = true;
-      alias.textContent = "";
-      input.hidden = false;
-      input.classList.remove("ty-overlay");
+      units.hidden = true; units.textContent = "";
+      alias.hidden = true; alias.textContent = "";
+      input.hidden = false; input.classList.remove("ty-overlay");
       input.rows = 3;
+      input.setAttribute("inputmode", "text");
       $("tySubmit").hidden = false;
       $("tyZhCount").hidden = false;
-      updateZhCount("");
-      focusStage();
+      if (S.lang === "zh") { $("tyReading").hidden = true; $("tyReading").textContent = ""; }
+      WH.updateCount("");
     }
+    renderModes();
+    if (KB) KB.update();
+    fitTarget();
+    focusStage();
     syncUrl(it);
   }
   function fitTarget() {
@@ -304,17 +283,32 @@
     if (el.clientHeight > lh * 2.5) el.classList.add("is-long");
   }
   function focusStage() {
-    if (S.lang === "ja" && !isCoarse()) {
+    if (S.lang === "ja" && !S.whole && !isCoarse()) {
       try { $("tyPractice").focus({ preventScroll: true }); } catch (e) { $("tyPractice").focus(); }
     } else {
       try { $("tyInput").focus({ preventScroll: true }); } catch (e) { $("tyInput").focus(); }
     }
   }
   function syncUrl(it) {
-    var q = "?lang=" + S.lang + (it ? "&item=" + encodeURIComponent(it.id) : "");
+    var q = "?lang=" + S.lang;
+    if (it && it.adhoc) {
+      q += "&text=" + encodeURIComponent(it.display.slice(0, 300));
+      if (it.src && it.src !== "adhoc") q += "&src=" + encodeURIComponent(it.src);
+    } else if (it) {
+      q += "&item=" + encodeURIComponent(it.id);
+    }
+    if (S.lang === "ja" && !it) q += "&im=" + S.im;
+    if (S.lang === "ja" && it && S.im === "kana") q += "&im=kana";
     try { history.replaceState(null, "", location.pathname + q); } catch (e) {}
   }
   /* ---------- 日语：单元条 / 读音行 / 别名提示 ---------- */
+  function remainKeys(unit, typed) {
+    var min = 999;
+    (unit.alts || []).forEach(function (a) {
+      if (a.indexOf(typed) === 0) min = Math.min(min, a.length - typed.length);
+    });
+    return min === 999 ? 0 : min;
+  }
   function renderUnits() {
     var box = $("tyUnits");
     var st = S.feed;
@@ -330,38 +324,19 @@
       span.appendChild(rom);
       box.appendChild(span);
     });
-    renderReading();
+    WH.renderReading("");
     renderAlias();
+    if (KB) KB.update();
     var cur = box.querySelector(".ty-unit.cur");
     if (cur && box.scrollWidth > box.clientWidth + 4) {
       var left = cur.offsetLeft - box.clientWidth / 2 + cur.clientWidth / 2;
       if (left > 0) box.scrollLeft = left;
     }
   }
-  function renderReading() {
-    var el = $("tyReading");
-    if (S.lang !== "ja" || !S.current || !S.current.reading) {
-      el.hidden = true;
-      el.textContent = "";
-      return;
-    }
-    el.hidden = false;
-    el.textContent = "";
-    var units = S.current.units, st = S.feed;
-    var joined = units.map(function (u) { return u.kana; }).join("");
-    if (joined !== S.current.reading) { el.textContent = S.current.reading; return; }
-    units.forEach(function (u, i) {
-      var sp = document.createElement("span");
-      if (i < st.unit) sp.className = "is-done";
-      else if (i === st.unit) sp.className = "is-cur";
-      sp.textContent = u.kana;
-      el.appendChild(sp);
-    });
-  }
   function renderAlias() {
     var el = $("tyAlias");
     var st = S.feed;
-    if (S.lang !== "ja" || !S.current || !st || st.done || st.unit >= S.current.units.length) {
+    if (S.lang !== "ja" || S.whole || !S.current || !st || st.done || st.unit >= S.current.units.length) {
       el.hidden = true;
       el.textContent = "";
       return;
@@ -369,13 +344,25 @@
     var u = S.current.units[st.unit];
     el.hidden = false;
     el.textContent = "";
+    var lbl = document.createElement("span");
+    lbl.textContent = T("当前单元 ", "現在 ");
     var b = document.createElement("b");
-    b.textContent = u.alts[0] || "";
+    b.textContent = u.kana + " " + (u.alts[0] || "");
+    el.appendChild(lbl);
     el.appendChild(b);
-    if (u.alts.length > 1) {
+    var next = KN ? KN.nextKeys(S.current.units, st) : [];
+    if (next.length) {
       var rest = document.createElement("span");
-      rest.textContent = " · " + u.alts.slice(1).join(" · ");
+      rest.textContent = " · " + T("还要打 " + remainKeys(u, st.typed) + " 键", "あと " + remainKeys(u, st.typed) + " キー") + "：";
       el.appendChild(rest);
+      var nb = document.createElement("b");
+      nb.textContent = next.join(" / ");
+      el.appendChild(nb);
+    }
+    if (u.alts.length > 1) {
+      var alt = document.createElement("span");
+      alt.textContent = " · " + T("可接受写法 ", "表記 ") + u.alts.join(" / ");
+      el.appendChild(alt);
     }
   }
   function flashWrong() {
@@ -392,9 +379,13 @@
     var r = TE.feed(S.feed, S.current.units, ch);
     S.feed = r.state;
     if (!r.ok) {
+      S.combo = 0;
+      setCombo(0);
       flashWrong();
       setHint(T("这一键不对，再看一眼假名。", "そのキーは違います。かなを見直してください。"), "warn");
     } else {
+      S.combo = (S.combo || 0) + 1;
+      setCombo(S.combo);
       setHint(defaultHint(), "normal");
     }
     renderUnits();
@@ -416,155 +407,20 @@
     };
     showResult(res, S.typed);
   }
-  /* ---------- 中文：逐字高亮 / 计数 / 提交 ---------- */
-  function updateZhCount(text) {
-    if (!S.current) return;
-    var exp = TE.splitGraphemes(TE.normalize(S.current.display), "zh");
-    var typed = TE.splitGraphemes(TE.normalize(text || ""), "zh");
-    $("tyZhCount").textContent = T("已输入 " + typed.length + " / " + exp.length + " 字",
-      "入力済み " + typed.length + " / " + exp.length + " 文字");
-    renderZhTarget(text || "");
-  }
-  function renderZhTarget(text) {
-    var el = $("tyTarget");
-    if (!S.current) return;
-    var loc = "zh";
-    var expected = TE.splitGraphemes(TE.normalize(S.current.display), loc);
-    var typed = TE.splitGraphemes(TE.normalize(text || ""), loc);
-    var common = 0;
-    while (common < typed.length && common < expected.length && typed[common] === expected[common]) common++;
-    var cursor = Math.min(typed.length, expected.length);
-    el.textContent = "";
-    var gi = 0;
-    TE.splitGraphemes(String(S.current.display), loc).forEach(function (ch) {
-      var sp = document.createElement("span");
-      if (!TE.normalize(ch)) {
-        sp.className = "ty-ch is-punct";
-        sp.textContent = ch;
-      } else {
-        var cls = "ty-ch";
-        if (gi < common) cls += " is-done";
-        else if (gi === cursor) cls += " is-cur";
-        else if (gi < typed.length) cls += " is-bad";
-        sp.className = cls;
-        sp.textContent = ch;
-        gi++;
-      }
-      el.appendChild(sp);
-    });
-  }
-  function submitZh() {
-    if (!S.current || S.done || S.lang !== "zh") return;
-    var text = $("tyInput").value;
-    if (!text.trim()) {
-      setHint(T("先输入这句再提交", "文を入力してから提出してください"), "warn");
+  function showResult(res, typedText) { RS.show(res, typedText); }
+  function goNext() {
+    if (S.queue && S.queue.items.length) {
+      S.queue.pos = (S.queue.pos + 1) % S.queue.items.length;
+      startItem(S.queue.items[S.queue.pos], true);
       return;
     }
-    S.done = true;
-    var ms = Math.max(1, now() - (S.startedAt || now()));
-    var sc = TE.score(S.current.display, text, "zh");
-    var res = {
-      accuracy: sc.accuracy,
-      matched: sc.matched,
-      errors: sc.errors,
-      cpm: Math.round(sc.matched / Math.max(ms / 60000, 1e-6)),
-      durationMs: ms,
-      ops: sc.ops
-    };
-    showResult(res, text);
-  }
-  /* ---------- 结果 ---------- */
-  function isWrong(res) { return res.errors > 0 || res.accuracy < 90; }
-  function showResult(res, typedText) {
-    $("tyPractice").hidden = true;
-    $("tyResult").hidden = false;
-    $("tyAcc").textContent = Math.round(res.accuracy) + "%";
-    $("tyTime").textContent = (res.durationMs / 1000).toFixed(1) + "s";
-    $("tyCpm").textContent = String(res.cpm);
-    $("tyErr").textContent = String(res.errors);
-    if (res.ops) renderDiff(res.ops);
-    else {
-      $("tyDiff").textContent = T("错键 " + res.errors + " · 完成 " + res.matched + " 个单元",
-        "誤キー " + res.errors + " · " + res.matched + " ユニット完了");
-    }
-    if (S.current && S.current.translation) {
-      $("tyTr").hidden = false;
-      $("tyTr").textContent = S.current.translation;
-    } else {
-      $("tyTr").hidden = true;
-      $("tyTr").textContent = "";
-    }
-    var wrong = isWrong(res);
-    $("tyResultFlag").textContent = wrong ? T("已记入错题本", "間違い帳に記録しました") : T("这句过了", "この文は合格");
-    $("tyResultFlag").classList.toggle("is-ok", !wrong);
-    setTopStats(res.durationMs, res.accuracy, res.cpm);
-    setHint(T("Enter 下一句 · Esc 重做", "Enter で次の文 · Esc でもう一度"), "normal");
-    S.last = { itemId: S.current ? S.current.id : "", typed: String(typedText || "").slice(0, 400),
-      errors: res.errors, accuracy: Math.round(res.accuracy) };
-    refreshAsk();
-    record(S.current, res, typedText, wrong);
-    try { (S.cont ? $("tyNext") : $("tyResult")).focus(); } catch (e) {}
-  }
-  function renderDiff(ops) {
-    var box = $("tyDiff");
-    box.textContent = "";
-    ops.forEach(function (op) {
-      var s = document.createElement("span");
-      s.className = "ty-op ty-" + op.type;
-      if (op.type === "match") s.textContent = op.e;
-      else if (op.type === "replace") s.textContent = op.e + "→" + op.a;
-      else if (op.type === "missing") s.textContent = op.e + "·漏";
-      else s.textContent = op.a + "·多";
-      box.appendChild(s);
-    });
-  }
-  function goNext() {
+    if (S.current && S.current.adhoc) { openPicker(); return; }
     if (!S.items.length) return;
+    if (S.index < 0) { openPicker(); return; }
     var next = S.items[(S.index + 1) % S.items.length];
     startItem(next);
   }
-  /* ---------- 记录 / 错题本 / 提交 ---------- */
-  function record(item, res, typedText, wrong) {
-    var store = readJSON(WRONG_KEY, {});
-    if (!store[S.lang]) store[S.lang] = {};
-    if (wrong) {
-      var cur = store[S.lang][item.id] || { n: 0 };
-      store[S.lang][item.id] = { n: (cur.n || 0) + 1, last: Date.now() };
-    } else {
-      delete store[S.lang][item.id];
-    }
-    writeJSON(WRONG_KEY, store);
-    S.seen[item.id] = true;
-    renderWrong();
-    submitAttempt(item, res, typedText);
-  }
-  function renderWrong() {
-    var store = readJSON(WRONG_KEY, {});
-    var mine = store[S.lang] || {};
-    var box = $("tyWrongList");
-    box.textContent = "";
-    var shown = 0;
-    Object.keys(mine).forEach(function (id) {
-      var it = S.byId[id];
-      if (!it) return;
-      shown++;
-      var row = document.createElement("button");
-      row.type = "button";
-      row.className = "ty-item";
-      row.textContent = it.display;
-      row.addEventListener("click", function () { startItem(it); });
-      box.appendChild(row);
-    });
-    $("tyWrong").hidden = shown === 0;
-    $("tyWrongMeta").textContent = shown ? T(shown + " 句", shown + " 文") : "";
-  }
-  function startWrongPractice() {
-    var mine = readJSON(WRONG_KEY, {})[S.lang] || {};
-    var ids = Object.keys(mine);
-    for (var i = 0; i < ids.length; i++) {
-      if (S.byId[ids[i]]) { startItem(S.byId[ids[i]]); return; }
-    }
-  }
+  /* ---------- 提交成绩 ---------- */
   function uuid() {
     try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
     return "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -597,6 +453,8 @@
     });
   }
   function submitAttempt(item, res, typedText) {
+    if (!item || item.adhoc) return;
+    if (S.lang === "ja" && S.whole) return; /* かな原型阶段只记本机；T14 再接 Worker */
     var tok = getToken();
     if (!tok) return;
     var payload = {
@@ -642,7 +500,7 @@
     e.preventDefault();
     press(e.key.toLowerCase());
   }
-  function onZhDocKey(e) {
+  function onWholeDocKey(e) {
     if (e.target === $("tyInput") || e.key !== "Enter") return;
     if (S.done && S.current && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && S.cont) {
       e.preventDefault(); goNext();
@@ -653,27 +511,33 @@
       if (e.isComposing || S.composing) return;
       if (window.TypingAsk && window.TypingAsk.handleKey && window.TypingAsk.handleKey(e)) return;
       if (S.pickerOpen) { e.preventDefault(); closePicker(); return; }
-      if (S.current) { e.preventDefault(); startItem(S.current); return; }
+      if (S.current) { e.preventDefault(); startItem(S.current, !!S.queue); return; }
     }
     if (window.TypingAsk && window.TypingAsk.isOpen && window.TypingAsk.isOpen()) return;
     if (S.pickerOpen) return;
-    if (S.lang === "ja") onJaKey(e);
-    else onZhDocKey(e);
+    if (S.lang === "ja" && !S.whole) onJaKey(e);
+    else onWholeDocKey(e);
   }
   function onCompStart(e) {
-    if (S.lang !== "ja" || S.pickerOpen || !S.current || S.done) return;
+    if (S.pickerOpen || !S.current || S.done) return;
     if (e.target === $("tySearch") || (e.target && e.target.id === "tyAskInput")) return;
-    S.composing = true;
-    setHint(imeHint(), "warn");
+    if (S.lang === "ja" && !S.whole) {
+      S.composing = true;
+      setHint(imeHint(), "warn");
+    } else if (S.whole) {
+      S.composing = true;
+    }
   }
-  function onCompEnd() { S.composing = false; }
+  function onCompEnd() { S.composing = false; S.compEndedAt = now(); }
   /* ---------- 输入框事件 ---------- */
-  function onInput() {
+  function onInput(e) {
     var input = $("tyInput");
     if (!S.current || S.done) return;
-    if (S.lang === "zh") {
-      if (!S.startedAt) S.startedAt = now();
-      updateZhCount(input.value);
+    if (S.whole) {
+      /* T3：组字期间不计分、不计数、不高亮；只认上屏文本 */
+      if (S.composing || (e && e.isComposing)) return;
+      if (!S.startedAt && input.value) S.startedAt = now();
+      WH.updateCount(input.value);
       return;
     }
     if (S.composing) return;
@@ -687,14 +551,15 @@
     }
   }
   function onInputKeyDown(e) {
-    if (S.lang !== "zh" || e.isComposing || e.keyCode === 229) return;
+    if (!S.whole || e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
+      if (now() - S.compEndedAt < 120) return;
       if (isCoarse()) {
         setHint(T("点「提交」交这一句。", "「提出」を押して送信してください。"), "normal");
         return;
       }
-      submitZh();
+      WH.submit();
     }
   }
   function blockPaste(e) {
@@ -704,6 +569,27 @@
   function tick() {
     if (!S.current || S.done || !S.startedAt) return;
     $("tyClock").textContent = fmtClock(now() - S.startedAt);
+  }
+  /* ---------- 手机软键盘避让（T6） ---------- */
+  function trackViewport() {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    var wasOpen = false;
+    function apply() {
+      var kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      var open = kb > 80;
+      document.documentElement.style.setProperty("--ty-kb", kb + "px");
+      document.body.classList.toggle("ty-kb-open", open);
+      if (open && !wasOpen) {
+        setTimeout(function () {
+          try { $("tyInput").scrollIntoView({ block: "nearest" }); } catch (e) {}
+        }, 30);
+      }
+      wasOpen = open;
+    }
+    vv.addEventListener("resize", apply);
+    vv.addEventListener("scroll", apply);
+    apply();
   }
   /* ---------- 绑定 ---------- */
   function bindTop() {
@@ -722,27 +608,29 @@
     $("tyTheme").addEventListener("click", toggleTheme);
     $("tyCont").addEventListener("change", function () { S.cont = !!$("tyCont").checked; });
   }
-  function bindPicker() {
-    $("tyPickClose").addEventListener("click", closePicker);
-    $("tyMask").addEventListener("click", closePicker);
-    $("tySearch").addEventListener("input", function () {
-      S.query = $("tySearch").value || "";
-      renderList(true);
-    });
-    var chips = document.querySelectorAll("#tyFilter .ty-chip");
-    for (var i = 0; i < chips.length; i++) {
-      (function (chip) {
-        chip.addEventListener("click", function () {
-          S.filter = chip.getAttribute("data-f") === "wrong" ? "wrong" : "all";
-          renderPickerFilter();
-          renderList(true);
-        });
-      })(chips[i]);
-    }
-    $("tyList").addEventListener("scroll", function () {
-      var box = $("tyList");
-      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 40) renderList(false);
-    });
+  function setIm(im) {
+    if (im === S.im) return;
+    S.im = im;
+    try { localStorage.setItem(IM_KEY, im); } catch (e) {}
+    if (S.current && !S.current.adhoc) startItem(S.current, !!S.queue);
+    else renderModes();
+  }
+  function toggleHint() {
+    S.hint[S.lang] = !hintOn();
+    writeJSON(HINT_KEY, S.hint);
+    var val = $("tyInput").value || "";
+    if (S.whole) WH.updateCount(val);
+    else if (S.current) renderUnits();
+  }
+  function toggleKbd() {
+    if (KB) KB.toggleShow();
+    if (S.current && !S.whole) renderUnits();
+  }
+  function formNotice(f) {
+    var msg = f === "hand"
+      ? T("手写临摹下一步开放；先用输入法练这句。", "書き写しは次の段階で公開します。まずは入力で練習してください。")
+      : T("听写需要音频来源（精听字幕），下一阶段开放。", "聞き取りは音声（精聴の字幕）が必要です。次の段階で公開します。");
+    setHint(msg, "normal");
   }
   function bindPractice() {
     var input = $("tyInput");
@@ -750,51 +638,96 @@
     input.addEventListener("keydown", onInputKeyDown);
     input.addEventListener("compositionstart", function () {
       S.composing = true;
-      if (S.lang === "zh" && S.current && !S.done && !S.startedAt) S.startedAt = now();
-      if (S.lang === "ja") setHint(imeHint(), "warn");
+      if (S.whole && S.current && !S.done && !S.startedAt) S.startedAt = now();
+      if (S.lang === "ja" && !S.whole) setHint(imeHint(), "warn");
     });
     input.addEventListener("compositionend", function () {
       S.composing = false;
-      if (S.lang === "ja" && S.current && !S.done) input.value = "";
+      S.compEndedAt = now();
+      if (S.lang === "ja" && !S.whole) {
+        if (S.current && !S.done) input.value = "";
+        return;
+      }
+      if (S.whole && S.current && !S.done) {
+        if (!S.startedAt && input.value) S.startedAt = now();
+        WH.updateCount(input.value);
+      }
     });
+    input.addEventListener("blur", function () { S.composing = false; });
     input.addEventListener("paste", blockPaste);
     input.addEventListener("drop", blockPaste);
     input.addEventListener("dragover", function (e) { e.preventDefault(); });
     $("tyPractice").addEventListener("click", function (e) {
       var t = e.target;
       if (t && t.closest && t.closest("button,input,textarea,label,a")) return;
-      if (S.lang === "ja" && !isCoarse()) {
+      if (S.lang === "ja" && !S.whole && !isCoarse()) {
         try { $("tyPractice").focus({ preventScroll: true }); } catch (err) {}
       } else {
         try { input.focus(); } catch (err) {}
       }
     });
-    $("tySubmit").addEventListener("click", submitZh);
-    $("tyRetry").addEventListener("click", function () { if (S.current) startItem(S.current); });
+    $("tySubmit").addEventListener("click", function () { WH.submit(); });
+    $("tyRetry").addEventListener("click", function () { if (S.current) startItem(S.current, !!S.queue); });
     $("tyNext").addEventListener("click", goNext);
-    $("tyWrongPractice").addEventListener("click", startWrongPractice);
+    $("tySkip").addEventListener("click", goNext);
+    $("tyWrongOnly").addEventListener("click", function () { WR.startPractice(); });
+    $("tyWrongPractice").addEventListener("click", function () { WR.startPractice(); });
+  }
+  function onUiChange() {
+    if (S.meta) renderMeta();
+    if (S.current) {
+      renderModes();
+      if (!S.done) setHint(defaultHint(), "normal");
+      if (S.whole) WH.updateCount($("tyInput").value || "");
+      else if (!S.done) renderUnits();
+    }
+    WR.render();
+    setCombo(S.combo);
+    if (PK && PK.refresh) PK.refresh();
+    if (KB) KB.update();
   }
   function init() {
     applySavedTheme();
+    S.hint = readJSON(HINT_KEY, { ja: true, zh: true });
+    if (!S.hint || typeof S.hint !== "object") S.hint = { ja: true, zh: true };
+    try { if (localStorage.getItem(IM_KEY) === "kana") S.im = "kana"; } catch (e) {}
+    var q = new URLSearchParams(location.search);
+    if (q.get("im") === "kana") S.im = "kana";
+    var host = {
+      state: function () { return S; }, t: T, engine: TE, kana: KN,
+      readJSON: readJSON, writeJSON: writeJSON, key: WRONG_KEY, adhoc: AD,
+      hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats,
+      now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt,
+      wrongCount: function () { return WR.entries(S.lang).length; },
+      record: function (item, res, text, wrong) { WR.record(item, res, text, wrong); },
+      showResult: function (res, text) { RS.show(res, text); }
+    };
+    RS.mount(host);
+    WR.mount(host);
+    WH.mount(host);
+    MD.mount({
+      state: function () { return S; }, t: T, kb: KB,
+      setIm: setIm, toggleHint: toggleHint, toggleKbd: toggleKbd, formNotice: formNotice
+    });
+    PK.mount({
+      state: function () { return S; }, t: T, engine: function () { return TE; },
+      startItem: startItem, readJSON: readJSON, setHint: setHint, WRONG_KEY: WRONG_KEY, PAGE: PAGE
+    });
+    if (KB) KB.mount({ state: function () { return S; }, t: T });
     bindTop();
-    bindPicker();
     bindPractice();
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("compositionstart", onCompStart, true);
     document.addEventListener("compositionend", onCompEnd, true);
     window.addEventListener("resize", fitTarget);
-    if (UI && UI.onChange) {
-      UI.onChange(function () {
-        if (S.meta) renderMeta();
-        if (S.current && !S.done) setHint(defaultHint(), "normal");
-        renderWrong();
-        if (S.pickerOpen) renderList(true);
-      });
-    }
+    trackViewport();
+    if (UI && UI.onChange) UI.onChange(onUiChange);
     setInterval(tick, 500);
-    var q = new URLSearchParams(location.search);
     flushPending();
-    loadLang(q.get("lang") === "zh" ? "zh" : "ja", { text: q.get("text") || "", item: q.get("item") || "" });
+    loadLang(q.get("lang") === "zh" ? "zh" : "ja", {
+      text: q.get("text") || "", item: q.get("item") || "",
+      ref: q.get("ref") || "", src: q.get("src") || ""
+    });
   }
   init();
 })();
