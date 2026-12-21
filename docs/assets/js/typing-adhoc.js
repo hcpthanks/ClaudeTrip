@@ -36,6 +36,8 @@
       sentence_id: sid,
       display: display,
       item_version: 1,
+      grading_config: { normalize: "nfc", strip: "punct", width: "strict" },
+      source_kind: "local",
       adhoc: true,
       src: normalizeSrc(src),
       source_ref: String(ref || "")

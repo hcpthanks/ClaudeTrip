@@ -29,13 +29,16 @@
     for (var i = 0; i < imBtns.length; i++) {
       imBtns[i].setAttribute("aria-pressed", imBtns[i].getAttribute("data-im") === s.im ? "true" : "false");
     }
+    var form = s.form === "hand" ? "hand" : "type";
     var formBtns = document.querySelectorAll("#tyFormSeg [data-form]");
     for (var j = 0; j < formBtns.length; j++) {
-      formBtns[j].setAttribute("aria-pressed", formBtns[j].getAttribute("data-form") === "type" ? "true" : "false");
+      formBtns[j].setAttribute("aria-pressed", formBtns[j].getAttribute("data-form") === form ? "true" : "false");
     }
     var tip = $("tyModesTip");
     var tipText = "";
-    if (adhoc) {
+    if (form === "hand") {
+      tipText = T("照着淡字写一遍；写完自己对照原字", "薄い字をなぞって書き、最後に自分で照合");
+    } else if (adhoc) {
       tipText = ja ? T("上屏输入 · 临时题只记本机", "確定入力 · 臨時問題はこの端末だけ")
         : T("临时题只记本机，不记入账号成绩", "臨時問題はこの端末だけ・アカウント成績に残しません");
     } else if (wholeJa) {
@@ -44,7 +47,8 @@
     tip.hidden = !tipText;
     tip.textContent = tipText;
     var ht = $("tyHintToggle");
-    ht.hidden = (adhoc && ja) || (s.lang === "zh" && !(s.current.pinyin && s.current.pinyin.length));
+    ht.hidden = (adhoc && ja) || (s.lang === "zh" && !(s.current.pinyin && s.current.pinyin.length))
+      || form === "hand";
     ht.textContent = hintLabel();
     ht.setAttribute("aria-pressed", hintOn() ? "true" : "false");
     var kt = $("tyKbdToggle");
@@ -68,7 +72,8 @@
       (function (btn) {
         btn.addEventListener("click", function () {
           var f = btn.getAttribute("data-form");
-          if (f !== "type") host.formNotice(f);
+          if (f === "dict") host.formNotice(f);
+          else host.setForm(f);
         });
       })(formBtns[j]);
     }

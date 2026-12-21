@@ -60,8 +60,8 @@
       renderReading(text || "");
       return;
     }
-    var exp = TE().splitGraphemes(TE().normalize(s.current.display), "zh");
-    var typed = TE().splitGraphemes(TE().normalize(text || ""), "zh");
+    var exp = TE().splitGraphemes(TE().normalize(s.current.display, s.current.grading_config), "zh");
+    var typed = TE().splitGraphemes(TE().normalize(text || "", s.current.grading_config), "zh");
     $("tyZhCount").textContent = T("已输入 " + typed.length + " / " + exp.length + " 字",
       "入力済み " + typed.length + " / " + exp.length + " 文字");
     renderZhTarget(text || "");
@@ -72,8 +72,9 @@
     var el = $("tyTarget");
     if (!s.current) return;
     var loc = "zh";
-    var expected = TE().splitGraphemes(TE().normalize(s.current.display), loc);
-    var typed = TE().splitGraphemes(TE().normalize(text || ""), loc);
+    var cfg = s.current.grading_config;
+    var expected = TE().splitGraphemes(TE().normalize(s.current.display, cfg), loc);
+    var typed = TE().splitGraphemes(TE().normalize(text || "", cfg), loc);
     var common = 0;
     while (common < typed.length && common < expected.length && typed[common] === expected[common]) common++;
     var cursor = Math.min(typed.length, expected.length);
@@ -84,7 +85,7 @@
     var gi = 0;
     TE().splitGraphemes(String(s.current.display), loc).forEach(function (ch, idx) {
       var sp = document.createElement("span");
-      if (!TE().normalize(ch)) {
+      if (!TE().normalize(ch, cfg)) {
         sp.className = "ty-ch is-punct";
         sp.textContent = ch;
       } else {
@@ -111,7 +112,7 @@
       return;
     }
     s.done = true;
-    var ms = Math.max(1, host.now() - (s.startedAt || host.now()));
+    var ms = Math.max(1, Math.round(host.now() - (s.startedAt || host.now())));
     var res;
     if (s.lang === "ja") {
       var ks = host.kana.scoreWhole(s.current, text);
@@ -121,7 +122,7 @@
         durationMs: ms, ops: ks.ops, target: ks.target
       };
     } else {
-      var zs = TE().score(s.current.display, text, "zh");
+      var zs = TE().score(s.current.display, text, "zh", s.current.grading_config);
       res = {
         accuracy: zs.accuracy, matched: zs.matched, errors: zs.errors,
         cpm: Math.round(zs.matched / Math.max(ms / 60000, 1e-6)),

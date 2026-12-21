@@ -1,4 +1,5 @@
-/* W87 打字页错题本（T5）：本机错题记录、按错次 / 时间排序、队列循环、临时题复原。
+/* W87 打字页错题本（T5）+ W89 云端错题合并（S4）：本机记录、按错次 / 时间排序、
+   队列循环、临时题复原；登录后合并 /typing/progress 的 wrong（不改本机 n）。
    依赖 host：state / t / readJSON / writeJSON / key / adhoc / startItem / submitAttempt。 */
 (function (root) {
   "use strict";
@@ -19,43 +20,127 @@
     }
     return null;
   }
-  function entries(lang) {
+  function cloudMap() {
+    var c = S().cloud;
+    return (c && c.wrong) || {};
+  }
+  /* W89 S4：/typing/progress 的 wrong 合并进云端字段（不改本机 n），recent[0] 显示上次成绩。 */
+  function resetCloud() {
+    S().cloud = { loaded: false, wrong: {}, last: null };
+    renderLast();
+  }
+  function renderLast() {
+    var el = $("tyCloudLast");
+    if (!el) return;
+    var c = S().cloud;
+    if (!c || !c.loaded || !c.last) { el.hidden = true; el.textContent = ""; return; }
+    var r = c.last, parts = [];
+    if (typeof r.accuracy === "number") parts.push(Math.round(r.accuracy) + "%");
+    if (typeof r.cpm === "number") parts.push(Math.round(r.cpm) + " CPM");
+    if (r.created_at) parts.push(fmtDate(r.created_at));
+    el.hidden = false;
+    el.textContent = T("上次成绩（云端）：", "前回の成績（クラウド）：") + parts.join(" · ");
+  }
+  function setCloud(data) {
+    var wrong = {};
+    ((data && data.wrong) || []).forEach(function (w) {
+      if (w && typeof w.item_id === "string") wrong[w.item_id] = Number(w.n) || 0;
+    });
+    var s = S();
+    s.cloud = {
+      loaded: true, wrong: wrong,
+      last: (data && data.recent && data.recent[0]) ? data.recent[0] : null
+    };
+    renderLast();
+    render();
+  }
+  function refreshProgress() {
+    var s = S();
+    var tok = host.token ? host.token() : "";
+    var lang = s.lang;
+    if (!tok) return;
+    var base = host.api ? host.api() : "";
+    fetch(base + "/typing/progress?lang=" + encodeURIComponent(lang) + "&limit=1", {
+      headers: { "Authorization": "Bearer " + tok }
+    }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).then(function (data) {
+      if (lang !== S().lang) return;
+      if (!data || !data.ok) return;
+      setCloud(data);
+    }).catch(function () {});
+  }
+  function localEntries(lang) {
     var mine = host.readJSON(host.key, {})[lang] || {};
+    var cloud = cloudMap();
     var out = [];
     Object.keys(mine).forEach(function (id) {
       var rec = mine[id] || {};
       var it = itemForId(id, rec);
-      if (it) out.push({ id: id, rec: rec, item: it });
+      if (it) out.push({ id: id, rec: rec, item: it, cloudN: cloud[id] || 0 });
     });
     out.sort(function (a, b) {
       return ((b.rec.n || 0) - (a.rec.n || 0)) || ((b.rec.last || 0) - (a.rec.last || 0));
     });
     return out;
   }
+  function entries(lang) {
+    var local = localEntries(lang);
+    var cloud = cloudMap();
+    var seen = {};
+    local.forEach(function (e) { seen[e.id] = true; });
+    var extra = [];
+    Object.keys(cloud).forEach(function (id) {
+      if (seen[id]) return;
+      var it = itemForId(id, null);
+      if (!it) return;
+      extra.push({ id: id, rec: { n: 0, cloudN: cloud[id] || 0 }, item: it, cloud: true });
+    });
+    extra.sort(function (a, b) { return (b.rec.cloudN || 0) - (a.rec.cloudN || 0); });
+    return local.concat(extra);
+  }
+  function cloudCount() {
+    var cloud = cloudMap();
+    var n = 0;
+    Object.keys(cloud).forEach(function (id) { if (itemForId(id, null)) n++; });
+    return n;
+  }
   function render() {
     var s = S();
     var rows = entries(s.lang);
+    var localN = rows.filter(function (e) { return !e.cloud; }).length;
+    var cloudN = cloudCount();
     var box = $("tyWrongList");
     box.textContent = "";
     rows.forEach(function (e) {
       var it = e.item;
       var row = document.createElement("button");
       row.type = "button";
-      row.className = "ty-item ty-wrong-row";
+      row.className = "ty-item ty-wrong-row" + (e.cloud ? " is-cloud" : "");
       var t = document.createElement("span");
       t.className = "ty-item-t";
       t.textContent = it.display;
       var meta = document.createElement("span");
       meta.className = "ty-wrong-meta";
-      var when = e.rec.last ? fmtDate(e.rec.last) : "";
-      meta.textContent = T("错 " + (e.rec.n || 0) + " 次", "誤 " + (e.rec.n || 0) + " 回") + (when ? " · " + when : "");
+      if (e.cloud) {
+        meta.textContent = T("云端 · 错 " + (e.rec.cloudN || 0) + " 次", "クラウド · 誤 " + (e.rec.cloudN || 0) + " 回");
+      } else {
+        var when = e.rec.last ? fmtDate(e.rec.last) : "";
+        meta.textContent = T("错 " + (e.rec.n || 0) + " 次", "誤 " + (e.rec.n || 0) + " 回") + (when ? " · " + when : "");
+      }
       row.appendChild(t);
       row.appendChild(meta);
       row.addEventListener("click", function () { host.startItem(it); });
       box.appendChild(row);
     });
     $("tyWrong").hidden = rows.length === 0;
-    $("tyWrongMeta").textContent = rows.length ? T(rows.length + " 句", rows.length + " 文") : "";
+    if (s.cloud && s.cloud.loaded) {
+      $("tyWrongMeta").textContent = T("本机 " + localN + " · 云端 " + cloudN,
+        "端末 " + localN + " · クラウド " + cloudN);
+    } else {
+      $("tyWrongMeta").textContent = rows.length ? T(rows.length + " 句", rows.length + " 文") : "";
+    }
   }
   function record(item, res, typedText, wrong) {
     if (!item) return;
@@ -72,6 +157,7 @@
     }
     host.writeJSON(host.key, store);
     s.seen[item.id] = true;
+    if (root.TypingReview) root.TypingReview.update(item, res, wrong);
     render();
     host.submitAttempt(item, res, typedText);
   }
@@ -87,6 +173,9 @@
     entries: entries,
     render: render,
     record: record,
-    startPractice: startPractice
+    startPractice: startPractice,
+    resetCloud: resetCloud,
+    setCloud: setCloud,
+    refreshProgress: refreshProgress
   };
 })(window);

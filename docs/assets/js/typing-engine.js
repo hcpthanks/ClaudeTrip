@@ -4,9 +4,16 @@
   "use strict";
 
   var PUNCT = /[\s。、，．！？!?.,]/g;
+  var DEFAULT_GRADING = { normalize: "nfc", strip: "punct", width: "strict" };
 
-  function normalize(text) {
-    return String(text == null ? "" : text).replace(PUNCT, "");
+  /* W89（S3）：题目可带 grading_config（默认即旧行为 + NFC）。
+     normalize: "nfc" | "none"；strip: "punct" | "none"；width 目前只保留字段（strict）。 */
+  function normalize(text, cfg) {
+    var c = cfg || DEFAULT_GRADING;
+    var s = String(text == null ? "" : text);
+    if (c.normalize !== "none" && s.normalize) s = s.normalize("NFC");
+    if (c.strip !== "none") s = s.replace(PUNCT, "");
+    return s;
   }
 
   function splitGraphemes(text, locale) {
@@ -70,9 +77,9 @@
     return ops.reverse();
   }
 
-  function score(expected, actual, locale) {
-    var e = splitGraphemes(normalize(expected), locale || "ja");
-    var a = splitGraphemes(normalize(actual), locale || "ja");
+  function score(expected, actual, locale, cfg) {
+    var e = splitGraphemes(normalize(expected, cfg), locale || "ja");
+    var a = splitGraphemes(normalize(actual, cfg), locale || "ja");
     var ops = align(e, a);
     var matched = 0;
     for (var i = 0; i < ops.length; i++) if (ops[i].type === "match") matched++;
@@ -123,6 +130,7 @@
   }
 
   root.TypingEngine = {
+    DEFAULT_GRADING: DEFAULT_GRADING,
     normalize: normalize,
     splitGraphemes: splitGraphemes,
     editDistance: editDistance,

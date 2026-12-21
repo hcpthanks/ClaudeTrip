@@ -264,6 +264,24 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-wrong-n{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:6px}
 .ty-wrong-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 12px}
 .ty-wrong-meta{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ty-lastsum{margin:8px 0 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ty-reviewbtn{font-size:12px;min-height:28px;padding:3px 8px}
+.ty-hand{padding:6px 0 2px}
+.ty-hand-tip{margin:0 0 10px;font-size:13px;color:var(--ink-soft)}
+.ty-hand-grid{display:flex;flex-wrap:wrap;gap:8px;--cell:clamp(40px,9vw,62px)}
+.ty-hand-frame{position:relative;width:var(--cell);height:var(--cell);border:1px solid var(--line-strong);
+  display:flex;align-items:center;justify-content:center;
+  background:
+    linear-gradient(to right,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px)),
+    linear-gradient(to bottom,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}
+.ty-hand-ghost{font-family:var(--serif);font-size:calc(var(--cell) * .76);line-height:1;color:var(--ink);opacity:.16;
+  user-select:none;pointer-events:none}
+.ty-hand-grid.is-noghost .ty-hand-ghost{visibility:hidden}
+.ty-hand-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.ty-hand-actions{justify-content:flex-start;margin-top:10px}
+.ty-hand-self{margin:8px 0 0;font-size:13px;color:var(--ink-soft)}
+.ty-stage.is-hand .ty-target,.ty-stage.is-hand .ty-reading,.ty-stage.is-hand .ty-zhcount,
+.ty-stage.is-hand .ty-inputbar,.ty-stage.is-hand .ty-kbd{display:none}
 .ty-picker{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;
   padding:6vh 12px}
 .ty-mask{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 40%,transparent)}
@@ -564,6 +582,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       <button type="button" class="ty-tab" data-lang="zh" aria-pressed="false" data-zh="中文" data-ja="中国語">中文</button>
     </div>
     <label class="ty-cont"><input type="checkbox" id="tyCont" checked><span data-zh="连续练习" data-ja="続けて練習">连续练习</span></label>
+    <button type="button" id="tyReviewBtn" class="ty-btn ty-reviewbtn" hidden></button>
     <button type="button" id="tyAsk" class="ty-btn ty-askbtn" aria-controls="tyAskPanel" aria-expanded="false" data-zh-title="问学习助手" data-ja-title="学習アシスタントに聞く" data-zh-aria-label="问学习助手" data-ja-aria-label="学習アシスタントに聞く" title="问学习助手"><span data-zh>问</span><span data-ja>問</span></button>
     <button type="button" id="tyTheme" class="ty-btn ty-themebtn" aria-label="切换深色浅色" aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替え" title="深色 / 浅色">◐</button>
   </header>
@@ -593,6 +612,20 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       <div class="ty-target" id="tyTarget"></div>
       <div class="ty-reading" id="tyReading" hidden></div>
       <div class="ty-zhcount" id="tyZhCount" hidden></div>
+      <section class="ty-hand" id="tyHand" hidden>
+        <p class="ty-hand-tip" id="tyHandTip" data-zh="照着淡字写一遍；写完点「写完了」，再自己对照原字。" data-ja="薄い字をなぞって書き、「書き終わった」を押してからお手本と見比べます。">照着淡字写一遍；写完点「写完了」，再自己对照原字。</p>
+        <div class="ty-hand-grid" id="tyHandGrid" role="group" aria-label="田字格"></div>
+        <div class="ty-actions ty-hand-actions">
+          <button type="button" id="tyHandDone" class="ty-btn ty-btn-primary" data-zh="写完了" data-ja="書き終わった">写完了</button>
+          <button type="button" id="tyHandClear" class="ty-btn" data-zh="全部清空" data-ja="すべて消す">全部清空</button>
+          <button type="button" class="ty-switch" id="tyHandGhostToggle" aria-pressed="true" data-zh="淡字提示 开" data-ja="薄い字表示 オン">淡字提示 开</button>
+        </div>
+        <p class="ty-hand-self" id="tyHandSelf" hidden></p>
+        <div class="ty-actions ty-hand-actions" id="tyHandEval" hidden>
+          <button type="button" id="tyHandLike" class="ty-btn ty-btn-primary" data-zh="像，下一句 →" data-ja="似ている・次の文へ →">像，下一句 →</button>
+          <button type="button" id="tyHandAgain" class="ty-btn" data-zh="再写一次" data-ja="もう一度書く">再写一次</button>
+        </div>
+      </section>
       <div class="ty-inputbar" id="tyInputBar">
         <div class="ty-inputwrap" id="tyInputWrap">
           <div class="ty-units" id="tyUnits" hidden></div>
@@ -628,6 +661,14 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 
     <p class="ty-hint" id="tyStatus" aria-live="polite"></p>
   </div>
+
+  <p class="ty-lastsum" id="tyCloudLast" hidden></p>
+
+  <details class="ty-wrong ty-review" id="tyReview" hidden>
+    <summary><span data-zh="今日复习" data-ja="今日の復習">今日复习</span> <span class="ty-wrong-n" id="tyReviewMeta"></span></summary>
+    <div class="ty-wrong-list" id="tyReviewList"></div>
+    <button type="button" id="tyReviewStart" class="ty-btn" data-zh="开始复习" data-ja="復習を始める">开始复习</button>
+  </details>
 
   <details class="ty-wrong" id="tyWrong" hidden>
     <summary><span data-zh="错题本" data-ja="間違い帳">错题本</span> <span class="ty-wrong-n" id="tyWrongMeta"></span></summary>
@@ -681,6 +722,8 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   <script src="assets/js/typing-modes.js"></script>
   <script src="assets/js/typing-result.js"></script>
   <script src="assets/js/typing-wrong.js"></script>
+  <script src="assets/js/typing-review.js"></script>
+  <script src="assets/js/typing-handwrite.js"></script>
   <script src="assets/js/typing-adhoc.js"></script>
   <script src="assets/js/typing-picker.js"></script>
   <script src="assets/js/typing.js"></script>

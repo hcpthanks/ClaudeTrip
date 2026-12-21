@@ -14,6 +14,7 @@
   var MD = window.TypingModes;
   var RS = window.TypingResult;
   var WR = window.TypingWrong;
+  var RV = window.TypingReview, HW = window.TypingHandwrite;
   var API = typeof window.TYPING_API === "string" ? window.TYPING_API : "";
   var WRONG_KEY = "jp-typing-wrong-v1", PENDING_KEY = "jp-typing-pending-v1";
   var THEME_KEY = "jp-theme-dark", HINT_KEY = "jp-typing-hint-v1", IM_KEY = "jp-typing-im";
@@ -26,7 +27,8 @@
     loadToken: 0, pickerOpen: false, filter: "all", query: "", shown: [], rendered: 0,
     seen: {}, last: null,
     im: "romaji", whole: false, hint: { ja: true, zh: true }, combo: 0,
-    queue: null, compEndedAt: -1e9
+    queue: null, compEndedAt: -1e9, form: "type",
+    cloud: { loaded: false, wrong: {}, last: null }
   };
   /* W83：常驻「问」入口在 typing_ask.js（单独文件），这里暴露它需要的状态与工具 */
   window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T };
@@ -130,7 +132,7 @@
     S.lang = lang;
     S.current = null; S.index = -1; S.done = false; S.feed = null; S.typed = "";
     S.startedAt = 0; S.query = ""; S.filter = "all"; S.queue = null; S.combo = 0; S.whole = false;
-    S.composing = false;
+    S.composing = false; S.form = "type"; if (HW) HW.leave();
     setActiveTab();
     closePicker();
     hideEmpty();
@@ -140,6 +142,7 @@
     $("tyTarget").textContent = ""; $("tyTarget").classList.remove("is-long", "has-py");
     $("tyModes").hidden = true;
     S.last = null;
+    if (WR) WR.resetCloud();
     refreshAsk();
     setCombo(0);
     if (KB) KB.update();
@@ -173,13 +176,15 @@
     S.items.forEach(function (it) { S.byId[it.id] = it; });
     renderMeta();
     WR.render();
+    if (RV) RV.render();
+    WR.refreshProgress();
     if (opts.item) {
       if (S.byId[opts.item]) { startItem(S.byId[opts.item]); return; }
       if (!opts.text && !opts.ref) { unmatchedText(); return; }
     }
     if (opts.ref) {
       var hit = findRef(opts.ref);
-      if (hit) { startItem(hit); return; }
+      if (hit && (!opts.text || TE.normalize(hit.display) === TE.normalize(opts.text))) { startItem(hit); return; }
     }
     if (opts.text) {
       if (startByText(opts.text)) return;
@@ -270,10 +275,12 @@
       if (S.lang === "zh") { $("tyReading").hidden = true; $("tyReading").textContent = ""; }
       WH.updateCount("");
     }
+    var hand = S.lang === "zh" && S.form === "hand";
+    if (hand && HW) HW.enter(it); else if (HW) HW.leave();
     renderModes();
     if (KB) KB.update();
-    fitTarget();
-    focusStage();
+    if (hand) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} }
+    else { fitTarget(); focusStage(); }
     syncUrl(it);
   }
   function fitTarget() {
@@ -395,7 +402,7 @@
   function finishJa() {
     S.done = true;
     var st = S.feed;
-    var ms = Math.max(1, now() - (S.startedAt || now()));
+    var ms = Math.max(1, Math.round(now() - (S.startedAt || now())));
     var acc = st.totalKeys ? (st.correctKeys / st.totalKeys * 100) : 0;
     var res = {
       accuracy: round2(acc),
@@ -431,46 +438,77 @@
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
       body: JSON.stringify(payload)
     }).then(function (r) {
-      if (!r.ok) throw new Error("status " + r.status);
+      if (!r.ok) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          var e = new Error("status " + r.status);
+          e.status = r.status;
+          e.code = (d && d.code) || "";
+          throw e;
+        });
+      }
       return r.json();
     });
   }
+  function dropPendingError(err) { return !!(err && (err.status === 400 || err.status === 401)); }
+  function shouldQueueError(err) { return !err || !err.status || err.status >= 500; }
   function queuePending(payload) {
     var list = readJSON(PENDING_KEY, []);
     list.push(payload);
     if (list.length > 200) list = list.slice(list.length - 200);
     writeJSON(PENDING_KEY, list);
   }
+  function dropPending(idem) {
+    var left = readJSON(PENDING_KEY, []).filter(function (x) { return x.idem_key !== idem; });
+    writeJSON(PENDING_KEY, left);
+  }
   function flushPending() {
     var tok = getToken();
     var list = readJSON(PENDING_KEY, []);
     if (!tok || !list.length) return;
+    var landed = 0, pending = list.length;
     list.forEach(function (p) {
       send(p, tok).then(function () {
-        var left = readJSON(PENDING_KEY, []).filter(function (x) { return x.idem_key !== p.idem_key; });
-        writeJSON(PENDING_KEY, left);
-      }).catch(function () {});
+        dropPending(p.idem_key);
+        landed++;
+      }).catch(function (err) {
+        if (dropPendingError(err)) {
+          dropPending(p.idem_key);
+          try { console.warn("[typing] 丢弃无法补交的记录", err.status, err.code || ""); } catch (e) {}
+        }
+      }).then(function () {
+        pending--;
+        if (!pending && landed) WR.refreshProgress();
+      });
     });
   }
   function submitAttempt(item, res, typedText) {
     if (!item || item.adhoc) return;
-    if (S.lang === "ja" && S.whole) return; /* かな原型阶段只记本机；T14 再接 Worker */
     var tok = getToken();
     if (!tok) return;
+    var mode = S.lang === "ja" ? (S.whole ? "kana" : "romaji") : "direct";
     var payload = {
       item_id: item.id,
       sentence_id: item.sentence_id,
       skill: "write",
       lang: S.lang,
-      mode: S.lang === "ja" ? "romaji" : "direct",
+      mode: mode,
       input_text: String(typedText || "").slice(0, 2000),
       duration_ms: Math.max(1, Math.round(res.durationMs)),
+      item_version: Number(item.item_version) || 1,
       accuracy: res.accuracy,
       cpm: res.cpm,
       errors: res.errors,
       idem_key: uuid()
     };
-    send(payload, tok).catch(function () { queuePending(payload); });
+    send(payload, tok).then(function () {
+      WR.refreshProgress();
+    }).catch(function (err) {
+      if (dropPendingError(err)) {
+        try { console.warn("[typing] 丢弃被拒绝的成绩", err.status, err.code || ""); } catch (e) {}
+        return;
+      }
+      if (shouldQueueError(err)) queuePending(payload);
+    });
   }
   /* ---------- 键盘 ---------- */
   function typingTarget(el) {
@@ -566,6 +604,13 @@
     e.preventDefault();
     setHint(T("这句要自己打", "この文は自分で打ってください"), "warn");
   }
+  function blockMenu(e) {
+    if (S.whole) e.preventDefault();
+  }
+  function blockEdit(e) {
+    var t = e && e.inputType;
+    if (t === "insertFromPaste" || t === "insertFromDrop" || t === "insertReplacementText") blockPaste(e);
+  }
   function tick() {
     if (!S.current || S.done || !S.startedAt) return;
     $("tyClock").textContent = fmtClock(now() - S.startedAt);
@@ -632,6 +677,12 @@
       : T("听写需要音频来源（精听字幕），下一阶段开放。", "聞き取りは音声（精聴の字幕）が必要です。次の段階で公開します。");
     setHint(msg, "normal");
   }
+  function setForm(f) {
+    if (S.lang !== "zh") return;
+    S.form = f === "hand" ? "hand" : "type";
+    if (S.current) startItem(S.current, !!S.queue);
+    else renderModes();
+  }
   function bindPractice() {
     var input = $("tyInput");
     input.addEventListener("input", onInput);
@@ -656,10 +707,12 @@
     input.addEventListener("blur", function () { S.composing = false; });
     input.addEventListener("paste", blockPaste);
     input.addEventListener("drop", blockPaste);
+    input.addEventListener("contextmenu", blockMenu);
+    input.addEventListener("beforeinput", blockEdit);
     input.addEventListener("dragover", function (e) { e.preventDefault(); });
     $("tyPractice").addEventListener("click", function (e) {
       var t = e.target;
-      if (t && t.closest && t.closest("button,input,textarea,label,a")) return;
+      if (t && t.closest && t.closest("button,input,textarea,label,a,canvas")) return;
       if (S.lang === "ja" && !S.whole && !isCoarse()) {
         try { $("tyPractice").focus({ preventScroll: true }); } catch (err) {}
       } else {
@@ -682,6 +735,7 @@
       else if (!S.done) renderUnits();
     }
     WR.render();
+    if (RV) RV.render();
     setCombo(S.combo);
     if (PK && PK.refresh) PK.refresh();
     if (KB) KB.update();
@@ -697,17 +751,20 @@
       state: function () { return S; }, t: T, engine: TE, kana: KN,
       readJSON: readJSON, writeJSON: writeJSON, key: WRONG_KEY, adhoc: AD,
       hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats,
-      now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt,
+      now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
       wrongCount: function () { return WR.entries(S.lang).length; },
       record: function (item, res, text, wrong) { WR.record(item, res, text, wrong); },
       showResult: function (res, text) { RS.show(res, text); }
     };
     RS.mount(host);
-    WR.mount(host);
+    WR.mount(Object.assign({}, host, {
+      api: function () { return API; }, token: getToken
+    }));
+    if (RV) RV.mount(host); if (HW) HW.mount(host);
     WH.mount(host);
     MD.mount({
       state: function () { return S; }, t: T, kb: KB,
-      setIm: setIm, toggleHint: toggleHint, toggleKbd: toggleKbd, formNotice: formNotice
+      setIm: setIm, toggleHint: toggleHint, toggleKbd: toggleKbd, formNotice: formNotice, setForm: setForm
     });
     PK.mount({
       state: function () { return S; }, t: T, engine: function () { return TE; },
@@ -723,11 +780,11 @@
     trackViewport();
     if (UI && UI.onChange) UI.onChange(onUiChange);
     setInterval(tick, 500);
-    flushPending();
     loadLang(q.get("lang") === "zh" ? "zh" : "ja", {
       text: q.get("text") || "", item: q.get("item") || "",
       ref: q.get("ref") || "", src: q.get("src") || ""
     });
+    flushPending();
   }
   init();
 })();

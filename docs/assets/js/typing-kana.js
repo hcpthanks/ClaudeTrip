@@ -44,7 +44,7 @@
   function scoreWhole(item, typed) {
     var nt = normalizeJa(typed);
     var best = bestCandidate(item, nt);
-    var sc = root.TypingEngine.score(best.text, nt, "ja");
+    var sc = root.TypingEngine.score(best.text, nt, "ja", item && item.grading_config);
     sc.target = best.kind;
     return sc;
   }

@@ -4421,10 +4421,18 @@ window.JPStudyUI = (function () {
       onFix: function () { startEdit(i); }
     });
   }
+  function cueRef(i) {
+    if (!id || DEMO) return '';
+    if (TOPIC_ID && id === TOPIC_ID) return 'topic:' + id + ':cue:' + i;
+    if (POOL_ID && id === POOL_ID) return 'pool:' + id + ':cue:' + i;
+    return 'ingest:' + id + ':cue:' + i;
+  }
   function panelGoType() {
     if (panelCur < 0 || !cues[panelCur]) return;
     var lang = srcLangOf() === 'zh' ? 'zh' : 'ja';
-    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[panelCur].text)) + '&src=ingest';
+    var ref = cueRef(panelCur);
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[panelCur].text))
+      + (ref ? '&ref=' + encodeURIComponent(ref) : '') + '&src=ingest';
   }
   function panelOpenGlossary() {
     if (!window.JPStudyUI || !JPStudyUI.openGlossary) return;
@@ -4972,7 +4980,9 @@ window.JPStudyUI = (function () {
       var ti = cur >= 0 ? cur : currentCueIndex();
       if (ti < 0 || !cues[ti]) return;
       var lang = srcLangOf() === 'zh' ? 'zh' : 'ja';
-      location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[ti].text)) + '&src=ingest';
+      var ref = cueRef(ti);
+      location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(stripRubyMark(cues[ti].text))
+        + (ref ? '&ref=' + encodeURIComponent(ref) : '') + '&src=ingest';
     });
     var gearBtn = document.getElementById('lsGear');
     if (gearBtn) gearBtn.addEventListener('click', openSettings);

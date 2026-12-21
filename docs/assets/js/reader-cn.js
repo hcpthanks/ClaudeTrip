@@ -454,7 +454,28 @@ markFontBtns();
     var text = (frag.textContent || '').replace(/\s+/g, '');
     if (!text) return;
     var lang = document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
-    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text.slice(0, 300)) + '&src=book';
+    var ref = '';
+    try {
+      var blk = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+      blk = blk && blk.closest ? blk.closest('p') : null;
+      if (blk) {
+        var slug = location.pathname.replace(/^\/books\//, '').replace(/^\/cn\//, '')
+          .replace(/\/.*$/, '').replace(/\.html$/, '');
+        var ps = Array.prototype.slice.call(document.querySelectorAll('p[id^="b"]'));
+        var pi = ps.indexOf(blk);
+        var c = blk.cloneNode(true);
+        c.querySelectorAll('rt, rp, .tr-line, .tr-ask').forEach(function (n) { n.remove(); });
+        var plain = (c.textContent || '').replace(/\s+/g, '');
+        var strip = function (x) { return String(x || '').replace(/[\s。、，．！？!?.,]/g, ''); };
+        var m, si = -1, k = 0, re = /[^。！？!?]+[。！？!?]+[」』）)\]]?/g, want = strip(text);
+        while ((m = re.exec(plain))) { if (strip(m[0]) === want) { si = k; break; } k++; }
+        if (slug && pi >= 0 && si >= 0) {
+          ref = (lang === 'ja' ? 'book:' + slug + ':' : 'book:cn:' + slug + ':') + pi + '.' + si;
+        }
+      }
+    } catch (e) { ref = ''; }
+    location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(text.slice(0, 300))
+      + (ref ? '&ref=' + encodeURIComponent(ref) : '') + '&src=book';
   });
 })();
 

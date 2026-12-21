@@ -1070,7 +1070,12 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         const out = await saveTypingAttempt(env, uid, body);
-        if (out.error) return json({ ok: false, error: out.error }, 400, cors);
+        if (out.error) {
+          const extra = out.status === 429
+            ? Object.assign({ 'Retry-After': String(out.retryAfter || 3600) }, cors)
+            : cors;
+          return json({ ok: false, error: out.error, code: out.code || '' }, out.status || 400, extra);
+        }
         return json({ ok: true, saved: out.saved }, 200, cors);
       }
       if (request.method === 'GET' && path === '/typing/progress') {
