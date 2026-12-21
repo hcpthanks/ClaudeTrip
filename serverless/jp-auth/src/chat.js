@@ -1,13 +1,14 @@
 'use strict';
 
-/* W83：阅读页「理解」追问 / 打字页「问」入口的对话接口 POST /chat。
- * 额度 kind = 'chat'（免费 20 次/日、通票 ×10），和讲解共用 aiReserve 原子占位。
+/* W83 / W96：阅读页「理解」追问 / 打字页「问」入口的对话接口 POST /chat。
+ * 额度 kind = 'chat'（免费 5 次/日、通票 100 次/日），和讲解共用 aiReserve 原子占位。
  * 不写回答缓存：对话带上下文，复读同一句也应当按新问题回答。 */
 
 import { CHAT_SYS } from './prompts.js';
 import { verifyTurnstile } from './turnstile.js';
 
-export const CHAT_DAILY_DEFAULT = 20;
+export const CHAT_DAILY_DEFAULT = 5;
+export const CHAT_PASS_DAILY_DEFAULT = 100;
 export const CHAT_MAX_TOKENS = 700;
 export const CHAT_HISTORY_MAX = 12;
 export const CHAT_HISTORY_CHARS = 6000;
@@ -16,6 +17,10 @@ export const CHAT_QUESTION_MAX = 1000;
 
 export function chatDailyBase(env) {
   return parseInt(env && env.CHAT_DAILY, 10) || CHAT_DAILY_DEFAULT;
+}
+
+export function chatPassDaily(env) {
+  return parseInt(env && env.CHAT_PASS_DAILY, 10) || CHAT_PASS_DAILY_DEFAULT;
 }
 
 function clipLine(v, n) {
@@ -61,6 +66,7 @@ export function cleanChatContext(raw) {
     before: clipBlock(c.before, 200),
     after: clipBlock(c.after, 200),
     explanation: clipBlock(c.explanation, 1400),
+    progress: clipLine(c.progress, 60),
     typed: clipBlock(c.typed, 400),
     errors: clipLine(c.errors, 120)
   };
@@ -102,6 +108,7 @@ export function buildChatSystem(ctx) {
     add('前一句', c.before);
     add('后一句', c.after);
   } else {
+    add('练习进度', c.progress);
     add('当前句', c.sentence);
     if (stage !== 'typing') add('译文', c.translation);
     add('读音', c.reading);

@@ -38,7 +38,7 @@ import {
   dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
-import { chatDailyBase, handleChat } from './chat.js';
+import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
 import { saveTypingAttempt, typingProgress } from './typing.js';
 
 /* 日语小说站 · 账号与权限服务
@@ -3368,9 +3368,9 @@ function aiTierOf(user, now) {
 
 function aiLimit(env, kind, tier) {
   const paid = tier === 'paid';
+  if (kind === 'chat') return paid ? chatPassDaily(env) : chatDailyBase(env);
   let base;
   if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
-  else if (kind === 'chat') base = chatDailyBase(env);
   else if (kind === 'verify') base = parseInt(env.VERIFY_DAILY, 10) || 20;
   else base = parseInt(env.TRANSLATE_DAILY, 10) || 60;
   return paid ? base * 10 : base;

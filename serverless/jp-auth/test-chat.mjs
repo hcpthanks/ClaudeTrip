@@ -3,15 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHAT_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX,
-  buildChatRequest, buildChatSystem, chatDailyBase, cleanChatContext, cleanChatHistory, handleChat
+  CHAT_DAILY_DEFAULT, CHAT_PASS_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX,
+  buildChatRequest, buildChatSystem, chatDailyBase, chatPassDaily, cleanChatContext, cleanChatHistory, handleChat
 } from './src/chat.js';
 import { CHAT_SYS } from './src/prompts.js';
 
-test('chatDailyBase 读 CHAT_DAILY，非法值回落 20', () => {
+test('chatDailyBase 读 CHAT_DAILY，非法值回落 5；chatPassDaily 读 CHAT_PASS_DAILY，回落 100', () => {
+  assert.equal(CHAT_DAILY_DEFAULT, 5);
   assert.equal(chatDailyBase({}), CHAT_DAILY_DEFAULT);
   assert.equal(chatDailyBase({ CHAT_DAILY: '35' }), 35);
   assert.equal(chatDailyBase({ CHAT_DAILY: 'abc' }), CHAT_DAILY_DEFAULT);
+  assert.equal(CHAT_PASS_DAILY_DEFAULT, 100);
+  assert.equal(chatPassDaily({}), CHAT_PASS_DAILY_DEFAULT);
+  assert.equal(chatPassDaily({ CHAT_PASS_DAILY: '150' }), 150);
+  assert.equal(chatPassDaily({ CHAT_PASS_DAILY: 'abc' }), CHAT_PASS_DAILY_DEFAULT);
 });
 
 test('buildChatRequest 校验问题', () => {
@@ -38,12 +43,14 @@ test('cleanChatHistory 过滤角色、单条截断、最多 12 条、超长丢�
 test('cleanChatContext 只收白名单字段并按上限截断', () => {
   const c = cleanChatContext({
     stage: 'typing', book: '坊っちゃん', sentence: 'あ'.repeat(2000), before: 'b'.repeat(300),
-    after: 'c', explanation: 'e'.repeat(2000), typed: 't'.repeat(600), errors: '2 错', evil: 'x'
+    after: 'c', explanation: 'e'.repeat(2000), progress: '第 3 / 262 句'.repeat(20),
+    typed: 't'.repeat(600), errors: '2 错', evil: 'x'
   });
   assert.equal(c.stage, 'typing');
   assert.equal(c.sentence.length, 1200);
   assert.equal(c.before.length, 200);
   assert.equal(c.explanation.length, 1400);
+  assert.equal(c.progress.length, 60);
   assert.equal(c.typed.length, 400);
   assert.equal(c.after, 'c');
   assert.equal('evil' in c, false);
@@ -53,12 +60,18 @@ test('cleanChatContext 只收白名单字段并按上限截断', () => {
 test('buildChatSystem 没上下文只用 CHAT_SYS，有上下文附在当前内容里', () => {
   assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS);
   const sys = buildChatSystem(cleanChatContext({
-    book: '坊っちゃん', sentence: '親譲りの無鉄砲で', explanation: '【句意】…', typed: 'oyayuzuri', errors: '1 错'
+    stage: 'typing', book: '走れメロス（太宰治）', progress: '第 3 / 262 句',
+    sentence: '親譲りの無鉄砲で', before: '前句', after: '后句', typed: 'oyayuzuri', errors: '1 错'
   }));
   assert.ok(sys.startsWith(CHAT_SYS));
-  assert.ok(sys.includes('书名：坊っちゃん'));
+  assert.ok(sys.includes('书名：走れメロス（太宰治）'));
+  assert.ok(sys.includes('练习进度：第 3 / 262 句'));
   assert.ok(sys.includes('当前句：親譲りの無鉄砲で'));
+  assert.ok(sys.includes('前一句：前句'));
+  assert.ok(sys.includes('后一句：后句'));
   assert.ok(sys.includes('用户打字输入：oyayuzuri'));
+  const reader = buildChatSystem(cleanChatContext({ book: '坊っちゃん', sentence: '親譲りの無鉄砲で' }));
+  assert.ok(!reader.includes('练习进度：'));
 });
 
 test('cleanChatContext 支持 listen / 选区 / 整段 与译文', () => {
@@ -114,7 +127,7 @@ function fakeDeps(over) {
     loadUser: async () => ({ id: 'u1' }),
     aiTierOf: () => 'registered',
     dayInShanghai: () => '2026-12-20',
-    aiLimit: (env, kind, tier) => (tier === 'paid' ? 200 : 20),
+    aiLimit: (env, kind, tier) => (tier === 'paid' ? 100 : 5),
     aiUsed: async () => 0,
     aiIpKey: async () => '',
     aiIpOn: () => false,
@@ -149,13 +162,20 @@ test('handleChat 正常流程：占位、带历史调用、结算、返回剩余
   assert.equal(res.status, 200);
   assert.equal(res.obj.ok, true);
   assert.equal(res.obj.reply, '这是解释。');
-  assert.equal(res.obj.remaining, 19);
+  assert.equal(res.obj.remaining, 4);
   assert.equal(calls.reserve, 1);
   assert.equal(calls.settle, 1);
   assert.equal(calls.release, 0);
   assert.equal(calls.chat.key, 'ai.chat');
   assert.equal(calls.chat.history.length, 2);
   assert.ok(calls.chat.sys.includes('当前句：親譲りの無鉄砲で'));
+});
+
+test('handleChat 通票按 100 次/日算剩余', async () => {
+  const { deps } = fakeDeps({ aiTierOf: () => 'paid' });
+  const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.remaining, 99);
 });
 
 test('handleChat 问题为空 400，不占额度', async () => {
@@ -166,7 +186,7 @@ test('handleChat 问题为空 400，不占额度', async () => {
 });
 
 test('handleChat 次数用完 429', async () => {
-  const { deps } = fakeDeps({ aiUsed: async () => 20 });
+  const { deps } = fakeDeps({ aiUsed: async () => 5 });
   const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
   assert.equal(res.status, 429);
 });

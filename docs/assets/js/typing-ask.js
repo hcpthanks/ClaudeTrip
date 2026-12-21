@@ -1,20 +1,67 @@
-/* W83：打字页常驻「问」入口（POST /chat，登录后可用）。
+/* W83 / W96：打字页常驻「问」入口（POST /chat，登录后可用）。
    状态读 window.__typingHost（typing_page.js 暴露的 S / API / token / T）；
-   气泡与 /chat 请求走共享的 chat.js（window.JPChat）。 */
+   气泡与 /chat 请求走共享的 chat.js（window.JPChat）。
+   W96：抽屉跟随当前句与资料进度（书名、第 N / 共 M 句、前后句、读音 / 拼音），
+   换句自动清空旧对话并丢弃在途旧回复；打开时读 /ai-quota 显示剩余次数。 */
 (function () {
   "use strict";
   var H = window.__typingHost;
-  var ASK = { open: false, turns: [], busy: false, lang: "" };
+  var ASK = { open: false, turns: [], busy: false, lang: "", key: "", seq: 0, left: null };
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return H && H.t ? H.t(zh, ja) : zh; }
   function S() { return H ? H.state() : { lang: "ja", current: null, last: null }; }
 
+  function itemKey() {
+    var cur = S().current;
+    return cur ? String(cur.id || cur.sentence_id || cur.display || "") : "";
+  }
+  function material() {
+    var s = S(), cur = s.current;
+    if (!cur) return null;
+    if (cur.adhoc) {
+      return { book: T("临时练这句（只记本机）", "臨時の文（この端末だけ）"), progress: "" };
+    }
+    var meta = s.meta || {};
+    var book = String(meta.title || "").trim();
+    var author = String(meta.author || "").trim();
+    if (book && author) book += "（" + author + "）";
+    var total = s.items.length || Number(meta.count) || 0;
+    var progress = "";
+    if (s.index >= 0 && total) {
+      progress = T("第 " + (s.index + 1) + " / " + total + " 句",
+        (s.index + 1) + " / " + total + " 文");
+    }
+    return { book: book, progress: progress };
+  }
+  function readingOf(cur) {
+    if (!cur) return "";
+    if (cur.reading) return String(cur.reading);
+    if (Array.isArray(cur.pinyin)) {
+      return cur.pinyin.filter(function (x) { return !!x; }).join(" ");
+    }
+    return "";
+  }
   function renderCtx() {
-    var el = $("tyAskCtx");
+    var el = $("tyAskCtx"), metaEl = $("tyAskMeta");
     if (!el) return;
     var cur = S().current;
-    el.textContent = cur ? T("当前句：" + cur.display, "今の文：" + cur.display)
-      : T("还没选句，可以先问泛泛的问题。", "文はまだ選んでいません。");
+    if (!cur) {
+      if (metaEl) { metaEl.hidden = true; metaEl.textContent = ""; metaEl.title = ""; }
+      el.textContent = T("还没选句，可以先问泛泛的问题。", "文はまだ選んでいません。");
+      el.title = "";
+      return;
+    }
+    var m = material() || {};
+    if (metaEl) {
+      var bits = [];
+      if (m.book) bits.push(m.book);
+      if (m.progress) bits.push(m.progress);
+      metaEl.textContent = bits.join(" · ");
+      metaEl.hidden = !bits.length;
+      metaEl.title = metaEl.textContent;
+    }
+    el.textContent = T("当前句：" + cur.display, "今の文：" + cur.display);
+    el.title = el.textContent;
   }
   function renderChips() {
     var box = $("tyAskChips");
@@ -31,23 +78,71 @@
       box.appendChild(b);
     });
   }
+  function isFull() { return ASK.left !== null && ASK.left <= 0; }
+  function syncSend() {
+    var dis = ASK.busy || isFull();
+    var send = $("tyAskSend"), input = $("tyAskInput");
+    if (send) send.disabled = dis;
+    if (input) input.disabled = isFull();
+  }
+  function renderHint() {
+    var el = $("tyAskHint");
+    if (!el) return;
+    if (!H || !H.token()) { el.textContent = ""; return; }
+    if (ASK.left === null) return;
+    if (ASK.left <= 0) {
+      el.textContent = T("今天的提问次数用完了，明天再来", "今日の質問回数を使い切りました。また明日。");
+    } else {
+      el.textContent = T("今日还能问 " + ASK.left + " 次", "今日はあと " + ASK.left + " 回聞けます");
+    }
+  }
+  function loadQuota() {
+    if (!H || !H.token()) return;
+    fetch(H.api() + "/ai-quota", { headers: { Authorization: "Bearer " + H.token() } })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.chat) return;
+        var limit = Number(d.chat.limit) || 5;
+        var used = Number(d.chat.used) || 0;
+        ASK.left = Math.max(0, limit - used);
+        renderHint();
+        syncSend();
+      })
+      .catch(function () {});
+  }
+  function resetTurns() {
+    ASK.seq++;
+    ASK.busy = false;
+    ASK.turns = [];
+    if ($("tyAskLog")) $("tyAskLog").textContent = "";
+    if ($("tyAskHint")) $("tyAskHint").textContent = "";
+    syncSend();
+  }
   function refresh() {
-    var lang = S().lang;
-    if (lang !== ASK.lang) {
-      ASK.lang = lang;
-      ASK.turns = [];
-      if ($("tyAskLog")) $("tyAskLog").textContent = "";
-      if ($("tyAskHint")) $("tyAskHint").textContent = "";
+    var s = S();
+    var key = itemKey();
+    if (s.lang !== ASK.lang || key !== ASK.key) {
+      ASK.lang = s.lang;
+      ASK.key = key;
+      resetTurns();
     }
     renderCtx();
+    renderHint();
+    syncSend();
+    if (ASK.open) renderChips();
   }
   function openAsk() {
     ASK.open = true;
     renderCtx();
     renderChips();
+    renderHint();
+    syncSend();
+    loadQuota();
     $("tyAskPanel").hidden = false;
     $("tyAsk").setAttribute("aria-expanded", "true");
-    setTimeout(function () { try { $("tyAskInput").focus(); } catch (e) {} }, 30);
+    setTimeout(function () {
+      try { if (!isFull()) $("tyAskInput").focus(); } catch (e) {}
+    }, 30);
   }
   function closeAsk() {
     ASK.open = false;
@@ -61,15 +156,28 @@
     return true;
   }
   function askContext() {
-    var s = S();
+    var s = S(), cur = s.current;
     var ctx = { stage: "typing", lang: s.lang };
-    if (!s.current) return ctx;
-    ctx.sentence = s.current.display || "";
-    if (s.current.reading) ctx.reading = s.current.reading;
-    if (s.last && s.last.itemId === s.current.id) {
+    if (!cur) return ctx;
+    ctx.sentence = cur.display || "";
+    var m = material() || {};
+    if (m.book) ctx.book = m.book;
+    if (m.progress) ctx.progress = m.progress;
+    var read = readingOf(cur);
+    if (read) ctx.reading = read;
+    if (!cur.adhoc && s.index >= 0 && s.items) {
+      var prev = s.items[s.index - 1], next = s.items[s.index + 1];
+      if (prev) ctx.before = prev.display || "";
+      if (next) ctx.after = next.display || "";
+    }
+    if (s.last && s.last.itemId === cur.id) {
       ctx.typed = s.last.typed;
       ctx.errors = T("错 " + s.last.errors + " 处 · 准确率 " + s.last.accuracy + "%",
         "誤り " + s.last.errors + " か所・正確率 " + s.last.accuracy + "%");
+    } else if (!s.done) {
+      var inputEl = $("tyInput");
+      var live = String(s.typed || (inputEl ? inputEl.value : "") || "").trim();
+      if (live) ctx.typed = live.slice(0, 400);
     }
     return ctx;
   }
@@ -84,26 +192,32 @@
       $("tyAskHint").appendChild(tip);
       return;
     }
+    if (isFull()) { renderHint(); return; }
     ASK.busy = true;
-    $("tyAskSend").disabled = true;
+    syncSend();
     $("tyAskInput").value = "";
     $("tyAskHint").textContent = "";
     JPChat.addMessage($("tyAskLog"), "user", q);
     var pending = JPChat.addMessage($("tyAskLog"), "bot", T("思考中…", "考えています…"));
+    var my = ASK.seq;
     JPChat.ask({ apiBase: H.api(), token: H.token(), question: q,
       history: ASK.turns.slice(-12), context: askContext() }).then(function (r) {
+      if (my !== ASK.seq) return;
       ASK.busy = false;
-      $("tyAskSend").disabled = false;
       pending.remove();
       if (!r.ok) {
+        if (r.status === 429) ASK.left = 0;
         JPChat.addMessage($("tyAskLog"), "bot", T("回答失败：", "回答に失敗：") + r.error);
+        renderHint();
+        syncSend();
         return;
       }
       ASK.turns.push({ role: "user", content: q }, { role: "assistant", content: r.reply });
       JPChat.addMessage($("tyAskLog"), "bot", r.reply);
-      if (typeof r.remaining === "number") {
-        $("tyAskHint").textContent = T("今日还能问 " + r.remaining + " 次", "今日はあと " + r.remaining + " 回聞けます");
-      }
+      if (typeof r.remaining === "number") ASK.left = Math.max(0, r.remaining);
+      else if (ASK.left !== null) ASK.left = Math.max(0, ASK.left - 1);
+      renderHint();
+      syncSend();
       try { $("tyAskInput").focus(); } catch (e) {}
     });
   }
@@ -116,7 +230,7 @@
     $("tyAskInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); askSend(); }
     });
-    if (window.UI && UI.onChange) UI.onChange(function () { renderCtx(); });
+    if (window.UI && UI.onChange) UI.onChange(function () { refresh(); });
     refresh();
   }
   bindAsk();

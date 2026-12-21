@@ -443,7 +443,7 @@
         <p>问语法、语气、译法。中文问，日本語で聞いても。</p>
       </div>
       <div class="as-head-right">
-        <span class="as-quota" id="quotaText">今日提问 —/20</span>
+        <span class="as-quota" id="quotaText">今日提问 —/5</span>
         <button type="button" class="as-new" id="asNew">新对话</button>
       </div>
     </header>
@@ -463,7 +463,7 @@
   <div class="as-gate-card">
     <p class="as-kicker">双语助手</p>
     <h1 id="gateTitle">登录后使用双语助手</h1>
-    <p>助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 20 次/日，通票 ×10；回答失败不扣次数。</p>
+    <p>助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。</p>
     <p>登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。</p>
     <div class="as-gate-actions">
       <a class="as-gate-btn" id="gateLogin" href="./login.html?next=./assistant.html">去登录 →</a>
@@ -485,7 +485,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };
   var state = { ctx: null, scope: 'none', msgs: [], history: [], busy: false, seq: 0,
-                used: 0, max: 20, loaded: false };
+                used: 0, max: 5, loaded: false };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -891,7 +891,7 @@
         if (res.s === 401) { clearToken(); showGate(); return; }
         if (res.d && res.d.ok && res.d.chat) {
           state.used = Number(res.d.chat.used) || 0;
-          state.max = Number(res.d.chat.limit) || 20;
+          state.max = Number(res.d.chat.limit) || 5;
           state.loaded = true;
           renderQuota();
           renderChips();

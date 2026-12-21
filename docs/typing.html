@@ -343,6 +343,8 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   box-shadow:-12px 0 40px color-mix(in oklab,var(--ink) 22%,transparent)}
 .ty-askhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ty-askhead h2{margin:0;font-family:var(--serif);font-size:18px;font-weight:600;color:var(--ink)}
+.ty-askmeta{margin:0;font-size:11px;line-height:1.5;color:var(--muted);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 .ty-askctx{margin:0;font-size:12px;line-height:1.6;color:var(--muted);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .ty-ask .jpchat-log{flex:1 1 auto}
@@ -751,6 +753,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
         <h2 id="tyAskTitle" data-zh="学习助手" data-ja="学習アシスタント">学习助手</h2>
         <button type="button" id="tyAskClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
       </header>
+      <p class="ty-askmeta" id="tyAskMeta" hidden></p>
       <p class="ty-askctx" id="tyAskCtx"></p>
       <div class="jpchat-log" id="tyAskLog"></div>
       <div class="jpchat-chips" id="tyAskChips"></div>
