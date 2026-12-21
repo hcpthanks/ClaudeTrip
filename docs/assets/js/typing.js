@@ -276,7 +276,7 @@
       if (S.lang === "zh") { $("tyReading").hidden = true; $("tyReading").textContent = ""; }
       WH.updateCount("");
     }
-    var hand = S.lang === "zh" && S.form === "hand";
+    var hand = S.form === "hand";
     if (hand && HW) HW.enter(it); else if (HW) HW.leave();
     renderModes();
     if (VP) VP.refresh();
@@ -382,7 +382,7 @@
     setTimeout(function () { card.classList.remove("is-wrong"); }, 200);
   }
   function press(ch) {
-    if (!S.current || S.done || !S.feed) return;
+    if (!S.current || S.done || !S.feed || S.form === "hand") return;
     if (!S.startedAt) S.startedAt = now();
     S.typed += ch;
     var r = TE.feed(S.feed, S.current.units, ch);
@@ -522,7 +522,7 @@
     return true;
   }
   function onJaKey(e) {
-    if (!S.current) return;
+    if (!S.current || S.form === "hand") return;
     if (e.isComposing || e.keyCode === 229) {
       if (!S.done && typingTarget(e.target)) setHint(imeHint(), "warn");
       return;
@@ -555,11 +555,12 @@
     }
     if (window.TypingAsk && window.TypingAsk.isOpen && window.TypingAsk.isOpen()) return;
     if (S.pickerOpen) return;
+    if (S.form === "hand") return;
     if (S.lang === "ja" && !S.whole) onJaKey(e);
     else onWholeDocKey(e);
   }
   function onCompStart(e) {
-    if (S.pickerOpen || !S.current || S.done) return;
+    if (S.pickerOpen || !S.current || S.done || S.form === "hand") return;
     if (e.target === $("tySearch") || (e.target && e.target.id === "tyAskInput")) return;
     if (S.lang === "ja" && !S.whole) {
       S.composing = true;
@@ -572,7 +573,7 @@
   /* ---------- 输入框事件 ---------- */
   function onInput(e) {
     var input = $("tyInput");
-    if (!S.current || S.done) return;
+    if (!S.current || S.done || S.form === "hand") return;
     if (S.whole) {
       /* T3：组字期间不计分、不计数、不高亮；只认上屏文本 */
       if (S.composing || (e && e.isComposing)) return;
@@ -591,7 +592,7 @@
     }
   }
   function onInputKeyDown(e) {
-    if (!S.whole || e.isComposing || e.keyCode === 229) return;
+    if (!S.whole || S.form === "hand" || e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (now() - S.compEndedAt < 120) return;
@@ -635,8 +636,9 @@
     $("tyCont").addEventListener("change", function () { S.cont = !!$("tyCont").checked; });
   }
   function setIm(im) {
-    if (im === S.im) return;
+    if (im === S.im && S.form !== "hand") return;
     S.im = im;
+    S.form = "type";
     try { localStorage.setItem(IM_KEY, im); } catch (e) {}
     if (S.current && !S.current.adhoc) startItem(S.current, !!S.queue);
     else renderModes();
@@ -653,7 +655,6 @@
     if (S.current && !S.whole) renderUnits();
   }
   function setForm(f) {
-    if (S.lang !== "zh") return;
     S.form = f === "hand" ? "hand" : "type";
     if (S.current) startItem(S.current, !!S.queue);
     else renderModes();
@@ -705,9 +706,11 @@
     if (S.meta) renderMeta();
     if (S.current) {
       renderModes();
-      if (!S.done) setHint(defaultHint(), "normal");
-      if (S.whole) WH.updateCount($("tyInput").value || "");
-      else if (!S.done) renderUnits();
+      if (!S.done && S.form !== "hand") setHint(defaultHint(), "normal");
+      if (S.form !== "hand") {
+        if (S.whole) WH.updateCount($("tyInput").value || "");
+        else if (!S.done) renderUnits();
+      }
     }
     WR.render();
     if (RV) RV.render();

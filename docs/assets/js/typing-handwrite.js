@@ -1,10 +1,11 @@
-/* W94 打字页中文手写临摹：逐字大格 + 句子进度条 + 淡字描红 + 自写笔迹 + 自评对照。
+/* W94/W95 打字页手写临摹（中文 / 日语）：逐字大格 + 句子进度条 + 淡字描红 + 自写笔迹 + 自评对照。
    一次只显示当前 1 个大田字格；上方进度条列出整句每个字，可点字切换 / 上一字 / 下一字。
    不引入外部笔顺数据，不自动判分，不写成绩与错题。
    依赖 host：state / t / engine / goNext / setHint。 */
 (function (root) {
   "use strict";
   var host = null, chars = [], strokes = [], idx = 0, ghostOn = true, drawing = null, ro = null;
+  var HAND_SKIP = /[\s\p{P}\p{S}\u2460-\u24ff]/u;
   function S() { return host.state(); }
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return host.t(zh, ja); }
@@ -160,8 +161,9 @@
   function build(item) {
     var te = host.engine;
     var cfg = item.grading_config;
-    chars = te.splitGraphemes(String(item.display || ""), "zh").filter(function (ch) {
-      return !!te.normalize(ch, cfg);
+    var lang = S().lang === "zh" ? "zh" : "ja";
+    chars = te.splitGraphemes(String(item.display || ""), lang).filter(function (ch) {
+      return !!te.normalize(ch, cfg) && !HAND_SKIP.test(ch);
     });
     idx = 0;
     drawing = null;

@@ -11,7 +11,7 @@
   function active() {
     var s = S();
     if (!s.current || s.done) return false;
-    if (s.lang === "zh" && s.form === "hand") return false;
+    if (s.form === "hand") return false;
     var p = $("tyPractice"), r = $("tyResult");
     if ((p && p.hidden) || (r && !r.hidden)) return false;
     var ae = document.activeElement;

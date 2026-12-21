@@ -174,7 +174,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-target.has-py .ty-ch::after{content:attr(data-py);font:400 11px/1.5 var(--sans);letter-spacing:0;
   color:var(--muted)}
 .ty-target.has-py .ty-ch.is-cur::after{color:var(--accent)}
-/* W87：方式条（ローマ字/かな；入力/書き写し）与开关 */
+/* W87：方式条（日语静态 ローマ字/かな/書き写し；中文与日语临时题 入力/書き写し）与开关 */
 .ty-modes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px;font-size:13px;
   color:var(--muted)}
 .ty-modes-label{color:var(--muted)}
@@ -266,7 +266,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-wrong-meta{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ty-lastsum{margin:8px 0 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ty-reviewbtn{font-size:12px;min-height:28px;padding:3px 8px}
-/* W94：中文手写临摹（逐字大格 + 句子进度条） */
+/* W94：手写临摹（中文 / 日语 W95，逐字大格 + 句子进度条） */
 .ty-hand{padding:4px 0 2px;--hand-cell:clamp(260px,min(32vw,50vh),340px)}
 .ty-hand-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;
   grid-template-areas:"head board" "foot board";gap:10px 24px;align-items:start}
@@ -644,9 +644,10 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     <section class="ty-stage" id="tyPractice" tabindex="0" hidden>
       <div class="ty-modes" id="tyModes" hidden>
         <span class="ty-modes-label" id="tyModesLabel" data-zh="方式" data-ja="方法">方式</span>
-        <div class="ty-seg" id="tyImSeg" role="group" aria-label="输入方式" hidden>
+        <div class="ty-seg" id="tyImSeg" role="group" aria-label="练习方式" hidden>
           <button type="button" class="ty-tab" data-im="romaji" aria-pressed="true">ローマ字</button>
           <button type="button" class="ty-tab" data-im="kana" aria-pressed="false">かな</button>
+          <button type="button" class="ty-tab" data-form="hand" aria-pressed="false" data-zh="手写临摹" data-ja="書き写し">手写临摹</button>
         </div>
         <div class="ty-seg" id="tyFormSeg" role="group" aria-label="练习方式" hidden>
           <button type="button" class="ty-tab" data-form="type" aria-pressed="true" data-zh="输入" data-ja="入力">输入</button>

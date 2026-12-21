@@ -1,4 +1,4 @@
-/* W87 打字页方式条（T8）：日语 ローマ字/かな；中文 入力/書き写し；
+/* W87 打字页方式条（T8）：日语静态 ローマ字/かな/書き写し，中文与日语临时题 入力/書き写し；
    读音提示 / 拼音显示 / 键盘提示开关。依赖 host：state / t / kb / setIm / toggleHint /
    toggleKbd / setForm。 */
 (function (root) {
@@ -23,14 +23,16 @@
     var ja = s.lang === "ja";
     var adhoc = !!s.current.adhoc;
     var wholeJa = ja && (adhoc || s.im === "kana");
-    $("tyImSeg").hidden = !ja || adhoc;
-    $("tyFormSeg").hidden = ja;
+    var form = s.form === "hand" ? "hand" : "type";
+    var jaStatic = ja && !adhoc;
+    $("tyImSeg").hidden = !jaStatic;
+    $("tyFormSeg").hidden = jaStatic;
     var imBtns = document.querySelectorAll("#tyImSeg [data-im]");
     for (var i = 0; i < imBtns.length; i++) {
-      imBtns[i].setAttribute("aria-pressed", imBtns[i].getAttribute("data-im") === s.im ? "true" : "false");
+      var pressed = form !== "hand" && imBtns[i].getAttribute("data-im") === s.im;
+      imBtns[i].setAttribute("aria-pressed", pressed ? "true" : "false");
     }
-    var form = s.form === "hand" ? "hand" : "type";
-    var formBtns = document.querySelectorAll("#tyFormSeg [data-form]");
+    var formBtns = document.querySelectorAll(".ty-modes .ty-seg [data-form]");
     for (var j = 0; j < formBtns.length; j++) {
       formBtns[j].setAttribute("aria-pressed", formBtns[j].getAttribute("data-form") === form ? "true" : "false");
     }
@@ -53,7 +55,7 @@
     ht.setAttribute("aria-pressed", hintOn() ? "true" : "false");
     var kt = $("tyKbdToggle");
     var kbOn = !!(host.kb && host.kb.isOn());
-    kt.hidden = !(ja && !wholeJa);
+    kt.hidden = !(ja && !wholeJa && form !== "hand");
     kt.textContent = T("键盘提示 " + (kbOn ? "开" : "关"), "キーボード " + (kbOn ? "オン" : "オフ"));
     kt.setAttribute("aria-pressed", kbOn ? "true" : "false");
   }
@@ -67,7 +69,7 @@
         });
       })(imBtns[i]);
     }
-    var formBtns = document.querySelectorAll("#tyFormSeg [data-form]");
+    var formBtns = document.querySelectorAll(".ty-modes .ty-seg [data-form]");
     for (var j = 0; j < formBtns.length; j++) {
       (function (btn) {
         btn.addEventListener("click", function () {
