@@ -163,8 +163,8 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-target .ty-ch.is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
 .ty-target .ty-ch.is-bad{color:var(--accent);background:color-mix(in oklab,var(--accent) 14%,transparent);
   border-radius:3px}
-.ty-reading{font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--muted);margin-top:2px;
-  letter-spacing:.02em}
+.ty-reading{font-family:var(--serif);font-size:18px;line-height:1.6;color:var(--ink-soft);margin-top:4px;
+  letter-spacing:.03em}
 .ty-reading .is-done{opacity:.5}
 .ty-reading .is-cur{color:var(--accent);border-bottom:2px solid var(--accent)}
 /* W87：中文拼音行与日语读音行同在原文下方（::after 不进 innerText） */
@@ -174,7 +174,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-target.has-py .ty-ch::after{content:attr(data-py);font:400 11px/1.5 var(--sans);letter-spacing:0;
   color:var(--muted)}
 .ty-target.has-py .ty-ch.is-cur::after{color:var(--accent)}
-/* W87：方式条（ローマ字/かな；入力/書き写し/聞き取り）与开关 */
+/* W87：方式条（ローマ字/かな；入力/書き写し）与开关 */
 .ty-modes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:8px;font-size:13px;
   color:var(--muted)}
 .ty-modes-label{color:var(--muted)}
@@ -266,22 +266,46 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 .ty-wrong-meta{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ty-lastsum{margin:8px 0 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ty-reviewbtn{font-size:12px;min-height:28px;padding:3px 8px}
-.ty-hand{padding:6px 0 2px}
-.ty-hand-tip{margin:0 0 10px;font-size:13px;color:var(--ink-soft)}
-.ty-hand-grid{display:flex;flex-wrap:wrap;gap:8px;--cell:clamp(40px,9vw,62px)}
-.ty-hand-frame{position:relative;width:var(--cell);height:var(--cell);border:1px solid var(--line-strong);
-  display:flex;align-items:center;justify-content:center;
-  background:
+/* W94：中文手写临摹（逐字大格 + 句子进度条） */
+.ty-hand{padding:4px 0 2px;--hand-cell:clamp(260px,min(32vw,50vh),340px)}
+.ty-hand-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"head board" "foot board";gap:10px 24px;align-items:start}
+.ty-hand-head{grid-area:head;min-width:0}
+.ty-hand-foot{grid-area:foot;min-width:0}
+.ty-hand-board{grid-area:board;display:flex;justify-content:center;align-items:flex-start}
+.ty-hand-tip{margin:0 0 8px;font-size:13px;line-height:1.6;color:var(--ink-soft)}
+.ty-hand-progress{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.ty-hand-chip{position:relative;display:inline-flex;align-items:center;justify-content:center;
+  min-width:34px;height:38px;padding:0 4px;border:1px solid var(--line);border-radius:8px;
+  background:var(--paper);color:var(--ink-soft);font-family:var(--serif);font-size:20px;line-height:1;
+  cursor:pointer}
+.ty-hand-chip:hover{border-color:var(--accent);color:var(--ink)}
+.ty-hand-chip.is-cur{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);
+  box-shadow:0 0 0 1px var(--accent) inset}
+.ty-hand-chip.has-ink::after{content:"";position:absolute;right:4px;bottom:4px;width:5px;height:5px;
+  border-radius:50%;background:var(--accent)}
+.ty-hand-nav{display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center;
+  gap:6px 8px;margin:0 0 10px}
+.ty-hand-nav #tyHandPrev{grid-column:1;grid-row:1;justify-self:start}
+.ty-hand-nav #tyHandNext{grid-column:2;grid-row:1;justify-self:end}
+.ty-hand-count{grid-column:1/-1;grid-row:2;text-align:center;font-size:12px;color:var(--muted);
+  font-variant-numeric:tabular-nums}
+.ty-hand-nav .ty-btn{min-height:34px;padding:5px 12px;font-size:13px}
+.ty-hand-nav .ty-btn:disabled{opacity:.4;cursor:default;border-color:var(--line);color:var(--ink)}
+.ty-hand-frame{position:relative;width:var(--hand-cell);height:var(--hand-cell);
+  border:1px solid var(--line-strong);border-radius:6px;background:var(--paper);
+  display:flex;align-items:center;justify-content:center;touch-action:none;
+  background-image:
     linear-gradient(to right,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px)),
     linear-gradient(to bottom,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}
-.ty-hand-ghost{font-family:var(--serif);font-size:calc(var(--cell) * .76);line-height:1;color:var(--ink);opacity:.16;
-  user-select:none;pointer-events:none}
-.ty-hand-grid.is-noghost .ty-hand-ghost{visibility:hidden}
-.ty-hand-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.ty-hand-ghost{font-family:var(--serif);font-size:calc(var(--hand-cell) * .76);line-height:1;
+  color:var(--ink);opacity:.18;user-select:none;pointer-events:none}
+.ty-hand.is-noghost .ty-hand-ghost{visibility:hidden}
+.ty-hand-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;
+  border-radius:6px}
 .ty-hand-actions{justify-content:flex-start;margin-top:10px}
 .ty-hand-self{margin:8px 0 0;font-size:13px;color:var(--ink-soft)}
-.ty-stage.is-hand .ty-target,.ty-stage.is-hand .ty-reading,.ty-stage.is-hand .ty-zhcount,
-.ty-stage.is-hand .ty-inputbar,.ty-stage.is-hand .ty-kbd{display:none}
+.ty-stage.is-hand .ty-sentence,.ty-stage.is-hand .ty-inputbar,.ty-stage.is-hand .ty-kbd{display:none}
 .ty-picker{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;
   padding:6vh 12px}
 .ty-mask{position:absolute;inset:0;background:color-mix(in oklab,var(--ink) 40%,transparent)}
@@ -339,6 +363,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   .ty-result{padding:18px 16px;border-radius:14px}
   .ty-target{font-size:21px}
   .ty-target.is-long{font-size:18px}
+  .ty-reading{font-size:17px}
   .ty-btn{min-height:44px;padding:10px 18px;font-size:15px}
   .ty-tab{min-height:40px;padding:6px 14px}
   .ty-chip{min-height:40px;padding:7px 14px}
@@ -347,10 +372,33 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:8px -4px -8px;border-radius:12px}
   .ty-inputwrap{margin-top:8px}
   .ty-kbd{display:none}
-  /* W87 软键盘弹出时（visualViewport 缩小）：输入区贴在键盘上方，不被遮挡 */
-  body.ty-kb-open .ty-inputbar{position:fixed;left:0;right:0;bottom:var(--ty-kb,0px);z-index:30;
-    background:var(--paper-2);border-top:1px solid var(--line);border-radius:0;margin:0;padding:8px 12px;
-    max-height:46vh;overflow:auto;box-shadow:0 -6px 18px color-mix(in oklab,var(--ink) 14%,transparent)}
+  /* W94 手写临摹：单列大格 */
+  .ty-hand{--hand-cell:min(calc(100vw - 64px), 300px)}
+  .ty-hand-layout{grid-template-columns:1fr;grid-template-areas:"head" "board" "foot";gap:8px}
+  .ty-hand-chip{min-width:34px;height:40px}
+  .ty-hand-nav .ty-btn{min-height:40px}
+  /* W94 软键盘弹出时：句子固定在可视区顶部，输入栏压紧贴键盘上方，互不遮挡 */
+  body.ty-kb-open .ty-page::before{content:"";position:fixed;left:0;right:0;top:0;bottom:var(--ty-kb,0px);
+    background:var(--paper);z-index:29;pointer-events:none}
+  body.ty-kb-open .ty-sentence{position:fixed;left:0;right:0;top:var(--ty-vv-top,0px);z-index:31;
+    background:var(--paper-2);border-bottom:1px solid var(--line-strong);
+    max-height:calc(var(--ty-vv-h,100vh) * .4);overflow:auto;padding:8px 12px 6px;
+    -webkit-overflow-scrolling:touch}
+  body.ty-kb-open .ty-sentence .ty-target{font-size:20px;line-height:1.55}
+  body.ty-kb-open .ty-sentence .ty-target.is-long{font-size:18px}
+  body.ty-kb-open .ty-sentence .ty-reading{font-size:17px}
+  body.ty-kb-open .ty-inputbar{position:fixed;left:0;right:0;bottom:var(--ty-kb,0px);z-index:32;
+    background:var(--paper-2);border-top:1px solid var(--line);border-radius:0;margin:0;
+    padding:6px 12px;max-height:calc(var(--ty-vv-h,100vh) * .32);overflow:auto;
+    -webkit-overflow-scrolling:touch;
+    box-shadow:0 -6px 18px color-mix(in oklab,var(--ink) 14%,transparent)}
+  body.ty-kb-open .ty-inputwrap{margin-top:0}
+  body.ty-kb-open .ty-units{padding-bottom:2px}
+  body.ty-kb-open .ty-unit{padding:2px 5px;min-width:32px;font-size:12px}
+  body.ty-kb-open .ty-alias{font-size:12px;margin:0 0 2px}
+  body.ty-kb-open .ty-input{min-height:0;padding:6px 10px;font-size:16px;line-height:1.6}
+  body.ty-kb-open .ty-actions{margin-top:4px;gap:8px}
+  body.ty-kb-open .ty-btn{min-height:40px;padding:6px 14px;font-size:14px}
   body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 }
 @media (prefers-reduced-motion:reduce){
@@ -603,27 +651,46 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
         <div class="ty-seg" id="tyFormSeg" role="group" aria-label="练习方式" hidden>
           <button type="button" class="ty-tab" data-form="type" aria-pressed="true" data-zh="输入" data-ja="入力">输入</button>
           <button type="button" class="ty-tab" data-form="hand" aria-pressed="false" data-zh="手写临摹" data-ja="書き写し">手写临摹</button>
-          <button type="button" class="ty-tab" data-form="dict" aria-pressed="false" data-zh="听写句子" data-ja="聞き取り">听写句子</button>
         </div>
         <span class="ty-modes-tip" id="tyModesTip" hidden></span>
         <button type="button" class="ty-switch" id="tyHintToggle" aria-pressed="true">读音提示</button>
         <button type="button" class="ty-switch" id="tyKbdToggle" aria-pressed="true" hidden>键盘提示</button>
       </div>
-      <div class="ty-target" id="tyTarget"></div>
-      <div class="ty-reading" id="tyReading" hidden></div>
-      <div class="ty-zhcount" id="tyZhCount" hidden></div>
+      <div class="ty-sentence" id="tySentence">
+        <div class="ty-target" id="tyTarget"></div>
+        <div class="ty-reading" id="tyReading" hidden></div>
+        <div class="ty-zhcount" id="tyZhCount" hidden></div>
+      </div>
       <section class="ty-hand" id="tyHand" hidden>
-        <p class="ty-hand-tip" id="tyHandTip" data-zh="照着淡字写一遍；写完点「写完了」，再自己对照原字。" data-ja="薄い字をなぞって書き、「書き終わった」を押してからお手本と見比べます。">照着淡字写一遍；写完点「写完了」，再自己对照原字。</p>
-        <div class="ty-hand-grid" id="tyHandGrid" role="group" aria-label="田字格"></div>
-        <div class="ty-actions ty-hand-actions">
-          <button type="button" id="tyHandDone" class="ty-btn ty-btn-primary" data-zh="写完了" data-ja="書き終わった">写完了</button>
-          <button type="button" id="tyHandClear" class="ty-btn" data-zh="全部清空" data-ja="すべて消す">全部清空</button>
-          <button type="button" class="ty-switch" id="tyHandGhostToggle" aria-pressed="true" data-zh="淡字提示 开" data-ja="薄い字表示 オン">淡字提示 开</button>
-        </div>
-        <p class="ty-hand-self" id="tyHandSelf" hidden></p>
-        <div class="ty-actions ty-hand-actions" id="tyHandEval" hidden>
-          <button type="button" id="tyHandLike" class="ty-btn ty-btn-primary" data-zh="像，下一句 →" data-ja="似ている・次の文へ →">像，下一句 →</button>
-          <button type="button" id="tyHandAgain" class="ty-btn" data-zh="再写一次" data-ja="もう一度書く">再写一次</button>
+        <div class="ty-hand-layout" id="tyHandLayout">
+          <div class="ty-hand-head">
+            <p class="ty-hand-tip" id="tyHandTip" data-zh="照着淡字在田字格里写一遍；写完点「写完了」，再自己对照原字。" data-ja="薄い字をなぞってマスに書き、「書き終わった」を押してからお手本と見比べます。">照着淡字在田字格里写一遍；写完点「写完了」，再自己对照原字。</p>
+            <div class="ty-hand-progress" id="tyHandProgress" role="group" aria-label="句子逐字进度" data-zh-aria-label="句子逐字进度" data-ja-aria-label="文の文字ごとの進み具合"></div>
+            <div class="ty-hand-nav">
+              <button type="button" id="tyHandPrev" class="ty-btn" data-zh="← 上一字" data-ja="← 前の字">← 上一字</button>
+              <span class="ty-hand-count" id="tyHandCount" aria-live="polite"></span>
+              <button type="button" id="tyHandNext" class="ty-btn" data-zh="下一字 →" data-ja="次の字 →">下一字 →</button>
+            </div>
+          </div>
+          <div class="ty-hand-board" id="tyHandBoard">
+            <div class="ty-hand-frame" id="tyHandFrame">
+              <span class="ty-hand-ghost" id="tyHandGhost" aria-hidden="true"></span>
+              <canvas class="ty-hand-canvas" id="tyHandCanvas"></canvas>
+            </div>
+          </div>
+          <div class="ty-hand-foot">
+            <div class="ty-actions ty-hand-actions">
+              <button type="button" id="tyHandDone" class="ty-btn ty-btn-primary" data-zh="写完了" data-ja="書き終わった">写完了</button>
+              <button type="button" id="tyHandClear" class="ty-btn" data-zh="清空本字" data-ja="この字を消す">清空本字</button>
+              <button type="button" id="tyHandClearAll" class="ty-btn" data-zh="全部清空" data-ja="すべて消す">全部清空</button>
+              <button type="button" class="ty-switch" id="tyHandGhostToggle" aria-pressed="true" data-zh="淡字提示 开" data-ja="薄い字表示 オン">淡字提示 开</button>
+            </div>
+            <p class="ty-hand-self" id="tyHandSelf" hidden></p>
+            <div class="ty-actions ty-hand-actions" id="tyHandEval" hidden>
+              <button type="button" id="tyHandLike" class="ty-btn ty-btn-primary" data-zh="像，下一句 →" data-ja="似ている・次の文へ →">像，下一句 →</button>
+              <button type="button" id="tyHandAgain" class="ty-btn" data-zh="再写一次" data-ja="もう一度書く">再写一次</button>
+            </div>
+          </div>
         </div>
       </section>
       <div class="ty-inputbar" id="tyInputBar">
@@ -726,6 +793,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   <script src="assets/js/typing-handwrite.js"></script>
   <script src="assets/js/typing-adhoc.js"></script>
   <script src="assets/js/typing-picker.js"></script>
+  <script src="assets/js/typing-viewport.js"></script>
   <script src="assets/js/typing.js"></script>
   <script src="assets/js/typing-ask.js"></script>
 </section>

@@ -15,6 +15,7 @@
   var RS = window.TypingResult;
   var WR = window.TypingWrong;
   var RV = window.TypingReview, HW = window.TypingHandwrite;
+  var VP = window.TypingViewport;
   var API = typeof window.TYPING_API === "string" ? window.TYPING_API : "";
   var WRONG_KEY = "jp-typing-wrong-v1", PENDING_KEY = "jp-typing-pending-v1";
   var THEME_KEY = "jp-theme-dark", HINT_KEY = "jp-typing-hint-v1", IM_KEY = "jp-typing-im";
@@ -57,7 +58,7 @@
   }
   function defaultHint() {
     if (S.whole && S.lang === "ja") return T("用日语输入法打完这一句，上屏后按「提交」或 Enter。", "日本語 IME で打ち終えたら「提出」か Enter。");
-    if (S.lang === "zh") return T("把这一句打完，点「提交」或按 Enter。", "この文を打ち終えたら「提出」か Enter。");
+    if (S.lang === "zh") return T("用中文输入法（拼音等）把整句打出来，再点「提交」或按 Enter。", "中国語 IME（ピンインなど）で文を打ち、「提出」か Enter。");
     return T("用英文键输入，切到输入法时这里会提示", "英字キーで入力。IME のときはここに表示します。");
   }
   function imeHint() { return T("请把输入法切到英文状态。", "IME を英字に切り替えてください。"); }
@@ -278,6 +279,7 @@
     var hand = S.lang === "zh" && S.form === "hand";
     if (hand && HW) HW.enter(it); else if (HW) HW.leave();
     renderModes();
+    if (VP) VP.refresh();
     if (KB) KB.update();
     if (hand) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} }
     else { fitTarget(); focusStage(); }
@@ -615,27 +617,6 @@
     if (!S.current || S.done || !S.startedAt) return;
     $("tyClock").textContent = fmtClock(now() - S.startedAt);
   }
-  /* ---------- 手机软键盘避让（T6） ---------- */
-  function trackViewport() {
-    var vv = window.visualViewport;
-    if (!vv) return;
-    var wasOpen = false;
-    function apply() {
-      var kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      var open = kb > 80;
-      document.documentElement.style.setProperty("--ty-kb", kb + "px");
-      document.body.classList.toggle("ty-kb-open", open);
-      if (open && !wasOpen) {
-        setTimeout(function () {
-          try { $("tyInput").scrollIntoView({ block: "nearest" }); } catch (e) {}
-        }, 30);
-      }
-      wasOpen = open;
-    }
-    vv.addEventListener("resize", apply);
-    vv.addEventListener("scroll", apply);
-    apply();
-  }
   /* ---------- 绑定 ---------- */
   function bindTop() {
     var tabs = document.querySelectorAll("#tyLang .ty-tab");
@@ -670,12 +651,6 @@
   function toggleKbd() {
     if (KB) KB.toggleShow();
     if (S.current && !S.whole) renderUnits();
-  }
-  function formNotice(f) {
-    var msg = f === "hand"
-      ? T("手写临摹下一步开放；先用输入法练这句。", "書き写しは次の段階で公開します。まずは入力で練習してください。")
-      : T("听写需要音频来源（精听字幕），下一阶段开放。", "聞き取りは音声（精聴の字幕）が必要です。次の段階で公開します。");
-    setHint(msg, "normal");
   }
   function setForm(f) {
     if (S.lang !== "zh") return;
@@ -764,7 +739,7 @@
     WH.mount(host);
     MD.mount({
       state: function () { return S; }, t: T, kb: KB,
-      setIm: setIm, toggleHint: toggleHint, toggleKbd: toggleKbd, formNotice: formNotice, setForm: setForm
+      setIm: setIm, toggleHint: toggleHint, toggleKbd: toggleKbd, setForm: setForm
     });
     PK.mount({
       state: function () { return S; }, t: T, engine: function () { return TE; },
@@ -777,7 +752,7 @@
     document.addEventListener("compositionstart", onCompStart, true);
     document.addEventListener("compositionend", onCompEnd, true);
     window.addEventListener("resize", fitTarget);
-    trackViewport();
+    if (VP) VP.mount(host);
     if (UI && UI.onChange) UI.onChange(onUiChange);
     setInterval(tick, 500);
     loadLang(q.get("lang") === "zh" ? "zh" : "ja", {

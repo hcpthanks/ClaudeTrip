@@ -20,28 +20,81 @@
     return { done: done, cur: cur };
   }
 
+  function jaProgress(s, typedKana) {
+    if (s.feed) return { done: s.feed.unit, cur: s.feed.unit };
+    var units = (s.current && s.current.units) || [];
+    if (s.whole) {
+      var norm = host.kana ? host.kana.normalizeJa(typedKana || "") : String(typedKana || "");
+      var pg = kanaProgress(units, norm);
+      return { done: pg.done, cur: pg.cur };
+    }
+    return { done: 0, cur: 0 };
+  }
+
+  function renderJaTarget(it, prog, typedKana) {
+    var s = S();
+    var el = $("tyTarget");
+    var te = TE();
+    var cfg = it.grading_config;
+    var loc = "ja";
+    var chars = te.splitGraphemes(String(it.display || ""), loc);
+    var cu = it.char_units;
+    var hasMap = !!(cu && cu.length === chars.length && it.units && it.units.length);
+    var typed = te.splitGraphemes(te.normalize(typedKana || "", cfg), "zh");
+    var expected = te.splitGraphemes(te.normalize(it.display || "", cfg), loc);
+    var common = 0;
+    while (common < typed.length && common < expected.length && typed[common] === expected[common]) common++;
+    el.textContent = "";
+    el.classList.remove("has-py");
+    var gi = 0;
+    chars.forEach(function (ch, idx) {
+      var sp = document.createElement("span");
+      if (!te.normalize(ch, cfg)) {
+        sp.className = "ty-ch is-punct";
+        sp.textContent = ch;
+        el.appendChild(sp);
+        return;
+      }
+      var cls = "ty-ch";
+      var m = hasMap ? cu[idx] : null;
+      if (hasMap) {
+        if (m && m[1] <= prog.done) cls += " is-done";
+        else if (m && prog.cur >= m[0] && prog.cur < m[1]) cls += " is-cur";
+      } else if (it.adhoc) {
+        if (gi < common) cls += " is-done";
+        else if (gi === common && common < typed.length) cls += " is-cur";
+      }
+      sp.className = cls;
+      sp.textContent = ch;
+      el.appendChild(sp);
+      gi++;
+    });
+    host.fitTarget();
+  }
+
   function renderReading(typedKana) {
     var s = S();
     var el = $("tyReading");
-    if (s.lang !== "ja" || !s.current || !s.current.reading || !host.hintOn()) {
+    var it = s.current;
+    if (s.lang !== "ja" || !it) {
+      el.hidden = true; el.textContent = "";
+      return;
+    }
+    var prog = jaProgress(s, typedKana);
+    renderJaTarget(it, prog, typedKana);
+    if (!it.reading || !host.hintOn()) {
       el.hidden = true; el.textContent = "";
       return;
     }
     el.hidden = false;
     el.textContent = "";
-    var it = s.current, units = it.units || [];
+    var units = it.units || [];
     var joined = units.map(function (u) { return u.kana; }).join("");
     if (joined !== it.reading) { el.textContent = it.reading; return; }
-    var done = 0, cur = -1;
-    if (s.feed) { done = s.feed.unit; cur = s.feed.unit; }
-    else if (s.whole) {
-      var pg = kanaProgress(units, host.kana ? host.kana.normalizeJa(typedKana || "") : "");
-      done = pg.done; cur = pg.cur;
-    }
     units.forEach(function (u, i) {
       var sp = document.createElement("span");
-      if (i < done) sp.className = "is-done";
-      else if (i === cur) sp.className = "is-cur";
+      if (i < prog.done) sp.className = "is-done";
+      else if (i === prog.cur) sp.className = "is-cur";
       sp.textContent = u.kana;
       el.appendChild(sp);
     });

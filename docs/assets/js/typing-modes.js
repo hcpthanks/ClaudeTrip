@@ -1,6 +1,6 @@
-/* W87 打字页方式条（T8）：日语 ローマ字/かな；中文 入力/書き写し/聞き取り；
+/* W87 打字页方式条（T8）：日语 ローマ字/かな；中文 入力/書き写し；
    读音提示 / 拼音显示 / 键盘提示开关。依赖 host：state / t / kb / setIm / toggleHint /
-   toggleKbd / formNotice。 */
+   toggleKbd / setForm。 */
 (function (root) {
   "use strict";
   var host = null;
@@ -71,9 +71,7 @@
     for (var j = 0; j < formBtns.length; j++) {
       (function (btn) {
         btn.addEventListener("click", function () {
-          var f = btn.getAttribute("data-form");
-          if (f === "dict") host.formNotice(f);
-          else host.setForm(f);
+          host.setForm(btn.getAttribute("data-form"));
         });
       })(formBtns[j]);
     }
