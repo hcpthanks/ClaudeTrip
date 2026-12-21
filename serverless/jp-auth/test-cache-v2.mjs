@@ -71,4 +71,18 @@ await test('cues_hash 忽略 flags 与空白差异', async () => {
   assert.equal(a, b);
 });
 
+await test('整片译 cues_hash 按句算：换分块不换键，与单句译同口径', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('./src/index.js', import.meta.url), 'utf8');
+  assert.ok(!src.includes('await cacheCuesHash(items)'), '整片译不应再按整块 cues 算哈希');
+  assert.ok(src.includes('cacheCuesHash([{ i: 0, text: it.text }])'));
+  assert.ok(src.includes('cacheCuesHash([{ i: 0, text: text }])'));
+  /* 同一句按单句算，无论放进哪一块，结果的哈希一致 */
+  const one = await cacheCuesHash([{ i: 0, text: '雨が止まりました。' }]);
+  const same = await cacheCuesHash([{ i: 0, text: ' 雨が止まりました。 ' }]);
+  const other = await cacheCuesHash([{ i: 0, text: '虹が出ました。' }]);
+  assert.equal(one, same);
+  assert.notEqual(one, other);
+});
+
 console.log('\n' + passed + ' passed');

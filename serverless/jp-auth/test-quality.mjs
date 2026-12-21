@@ -88,6 +88,15 @@ test('译文校验：假名残留、照抄、术语', () => {
   assert.ok(lineIssues('先生が来た。', '他来了。', 'ja2zh', { 先生: '老师' }).includes('term:先生'));
 });
 
+test('译文校验：带括号注释的译名，写完整串或只写名字都算命中', () => {
+  const terms = { ガッキー: '新垣结衣（昵称）', ゆいちゃん: '小由（昵称）' };
+  assert.deepEqual(lineIssues('ガッキーのCM。', '新垣结衣的广告。', 'ja2zh', terms), []);
+  assert.deepEqual(lineIssues('ガッキーのCM。', '新垣结衣（昵称）的广告。', 'ja2zh', terms), []);
+  assert.deepEqual(lineIssues('ゆいちゃん、こんばんは。', '小由，晚上好。', 'ja2zh', terms), []);
+  assert.ok(lineIssues('ガッキーのCM。', '某个演员的广告。', 'ja2zh', terms).includes('term:ガッキー'));
+  assert.ok(lineIssues('ガッキーのCM。', '结衣的广告。', 'ja2zh', terms).includes('term:ガッキー'));
+});
+
 test('中文残留只认简体专用字，京都 / 以上不误报', () => {
   assert.deepEqual(lineIssues('去京都。', '京都へ行きます。', 'zh2ja', {}), []);
   assert.deepEqual(lineIssues('就这些。', '以上です。', 'zh2ja', {}), []);

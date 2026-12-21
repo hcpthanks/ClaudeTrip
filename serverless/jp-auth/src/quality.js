@@ -728,6 +728,17 @@ function hasNumberLoss(src, out) {
   return false;
 }
 
+/* 译名后面的括号注释（如「新垣结衣（昵称）」）只是给模型看的说明：译文写完整串或只写名字
+   本身都算命中。否则带注释的译名永远过不了术语检查，同一句每次都被重翻、措辞不稳定。 */
+export function termVariants(value) {
+  const full = String(value == null ? '' : value).trim();
+  if (!full) return [];
+  const out = [full];
+  const core = full.replace(/\s*[（(][^（）()]*[）)]\s*$/, '').trim();
+  if (core && core !== full) out.push(core);
+  return out;
+}
+
 export function lineIssues(src, out, direction, terms) {
   const issues = [];
   const text = String(out == null ? '' : out).trim();
@@ -739,7 +750,9 @@ export function lineIssues(src, out, direction, terms) {
   if (hasNumberLoss(src, text)) issues.push('number');
   if (terms) {
     for (const key of Object.keys(terms)) {
-      if (key && String(src || '').indexOf(key) >= 0 && text.indexOf(terms[key]) < 0) {
+      if (!key || String(src || '').indexOf(key) < 0) continue;
+      const variants = termVariants(terms[key]);
+      if (variants.length && !variants.some(v => text.indexOf(v) >= 0)) {
         issues.push('term:' + key);
       }
     }

@@ -287,6 +287,13 @@ body.is-embed .ls-dock,
 body.is-embed .ls-dock-tr,
 body.is-embed .ls-list,
 body.is-embed #lsDockBtn { display: none !important; }
+/* 首页展示卡：听 / 读 / 跟读和精读、练句、设置属于阅读页 / 精听页；窗口态只留播放、译文、字幕与全屏。
+   全屏工具条（.ls-fsbar）不动，非 embed 页面也不受影响。 */
+body.is-embed #lsMode,
+body.is-embed .ls-learn-lbl,
+body.is-embed #lsExplain,
+body.is-embed #lsType,
+body.is-embed #lsGear { display: none !important; }
 .ls-empty { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
 /* 首页嵌入的演示：去掉导航和外层留白，只留播放器、控制条和字幕表 */
 body.is-embed header.nav { display: none; }
@@ -1758,6 +1765,9 @@ window.JPStudyUI = (function () {
       src: 'https://api.hcpthanks.ccwu.cc/song-audio/demo/host-v2.mp4',
       poster: './assets/demo/demo-host-v2.jpg',
       vtt: './assets/demo/host-v2.vtt',
+      /* 两个首页演示各带一份固定译文（与 vtt 同序；主播演示是中文 174 句，歌曲演示是日文 97 句）：
+         点「译」直接显示，不走 AI、匿名也能看 */
+      tr: './assets/demo/host-v2.zh.json',
       titleZh: '演示 · 天气播报', titleJa: 'デモ・天気予報',
       subZh: '点一句听一句；全屏、字幕表、假名都能试。', subJa: '文を押せば再生。全画面・字幕一覧・ふりがなも試せます。'
     },
@@ -1766,6 +1776,7 @@ window.JPStudyUI = (function () {
       src: 'https://api.hcpthanks.ccwu.cc/song-audio/demo/song-v2.mp4',
       poster: './assets/demo/demo-song-v2.jpg',
       vtt: './assets/demo/song-v2.vtt',
+      tr: './assets/demo/song-v2.ja.json',
       titleZh: '演示 · 蜡笔小新', titleJa: 'デモ・クレヨンしんちゃん',
       subZh: '中文动画，点一句听一句。', subJa: '中国語アニメを一文ずつ。'
     }
@@ -1883,7 +1894,7 @@ window.JPStudyUI = (function () {
   var MODE_KEY = 'jp-read-mode';
   var passArmed = true;
   /* 译文是整片模式：trOn 控制显隐，trRun 是正在跑的分块任务，trPending 标记等结果的句子 */
-  var trOn = false, trRun = null, trPending = {};
+  var trOn = false, trRun = null, trPending = {}, trTermsBusy = false;
   /* 跨块译名约定：公共材料来自 cue JSON 的 terms，上传内容由 /translate-glossary 生成 */
   var trackTerms = '';
   /* W72：识别纠错（误写=正写），随术语一起存服务端；保存时服务端立即修正已出字幕 */
@@ -2066,7 +2077,7 @@ window.JPStudyUI = (function () {
       var c = cues[i];
       if (!c) return null;
       var text = stripRubyMark(c.text);
-      var tr = aiCache[trKey(i)] || aiCache[trCacheKey(c.orig || c.text)] || c.zh || '';
+      var tr = transOf(i);
       var before = i > 0 ? stripRubyMark(cues[i - 1].text) : '';
       var after = i + 1 < cues.length ? stripRubyMark(cues[i + 1].text) : '';
       var ex = '';
@@ -2186,7 +2197,7 @@ window.JPStudyUI = (function () {
       },
       setQuality: function (m) { setQuality(m); },
       view: function () { return { capOff: capOff, trOn: trOn, solo: capOff && trOn, running: !!trRun, pending: Object.keys(trPending).length }; },
-      trText: function (i) { return aiCache[trKey(i)] || ''; },
+      trText: function (i) { return transOf(i); },
       seedTr: function (i, text) { aiCache[trKey(i)] = String(text || ''); saveAi(); mirrorForCur(); }
     };
   }
@@ -2306,17 +2317,36 @@ window.JPStudyUI = (function () {
     if (fi && !fi.value) fi.value = trackFix;
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
+      /* 上传任务导入的译文在 /ingest-cues 里叫 tr（W33），公共材料 / 演示叫 zh：都收进来，
+         下面 seed 进本机缓存，否则导入的译文永远显示不出来 */
       return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
-               text: t, orig: t, zh: String(c.zh || ''),
+               text: t, orig: t, zh: String(c.zh || c.tr || ''),
                flags: Array.isArray(c.flags) ? c.flags.slice() : [] };
     });
     applyCueEdits();
     syncFlagHint();
-    /* 公共材料随构建带了译文：直接种进本机缓存，点「译」不花钱、不发请求 */
+    trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
+    refreshLangMode();
+    /* 上次的术语约定也找回来：本机缓存的译文键（术语命中句带 termsTag）靠它对得上，
+       否则刷新后这些句子查不到旧译文，会被重新译一遍 */
+    if (!trackTerms && srcLangOf() !== 'zh') {
+      var savedTerms = '';
+      try { savedTerms = localStorage.getItem(TERMS_LS) || ''; } catch (e) { }
+      if (savedTerms) {
+        trackTerms = savedTerms;
+        if (ti && !ti.value) ti.value = trackTerms;
+      }
+    }
+    /* 公共材料 / 首页演示随构建带了固定译文：直接种进本机缓存（带术语与不带术语两个键），
+       点「译」不花钱、不发请求 */
     var seeded = false;
     cues.forEach(function (c, ci) {
       var seed = c.tr || c.zh;
-      if (seed && c.text === c.orig) { aiCache[trKey(ci)] = seed; seeded = true; }
+      if (seed && c.text === c.orig) {
+        aiCache[trKey(ci)] = seed;
+        aiCache[trKeyNoTerms(c.text)] = seed;
+        seeded = true;
+      }
     });
     if (seeded) saveAiSoon();
     if (!cues.length) {
@@ -2326,8 +2356,6 @@ window.JPStudyUI = (function () {
       if (DEMO) { buildMedia(''); bind(); }
       return;
     }
-    trackLang = (d.lang === 'ja' || d.lang === 'zh') ? d.lang : '';
-    refreshLangMode();
     upKey = (!DEMO && !TOPIC) ? String(d.key || '') : '';
     upUrl = (!DEMO && !TOPIC && d.media) ? String(d.media.up || '') : '';
     lowUrl = (!DEMO && !TOPIC && d.media) ? String(d.media.low || '') : '';
@@ -2356,6 +2384,10 @@ window.JPStudyUI = (function () {
     }
     setTimeout(postHeight, 120);
     setTimeout(postHeight, 800);
+    /* 上次开着译文：刷新后把还缺的句子接上（全都有译文时 startTrack 直接返回，不发请求） */
+    if (trOn && tok) {
+      setTimeout(function () { if (trOn && tok && !trRun) startTrack(); }, 0);
+    }
   }
 
   function parseVtt(text) {
@@ -2495,10 +2527,14 @@ window.JPStudyUI = (function () {
     var n = cues[i + 1];
     return (n && n.start > c.start) ? n.start : c.start + 2000;
   }
-  /* 改过句子之后，旧译文按原句存的；先找现句，再退回原句 */
+  /* 改过句子之后，旧译文按原句存的；先找现句，再退回原句。
+     带术语与不带术语两个键都找（固定译文、公共材料按不带术语的键存），最后才用 cue 自带的 zh */
   function transOf(i) {
-    var c = cues[i], v = aiCache[trKey(i)] || '';
-    if (!v && c.orig !== c.text) v = aiCache[trCacheKey(c.orig)] || '';
+    var c = cues[i];
+    if (!c) return '';
+    var v = aiCache[trKey(i)] || aiCache[trKeyNoTerms(c.text)] || '';
+    if (!v && c.orig !== c.text) v = aiCache[trCacheKey(c.orig)] || aiCache[trKeyNoTerms(c.orig)] || '';
+    if (!v) v = c.zh || '';
     return v;
   }
   /* 本地参与（只在本机）：页面显示前先套「我的译法」和「我的术语」 */
@@ -3086,11 +3122,20 @@ window.JPStudyUI = (function () {
   }
 
   if (DEMO) {
-    fetch(DEMO.vtt).then(function (r) {
+    var vttReq = fetch(DEMO.vtt).then(function (r) {
       if (!r.ok) throw new Error('vtt ' + r.status);
       return r.text();
-    }).then(function (txt) {
-      start({ ok: true, key: DEMO.src, status: 'ready', cues: parseVtt(txt) });
+    });
+    /* 固定译文（两个首页演示都有）与字幕并行取；没有或取不到就当没有，不挡字幕和播放器 */
+    var zhReq = DEMO.tr ? fetch(DEMO.tr).then(function (r) {
+      if (!r.ok) throw new Error('zh ' + r.status);
+      return r.json();
+    }).catch(function () { return null; }) : Promise.resolve(null);
+    Promise.all([vttReq, zhReq]).then(function (res) {
+      var list = parseVtt(res[0]);
+      var zh = (res[1] && res[1].length) ? res[1] : [];
+      list.forEach(function (c, i) { c.zh = String(zh[i] || ''); });
+      start({ ok: true, key: DEMO.src, status: 'ready', cues: list });
     }).catch(function () {
       /* 字幕拉不到也要把播放器搭起来：首页演示不能只剩一行错误提示。 */
       start({ ok: true, key: DEMO.src, status: 'ready', cues: [] });
@@ -3136,7 +3181,7 @@ window.JPStudyUI = (function () {
     if (trOn) {
       var anyTr = false;
       for (var ti = 0; ti < cues.length; ti++) {
-        if (aiCache[trKey(ti)]) { anyTr = true; break; }
+        if (transOf(ti)) { anyTr = true; break; }
       }
       if (!anyTr) {
         trOn = false;
@@ -3707,8 +3752,17 @@ window.JPStudyUI = (function () {
     return hit.join('\n');
   }
   /* 缓存键带上来源：同一句可能同时出现在歌曲和单元里，译文按材料各存一份，
-     不要把一首歌词的译法带进另一条材料 */
-  function trCacheKey(text) { return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + genreOf() + '|' + termsTag(text) + '|' + text); }
+     不要把一首歌词的译法带进另一条材料。
+     noTerms=true 时不带术语（固定译文 / 公共材料按这个键存，换了术语表也找得到） */
+  function trCacheKey(text, noTerms) {
+    return aiCacheKey('tr', srcLangOf() + '|' + cardSrcId() + '|' + genreOf() + '|' + (noTerms ? '' : termsTag(text)) + '|' + text);
+  }
+  function trKeyNoTerms(text) { return trCacheKey(text, true); }
+  /* 这一句有没有译文（只看当前句文本，不含原句回落）：整片译判断还缺哪些句用 */
+  function hasTr(i) {
+    var c = cues[i];
+    return !!(c && (aiCache[trKey(i)] || aiCache[trKeyNoTerms(c.text)]));
+  }
   /* 源语言以服务端转写时写下的 lang 为准；没有 lang 的老任务 / 池材料才看文本。
      与服务端 src/lang.js 同口径：短句（<1.5 秒或不足 4 字）不参与，按有效字符算假名占比，
      ≥ 0.2 判日语、否则中文；没有有效句时才看假名 / 中文常用字。 */
@@ -4110,11 +4164,80 @@ window.JPStudyUI = (function () {
     if (rest) out.push(rest);
     return out;
   }
+  /* 术语约定既放内存也存本机：刷新后要与已缓存的译文键对得上，否则术语命中句会查不到、重译 */
+  function useTerms(v) {
+    trackTerms = String(v || '');
+    try { if (trackTerms) localStorage.setItem(TERMS_LS, trackTerms); } catch (e) { }
+    var ti = document.getElementById('lsTermsInput');
+    if (ti && !ti.value) ti.value = trackTerms;
+  }
+  /* 全书等距 6 段 × 450 字 + 候选上下文；不再只取首尾 2000 字 */
+  function glossarySample(texts) {
+    var all = texts.join('\n'), out = [], i;
+    if (all.length <= 2700) out.push(all);
+    else {
+      var step = (all.length - 450) / 5;
+      for (i = 0; i < 6; i++) out.push(all.substr(Math.floor(step * i), 450));
+    }
+    var re = /[ァ-ヶー]{2,10}|[一-龥]{2,8}(?=さん|君|ちゃん|氏|先生|様|殿)|[一-龥]{2,8}(?=市|町|村|県|駅|山|川|寺|神社|公園|海岸)/g;
+    var seen = {}, ctx = [], used = 0, m;
+    while ((m = re.exec(all)) && ctx.length < 24) {
+      var w = m[0];
+      if (seen[w]) continue;
+      seen[w] = 1;
+      var s = Math.max(0, m.index - 40), e = Math.min(all.length, m.index + w.length + 40);
+      var c = all.slice(s, e).replace(/\s+/g, ' ');
+      if (used + c.length + 1 > 1200) break;
+      ctx.push(c); used += c.length + 1;
+    }
+    if (ctx.length) out.push('【候选上下文】' + ctx.join('\n'));
+    return out.join('\n').slice(0, 4000);
+  }
+  /* 首次整片译前整理一次译名，结果按采样文本缓存，第二次不再调模型 */
+  function ensureTerms(then) {
+    if (trackTerms) { then(); return; }
+    if (POOL_ID || TOPIC_ID) { then(); return; }
+    /* 中文材料不需要日语译名约定 */
+    if (srcLangOf() === 'zh') { then(); return; }
+    var hasTok = false;
+    try { hasTok = !!localStorage.getItem('jp-token'); } catch (e) { }
+    if (DEMO && !hasTok) { then(); return; }
+    var saved = '';
+    try { saved = localStorage.getItem(TERMS_LS) || ''; } catch (e) { }
+    if (saved) { useTerms(saved); then(); return; }
+    var texts = [], i;
+    for (i = 0; i < cues.length; i++) texts.push(stripRubyMark(cues[i].text));
+    var sample = glossarySample(texts);
+    if (!sample) { then(); return; }
+    var gkey = aiCacheKey('gl', sample);
+    if (aiCache[gkey]) { useTerms(aiCache[gkey]); then(); return; }
+    setTrInfo(T('整理译名……', '訳名を整理しています……'));
+    aiPost('/translate-glossary', { texts: [sample] }).then(function (g) {
+      if (g.ok && g.terms) {
+        useTerms(g.terms);
+        aiCache[gkey] = g.terms;
+        saveAiSoon();
+        saveTermsToServer();
+      }
+      then();
+    });
+  }
   function startTrack() {
     if (trRun || !cues.length) return;
+    /* 每一句都已有译文（公共材料 / 首页演示的固定译文）：不必整理译名，也不发请求 */
+    var missing = false;
+    for (var k = 0; k < cues.length; k++) { if (!hasTr(k)) { missing = true; break; } }
+    if (!missing) { setTrInfo(''); return; }
+    /* 先拿到术语再算缺哪些句：术语一变，带术语的句子就要按新键找本机缓存 */
+    if (trTermsBusy) return;
+    trTermsBusy = true;
+    ensureTerms(function () { trTermsBusy = false; runTrack(); });
+  }
+  function runTrack() {
+    if (trRun || !cues.length || !trOn) return;
     var todo = [];
     for (var i = 0; i < cues.length; i++) {
-      if (!aiCache[trKey(i)]) todo.push(i);
+      if (!hasTr(i)) todo.push(i);
     }
     if (!todo.length) { setTrInfo(''); return; }
 
@@ -4256,58 +4379,7 @@ window.JPStudyUI = (function () {
         next();
       });
     }
-    /* 全书等距 6 段 × 450 字 + 候选上下文；不再只取首尾 2000 字 */
-    function glossarySample(texts) {
-      var all = texts.join('\n'), out = [], i;
-      if (all.length <= 2700) out.push(all);
-      else {
-        var step = (all.length - 450) / 5;
-        for (i = 0; i < 6; i++) out.push(all.substr(Math.floor(step * i), 450));
-      }
-      var re = /[ァ-ヶー]{2,10}|[一-龥]{2,8}(?=さん|君|ちゃん|氏|先生|様|殿)|[一-龥]{2,8}(?=市|町|村|県|駅|山|川|寺|神社|公園|海岸)/g;
-      var seen = {}, ctx = [], used = 0, m;
-      while ((m = re.exec(all)) && ctx.length < 24) {
-        var w = m[0];
-        if (seen[w]) continue;
-        seen[w] = 1;
-        var s = Math.max(0, m.index - 40), e = Math.min(all.length, m.index + w.length + 40);
-        var c = all.slice(s, e).replace(/\s+/g, ' ');
-        if (used + c.length + 1 > 1200) break;
-        ctx.push(c); used += c.length + 1;
-      }
-      if (ctx.length) out.push('【候选上下文】' + ctx.join('\n'));
-      return out.join('\n').slice(0, 4000);
-    }
-    /* 首次整片译前整理一次译名，结果按采样文本缓存，第二次不再调模型 */
-    function ensureTerms(then) {
-      if (trackTerms) { then(); return; }
-      if (POOL_ID || TOPIC_ID) { then(); return; }
-      /* 中文材料不需要日语译名约定 */
-      if (srcLangOf() === 'zh') { then(); return; }
-      var hasTok = false;
-      try { hasTok = !!localStorage.getItem('jp-token'); } catch (e) { }
-      if (DEMO && !hasTok) { then(); return; }
-      var saved = '';
-      try { saved = localStorage.getItem(TERMS_LS) || ''; } catch (e) { }
-      if (saved) { trackTerms = saved; then(); return; }
-      var texts = [], i;
-      for (i = 0; i < cues.length; i++) texts.push(stripRubyMark(cues[i].text));
-      var sample = glossarySample(texts);
-      if (!sample) { then(); return; }
-      var gkey = aiCacheKey('gl', sample);
-      if (aiCache[gkey]) { trackTerms = aiCache[gkey]; then(); return; }
-      setTrInfo(T('整理译名……', '訳名を整理しています……'));
-      aiPost('/translate-glossary', { texts: [sample] }).then(function (g) {
-        if (g.ok && g.terms) {
-          trackTerms = g.terms;
-          aiCache[gkey] = g.terms;
-          saveAiSoon();
-          saveTermsToServer();
-        }
-        then();
-      });
-    }
-    ensureTerms(next);
+    next();
   }
   /* ---------- 精读面板（v5，与阅读页同一套 DOM）：跟随当前句，导航 / 译文 / 改写 / 核对 / 讲解 / 练句 ---------- */
   function setPanelStatus(t) { if (panelStatus) panelStatus.textContent = t || ''; }
@@ -4363,7 +4435,7 @@ window.JPStudyUI = (function () {
     if (!panelTrText || panelCur < 0 || !cues[panelCur]) return;
     var i = panelCur;
     var c = cues[i];
-    var raw = aiCache[trKey(i)] || '';
+    var raw = transOf(i);
     var shown = shownTr(i);
     var local = (window.JPLocal && window.JPLocal.get(localSrcKey(), c.text)) || {};
     var mine = !!(local.tr && shown && shown !== raw) || !!(local.tr && !raw);
@@ -4385,7 +4457,7 @@ window.JPStudyUI = (function () {
   function panelRewrite() {
     if (panelCur < 0 || !cues[panelCur]) return;
     var i = panelCur, c = cues[i];
-    var baseTr = aiCache[trKey(i)] || '';
+    var baseTr = transOf(i);
     var shown = shownTr(i);
     if (!window.JPStudyUI || !JPStudyUI.openRewrite) return;
     JPStudyUI.openRewrite({
@@ -4407,7 +4479,7 @@ window.JPStudyUI = (function () {
   function panelVerify() {
     if (panelCur < 0 || !cues[panelCur]) return;
     var i = panelCur, c = cues[i];
-    var tr = aiCache[trKey(i)] || '';
+    var tr = transOf(i);
     if (!tr) {
       if (window.JPStudyUI && JPStudyUI.toast) JPStudyUI.toast(T('这一句还没有译文，先点「译这句」。', 'この文にはまだ訳がありません。'));
       return;
@@ -4512,7 +4584,7 @@ window.JPStudyUI = (function () {
   function translateOne(i, done) {
     if (i < 0 || i >= cues.length) return;
     var text = stripRubyMark(cues[i].text);
-    if (aiCache[trKey(i)]) {
+    if (hasTr(i)) {
       if (cur !== i) { if (media) seek(i); else setCur(i); }
       if (done) done(true);
       return;
@@ -4705,7 +4777,7 @@ window.JPStudyUI = (function () {
     if (ltag === 'doubt') vb.classList.add('on-doubt');
     vb.addEventListener('click', function (e) {
       e.stopPropagation();
-      var tr = aiCache[trKey(i)] || '';
+      var tr = transOf(i);
       if (!tr) { msg(T('这一句还没有译文，先打开「译」。', 'この文にはまだ訳がありません。')); return; }
       if (!window.JPVerify) return;
       window.JPVerify.open(vb, {

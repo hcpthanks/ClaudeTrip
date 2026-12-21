@@ -4494,12 +4494,21 @@ async function aiTranslateTrack(env, uid, body, cors) {
 
   const cfg = await modelFor(env, 'ai.translate', env.EXPLAIN_MODEL || AI_MODEL_DEFAULT);
   const model = cfg.model || AI_MODEL_DEFAULT;
-  const cueHash = await cacheCuesHash(items);
+  /* cues_hash 按句算，与 /translate 单句同一口径。原先按整块 cues 算：同一句换个分块
+     （本机缓存残缺、中途刷新续译、改字幕、单句「译这句」后再整片译）就换键整块重翻，
+     同一句措辞跟着变、还多花额度。句子文本改了，text 本身也会让键变。 */
+  const cueHashByText = new Map();
+  for (const it of items) {
+    if (!cueHashByText.has(it.text)) {
+      cueHashByText.set(it.text, await cacheCuesHash([{ i: 0, text: it.text }]));
+    }
+  }
   const cacheV2 = flagOn((await loadFlags(env))['cache.v2']);
   const keyFor = async text => {
     const tag = await termsTagOf(matchedTerms(text));
     return translateCacheKey({
-      v2: cacheV2, to, model, promptVersion, genre, srcTag, termsTag: tag, cuesHash: cueHash, text
+      v2: cacheV2, to, model, promptVersion, genre, srcTag, termsTag: tag,
+      cuesHash: cueHashByText.get(text) || '', text
     });
   };
   const user = await loadUser(env, uid);
