@@ -240,6 +240,7 @@ body.ls-lock { overflow: hidden; overscroll-behavior: none; }
   align-items: center; justify-content: center; }
 .ls-ico { display: block; width: 20px; height: 20px; pointer-events: none; }
 .ls-ico-kana { font-size: 17px; line-height: 1; pointer-events: none; }
+.ls-ruby-lbl { display: none; }
 .ls-ico-pause { display: none; }
 [data-playing="1"] .ls-ico-play { display: none; }
 [data-playing="1"] .ls-ico-pause { display: block; }
@@ -970,6 +971,31 @@ html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcAssist, htm
 /* 首页展示卡（embed） */
 body.is-embed .ls-head { display: none; }
 body.is-embed .ls-bar { margin-top: 0; }
+/* 两个演示统一 16:9 舞台：歌曲 5:4 裁切铺满，取景略偏下保住画面里的底部字幕。
+   全屏（.fs / .pseudo-fs / :fullscreen）不匹配这些规则，仍按 object-fit: contain 完整显示。 */
+body.is-embed .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) { aspect-ratio: 16 / 9; height: auto; max-height: none; }
+body.is-embed .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) .ls-media { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: 50% 75%; cursor: pointer; }
+/* 首页展示卡工具条：对齐阅读页底部工具条，两行。
+   第一行：播放组 + 速度 / 范围 / 循环；第二行：译文 / 假名 / 字幕 / 全屏 四个等宽按钮。 */
+body.is-embed .ls-bar { padding: 10px 12px 12px; gap: 8px; }
+body.is-embed .ls-bar-row { flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
+body.is-embed .ls-bar .transport button { width: 34px; min-width: 34px; height: 34px; }
+body.is-embed .ls-bar .transport .play { width: 40px; min-width: 40px; height: 40px; }
+body.is-embed .ls-bar .pills { gap: 4px; }
+@media (min-width: 420px) {
+  body.is-embed .ls-bar .pills { border-left: 1px solid var(--line); padding-left: 10px; }
+}
+body.is-embed .ls-bar .pill, body.is-embed .ls-bar select.pill { height: 34px; min-height: 34px; padding: 0 7px; font-size: 12px; }
+body.is-embed .ls-loop-info:empty { display: none; }
+body.is-embed .ls-learn-row { border-top: 0; padding-top: 0; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; }
+body.is-embed .ls-learn-row .dock-act,
+body.is-embed .ls-learn-row .ls-tool { flex: 1 1 0; min-width: 0; height: 40px; min-height: 40px; padding: 0 4px; border-radius: 10px; font-size: 13px; }
+body.is-embed .ls-ruby-lbl { display: inline; }
+body.is-embed .ls-ico-kana { display: none; }
+@media (max-width: 820px), (pointer: coarse) {
+  body.is-embed .ls-learn-row .dock-act,
+  body.is-embed .ls-learn-row .ls-tool { min-height: 44px; height: 44px; }
+}
 /* 手机 */
 @media (max-width: 820px) {
   .ls-head { padding: 10px 4px 12px; }
@@ -1303,7 +1329,7 @@ body.is-embed #lsAssist, body.is-embed #lsHandoff { display: none !important; }
       <p class="ls-dock-tr" id="lsDockTr" hidden></p>
       <p class="ls-dock-empty" id="lsDockEmpty" hidden></p>
     </div>
-    <div class="ls-bar" id="lsBar" hidden><div class="ls-bar-row"><div class="seg" id="lsMode" role="group" aria-label="听读模式" data-zh-aria="听读模式" data-ja-aria="聞く・読む"><button type="button" data-mode="listen" aria-pressed="false" data-zh-title="听：只看字幕" data-ja-title="聴く：字幕だけ" title="听：只看字幕"><span data-zh>听</span><span data-ja>聴く</span></button><button type="button" data-mode="read" aria-pressed="true" data-zh-title="读" data-ja-title="読む" title="读"><span data-zh>读</span><span data-ja>読む</span></button><button type="button" data-mode="shadow" aria-pressed="false" data-zh-title="跟读：播一句，留白" data-ja-title="あと読み：一文ごとに間を空ける" title="跟读：播一句，留白"><span data-zh>跟读</span><span data-ja>あと読み</span></button></div><div class="transport" role="group" aria-label="播放控制" data-zh-aria="播放控制" data-ja-aria="再生操作"><button class="ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn play" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn" id="lsStop" type="button" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button></div><div class="pills"><select class="ls-speed pill" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select><select class="ls-speed pill" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed pill" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select></div><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed pill" id="lsQuality" hidden aria-label="画质" data-zh-aria="画质" data-ja-aria="画質"><option value="auto" selected data-zh="自动" data-ja="自動">自动</option><option value="low" data-zh="流畅" data-ja="軽い">流畅</option><option value="orig" data-zh="原画" data-ja="原画">原画</option></select><button class="ls-tool ls-btn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名" data-zh-title="假名" data-ja-title="ふりがな" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span></button><button class="ls-tool ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><span data-zh>字幕</span><span data-ja>字幕</span></button><button class="ls-tool ls-btn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><span data-zh>字幕栏</span><span data-ja>字幕パネル</span></button><button class="ls-tool ls-btn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏" data-zh-title="全屏" data-ja-title="全画面" title="全屏"><span data-zh>全屏</span><span data-ja>全画面</span></button></div><div class="ls-bar-row ls-learn-row"><span class="ls-learn-lbl"><span data-zh>学习</span><span data-ja>学習</span></span><button class="dock-act ls-btn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译文" data-ja-aria="訳" aria-label="译文" data-zh-title="显示 / 隐藏译文；整片译带上下文翻译全部字幕" data-ja-title="訳の表示・非表示／全体を前後と一緒に訳す" title="显示 / 隐藏译文；整片译带上下文翻译全部字幕"><span data-zh>译文</span><span data-ja>訳</span></button><button class="dock-act ls-btn" id="lsExplain" type="button" aria-pressed="false" data-zh-aria="精读" data-ja-aria="精読" aria-label="精读" data-zh-title="精读当前句：译文、讲解、练句" data-ja-title="今の文を精読：訳・解説・入力練習" title="精读当前句：译文、讲解、练句"><span data-zh>精读</span><span data-ja>精読</span></button><button class="dock-act ls-btn" id="lsAssist" type="button" data-zh-aria="助手" data-ja-aria="アシスタント" aria-label="助手" data-zh-title="双语助手：带上这条字幕去提问" data-ja-title="バイリンガルアシスタント：この字幕を持って質問" title="双语助手：带上这条字幕去提问"><span data-zh>助手</span><span data-ja>アシスタント</span></button><button class="dock-act ls-btn" id="lsType" type="button" data-zh-aria="练句" data-ja-aria="入力練習" aria-label="练句" data-zh-title="用当前句练打字" data-ja-title="今の文でタイピング練習" title="用当前句练打字"><span data-zh>练句</span><span data-ja>入力</span></button><button class="dock-gear ls-btn" id="lsGear" type="button" data-zh-aria="精听设置" data-ja-aria="精聴設定" aria-label="精听设置" data-zh-title="精听设置" data-ja-title="精聴設定" title="精听设置"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button></div></div>
+    <div class="ls-bar" id="lsBar" hidden><div class="ls-bar-row"><div class="seg" id="lsMode" role="group" aria-label="听读模式" data-zh-aria="听读模式" data-ja-aria="聞く・読む"><button type="button" data-mode="listen" aria-pressed="false" data-zh-title="听：只看字幕" data-ja-title="聴く：字幕だけ" title="听：只看字幕"><span data-zh>听</span><span data-ja>聴く</span></button><button type="button" data-mode="read" aria-pressed="true" data-zh-title="读" data-ja-title="読む" title="读"><span data-zh>读</span><span data-ja>読む</span></button><button type="button" data-mode="shadow" aria-pressed="false" data-zh-title="跟读：播一句，留白" data-ja-title="あと読み：一文ごとに間を空ける" title="跟读：播一句，留白"><span data-zh>跟读</span><span data-ja>あと読み</span></button></div><div class="transport" role="group" aria-label="播放控制" data-zh-aria="播放控制" data-ja-aria="再生操作"><button class="ls-ibtn" id="lsPrev" type="button" data-zh-aria="上一句" data-ja-aria="前の文" aria-label="上一句" data-zh-title="上一句" data-ja-title="前の文" title="上一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14l-9-7z" fill="currentColor" stroke="none"/><rect x="5" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn play" id="lsPlay" type="button" data-playing="0" data-zh-aria="播放" data-ja-aria="再生" aria-label="播放" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" title="播放 / 暂停"><svg class="ls-ico ls-ico-play" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><svg class="ls-ico ls-ico-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="6" width="3.4" height="12" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn" id="lsNext" type="button" data-zh-aria="下一句" data-ja-aria="次の文" aria-label="下一句" data-zh-title="下一句" data-ja-title="次の文" title="下一句"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.6" y="5" width="2.4" height="14" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="ls-ibtn" id="lsStop" type="button" data-zh-aria="停止" data-ja-aria="停止" aria-label="停止" data-zh-title="停止：回到本句开头" data-ja-title="停止：この文の頭に戻る" title="停止：回到本句开头"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button></div><div class="pills"><select class="ls-speed pill" id="lsSpeed" aria-label="速度" data-zh-aria="速度" data-ja-aria="速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select><select class="ls-speed pill" id="lsScope" aria-label="重复范围" data-zh-aria="重复范围" data-ja-aria="くり返しの範囲"><option value="cue" selected data-zh="本句" data-ja="この文">本句</option><option value="track" data-zh="整首" data-ja="全体">整首</option></select><select class="ls-speed pill" id="lsLoopSel" aria-label="重复次数" data-zh-aria="重复次数" data-ja-aria="くり返す回数"><option value="0" selected data-zh="不循环" data-ja="リピートなし">不循环</option><option value="3" data-zh="3 次" data-ja="3 回">3 次</option><option value="5" data-zh="5 次" data-ja="5 回">5 次</option><option value="10" data-zh="10 次" data-ja="10 回">10 次</option><option value="20" data-zh="20 次" data-ja="20 回">20 次</option><option value="-1" data-zh="无限" data-ja="無限">无限</option></select></div><span class="ls-loop-info" id="lsLoopInfo" aria-live="polite"></span><span class="ls-tr-info" id="lsTrInfo" aria-live="polite" hidden></span><span class="ls-pos" id="lsPos">– / –</span><select class="ls-speed pill" id="lsQuality" hidden aria-label="画质" data-zh-aria="画质" data-ja-aria="画質"><option value="auto" selected data-zh="自动" data-ja="自動">自动</option><option value="low" data-zh="流畅" data-ja="軽い">流畅</option><option value="orig" data-zh="原画" data-ja="原画">原画</option></select><button class="ls-tool ls-btn" id="lsRuby" type="button" aria-pressed="false" data-zh-aria="假名" data-ja-aria="かな" aria-label="假名" data-zh-title="假名" data-ja-title="ふりがな" title="假名"><span class="ls-ico-kana" aria-hidden="true">あ</span><span class="ls-ruby-lbl" data-zh>假名</span><span class="ls-ruby-lbl" data-ja>かな</span></button><button class="ls-tool ls-btn" id="lsCapToggle" type="button" aria-pressed="true" data-zh-aria="字幕" data-ja-aria="字幕" aria-label="字幕" data-zh-title="字幕开关" data-ja-title="字幕の表示" title="字幕开关"><span data-zh>字幕</span><span data-ja>字幕</span></button><button class="ls-tool ls-btn" id="lsDockBtn" type="button" aria-pressed="false" data-zh-aria="字幕栏" data-ja-aria="字幕パネル" aria-label="字幕栏" data-zh-title="把当前句和译文展开到播放器下面" data-ja-title="今の文と訳をプレーヤーの下に開く" title="把当前句和译文展开到播放器下面"><span data-zh>字幕栏</span><span data-ja>字幕パネル</span></button><button class="ls-tool ls-btn" id="lsFs" type="button" data-zh-aria="全屏" data-ja-aria="全画面" aria-label="全屏" data-zh-title="全屏" data-ja-title="全画面" title="全屏"><span data-zh>全屏</span><span data-ja>全画面</span></button></div><div class="ls-bar-row ls-learn-row"><span class="ls-learn-lbl"><span data-zh>学习</span><span data-ja>学習</span></span><button class="dock-act ls-btn" id="lsTrans" type="button" aria-pressed="false" data-zh-aria="译文" data-ja-aria="訳" aria-label="译文" data-zh-title="显示 / 隐藏译文；整片译带上下文翻译全部字幕" data-ja-title="訳の表示・非表示／全体を前後と一緒に訳す" title="显示 / 隐藏译文；整片译带上下文翻译全部字幕"><span data-zh>译文</span><span data-ja>訳</span></button><button class="dock-act ls-btn" id="lsExplain" type="button" aria-pressed="false" data-zh-aria="精读" data-ja-aria="精読" aria-label="精读" data-zh-title="精读当前句：译文、讲解、练句" data-ja-title="今の文を精読：訳・解説・入力練習" title="精读当前句：译文、讲解、练句"><span data-zh>精读</span><span data-ja>精読</span></button><button class="dock-act ls-btn" id="lsAssist" type="button" data-zh-aria="助手" data-ja-aria="アシスタント" aria-label="助手" data-zh-title="双语助手：带上这条字幕去提问" data-ja-title="バイリンガルアシスタント：この字幕を持って質問" title="双语助手：带上这条字幕去提问"><span data-zh>助手</span><span data-ja>アシスタント</span></button><button class="dock-act ls-btn" id="lsType" type="button" data-zh-aria="练句" data-ja-aria="入力練習" aria-label="练句" data-zh-title="用当前句练打字" data-ja-title="今の文でタイピング練習" title="用当前句练打字"><span data-zh>练句</span><span data-ja>入力</span></button><button class="dock-gear ls-btn" id="lsGear" type="button" data-zh-aria="精听设置" data-ja-aria="精聴設定" aria-label="精听设置" data-zh-title="精听设置" data-ja-title="精聴設定" title="精听设置"><svg class="ls-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button></div></div>
   </section>
   <p class="ls-flags" id="lsFlagsHint" hidden></p>
   <p class="ls-patsum" id="lsPatSum" hidden></p>
@@ -1787,8 +1813,9 @@ window.JPStudyUI = (function () {
   var TOPIC = null;
   if (!id && TOPIC_ID) id = TOPIC_ID;
   if (!id && POOL_ID) id = POOL_ID;
-  if (qs.get('embed') === '1') document.body.classList.add('is-embed');
-  if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+  var EMBED = qs.get('embed') === '1';
+  if (EMBED) document.body.classList.add('is-embed');
+  if (EMBED) document.documentElement.classList.add('is-embed');
   var tok = '';
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
 
@@ -1809,6 +1836,14 @@ window.JPStudyUI = (function () {
   var rubyBtn = document.getElementById('lsRuby');
   var capToggle = document.getElementById('lsCapToggle');
   var fsBtn = document.getElementById('lsFs');
+  /* 首页展示卡：窗口态工具条分两行（第一行播放组 + 速度 / 范围 / 循环，第二行四个等宽按钮）。
+     假名 / 字幕 / 全屏在原 DOM 里和播放组同一行；只在 embed 挪到第二行，精听页其它入口不变。 */
+  if (EMBED) {
+    var learnRow = document.querySelector('.ls-learn-row');
+    [rubyBtn, capToggle, fsBtn].forEach(function (b) {
+      if (b && learnRow) learnRow.appendChild(b);
+    });
+  }
   var speedEl = document.getElementById('lsSpeed');
   var qualitySel = document.getElementById('lsQuality');
   var upKey = '';
@@ -3160,14 +3195,19 @@ window.JPStudyUI = (function () {
     var isVideo = /\.(mp4|mov|webm|mkv)$/.test(k);
     media = document.createElement(isVideo ? 'video' : 'audio');
     media.className = 'ls-media' + (isVideo ? '' : ' is-audio');
-    media.controls = true;
+    /* 首页展示卡不用浏览器原生控制条（和下方自绘按钮重复，还压住画面里的字幕）：
+       隐藏原生条，点画面播放 / 暂停。其它页面保留原生控制条。 */
+    media.controls = !EMBED;
+    if (EMBED && isVideo) media.addEventListener('click', function () {
+      cancelShadow();
+      if (media.paused) playMedia(); else media.pause();
+    });
     /* 原生全屏只放大 <video>，会把页面自绘的字幕和字幕表挡在外面；全屏统一走外面的「全屏」键 */
     media.setAttribute('controlslist', 'nofullscreen nodownload noremoteplayback');
     media.disablePictureInPicture = true;
     /* 首页嵌入的两个演示视频：桌面端点播放才拉流，避免两个 3 分钟 mp4 同时抢带宽；
-       触屏（iPad / iPhone / 安卓）原生控件点播放不会经过页面按钮，必须一开始就挂上 src，
-       否则点视频原生播放键没有片源、无法播放。 */
-    var embedLazy = DEMO && qs.get('embed') === '1'
+       触屏（iPad / iPhone / 安卓）一开始就挂上 src，点自绘播放键或画面就能直接播。 */
+    var embedLazy = DEMO && EMBED
       && !isIOS() && !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     media.preload = DEMO ? (embedLazy ? 'none' : 'metadata') : 'auto';
     media.setAttribute('playsinline', '');
@@ -3543,6 +3583,10 @@ window.JPStudyUI = (function () {
       if (!b) return;
       var ico = b.querySelector('.ls-ico-kana');
       if (ico) ico.textContent = isZh ? '拼' : 'あ';
+      var lz = b.querySelector('.ls-ruby-lbl[data-zh]');
+      var lj = b.querySelector('.ls-ruby-lbl[data-ja]');
+      if (lz) lz.textContent = isZh ? '拼音' : '假名';
+      if (lj) lj.textContent = isZh ? 'ピンイン' : 'ふりがな';
       b.setAttribute('aria-label', T(zh, ja));
       b.setAttribute('title', T(tzh, tja));
       b.setAttribute('data-zh-aria', zh);
