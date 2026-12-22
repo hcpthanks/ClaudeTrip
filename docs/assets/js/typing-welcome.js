@@ -10,7 +10,7 @@
   function queueLabel(q) {
     if (q.kind === "set") return T("练习组", "練習セット");
     if (q.kind === "wrong") return T("错题本", "間違い帳");
-    if (q.kind === "review") return T("错题复习", "間違い復習");
+    if (q.kind === "review") return T("今日复习", "今日の復習");
     if (q.kind === "mine") return T("我的句子", "マイ文庫");
     return "";
   }
@@ -43,10 +43,15 @@
     setCount("tySrcWrongN", root.TypingWrong ? root.TypingWrong.entries(s.lang).length : 0);
     setCount("tySrcReviewN", root.TypingReview ? root.TypingReview.entries(s.lang).length : 0);
   }
+  function setWelcomeMode(on) {
+    var page = document.querySelector(".ty-page");
+    if (page) page.classList.toggle("is-welcome", !!on);
+  }
   function show() {
     var s = S();
     s.welcome = true;
     s.current = null; s.index = -1; s.done = false; s.feed = null; s.queue = null; s.last = null;
+    setWelcomeMode(true);
     $("tyWelcome").hidden = false;
     $("tyEmpty").hidden = true;
     $("tyPractice").hidden = true;

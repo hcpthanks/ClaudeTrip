@@ -274,7 +274,7 @@
     }
     if (tab === "mine") return T("我的句子 · 勾选后一起练；改标签和导出去资料池", "マイ文庫 · 選んでまとめて練習。ラベルと書き出しは資料庫で");
     if (tab === "wrong") return T("错题本 · 打错的句子，按错次排", "間違い帳 · 間違えた文を回数順");
-    if (tab === "review") return T("错题复习 · 按 1 · 3 · 7 天到期", "間違い復習 · 1・3・7 日で期限");
+    if (tab === "review") return T("今日复习 · 按 1 · 3 · 7 天到期", "今日の復習 · 1・3・7 日で期限");
     var set = TS() ? TS().load() : null;
     return set ? T("练习组 · " + set.items.length + " 句", "練習セット · " + set.items.length + " 文") : "";
   }

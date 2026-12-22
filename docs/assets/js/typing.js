@@ -110,8 +110,13 @@
   function renderMeta() { if (HM) HM.meta(); }
   function updateWelcome() { if (HM) HM.update(); }
   function showWelcome() { if (HM) HM.show(); }
+  function setWelcomeMode(on) {
+    var page = document.querySelector(".ty-page");
+    if (page) page.classList.toggle("is-welcome", !!on);
+  }
   function showEmpty(text, withPick) {
     S.welcome = false;
+    setWelcomeMode(false);
     $("tyWelcome").hidden = true;
     $("tySetSummary").hidden = true;
     $("tyEmpty").hidden = false; $("tyEmptyText").textContent = text; $("tyEmptyPick").hidden = !withPick;
@@ -128,6 +133,7 @@
     closePicker();
     hideEmpty();
     S.welcome = false;
+    setWelcomeMode(false);
     if ($("tyWelcome")) $("tyWelcome").hidden = true;
     if ($("tySetSummary")) $("tySetSummary").hidden = true;
     $("tyPractice").hidden = true;
@@ -251,6 +257,7 @@
     closePicker();
     hideEmpty();
     S.welcome = false;
+    setWelcomeMode(false);
     if ($("tyWelcome")) $("tyWelcome").hidden = true;
     if ($("tySetSummary")) $("tySetSummary").hidden = true;
     if (it.lang) S.lang = it.lang;
@@ -603,7 +610,15 @@
     var cards = document.querySelectorAll("#tyWelcome .ty-src-card");
     for (var k = 0; k < cards.length; k++) {
       (function (card) {
-        card.addEventListener("click", function () { openPickerTab(card.getAttribute("data-src")); });
+        card.addEventListener("click", function () {
+          var src = card.getAttribute("data-src");
+          if (src === "review") {
+            var due = RV ? RV.entries(S.lang).length : 0;
+            openPickerTab(due > 0 ? "review" : "wrong");
+          } else {
+            openPickerTab(src);
+          }
+        });
       })(cards[k]);
     }
     $("tyTheme").addEventListener("click", toggleTheme);

@@ -27,6 +27,64 @@
 .pay-steps li{padding-left:22px;position:relative}
 .pay-steps li::before{content:attr(data-n);position:absolute;left:0;color:var(--accent);font-weight:700}
 .pay-cta[disabled]{opacity:.55;cursor:not-allowed}
+/* 分类选择：先选大块，再在大块里选具体一项 */
+.pay-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.pay-cat{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:13px 14px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.pay-cat:hover{border-color:var(--line-strong)}
+.pay-cat.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pay-cat-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pay-cat-name{font-size:14.5px;font-weight:600;line-height:1.4}
+.pay-cat-flag{font-size:11px;line-height:1.5;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:0 7px;white-space:nowrap}
+.pay-cat-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.pay-cat-price{font-family:var(--serif);font-size:20px;line-height:1.3;margin-top:3px;white-space:nowrap}
+.pay-cat-price small{font-family:var(--sans);font-size:11px;color:var(--muted);margin-left:2px}
+.pay-cat.on .pay-cat-price{color:var(--accent)}
+.pay-subs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pay-subs[hidden],.pay-opts[hidden]{display:none!important}
+.pay-chip{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+.pay-chip:hover{border-color:var(--accent);color:var(--accent)}
+.pay-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.pay-opts{display:grid;gap:8px;margin:0 0 14px}
+.pay-opt{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pay-opt:hover{border-color:var(--line-strong)}
+.pay-opt.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pay-opt-radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;position:relative}
+.pay-opt.on .pay-opt-radio{border-color:var(--accent)}
+.pay-opt.on .pay-opt-radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+.pay-opt-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pay-opt-name{font-size:14.5px;font-weight:600;line-height:1.45}
+.pay-opt-desc{font-size:12.5px;color:var(--muted);line-height:1.5}
+.pay-opt-price{font-family:var(--serif);font-size:20px;line-height:1.2;white-space:nowrap}
+@media (max-width: 560px) {
+  .pay-cats{grid-template-columns:1fr;gap:8px}
+  .pay-cat{flex-direction:row;align-items:center;gap:10px;padding:12px 14px}
+  .pay-cat-top{flex:none}
+  .pay-cat-desc{flex:1 1 auto;min-width:0;text-align:right}
+  .pay-cat-price{margin-top:0;flex:none;font-size:18px}
+  .pay-cat-price small{display:none}
+}
+.pay-tabs[hidden],.pay-steps[hidden],.pay-wait[hidden]{display:none!important}
+.pay-wait{margin:0 0 16px;padding:15px 18px;border:1px dashed var(--line-strong);border-radius:12px;background:var(--paper);color:var(--ink-soft);font-size:13.5px;line-height:1.8}
+.pay-wait b{display:block;margin:0 0 3px;font-size:14.5px;color:var(--ink)}
+/* 收费项目一览：把站里每个功能现在免费多少、怎么收费列清楚 */
+.pay-guide{margin:44px 0 0;max-width:640px}
+.pay-guide h2{margin:0 0 6px;font-family:var(--serif);font-size:20px;font-weight:600}
+.pay-guide-lead{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.75}
+.pay-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.65}
+.pay-table th{padding:0 12px 8px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600;text-align:left;white-space:nowrap}
+.pay-table td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-soft)}
+.pay-table td:first-child{width:6.5em;color:var(--ink);font-weight:600}
+.pay-table tr:last-child td{border-bottom:0}
+.pay-td-lbl{display:none;color:var(--muted);font-size:12px;margin-right:6px}
+.pay-guide-note{margin:12px 0 0;color:var(--muted);font-size:12px;line-height:1.75}
+@media (max-width: 560px) {
+  .pay-guide{margin-top:32px}
+  .pay-table thead{display:none}
+  .pay-table tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+  .pay-table td{display:block;padding:2px 0;border:0}
+  .pay-table td:first-child{width:auto;padding-bottom:3px}
+  .pay-td-lbl{display:inline}
+}
 </style>
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -201,24 +259,46 @@
   <div class="pay-head">
     <p class="eyebrow" data-zh="通票与加购" data-ja="定期券と追加購入"></p>
     <h1 id="payHeadline" data-zh="一百块，两年，讲解多十倍。" data-ja="百元で、二年。解説は十倍。"></h1>
-    <p id="payLead" data-zh="读书和朗读一直开着，不收费。通票管的是 AI：讲解每天一百次，翻译每天六百次，两年有效，另送 60 分钟精听转写。音色和精听包在下面单独选，需要时再开。" data-ja="読書と朗読はずっと開いています。無料です。定期券が増やすのは AI の回数：解説は一日百回、翻訳は一日六百回、二年間。精聴の転写六十分も一度だけ付きます。音声と精聴パックは下で別に選べます。必要になってからで大丈夫です。"></p>
+    <p id="payLead" data-zh="读书和朗读一直开着，不收费。通票管的是 AI：讲解每天一百次，翻译每天六百次，两年有效，另送 60 分钟精听转写。精听包和整包在下面另选，需要时再开。" data-ja="読書と朗読はずっと開いています。無料です。定期券が増やすのは AI の回数：解説は一日百回、翻訳は一日六百回、二年間。精聴の転写六十分も一度だけ付きます。精聴パックとセットは下で選べます。必要になってからで大丈夫です。"></p>
   </div>
   <div class="pay-card">
-    <div class="pay-sku-wrap">
-      <label for="paySku" data-zh="购买项目" data-ja="購入するもの"></label>
-      <select class="pay-sku" id="paySku">
-        <option value="pass">阅读通票 · ¥100 / 2 年 · 読書定期券</option>
-        <option value="ingest">精听包 · ¥50 / 1 年 · 精聴パック</option>
+    <select class="pay-sku" id="paySku" hidden>
+      <option value="pass">阅读通票 · ¥100 / 2 年 · 読書定期券</option>
+      <option value="ingest">精听包 · ¥50 / 1 年 · 精聴パック</option>
 
         <option value="store100">轻量存储 100G · ¥198 / 1 年 · 100GB</option>
-        <option value="store500">中量存储 500G · ¥898 / 1 年 · 500GB</option>
-        <option value="store1t">大容量存储 1T · ¥1798 / 1 年 · 1TB</option>
-        <option value="asr1000">转写加购 · 1000 分钟 · ¥20</option>
-        <option value="asr3000">转写加购 · 3000 分钟 · ¥58</option>
-        <option value="asr10000">转写加购 · 10000 分钟 · ¥168</option>
-        <option value="voice">AI 人声 · ¥10 / 200 分钟 · AIボイス</option>
-      </select>
+      <option value="store500">中量存储 500G · ¥898 / 1 年 · 500GB</option>
+      <option value="store1t">大容量存储 1T · ¥1798 / 1 年 · 1TB</option>
+      <option value="asr1000">转写加购 · 1000 分钟 · ¥20</option>
+      <option value="asr3000">转写加购 · 3000 分钟 · ¥58</option>
+      <option value="asr10000">转写加购 · 10000 分钟 · ¥168</option>
+      <option value="voice">AI 人声 · ¥10 / 200 分钟 · AIボイス</option>
+      <option value="bundle">整包 · 筹备中（暂未开放）</option>
+    </select>
+    <div class="pay-cats" role="tablist" aria-label="买什么" data-zh-aria="买什么" data-ja-aria="何を買うか">
+      <button type="button" class="pay-cat on" data-cat="pass" role="tab" aria-selected="true">
+        <span class="pay-cat-top"><span class="pay-cat-name"><span data-zh>阅读通票</span><span data-ja>読書定期券</span></span></span>
+        <span class="pay-cat-desc"><span data-zh>讲解 · 翻译</span><span data-ja>解説・翻訳</span></span>
+        <span class="pay-cat-price">¥100 <small><span data-zh>/ 2 年</span><span data-ja>/ 2年</span></small></span>
+      </button>
+      <button type="button" class="pay-cat" data-cat="listen" role="tab" aria-selected="false">
+        <span class="pay-cat-top"><span class="pay-cat-name"><span data-zh>精听</span><span data-ja>精聴</span></span></span>
+        <span class="pay-cat-desc"><span data-zh>转写 · 存储 · 音色</span><span data-ja>転写・容量・音声</span></span>
+        <span class="pay-cat-price">¥10 <small><span data-zh>起</span><span data-ja>〜</span></small></span>
+      </button>
+      <button type="button" class="pay-cat" data-cat="bundle" role="tab" aria-selected="false">
+        <span class="pay-cat-top"><span class="pay-cat-name"><span data-zh>整包</span><span data-ja>セット</span></span><span class="pay-cat-flag"><span data-zh>筹备中</span><span data-ja>準備中</span></span></span>
+        <span class="pay-cat-desc"><span data-zh>阅读 · 精听 · 助手 · 打字 · 人声</span><span data-ja>読書・精聴・助手・タイピング・音声</span></span>
+        <span class="pay-cat-price"><span data-zh>待定</span><span data-ja>未定</span></span>
+      </button>
     </div>
+    <div class="pay-subs" id="paySubs" role="tablist" aria-label="精听分类" data-zh-aria="精听分类" data-ja-aria="精聴の種類" hidden>
+      <button type="button" class="pay-chip on" data-sub="ingest" role="tab" aria-selected="true"><span data-zh>精听包</span><span data-ja>精聴パック</span></button>
+      <button type="button" class="pay-chip" data-sub="store" role="tab" aria-selected="false"><span data-zh>存储空间</span><span data-ja>ストレージ</span></button>
+      <button type="button" class="pay-chip" data-sub="asr" role="tab" aria-selected="false"><span data-zh>转写分钟</span><span data-ja>転写分数</span></button>
+      <button type="button" class="pay-chip" data-sub="voice" role="tab" aria-selected="false"><span data-zh>AI 人声</span><span data-ja>AIボイス</span></button>
+    </div>
+    <div class="pay-opts" id="payOpts" hidden></div>
     <div class="pay-price"><b id="payPriceMain">¥100</b><span id="payPriceSub" data-zh-html="2 年 · 讲解 100 次/日 · 翻译 600 次/日<br>海外 PayPal：US$20" data-ja-html="2年・解説 100回/日・翻訳 600回/日<br>海外 PayPal：US$20">2 年 · 讲解 100 次/日 · 翻译 600 次/日<br>海外 PayPal：US$20</span></div>
     <ul class="pay-list" id="payList">
       <li data-zh="AI 讲解：免费每天 10 次，通票 100 次" data-ja="AI 解説：無料は一日 10 回、定期券は 100 回">AI 讲解：免费每天 10 次，通票 100 次</li>
@@ -227,6 +307,11 @@
       <li data-zh="两年有效，站里所有的书都算" data-ja="二年有効、どの本にも">两年有效，站里所有的书都算</li>
       <li data-zh="AI 音色不含在内，按分钟另开" data-ja="AI 音声は含みません。分単位で別途">AI 音色不含在内，按分钟另开</li>
     </ul>
+    <div class="pay-wait" id="payWait" hidden>
+      <b><span data-zh>整包还没开放购买</span><span data-ja>セットはまだ販売していません</span></b>
+      <span data-zh>整包打算把阅读、精听、助手、打字、AI 人声放在一起，每一项的用量和成本还在核算，价格和开通方式定下来再开放。现在想读或想听，上面直接选「阅读通票」或「精听」就能付款；下面也把每个功能现在怎么收费列清楚了。</span>
+      <span data-ja>セットは読書・精聴・アシスタント・タイピング・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格と開通方法が決まってから販売します。今は上の「読書定期券」か「精聴」を選んで支払えます。下に各機能の現在の料金も書いています。</span>
+    </div>
 
     <div class="pay-tabs" role="tablist">
       <button type="button" class="pay-tab on" data-ch="wechat" role="tab" data-zh="国内 · 微信" data-ja="中国国内・WeChat"></button>
@@ -270,6 +355,73 @@
     <p class="pay-note" id="payVoiceNote" hidden><span data-zh>AI 人声按分钟计费，从付款的账号里扣，两年内有效；同一句重听不重复扣。它不含阅读通票，通票也不含它。</span><span data-ja>AIボイスは分単位の課金で、支払ったアカウントから引きます。有効期間は二年。同じ文の聞き直しは二重に引きません。読書定期券とは別の商品です。</span></p>
     <a class="pay-back" href="./index.html">← <span data-zh>返回书库</span><span data-ja>本棚へ戻る</span></a>
   </div>
+
+  <section class="pay-guide" aria-labelledby="payGuideH">
+    <h2 id="payGuideH"><span data-zh>每个功能现在怎么收费</span><span data-ja>各機能の現在の料金</span></h2>
+    <p class="pay-guide-lead"><span data-zh>阅读和朗读一直免费，不限时。下面是站里现在实际执行的免费额度和价格；整包还在核算，开放前先按这些单独买。</span><span data-ja>読書と朗読はいつも無料、時間制限なしです。下は現在実際に適用している無料枠と価格です。セットはまだ計算中のため、開始前はこちらを単独で買えます。</span></p>
+    <table class="pay-table">
+      <thead>
+        <tr>
+          <th><span data-zh>功能</span><span data-ja>機能</span></th>
+          <th><span data-zh>免费</span><span data-ja>無料</span></th>
+          <th><span data-zh>付费</span><span data-ja>有料</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span data-zh>阅读与朗读</span><span data-ja>読書と朗読</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>不限时，不收费</span><span data-ja>時間制限なし・無料</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>一直开着，不用买</span><span data-ja>ずっと使えます。購入不要</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>AI 讲解</span><span data-ja>AI 解説</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>10 次/日</span><span data-ja>一日 10 回</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 100 次/日</span><span data-ja>定期券 一日 100 回</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>AI 翻译</span><span data-ja>AI 翻訳</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>60 次/日</span><span data-ja>一日 60 回</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 600 次/日</span><span data-ja>定期券 一日 600 回</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>读音核对</span><span data-ja>読み確認</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>8 次/日</span><span data-ja>一日 8 回</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 200 次/日</span><span data-ja>定期券 一日 200 回</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>双语助手</span><span data-ja>バイリンガル助手</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>5 次/日</span><span data-ja>一日 5 回</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 100 次/日</span><span data-ja>定期券 一日 100 回</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>打字练习</span><span data-ja>タイピング</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>免费，不限次</span><span data-ja>無料・回数制限なし</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>不单独卖（每天最多提交 2000 次，防刷上限）</span><span data-ja>単独販売なし（一日の送信は最大 2000 回）</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>精听转写</span><span data-ja>精聴の転写</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>60 分钟（一次）</span><span data-ja>60 分（一回）</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票另送 60 分钟；精听包 600 分钟/年；转写加购 1000 / 3000 / 10000 分钟</span><span data-ja>定期券で 60 分追加。精聴パック 600 分/年。転写追加 1000 / 3000 / 10000 分</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>存储空间</span><span data-ja>ストレージ</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>3GB</span><span data-ja>3GB</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>精听包 10GB/年；存储档 100G ¥198 / 500G ¥898 / 1T ¥1798（各一年）</span><span data-ja>精聴パック 10GB/年。ストレージ 100GB ¥198 / 500GB ¥898 / 1TB ¥1798（各一年）</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>AI 人声</span><span data-ja>AIボイス</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>读满 1 小时送 10 分钟</span><span data-ja>一時間読むと 10 分進呈</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>¥10 / 200 分钟（约 6 万字），两年有效；按 AI 朗读分钟扣</span><span data-ja>¥10 / 200 分（約 6 万字）、二年有効。AI 朗読の分数から引きます</span></td>
+        </tr>
+        <tr>
+          <td><span data-zh>整包</span><span data-ja>セット</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>—</span><span data-ja>—</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>筹备中，项目和价格待核算</span><span data-ja>準備中。内容と価格は未定</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="pay-guide-note"><span data-zh>注意：精听包的 600 分钟是上传音视频后做字幕的转写时长，不是只能听 600 分钟；AI 人声的 200 分钟是 AI 朗读的时长，不是听书时长。读书和听书本身不限时、不收费。</span><span data-ja>注意：精聴パックの 600 分は、音声・動画を入れて字幕を作る転写の長さです。聴けるのが 600 分という意味ではありません。AIボイスの 200 分は AI が朗読する長さで、読書を聴く時間ではありません。読書と朗読自体は時間制限なし・無料です。</span></p>
+  </section>
 </main>
 <script>
 (function () {
@@ -293,6 +445,7 @@
   var passNote = document.getElementById('payPassNote');
   var ingestNote = document.getElementById('payIngestNote');
   var voiceNote = document.getElementById('payVoiceNote');
+  var bundleWait = document.getElementById('payWait');
   var storeNote = document.getElementById('payStoreNote');
   var asrNote = document.getElementById('payAsrNote');
   var qr = document.getElementById('payQr');
@@ -323,8 +476,8 @@
       ppZh: '用 PayPal 向 <b>hcpthanks@gmail.com</b> 付款 20 美元，备注写登记邮箱。',
       ppJa: 'PayPal で <b>hcpthanks@gmail.com</b> に 20 ドルを送り、メモに登録メールを書いてください。',
       headZh: '一百块，两年，讲解多十倍。', headJa: '百元で、二年。解説は十倍。',
-      leadZh: '读书和朗读一直开着，不收费。通票管的是 AI：讲解每天一百次，翻译每天六百次，两年有效，另送 60 分钟精听转写。音色和精听包在下面单独选，需要时再开。',
-      leadJa: '読書と朗読はずっと開いています。無料です。定期券が増やすのは AI の回数：解説は一日百回、翻訳は一日六百回、二年間。精聴の転写六十分も一度だけ付きます。音声と精聴パックは下で別に選べます。必要になってからで大丈夫です。',
+      leadZh: '读书和朗读一直开着，不收费。通票管的是 AI：讲解每天一百次，翻译每天六百次，两年有效，另送 60 分钟精听转写。精听包和整包在下面另选，需要时再开。',
+      leadJa: '読書と朗読はずっと開いています。無料です。定期券が増やすのは AI の回数：解説は一日百回、翻訳は一日六百回、二年間。精聴の転写六十分も一度だけ付きます。精聴パックとセットは下で選べます。必要になってからで大丈夫です。',
       listZh: ['AI 讲解：免费每天 10 次，通票 100 次', 'AI 翻译：免费每天 60 次，通票 600 次', '另送 60 分钟精听转写，一个账号一次', '两年有效，站里所有的书都算', 'AI 音色不含在内，按分钟另开'],
       listJa: ['AI 解説：無料は一日 10 回、定期券は 100 回', 'AI 翻訳：無料は一日 60 回、定期券は 600 回', '精聴の転写 60 分を、ひとつのアカウントに一度', '二年有効、どの本にも', 'AI 音声は含みません。分単位で別途'],
       stepZh: '扫码付款 ¥100，备注邮箱。', stepJa: '¥100 を払い、メモにメール。'
@@ -457,12 +610,26 @@
       listZh: ['200 分钟，约 6 万字', '两年内有效，从付款的账号里扣', '同一句重听不重复扣', '不含阅读通票，通票也不含它', '登记后读满一小时，先送 10 分钟试听'],
       listJa: ['200 分、約 6 万字', '二年有効。支払ったアカウントから引きます', '同じ文の聞き直しは二重に引きません', '読書定期券とは別の商品です', '登録後一時間読むと、まず 10 分をお試しに'],
       stepZh: '扫码付款 ¥10，备注「AI 人声」和邮箱。', stepJa: '¥10 を払い、メモに「AIボイス」とメール。'
+    },
+    bundle: {
+      main: '待定',
+      mainZh: '待定',
+      mainJa: '未定',
+      subZh: '筹备中 · 包含项目和价格还在核算<br>暂未开放购买',
+      subJa: '準備中・内容と価格は未定<br>現在は購入できません',
+      wxZh: '', wxJa: '', pp: '', ppZh: '', ppJa: '',
+      headZh: '整包还在算账。', headJa: 'セットはまだ準備中です。',
+      leadZh: '阅读、精听、助手、打字、AI 人声都打算放进整包，每一项的用量和成本还在核算，价格定下来再开放。现在可以先单独买阅读通票或精听。',
+      leadJa: '読書・精聴・アシスタント・タイピング・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格が決まってから販売します。今は定期券か精聴を単独で買えます。',
+      listZh: ['阅读：AI 讲解、翻译、读音核对', '精听：转写分钟、存储空间', '双语助手、打字练习、AI 人声', '每一项现在免费多少、怎么收费，见本页下方表', '整包价格和开通方式待定，开放前先单独买'],
+      listJa: ['読書：AI 解説・翻訳・読み確認', '精聴：転写分数・ストレージ', 'バイリンガル助手・タイピング・AIボイス', '各機能の無料枠と料金は下の表を参照', '価格と開通方法は未定。開始前は単独で購入を'],
+      stepZh: '', stepJa: ''
     }
   };
   function setSku() {
     var k = skuEl && SKUS[skuEl.value] ? skuEl.value : 'pass';
     var d = SKUS[k];
-    if (priceMain) priceMain.textContent = d.main;
+    if (priceMain) priceMain.textContent = d.mainZh ? T(d.mainZh, d.mainJa) : d.main;
     if (priceSub) priceSub.innerHTML = T(d.subZh, d.subJa);
     if (headlineEl) headlineEl.textContent = T(d.headZh, d.headJa);
     if (leadEl) leadEl.textContent = T(d.leadZh, d.leadJa);
@@ -482,15 +649,126 @@
     if (storeNote) storeNote.hidden = !/^store/.test(k);
     if (asrNote) asrNote.hidden = !/^asr/.test(k);
     if (voiceNote) voiceNote.hidden = k !== 'voice';
+    /* 整包只是占位：隐藏付款方式、步骤和表单，显示说明框 */
+    var isBundle = k === 'bundle';
+    var tabsEl = document.querySelector('.pay-tabs');
+    var stepsEl = document.querySelector('.pay-steps');
+    if (bundleWait) bundleWait.hidden = !isBundle;
+    if (tabsEl) tabsEl.hidden = isBundle;
+    if (stepsEl) stepsEl.hidden = isBundle;
+    if (form) form.hidden = isBundle;
+    if (panes.wechat) panes.wechat.hidden = isBundle || channel !== 'wechat';
+    if (panes.paypal) panes.paypal.hidden = isBundle || channel !== 'paypal';
+  }
+  /* 分类选择：上面三块（通票 / 精听 / 整包），精听再分四类，每类只有一两三行选项 */
+  var OPTS = {
+    ingest: [{ sku: 'ingest', zh: '精听包 · 一年', ja: '精聴パック・一年', dzh: '10GB 空间 · 600 分钟转写 · 文件保留 365 天', dja: '10GB 容量・転写 600 分・365 日保存', price: '¥50' }],
+    store: [
+      { sku: 'store100', zh: '轻量存储 100G', ja: '軽量ストレージ 100GB', dzh: '一年 · 含 1200 分钟转写', dja: '一年・転写 1200 分付き', price: '¥198' },
+      { sku: 'store500', zh: '中量存储 500G', ja: '中量ストレージ 500GB', dzh: '一年 · 含 6000 分钟转写', dja: '一年・転写 6000 分付き', price: '¥898' },
+      { sku: 'store1t', zh: '大容量存储 1T', ja: '大容量ストレージ 1TB', dzh: '一年 · 含 12000 分钟转写', dja: '一年・転写 12000 分付き', price: '¥1798' }
+    ],
+    asr: [
+      { sku: 'asr1000', zh: '转写加购 1000 分钟', ja: '転写追加 1000 分', dzh: '约 16 小时 · 365 天内有效', dja: '約 16 時間・365 日有効', price: '¥20' },
+      { sku: 'asr3000', zh: '转写加购 3000 分钟', ja: '転写追加 3000 分', dzh: '约 50 小时 · 365 天内有效', dja: '約 50 時間・365 日有効', price: '¥58' },
+      { sku: 'asr10000', zh: '转写加购 10000 分钟', ja: '転写追加 10000 分', dzh: '约 166 小时 · 365 天内有效', dja: '約 166 時間・365 日有効', price: '¥168' }
+    ],
+    voice: [{ sku: 'voice', zh: 'AI 人声 200 分钟', ja: 'AIボイス 200 分', dzh: 'AI 朗读音色 · 约 6 万字 · 两年内有效', dja: 'AI 朗読の声・約 6 万字・二年有効', price: '¥10' }]
+  };
+  var subsEl = document.getElementById('paySubs');
+  var optsEl = document.getElementById('payOpts');
+  var curCat = 'pass';
+  var curSub = 'ingest';
+  function catOfSku(k) {
+    if (k === 'pass') return { cat: 'pass', sub: '' };
+    if (k === 'bundle') return { cat: 'bundle', sub: '' };
+    if (k === 'ingest') return { cat: 'listen', sub: 'ingest' };
+    if (/^store/.test(k)) return { cat: 'listen', sub: 'store' };
+    if (/^asr/.test(k)) return { cat: 'listen', sub: 'asr' };
+    if (k === 'voice') return { cat: 'listen', sub: 'voice' };
+    return { cat: 'pass', sub: '' };
+  }
+  function renderOpts() {
+    if (!optsEl) return;
+    var list = curCat === 'listen' ? (OPTS[curSub] || []) : [];
+    if (!list.length) { optsEl.hidden = true; optsEl.innerHTML = ''; return; }
+    optsEl.hidden = false;
+    var cur = skuEl ? skuEl.value : '';
+    var html = [];
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      var on = o.sku === cur;
+      html.push('<button type="button" class="pay-opt' + (on ? ' on' : '') + '" data-sku="' + o.sku + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="pay-opt-radio" aria-hidden="true"></span>' +
+        '<span class="pay-opt-main"><span class="pay-opt-name">' + T(o.zh, o.ja) + '</span><span class="pay-opt-desc">' + T(o.dzh, o.dja) + '</span></span>' +
+        '<span class="pay-opt-price">' + o.price + '</span></button>');
+    }
+    optsEl.innerHTML = html.join('');
+  }
+  function syncCats() {
+    var cats = document.querySelectorAll('.pay-cat');
+    for (var i = 0; i < cats.length; i++) {
+      var on = cats[i].getAttribute('data-cat') === curCat;
+      cats[i].classList.toggle('on', on);
+      cats[i].setAttribute('aria-selected', String(on));
+    }
+    if (subsEl) subsEl.hidden = curCat !== 'listen';
+    if (subsEl) {
+      var chips = subsEl.querySelectorAll('.pay-chip');
+      for (var j = 0; j < chips.length; j++) {
+        var con = chips[j].getAttribute('data-sub') === curSub;
+        chips[j].classList.toggle('on', con);
+        chips[j].setAttribute('aria-selected', String(con));
+      }
+    }
+    renderOpts();
+  }
+  function pickSku(k) {
+    if (!SKUS[k]) k = 'pass';
+    var pos = catOfSku(k);
+    curCat = pos.cat;
+    if (pos.sub) curSub = pos.sub;
+    if (skuEl) skuEl.value = k;
+    syncCats();
+    setSku();
+  }
+  var catBtns = document.querySelectorAll('.pay-cat');
+  for (var ci = 0; ci < catBtns.length; ci++) {
+    catBtns[ci].addEventListener('click', function () {
+      var cat = this.getAttribute('data-cat');
+      if (cat !== 'listen') { pickSku(cat); return; }
+      var list = OPTS[curSub] || OPTS.ingest;
+      var cur = skuEl ? skuEl.value : '';
+      var hit = '';
+      for (var i = 0; i < list.length; i++) if (list[i].sku === cur) hit = cur;
+      pickSku(hit || list[0].sku);
+    });
+  }
+  if (subsEl) {
+    subsEl.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.pay-chip') : null;
+      if (!b) return;
+      curSub = b.getAttribute('data-sub') || 'ingest';
+      var list = OPTS[curSub] || OPTS.ingest;
+      pickSku(list[0].sku);
+    });
+  }
+  if (optsEl) {
+    optsEl.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.pay-opt') : null;
+      if (!b) return;
+      pickSku(b.getAttribute('data-sku'));
+    });
   }
   /* import.html 的「去开通精听包」直接带上 ?sku=ingest，不用再手选 */
-  if (skuEl) {
-    var skuQ = '';
-    try { skuQ = new URLSearchParams(location.search).get('sku') || ''; } catch (e) { }
-    if (SKUS[skuQ]) skuEl.value = skuQ;
+  var skuQ = '';
+  try { skuQ = new URLSearchParams(location.search).get('sku') || ''; } catch (e) { }
+  var initSku = SKUS[skuQ] ? skuQ : 'pass';
+  pickSku(initSku);
+  /* UI.apply 在 DOMContentLoaded 会把带 data-zh / data-ja 的标题写回默认值，加载完再套一次深链商品 */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { pickSku(initSku); });
   }
-  if (skuEl) skuEl.addEventListener('change', setSku);
-  setSku();
 
   function setChannel(ch) {
     channel = ch === 'paypal' ? 'paypal' : 'wechat';
@@ -504,7 +782,7 @@
       ? T('PayPal 交易号（推荐填写）', 'PayPal 取引番号（記入推奨）')
       : T('例如：微信尾号 1234，或付款时间', '例：WeChat 末尾 1234、支払い時刻など');
   }
-  if (window.UI) UI.onChange(function () { setChannel(channel); setSku(); });
+  if (window.UI) UI.onChange(function () { setChannel(channel); syncCats(); setSku(); });
   var tabBtns = document.querySelectorAll('.pay-tab');
   for (var ti = 0; ti < tabBtns.length; ti++) {
     tabBtns[ti].addEventListener('click', function () { setChannel(this.getAttribute('data-ch')); });

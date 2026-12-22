@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-zh="双语助手 — 读书" data-ja="アシスタント — 読書">双语助手 — 读书</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
 /* W83 双语助手对话：阅读页与打字页共用；颜色走各自主题变量，带回退。 */
@@ -50,11 +50,13 @@
 :root { --bg: var(--paper); --surface: #fff; --surface-2: var(--paper-2);
   --fg: var(--ink); --accent-strong: #8e352d; --accent-weak: var(--accent-soft); --nav-h: 60px; }
 [hidden] { display: none !important; }
-.as-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); max-width: 1180px; margin: 0 auto;
+.as-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); max-width: 1360px; margin: 0 auto;
   height: calc(100dvh - var(--nav-h)); min-height: 460px; }
+.as-shell.no-ctx { grid-template-columns: minmax(0, 1fr); max-width: 1280px; }
+.as-context.no-ctx { display: none; }
 .as-context { background: var(--surface-2); border-right: 1px solid var(--line); overflow-y: auto;
   padding: 26px 24px 22px; min-width: 0; }
-.ctx-kicker { margin: 0 0 4px; font-size: 11.5px; letter-spacing: .16em; color: var(--muted); font-weight: 600; }
+.ctx-kicker { margin: 0 0 4px; font-size:12px; color: var(--muted); font-weight: 600; }
 .ctx-source { margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.6; }
 .ctx-source b { color: var(--fg); font-weight: 600; }
 .scope-bar { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px;
@@ -71,7 +73,7 @@
 .ctx-para .ctx-sentence.is-pick { border-left-color: var(--accent); }
 .ctx-trans { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px;
   line-height: 1.82; color: var(--ink-soft); }
-.ctx-trans b { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: .12em; color: var(--muted); font-weight: 600; }
+.ctx-trans b { display: block; margin-bottom: 3px; font-size:12px; color: var(--muted); font-weight: 600; }
 .ctx-inline { margin: 12px 0 0; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
 .ctx-inline q { font-family: var(--serif); color: var(--ink-soft); quotes: "「" "」"; }
 .ctx-expl { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.55); }
@@ -89,7 +91,7 @@
 .ctx-clear { border: 0; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer;
   padding: 4px 0; border-bottom: 1px solid transparent; }
 .ctx-clear:hover { color: var(--accent); border-bottom-color: var(--accent); }
-.ctx-note { margin: 12px 0 0; font-size: 11.5px; line-height: 1.75; color: var(--muted); }
+.ctx-note { margin: 12px 0 0; font-size:12px; line-height: 1.75; color: var(--muted); }
 .ctx-none { padding: 18px 0 0; }
 .ctx-none h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.4; }
 .ctx-none p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.85; color: var(--ink-soft); }
@@ -98,8 +100,8 @@
 
 .as-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
 .as-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-  padding: 20px 32px 14px; border-bottom: 1px solid var(--line); }
-.as-title h1 { margin: 0; font-family: var(--serif); font-size: 29px; font-weight: 600; letter-spacing: .04em; line-height: 1.2; }
+  padding: 22px 40px 15px; border-bottom: 1px solid var(--line); }
+.as-title h1 { margin: 0; font-family: var(--serif); font-size: 31px; font-weight: 600; line-height: 1.2; }
 .as-title p { margin: 5px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .as-head-right { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .as-quota { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -107,58 +109,58 @@
   padding: 6px 14px; font-size: 12.5px; line-height: 1.4; cursor: pointer; white-space: nowrap; }
 .as-new:hover { border-color: var(--accent); color: var(--accent); }
 
-.as-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 32px 10px; display: flex;
+.as-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 24px 40px 12px; display: flex;
   flex-direction: column; gap: 18px; scrollbar-width: thin; }
-.as-empty { margin: auto 0; max-width: 640px; padding: 4px 0 12px; }
-.as-kicker { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .16em; color: var(--accent); font-weight: 600; }
-.as-empty h2 { margin: 0 0 8px; font-family: var(--serif); font-size: clamp(23px, 2.4vw, 30px); font-weight: 600;
-  line-height: 1.38; letter-spacing: .01em; }
-.as-empty-lead { margin: 0 0 16px; font-size: 14px; line-height: 1.8; color: var(--ink-soft); }
+.as-empty { margin: auto 0; max-width: 760px; padding: 0; }
+.as-kicker { margin: 0 0 6px; font-size:12px; color: var(--accent); font-weight: 600; }
+.as-empty h2 { margin: 0 0 8px; font-family: var(--serif); font-size: clamp(25px, 2.4vw, 32px); font-weight: 600;
+  line-height: 1.32; }
+.as-empty-lead { margin: 0 0 14px; font-size: 15px; line-height: 1.8; color: var(--ink-soft); }
 .as-sugg { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .as-sugg li { border-bottom: 1px solid var(--line); }
 .as-sugg button { width: 100%; display: flex; gap: 14px; align-items: baseline; text-align: left; background: transparent;
-  border: 0; padding: 11px 4px; cursor: pointer; color: var(--fg); font-size: 14.5px; line-height: 1.65; }
+  border: 0; padding: 11px 6px; cursor: pointer; color: var(--fg); font-size: 15px; line-height: 1.6; }
 .as-sugg button:hover { background: var(--surface-2); }
-.as-sugg .no { flex: none; font-family: var(--serif); font-size: 12.5px; color: var(--accent); letter-spacing: .06em;
+.as-sugg .no { flex: none; font-family: var(--serif); font-size: 12.5px; color: var(--accent);
   font-variant-numeric: tabular-nums; }
 .as-sugg .q { flex: 1 1 auto; min-width: 0; }
 .as-sugg .arrow { flex: none; color: var(--muted); font-size: 13px; }
 .as-sugg button:hover .arrow { color: var(--accent); }
-.as-empty-foot { margin: 14px 0 0; font-size: 12px; line-height: 1.8; color: var(--muted); }
+.as-empty-foot { margin: 16px 0 0; font-size: 12.5px; line-height: 1.8; color: var(--muted); }
 
 /* 对话气泡走 chat_ui.CHAT_CSS（.jpchat-*），这里只按助手页的版面加一层 */
 #thread .jpchat-row { gap: 8px; }
-#thread .jpchat-row.is-bot { width: min(86%, 680px); max-width: 86%; align-self: flex-start; }
+#thread .jpchat-row.is-bot { width: min(88%, 760px); max-width: 88%; align-self: flex-start; }
 #thread .jpchat-row.is-user { align-self: flex-end; }
-#thread .jpchat-row.is-bot::before { content: "助手"; padding-left: 12px; font-size: 11px; letter-spacing: .12em;
+#thread .jpchat-row.is-bot::before { content: "助手"; padding-left: 12px; font-size:12px;
   color: var(--muted); background: radial-gradient(circle at 3px 50%, var(--accent) 0 3px, transparent 3.5px) no-repeat; }
-#thread .jpchat-bubble { max-width: 100%; padding: 12px 16px; border-radius: 16px; font-size: 15px; line-height: 1.85;
+#thread .jpchat-bubble { max-width: 100%; padding: 13px 18px; border-radius: 16px; font-size: 15.5px; line-height: 1.85;
   background: var(--surface); border: 1px solid var(--line); }
 #thread .jpchat-row.is-user .jpchat-bubble { max-width: 82%; background: var(--accent-weak); color: var(--fg);
   border-color: transparent; border-bottom-right-radius: 5px; }
 #thread .jpchat-row.is-bot .jpchat-bubble { border-bottom-left-radius: 5px; }
-#thread .jpchat-row.is-pending .jpchat-bubble { color: var(--muted); font-style: italic; }
+#thread .jpchat-row.is-pending .jpchat-bubble { color: var(--muted); opacity: .72; }
 #thread .jpchat-acts { margin-top: 8px; gap: 8px; }
 #thread .jpchat-act { padding: 4px 12px; font-size: 12px; line-height: 1.5; background: transparent; }
 
-.as-compose { flex: none; padding: 10px 32px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.as-compose { flex: none; max-width: none; width: auto; margin: 0; padding: 12px 40px 16px; border-top: 1px solid var(--line); background: var(--bg); }
 .as-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
 .as-chips button { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-soft);
   border-radius: 999px; padding: 5px 12px; font-size: 12.5px; line-height: 1.4; cursor: pointer; white-space: nowrap; }
 .as-chips button:hover { border-color: var(--accent); color: var(--accent); }
 .as-form { display: flex; gap: 10px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line-strong);
-  border-radius: 14px; padding: 7px 7px 7px 14px; box-shadow: 0 6px 18px rgba(60,45,25,.05); }
+  border-radius: 16px; padding: 10px 10px 10px 18px; box-shadow: 0 6px 18px rgba(60,45,25,.05); }
 .as-form:focus-within { border-color: var(--accent); }
-.as-input { flex: 1 1 auto; min-width: 0; resize: none; border: 0; background: transparent; font: inherit; font-size: 15px;
-  line-height: 1.7; padding: 6px 0; max-height: 118px; color: var(--fg); }
+.as-input { flex: 1 1 auto; min-width: 0; resize: none; border: 0; background: transparent; font: inherit; font-size: 16px;
+  line-height: 1.75; padding: 8px 0; max-height: 130px; color: var(--fg); }
 .as-input:focus { outline: none; }
 .as-input::placeholder { color: var(--muted); opacity: .85; }
 .as-send { flex: none; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 10px;
-  padding: 9px 18px; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; min-height: 40px; }
+  padding: 10px 22px; font-size: 15px; font-weight: 600; line-height: 1.4; cursor: pointer; min-height: 44px; }
 .as-send:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .as-send[disabled] { opacity: .5; cursor: default; }
 .as-hint { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 2px 0;
-  font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+  font-size:12px; line-height: 1.6; color: var(--muted); }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
   max-width: min(92vw, 600px); padding: 10px 14px; border-radius: 10px; background: #2a2520; color: #f4efe4;
@@ -197,11 +199,12 @@
 @media (max-width: 900px) {
   .as-shell { display: block; height: auto; min-height: 0; max-width: none; }
   .as-context { border-right: 0; border-bottom: 1px solid var(--line); padding: 0; overflow: visible; }
+  .as-context.no-ctx { display: none; }
   .ctx-toggle { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: transparent;
     padding: 11px 14px; text-align: left; cursor: pointer; }
   .ctx-toggle:hover { background: var(--surface); }
   .ctx-tg-main { flex: 1 1 auto; min-width: 0; }
-  .ctx-tg-src { display: block; font-size: 11px; letter-spacing: .1em; color: var(--muted); line-height: 1.5; }
+  .ctx-tg-src { display: block; font-size:12px; color: var(--muted); line-height: 1.5; }
   .ctx-tg-text { display: block; font-family: var(--serif); font-size: 14.5px; line-height: 1.6; color: var(--fg);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ctx-tg-ico { flex: none; font-size: 12px; color: var(--accent); white-space: nowrap; }
@@ -229,7 +232,7 @@
   .as-chips::-webkit-scrollbar { display: none; }
   .as-send { min-height: 44px; padding: 9px 16px; }
   .as-new { min-height: 36px; }
-  .as-hint { font-size: 11px; }
+  .as-hint { font-size:12px; }
   .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
   .as-gate { min-height: calc(100dvh - var(--nav-h)); padding: 28px 14px 40px; align-items: flex-start; }
   .as-gate-card { padding: 22px 18px; border-radius: 16px; }
@@ -253,7 +256,7 @@
 .as-srow { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper-2, var(--bg)); display: flex; flex-direction: column; gap: 6px; }
 .as-srow-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .as-srow-cb { width: 18px; height: 18px; accent-color: var(--accent); }
-.as-srow-g { font-size: 11.5px; color: var(--accent); font-weight: 600; }
+.as-srow-g { font-size:12px; color: var(--accent); font-weight: 600; }
 .as-srow-lang { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .as-srow-tag { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
 .as-srow-tag:hover { color: var(--accent); }
@@ -265,10 +268,10 @@
 .as-srow-v { display: flex; flex-direction: column; gap: 5px; }
 .as-srow-v:empty { display: none; }
 .as-vtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.as-vissue { font-size: 11.5px; color: var(--muted); }
+.as-vissue { font-size:12px; color: var(--muted); }
 .as-vopts { display: flex; flex-direction: column; gap: 3px; }
 .as-vopt { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
-.as-vopt em { font-style: normal; color: var(--muted); font-size: 11px; }
+.as-vopt em { font-style: normal; color: var(--muted); font-size:12px; }
 .as-vopt.is-gated { opacity: .8; }
 .as-vany { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); cursor: pointer; }
 .as-srow-exp { font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
@@ -276,12 +279,12 @@
 .as-srow-exp p { margin: 4px 0 0; white-space: pre-wrap; }
 .as-srow-own { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .as-srow-own[hidden] { display: none; }
-.as-srow-own label, .as-dlg-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.as-srow-own label, .as-dlg-grid label { display: flex; flex-direction: column; gap: 3px; font-size:12px; color: var(--muted); }
 .as-srow-own input, .as-dlg-grid input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--surface); color: var(--ink); min-width: 0; }
 .as-dlg-batch { padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper-2, var(--bg)); }
 .as-dlg-batch[hidden] { display: none; }
-.as-dlg-bh { margin: 0 0 6px; font-size: 11.5px; color: var(--muted); }
+.as-dlg-bh { margin: 0 0 6px; font-size:12px; color: var(--muted); }
 .as-dlg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .as-dlg-msg { margin: 0; padding: 0 16px; min-height: 18px; font-size: 12.5px; color: var(--accent); }
 .as-dlg-msg:empty { display: none; }
@@ -310,7 +313,7 @@
 .rd-head{margin:0;font-family:var(--serif);font-size:13px;letter-spacing:.06em;color:var(--accent,#b8433a);
   font-weight:600}
 .rd-field{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:baseline}
-.rd-k{font-size:11.5px;letter-spacing:.04em;color:var(--muted,#777);white-space:nowrap}
+.rd-k{font-size:12px;letter-spacing:.04em;color:var(--muted,#777);white-space:nowrap}
 .rd-v{font-size:15px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .rd-source .rd-v{font-family:var(--serif);font-size:16px}
 .rd-reading .rd-v{font-size:14px;color:var(--ink-soft,#444)}
@@ -318,14 +321,14 @@
 .rd-note{margin:0;font-size:12px;line-height:1.7;color:var(--muted,#777)}
 .rd-verify{margin-top:4px;padding-top:8px;border-top:1px dashed var(--line,#ddd);display:flex;flex-direction:column;gap:6px}
 .rd-vtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.rd-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.5;
+.rd-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:12px;line-height:1.5;
   border:1px solid var(--line-strong,#bbb);color:var(--ink-soft,#444);background:var(--surface,#fff)}
 .rd-badge.is-verified,.rd-badge.is-dict_checked{border-color:#4c7a52;color:#3c6643;background:#eef5ee}
 .rd-badge.is-likely{border-color:#b08a3c;color:#7a5d1f;background:#fbf4e3}
 .rd-badge.is-ambiguous,.rd-badge.is-unverified{border-color:#b0803c;color:#8a5a20;background:#fbf1e4}
 .rd-badge.is-user_verified{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a);background:var(--accent-weak,#f6e8e2)}
-.rd-by,.rd-degd{font-size:11px;color:var(--muted,#777)}
-.rd-issue,.rd-rej{margin:0;font-size:11.5px;line-height:1.65;color:var(--muted,#777)}
+.rd-by,.rd-degd{font-size:12px;color:var(--muted,#777)}
+.rd-issue,.rd-rej{margin:0;font-size:12px;line-height:1.65;color:var(--muted,#777)}
 .rd-opts{display:flex;flex-direction:column;gap:4px}
 .rd-opt{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;cursor:pointer;
   padding:4px 8px;border-radius:8px;border:1px solid transparent}
@@ -334,15 +337,77 @@
 .rd-opt.is-gated{opacity:.78}
 .rd-opt input{margin-top:3px;accent-color:var(--accent,#b8433a)}
 .rd-opt-t{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:baseline;min-width:0;overflow-wrap:anywhere}
-.rd-opt-l{font-style:normal;font-size:11px;color:var(--muted,#777)}
-.rd-opt-s{font-size:11px;color:var(--muted,#777)}
+.rd-opt-l{font-style:normal;font-size:12px;color:var(--muted,#777)}
+.rd-opt-s{font-size:12px;color:var(--muted,#777)}
 .rd-adopt{align-self:flex-start;border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--ink-soft,#444);
   border-radius:999px;padding:3px 12px;font-size:12px;line-height:1.5;cursor:pointer;font-family:inherit}
 .rd-adopt:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
 @media (max-width:900px){
   .rd-field{grid-template-columns:1fr;gap:2px}
-  .rd-k{font-size:11px}
+  .rd-k{font-size:12px}
   .rd-v{font-size:14.5px}
+}
+
+/* ---------- UI Unslop：助手页第二轮（说明卡 / 大气对话 / 每句收藏） ---------- */
+.as-empty { max-width: 820px; padding: 0; }
+.as-guide { margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.as-guide-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 14px; padding: 10px 16px;
+  border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.8; color: var(--ink-soft); }
+.as-guide-row:first-child { border-top: 0; }
+.as-guide-k { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.as-empty-tip { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
+.as-empty .as-sugg { margin: 0; }
+.as-empty-foot { margin-top: 16px; }
+
+/* 对话区：气泡更大，行距更松 */
+.as-thread { gap: 26px; padding: 28px 44px 16px; }
+#thread .jpchat-row.is-bot { width: min(92%, 880px); max-width: 92%; gap: 10px; }
+#thread .jpchat-row.is-bot .jpchat-bubble { width: 100%; }
+#thread .jpchat-row.is-user .jpchat-bubble { max-width: min(78%, 660px); padding: 14px 20px; font-size: 16px;
+  line-height: 1.85; border-radius: 18px 18px 6px 18px; }
+#thread .jpchat-row.is-bot::before { padding-left: 0; font-size: 13px; }
+#thread .jpchat-bubble { padding: 18px 24px; border-radius: 18px 18px 18px 6px; font-size: 16px; line-height: 1.92; }
+#thread .jpchat-acts { margin-top: 0; gap: 10px; }
+#thread .jpchat-act { padding: 7px 16px; font-size: 13px; border-radius: 9px; background: var(--surface);
+  border-color: var(--line-strong); color: var(--ink-soft); }
+#thread .jpchat-act:hover { background: var(--accent-soft); }
+
+/* 四栏块：更大方，块头带收藏 */
+.rd-wrap { gap: 14px; }
+.rd-block { border-radius: 14px; padding: 14px 18px 16px; background: var(--surface); }
+.rd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 4px; font-size: 13px; letter-spacing: 0; }
+.rd-field { grid-template-columns: 5.6em minmax(0, 1fr); gap: 10px; }
+.rd-v { font-size: 16px; line-height: 1.95; }
+.rd-source .rd-v { font-family: var(--serif); font-size: 18px; }
+.rd-k { font-size: 12.5px; letter-spacing: 0; }
+
+/* 每句一个「收藏这句」按钮：直接存进我的句子 */
+.as-save-one { flex: none; border: 1px solid color-mix(in oklab, var(--accent) 38%, var(--line));
+  background: var(--surface); color: var(--accent); border-radius: 8px; padding: 4px 11px;
+  font-family: inherit; font-size: 12.5px; line-height: 1.45; cursor: pointer; white-space: nowrap; }
+.as-save-one:hover { background: var(--accent-soft); border-color: var(--accent); }
+.as-save-one.is-saved { color: var(--muted); border-color: var(--line); background: transparent; cursor: default; }
+
+/* 纯文本回答：一句一行，行间留白，右边收藏 */
+#thread .jpchat-bubble.as-plain { padding: 6px 22px; white-space: normal; }
+.as-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 14px 0;
+  border-top: 1px solid var(--line); }
+.as-line:first-child { border-top: 0; }
+.as-line-t { flex: 1 1 auto; min-width: 0; font-family: var(--serif); font-size: 17.5px; line-height: 1.95;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.as-line .as-save-one { margin-top: 5px; }
+
+@media (max-width: 900px) {
+  .as-guide-row { grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 10px 12px; font-size: 13.5px; }
+  .as-empty { max-width: none; }
+  #thread .jpchat-row.is-bot { width: 100%; max-width: 100%; }
+  #thread .jpchat-row.is-user .jpchat-bubble { max-width: 88%; }
+  #thread .jpchat-bubble { padding: 15px 16px; font-size: 15.5px; }
+  #thread .jpchat-bubble.as-plain { padding: 4px 14px; }
+  .as-line-t { font-size: 16px; }
+  .rd-block { padding: 12px 13px 14px; }
+  .rd-source .rd-v { font-size: 17px; }
 }
 </style>
 <script src="assets/js/sw-reg.js" defer></script>
@@ -553,9 +618,8 @@
         <p>问语法、语气、译法。中文问，日本語で聞いても。</p>
       </div>
       <div class="as-head-right">
-        <span class="as-quota" id="quotaText">今日提问 —/5</span>
-        <a class="as-mine" href="./pool.html#mine">我的句子 →</a>
-        <button type="button" class="as-new" id="asNew">新对话</button>
+        <span class="as-quota" id="quotaText" title="免费 5 次/日，通票 100 次/日">今日提问 —/5</span>
+        <button type="button" class="as-new" id="asNew" hidden title="清空当前对话，重新开始">清空对话</button>
       </div>
     </header>
     <div class="as-thread" id="thread" aria-live="polite"></div>
@@ -749,6 +813,8 @@
     var ctx = state.ctx, scope = state.scope;
     var col = $('#ctxCol');
     col.classList.toggle('no-ctx', !ctx);
+    var shell = $('#asShell');
+    if (shell) shell.classList.toggle('no-ctx', !ctx);
     $('#ctxSource').innerHTML = sourceText(ctx);
     $('#ctxSource').hidden = !ctx;
     var href = openHref(ctx);
@@ -892,6 +958,7 @@
     var full = state.used >= state.max;
     var show = state.msgs.length > 0 && !full && !state.busy;
     box.hidden = !show;
+    var nb = $('#asNew'); if (nb) nb.hidden = state.msgs.length === 0;
     if (!show) return;
     chipLabels().forEach(function (label) {
       var b = document.createElement('button');
@@ -907,9 +974,9 @@
     var kicker, h2, lead, foot;
     if (!ctx) {
       kicker = '自由提问';
-      h2 = '贴一段，或者直接问。';
-      lead = '日文、中文都可以；贴原文、贴译文，或者只问一个语法点。';
-      foot = '助手只做语言学习方面的问答。它看不到整本书，只认你贴进来或从阅读页带过来的文字。';
+      h2 = '贴一句，或者直接问。';
+      lead = '日文、中文都行。贴原句、贴段落，或者只问一个语法点。';
+      foot = '每次提问计 1 次，回答失败不扣。免费 5 次/日，通票 100 次/日。';
     } else if (ctxIsCue(ctx)) {
       kicker = '围绕这条字幕';
       h2 = '从这条字幕开始问。';
@@ -935,6 +1002,14 @@
       return '<li><button type="button" data-q="' + esc(q) + '"><span class="no">0' + (i + 1) + '</span>'
         + '<span class="q">' + esc(q) + '</span><span class="arrow">↗</span></button></li>';
     }).join('');
+    if (!ctx) {
+      return '<div class="as-empty"><h2>' + esc(h2) + '</h2>'
+        + '<div class="as-guide">'
+        + '<div class="as-guide-row"><span class="as-guide-k">能做什么</span><span>讲语法、辨语气、比较译法、把句子改自然、给例句。日文中文都行；贴原句，说清想问哪一点更准。</span></div>'
+        + '<div class="as-guide-row"><span class="as-guide-k">边界与收藏</span><span>只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答里每句点「收藏这句」，直接存进资料池的「我的句子」。</span></div>'
+        + '</div>'
+        + '<ul class="as-sugg">' + items + '</ul></div>';
+    }
     return '<div class="as-empty"><p class="as-kicker">' + esc(kicker) + '</p><h2>' + esc(h2) + '</h2>'
       + '<p class="as-empty-lead">' + esc(lead) + '</p>'
       + '<ul class="as-sugg">' + items + '</ul>'
@@ -962,6 +1037,80 @@
     return row;
   }
   /* W98：四栏块用纯 DOM 渲染（textContent），不把回复当 HTML 解析 */
+  function guessLang(text) {
+    var t = String(text || '');
+    if (/[\u3040-\u30ff]/.test(t)) return 'ja';
+    if (/[\u4e00-\u9fff]/.test(t)) return 'zh';
+    return 'ja';
+  }
+  function saveDraftFor(text, opts) {
+    opts = opts || {};
+    var c = state.ctx || {};
+    var lang = opts.lang === 'zh' ? 'zh' : (opts.lang === 'ja' ? 'ja' : guessLang(text));
+    var reading = String(opts.reading || '');
+    return {
+      id: '', text: text, orig: text, zh: opts.zh || '', lang: lang,
+      ruby: lang === 'ja' ? reading : '', pinyin: lang === 'zh' ? reading : '',
+      explain: opts.explain || '', author: String(c.author || '').slice(0, 60),
+      genre: String(c.genre || '例句').slice(0, 20),
+      src: { kind: 'assistant', id: 'assistant', name: '双语助手' },
+      readingMeta: null
+    };
+  }
+  function markSaved(btn) {
+    if (!btn) return;
+    btn.disabled = true;
+    btn.classList.add('is-saved');
+    btn.textContent = '已收藏 ✓';
+  }
+  function quickSave(btn, text, opts) {
+    text = String(text || '').trim();
+    var JC = window.JPCards;
+    if (!text || !JC) { toast('收藏脚本没加载，刷新再试'); return; }
+    if (JC.findLiveByText && JC.findLiveByText(text)) {
+      markSaved(btn);
+      toast('这句已经在「我的句子」里了');
+      return;
+    }
+    var oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    JC.saveDrafts([saveDraftFor(text, opts)]).then(function (res) {
+      if (res && res.ok) {
+        markSaved(btn);
+        toast(res.local ? '已存到这台设备，登录后跟账号同步；在资料池「我的句子」里' : '已收藏到「我的句子」，在资料池里可以看到');
+      } else if (res && res.failed) {
+        markSaved(btn);
+        toast('已存到这台设备，联网后会自动同步；在资料池「我的句子」里');
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = oldText || '收藏这句'; }
+        toast((res && res.error) || '没存下来，稍后再试');
+      }
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = oldText || '收藏这句'; }
+      toast('没存下来，稍后再试');
+    });
+  }
+  function buildActs(row, actions) {
+    if (!actions || !actions.length) return;
+    var bar = document.createElement('div');
+    bar.className = 'jpchat-acts';
+    actions.forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'jpchat-act'; b.textContent = a.label;
+      b.addEventListener('click', a.onClick);
+      bar.appendChild(b);
+    });
+    row.appendChild(bar);
+  }
+  function blockSaveOpts(b, parsed) {
+    var opts = { lang: parsed.dir === 'zh2ja' ? 'zh' : 'ja', zh: b.translation || '', explain: b.explain || '' };
+    var vb = null;
+    if (parsed.verify && parsed.verify.blocks) {
+      parsed.verify.blocks.forEach(function (rb) { if (String(rb.id) === String(b.id)) vb = rb; });
+    }
+    if (vb && (vb.status === 'verified' || vb.status === 'dict_checked')) opts.reading = vb.reading || b.reading || '';
+    return opts;
+  }
   function appendBlockReply(parsed) {
     var thread = $('#thread');
     var empty = thread.querySelector('.as-empty');
@@ -971,22 +1120,57 @@
     var bubble = document.createElement('div');
     bubble.className = 'jpchat-bubble rd-bubble';
     RD.renderBlocks(bubble, parsed);
+    var cards = bubble.querySelectorAll('.rd-block');
+    (parsed.blocks || []).forEach(function (b, i) {
+      var card = cards[i], text = String(b.source || '').trim();
+      if (!card || !text) return;
+      var head = card.querySelector('.rd-head');
+      if (!head) { head = document.createElement('div'); head.className = 'rd-head'; card.insertBefore(head, card.firstChild); }
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'as-save-one'; btn.textContent = '收藏这句';
+      btn.title = '存进「我的句子」';
+      btn.addEventListener('click', function (e) { e.stopPropagation(); quickSave(btn, text, blockSaveOpts(b, parsed)); });
+      head.appendChild(btn);
+    });
     row.appendChild(bubble);
-    var acts = replyActions(state.turns[state.turns.length - 1]);
-    if (acts.length) {
-      var bar = document.createElement('div');
-      bar.className = 'jpchat-acts';
-      acts.forEach(function (a) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'jpchat-act'; b.textContent = a.label;
-        b.addEventListener('click', a.onClick);
-        bar.appendChild(b);
-      });
-      row.appendChild(bar);
-    }
+    buildActs(row, replyActions(state.turns[state.turns.length - 1]));
     thread.appendChild(row);
     scrollThread();
     return { row: row, bubble: bubble };
+  }
+  function appendPlainReply(text, actions) {
+    var thread = $('#thread');
+    var empty = thread.querySelector('.as-empty');
+    if (empty) empty.remove();
+    var row = document.createElement('div');
+    row.className = 'jpchat-row is-bot';
+    var bubble = document.createElement('div');
+    bubble.className = 'jpchat-bubble as-plain';
+    var raw = String(text || '').replace(/\r\n?/g, '\n');
+    var paras = raw.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!paras.length) paras = [raw];
+    paras.forEach(function (par) {
+      var sents = RD && RD.splitSentences ? RD.splitSentences(par) : [par];
+      if (!sents.length) sents = [par];
+      sents.forEach(function (sent) {
+        var line = document.createElement('div');
+        line.className = 'as-line';
+        var sp = document.createElement('span');
+        sp.className = 'as-line-t';
+        sp.textContent = sent;
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'as-save-one'; btn.textContent = '收藏这句';
+        btn.title = '存进「我的句子」';
+        btn.addEventListener('click', function () { quickSave(btn, sent, { lang: guessLang(sent) }); });
+        line.appendChild(sp); line.appendChild(btn);
+        bubble.appendChild(line);
+      });
+    });
+    row.appendChild(bubble);
+    buildActs(row, actions);
+    thread.appendChild(row);
+    scrollThread();
+    return row;
   }
   function runVerify(row, bubble, parsed, r) {
     if (!RD || !RD.verifyBlocks || !token()) return;
@@ -1146,7 +1330,7 @@
           var ref = appendBlockReply(parsed);
           runVerify(ref.row, ref.bubble, parsed, r);
         } else {
-          appendMsg('bot', r.reply, acts);
+          appendPlainReply(r.reply, acts);
         }
         renderChips();
         renderQuota();
@@ -1184,7 +1368,7 @@
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('#chatInput').value); }
     });
     $('#chatInput').addEventListener('input', autoGrow);
-    $('#asNew').addEventListener('click', function () { resetThread(); });
+    $('#asNew').addEventListener('click', function () { if (state.msgs.length && !confirm('清空当前对话？')) return; resetThread(); });
     $('#ctxClear').addEventListener('click', clearContext);
     $('#thread').addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-q]') : null;

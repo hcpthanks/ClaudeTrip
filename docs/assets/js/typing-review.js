@@ -80,7 +80,7 @@
     var btn = $("tyReviewBtn");
     if (btn) {
       btn.hidden = allRows.length === 0;
-      btn.textContent = allRows.length ? T("错题复习 " + allRows.length + " 句", "間違い復習 " + allRows.length + " 文") : "";
+      btn.textContent = allRows.length ? T("今日复习 " + allRows.length + " 句", "今日の復習 " + allRows.length + " 文") : "";
     }
     var box = $("tyReview");
     if (!box) return;

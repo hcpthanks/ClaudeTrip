@@ -90,6 +90,81 @@
 .im-jobs button.ren { color: var(--ink-soft); }
 .im-jobs button.del { color: var(--muted); }
 .im-jobs button:disabled { color: var(--muted); cursor: default; }
+
+/* UI Unslop: 上传页重排 — 左边我的精听可搜索可筛选，右边只留一个主流程 */
+.im-main { max-width: 1180px; padding: clamp(28px, 4vw, 48px) clamp(16px, 4vw, 32px) 64px; }
+.im-grid { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 20px; }
+.im-card { padding: 24px 26px; border-radius: 16px; box-shadow: none; }
+.im-card h1 { font-size: clamp(24px, 2.6vw, 32px); margin: 0 0 8px; }
+.im-lead { margin: 0 0 18px; font-size: 14.5px; line-height: 1.8; color: var(--muted); }
+.im-back { margin-top: 22px; }
+.im-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.im-side-n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.im-side-tip { margin: 8px 0 12px; font-size: 12px; line-height: 1.65; }
+.im-lib { margin: 0; }
+.im-search { width: 100%; box-sizing: border-box; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13.5px; }
+.im-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.im-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.im-filters button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; padding: 4px 8px; border-radius: 7px; cursor: pointer; }
+.im-filters button:hover { color: var(--ink); }
+.im-filters button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.im-fn { font-size: 11.5px; opacity: .8; font-variant-numeric: tabular-nums; }
+.im-side .im-jobs-wrap { max-height: calc(100vh - 390px); min-height: 120px; overflow: auto; margin-top: 8px; }
+.im-side .im-jobs { margin-top: 0; }
+.im-jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); }
+.im-jobs .n { grid-column: 1; }
+.im-jobs .n b { font-size: 14px; }
+.im-jobs .n span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 3px; }
+.im-job.is-ready .n span::before, .im-job.is-busy .n span::before, .im-job.is-failed .n span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: none; }
+.im-job.is-ready .n span::before { background: #5f9664; }
+.im-job.is-busy .n span::before { background: #c79a3e; }
+.im-job.is-failed .n span::before { background: var(--accent); }
+.im-job-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 2px; }
+.im-job-acts a.go, .im-job-acts button { font-size: 12.5px; padding: 4px 6px; border-radius: 6px; white-space: nowrap; }
+.im-job-acts a.go { color: var(--accent); text-decoration: none; font-weight: 600; }
+.im-job-acts a.go:hover { background: var(--accent-soft); }
+.im-job-acts button.ren, .im-job-acts button.del { color: var(--muted); }
+.im-job-acts button:hover { color: var(--accent); }
+.im-nomatch { font-size: 13px; color: var(--muted); padding: 14px 0; }
+.im-topline { margin: 0 0 16px; }
+.im-quota { margin: 0; font-size: 12.5px; line-height: 1.75; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink-soft); }
+.im-pay { margin: 10px 0 0; display: block; padding: 10px 12px; border-radius: 9px; font-size: 13.5px; line-height: 1.65; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--line)); background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
+.im-step { margin: 0 0 14px; }
+.im-step-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+.im-step-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+.im-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 152px; padding: 24px 16px; border: 1.5px dashed var(--line-strong, #d3c3a8); border-radius: 14px; background: var(--paper); color: var(--ink-soft); font-size: 14px; text-align: center; cursor: pointer; }
+.im-file:hover, .im-file.drag { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 4%, var(--paper)); color: var(--accent); }
+.im-drop-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid currentColor; font-size: 20px; line-height: 1; font-weight: 400; }
+.im-drop-sub { font-size: 12px; color: var(--muted); }
+.im-picked { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+.im-btn.im-send { margin-top: 0; height: 46px; border-radius: 10px; font-size: 15.5px; }
+.im-opt { margin: 0; padding: 0 14px 12px; }
+.im-opt-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.im-opt-row:first-child { border-top: 0; }
+.im-opt-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.im-opt-t b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.im-opt-t span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.im-pick { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong, #d3c3a8); border-radius: 8px; background: var(--paper); color: var(--ink-soft); font-size: 12.5px; cursor: pointer; }
+.im-pick:hover { border-color: var(--accent); color: var(--accent); }
+.im-opt input[type=file] { display: none !important; }
+.im-opt-name { margin: 0 0 8px; padding: 6px 10px; border-radius: 7px; background: var(--accent-soft); font-size: 12px; color: var(--accent); }
+.im-more { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.im-more summary { list-style: none; cursor: pointer; padding: 11px 14px; font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+.im-more summary::-webkit-details-marker { display: none; }
+.im-more summary::before { content: "+"; color: var(--accent); font-weight: 600; width: 10px; }
+.im-more[open] summary::before { content: "−"; }
+.im-more summary:hover { color: var(--accent); }
+.im-dir-inner { padding: 0 14px 14px; }
+.im-dir-inner .im-tip { margin: 0 0 10px; }
+.im-dir { padding: 0; margin: 0; border: 0; background: transparent; }
+.im-dirbtn { display: block; width: 100%; min-height: 38px; border: 1px dashed var(--line-strong, #d3c3a8); border-radius: 9px; background: transparent; color: var(--accent); font-family: inherit; font-size: 13.5px; cursor: pointer; }
+.im-dirsend { margin-top: 10px; background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+.im-dirlist { max-height: 200px; }
+.im-notes .im-tip { padding: 0 14px 14px; margin: 0; }
+@media (max-width: 900px) {
+  .im-grid { grid-template-columns: minmax(0, 1fr); }
+  .im-card { padding: 20px 16px; }
+}
 </style>
 <script>
 /* ---------- 界面语言（W17） ----------
@@ -268,16 +343,29 @@
 
   <div class="im-grid">
     <section class="im-card im-side">
-      <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
-      <p class="im-tip" style="margin-top:4px"><span data-zh>免费档源文件转写后保存 7 天，字幕保存 180 天。原文件还在你自己的电脑上，这里删掉不影响它。</span><span data-ja>無料枠は元ファイルを転写後 7 日、字幕を 180 日保存します。元のファイルはお手元にあります。ここで消しても影響しません。</span></p>
+      <div class="im-side-head">
+        <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
+        <span class="im-side-n" id="imJobsTotal"></span>
+      </div>
+      <p class="im-tip im-side-tip"><span data-zh>免费档：源文件转写后存 7 天，字幕存 180 天。</span><span data-ja>無料枠：元ファイルは転写後 7 日、字幕は 180 日保存。</span></p>
+      <div class="im-lib" id="imLibTools">
+        <input type="search" id="imJobSearch" class="im-search" placeholder="搜文件名" data-zh-placeholder="搜文件名" data-ja-placeholder="ファイル名で検索" autocomplete="off" aria-label="搜文件名">
+        <div class="im-filters" id="imJobFilter" role="group" aria-label="按状态筛选">
+          <button type="button" data-f="all" aria-pressed="true"><span data-zh="全部" data-ja="すべて">全部</span><span class="im-fn" id="imFnAll"></span></button>
+          <button type="button" data-f="ready" aria-pressed="false"><span data-zh="已转写" data-ja="転写済み">已转写</span><span class="im-fn" id="imFnReady"></span></button>
+          <button type="button" data-f="busy" aria-pressed="false"><span data-zh="处理中" data-ja="処理中">处理中</span><span class="im-fn" id="imFnBusy"></span></button>
+          <button type="button" data-f="failed" aria-pressed="false"><span data-zh="失败" data-ja="失敗">失败</span><span class="im-fn" id="imFnFailed"></span></button>
+        </div>
+      </div>
       <div class="im-jobs-wrap"><ul class="im-jobs" id="imJobs"></ul></div>
       <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
+      <p class="im-msg im-nomatch" id="imJobsNoMatch" hidden><span data-zh>没有匹配的文件。</span><span data-ja>該当するファイルがありません。</span></p>
     </section>
 
     <section class="im-card im-maincard">
       <p class="eyebrow"><span data-zh>精听</span><span data-ja>精聴</span></p>
       <h1><span data-zh>上传你的视频，逐句细听。</span><span data-ja>動画を入れて、一文ずつ聴く。</span></h1>
-      <p class="im-lead"><span data-zh>上传后自动生成逐句字幕，点一句听一句，也方便跟读练习。</span><span data-ja>アップロードすると一文ずつの字幕ができ、文を押せばそこから聴けます。跟読の練習にも使えます。</span></p>
+      <p class="im-lead"><span data-zh>上传后自动生成逐句字幕，点一句听一句。</span><span data-ja>アップロードすると一文ずつの字幕ができ、文を押せばそこから聴けます。</span></p>
 
       <div id="imGate" hidden>
         <p class="im-lead"><span data-zh>登记邮箱，登录后便可上传。</span><span data-ja>メールアドレスを登録すると、ログイン後すぐにアップロードできます。</span></p>
@@ -285,35 +373,58 @@
       </div>
 
       <div id="imForm" hidden>
-        <p class="im-quota" id="imQuota" hidden></p>
-        <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
-        <label class="im-label" for="imFile"><span data-zh>视频或音频（mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac）</span><span data-ja>動画か音声（mp4 / mov / webm / mp3 / m4a / aac / wav / ogg / flac）</span></label>
-        <label class="im-file" id="imDrop" for="imFile">
-          <input type="file" id="imFile" accept="video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,.mp4,.mov,.webm,.mp3,.m4a,.aac,.wav,.ogg,.flac">
-          <span id="imDropText"></span>
-        </label>
-        <p class="im-picked" id="imPicked" hidden></p>
-        <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
-        <div class="im-dir" id="imDirBox" hidden>
-          <p class="im-label" style="margin-top:0"><span data-zh>从网盘导入：先在夸克网盘里把视频下载到本机，再选那个文件夹</span><span data-ja>ネットドライブから：動画をパソコンにダウンロードしてから、そのフォルダを選びます</span></p>
-          <button class="im-dirbtn" id="imDirBtn" type="button"><span data-zh>选择本地文件夹</span><span data-ja>ローカルのフォルダを選ぶ</span></button>
-          <input type="file" id="imDir" webkitdirectory multiple hidden>
-          <p class="im-tip" style="margin:8px 0 0"><span data-zh>网页读不到网盘里的文件，只能读你选中的本地文件夹。只列出能上传的音视频，mkv 请先转成 mp4。</span><span data-ja>Web ページはネットドライブの中身を読めません。選んだローカルフォルダだけを読みます。入れられる動画・音声だけを並べます。mkv は先に mp4 にしてください。</span></p>
-          <ul class="im-dirlist" id="imDirList" hidden></ul>
-          <button class="im-btn" id="imDirSend" type="button" hidden>开始上传选中的文件</button>
+        <div class="im-topline">
+          <p class="im-quota" id="imQuota" hidden></p>
+          <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
         </div>
-        <div class="im-opt">
-          <label class="im-opt-label" for="imSubs"><span data-zh>已有字幕（可选，有就跳过转写）</span><span data-ja>字幕がある（任意・入れると転写を省略）</span></label>
-          <input type="file" id="imSubs" accept=".srt,.vtt,.lrc,.txt">
-          <p class="im-opt-name" id="imSubsName" hidden></p>
-          <label class="im-opt-label" for="imTr"><span data-zh>已有译文（可选，需与字幕逐条对齐）</span><span data-ja>訳がある（任意・字幕と行を合わせる）</span></label>
-          <input type="file" id="imTr" accept=".txt,.srt,.vtt">
-          <p class="im-opt-name" id="imTrName" hidden></p>
+        <div class="im-step">
+          <p class="im-step-head"><span class="im-step-n">1</span><span data-zh="选一个视频或音频" data-ja="動画か音声をひとつ選ぶ">选一个视频或音频</span></p>
+          <label class="im-file" id="imDrop" for="imFile">
+            <input type="file" id="imFile" accept="video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,.mp4,.mov,.webm,.mp3,.m4a,.aac,.wav,.ogg,.flac">
+            <span class="im-drop-ico" aria-hidden="true">+</span>
+            <span id="imDropText"></span>
+            <span class="im-drop-sub" data-zh="mp4 / mov / webm / mp3 / m4a / wav 等" data-ja="mp4 / mov / webm / mp3 / m4a / wav など">mp4 / mov / webm / mp3 / m4a / wav 等</span>
+          </label>
+          <p class="im-picked" id="imPicked" hidden></p>
+          <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
         </div>
-        <button class="im-btn" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
+        <button class="im-btn im-send" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
         <p class="im-msg" id="imMsg" role="status"></p>
         <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
-        <p class="im-tip"><span data-zh>单文件上限 3GB，转写分钟数以上方额度为准。选好文件会显示时长，超过剩余额度会直接提示。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，到期自动删除，字幕保留 180 天，你自己电脑上的原文件不受影响。</span><span data-ja>1 ファイルの上限は 3GB、転写時間は上の枠が基準です。ファイルを選ぶと長さが出て、残りを超えていればその場で知らせます。無料枠は 3GB と 60 分の転写。元ファイルは転写後 7 日、期限が来ると自動で消えます。字幕は 180 日保存され、手元の元ファイルはそのまま残ります。</span></p>
+
+        <details class="im-more" id="imOptBox">
+          <summary><span data-zh="已有字幕或译文？" data-ja="字幕や訳がある？">已有字幕或译文？</span></summary>
+          <div class="im-opt">
+            <div class="im-opt-row">
+              <div class="im-opt-t"><b data-zh="已有字幕" data-ja="字幕がある">已有字幕</b><span data-zh="有就跳过转写，支持 srt / vtt / lrc / txt" data-ja="入れると転写を省略。srt / vtt / lrc / txt">有就跳过转写，支持 srt / vtt / lrc / txt</span></div>
+              <label class="im-pick" for="imSubs"><span data-zh="选择文件" data-ja="ファイル選択">选择文件</span></label>
+              <input type="file" id="imSubs" accept=".srt,.vtt,.lrc,.txt">
+            </div>
+            <p class="im-opt-name" id="imSubsName" hidden></p>
+            <div class="im-opt-row">
+              <div class="im-opt-t"><b data-zh="已有译文" data-ja="訳がある">已有译文</b><span data-zh="可选，需与字幕逐条对齐" data-ja="任意・字幕と行を合わせる">可选，需与字幕逐条对齐</span></div>
+              <label class="im-pick" for="imTr"><span data-zh="选择文件" data-ja="ファイル選択">选择文件</span></label>
+              <input type="file" id="imTr" accept=".txt,.srt,.vtt">
+            </div>
+            <p class="im-opt-name" id="imTrName" hidden></p>
+          </div>
+        </details>
+
+        <details class="im-more" id="imDirBox" hidden>
+          <summary><span data-zh="从网盘导入整个文件夹" data-ja="ネットドライブのフォルダをまるごと入れる">从网盘导入整个文件夹</span></summary>
+          <div class="im-dir-inner">
+            <p class="im-tip"><span data-zh="先在夸克网盘里把视频下载到本机，再选那个文件夹。只列出能上传的音视频，mkv 请先转成 mp4。" data-ja="ネットドライブから動画をパソコンに保存してから、そのフォルダを選びます。入れられる動画・音声だけを並べます。mkv は先に mp4 にしてください。">先在夸克网盘里把视频下载到本机，再选那个文件夹。只列出能上传的音视频，mkv 请先转成 mp4。</span></p>
+            <button class="im-dirbtn" id="imDirBtn" type="button"><span data-zh="选择本地文件夹" data-ja="ローカルのフォルダを選ぶ">选择本地文件夹</span></button>
+            <input type="file" id="imDir" webkitdirectory multiple hidden>
+            <ul class="im-dirlist" id="imDirList" hidden></ul>
+            <button class="im-dirbtn im-dirsend" id="imDirSend" type="button" hidden><span data-zh="开始上传选中的文件" data-ja="選んだファイルをアップロード">开始上传选中的文件</span></button>
+          </div>
+        </details>
+
+        <details class="im-more im-notes">
+          <summary><span data-zh="额度与保存说明" data-ja="利用枠と保存について">额度与保存说明</span></summary>
+          <p class="im-tip"><span data-zh="单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，字幕保留 180 天，你自己电脑上的原文件不受影响。" data-ja="1 ファイルは 3GB まで、転写時間はアカウントの枠が基準です。無料枠は 3GB と 60 分。元ファイルは転写後 7 日、字幕は 180 日保存され、手元のファイルはそのまま残ります。">单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，字幕保留 180 天，你自己电脑上的原文件不受影响。</span></p>
+        </details>
       </div>
     </section>
   </div>
@@ -367,6 +478,9 @@
   var readyGo = document.getElementById('imReadyGo');
   var jobsEl = document.getElementById('imJobs');
   var jobsEmpty = document.getElementById('imJobsEmpty');
+  var jobsNoMatch = document.getElementById('imJobsNoMatch');
+  var jobsTotal = document.getElementById('imJobsTotal');
+  var jobFilter = 'all', jobQuery = '';
   var file = null;
   var busy = false;
   var deviceId = '';
@@ -444,6 +558,8 @@
 
   if (!tok) {
     gate.hidden = false;
+    var lib0 = document.getElementById('imLibTools');
+    if (lib0) lib0.hidden = true;
     jobsEmpty.hidden = false;
     jobsEmpty.textContent = T('登录后，这里会显示传过的文件。', 'ログインすると、ここに入れたファイルが並びます。');
     return;
@@ -474,6 +590,22 @@
   })();
   loadJobs();
   loadQuota();
+  (function bindJobFilter() {
+    var box = document.getElementById('imJobFilter');
+    if (box) box.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-f]') : null;
+      if (!b) return;
+      jobFilter = b.getAttribute('data-f') || 'all';
+      var bs = box.querySelectorAll('button[data-f]');
+      for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i] === b ? 'true' : 'false');
+      if (lastItems) renderJobs(lastItems);
+    });
+    var q = document.getElementById('imJobSearch');
+    if (q) q.addEventListener('input', function () {
+      jobQuery = q.value || '';
+      if (lastItems) renderJobs(lastItems);
+    });
+  })();
 
   function extOf(name) {
     var m = /\.([A-Za-z0-9]+)$/.exec(name || '');
@@ -1161,12 +1293,36 @@
     if (it.status === 'pending_upload') return T('还没传完', '未完了');
     return it.status;
   }
+  function jobCat(it) {
+    if (it.status === 'ready') return 'ready';
+    if (it.status === 'failed') return 'failed';
+    return 'busy';
+  }
+  function updateJobCounts(items) {
+    var c = { ready: 0, busy: 0, failed: 0 };
+    items.forEach(function (it) { c[jobCat(it)] = (c[jobCat(it)] || 0) + 1; });
+    var ids = { imFnAll: items.length, imFnReady: c.ready, imFnBusy: c.busy, imFnFailed: c.failed };
+    Object.keys(ids).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = ids[id] ? String(ids[id]) : '';
+    });
+    if (jobsTotal) jobsTotal.textContent = T('共 ' + items.length + ' 个', '全 ' + items.length + ' 件');
+  }
   function renderJobs(items) {
     lastItems = items;
+    updateJobCounts(items);
+    var q = String(jobQuery || '').trim().toLowerCase();
+    var shown = items.filter(function (it) {
+      if (jobFilter !== 'all' && jobCat(it) !== jobFilter) return false;
+      if (q && String(it.name || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
     jobsEl.textContent = '';
     jobsEmpty.hidden = items.length > 0;
-    items.forEach(function (it) {
+    if (jobsNoMatch) jobsNoMatch.hidden = !(items.length > 0 && shown.length === 0);
+    shown.forEach(function (it) {
       var li = document.createElement('li');
+      li.className = 'im-job is-' + jobCat(it);
       var n = document.createElement('div');
       n.className = 'n';
       var b = document.createElement('b');
@@ -1176,12 +1332,14 @@
       s.textContent = statusText(it) + (it.seconds ? ' · ' + fmtTime(it.seconds) : '') + ' · ' + fmtDate(it.createdAt);
       n.appendChild(b); n.appendChild(s); li.appendChild(n);
 
+      var acts = document.createElement('div');
+      acts.className = 'im-job-acts';
       if (it.status === 'ready') {
         var go = document.createElement('a');
         go.className = 'go';
         go.href = './listen.html?id=' + encodeURIComponent(it.id);
         go.textContent = T('去听', '聴く');
-        li.appendChild(go);
+        acts.appendChild(go);
       } else if (it.status === 'failed' && !(Number(it.retryCount) >= 3)) {
         var retry = document.createElement('button');
         retry.type = 'button';
@@ -1191,7 +1349,7 @@
           api('/ingest-asr', { id: it.id, seconds: it.seconds || 0 }).then(function () { pollAsr(it.id); loadJobs(); loadQuota(); })
             .catch(function (e) { retry.disabled = false; msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err'); if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay(); });
         });
-        li.appendChild(retry);
+        acts.appendChild(retry);
       }
 
       var ren = document.createElement('button');
@@ -1206,7 +1364,7 @@
         api('/ingest-rename', { id: it.id, name: nn }).then(function () { loadJobs(); })
           .catch(function (e) { msg((e && e.error) || T('改名没成功', '名前を変えられませんでした'), 'err'); });
       });
-      li.appendChild(ren);
+      acts.appendChild(ren);
 
       var del = document.createElement('button');
       del.type = 'button';
@@ -1217,7 +1375,8 @@
         api('/ingest-del', { id: it.id }).then(function () { loadJobs(); loadQuota(); })
           .catch(function (e) { msg((e && e.error) || T('删不掉', '削除できません'), 'err'); });
       });
-      li.appendChild(del);
+      acts.appendChild(del);
+      li.appendChild(acts);
       jobsEl.appendChild(li);
     });
   }

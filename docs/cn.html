@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN" translate="no" data-ui-default="ja">
+<html lang="zh-CN" translate="no" data-ui-default="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="中文小说在线阅读，可以一句一句听。鲁迅《呐喊》《彷徨》《朝花夕拾》《故事新编》。">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
 <title data-zh="中文书库 — 读书" data-ja="中国語の本棚 — 読書">中文书库 — 读书</title>
 <link rel="stylesheet" href="assets/css/site.css">
 <script>
@@ -223,7 +223,7 @@
     }
     var h = Number(d.jpListenHeight);
     if (!h || frame.classList.contains('is-fs')) return;
-    frame.style.height = Math.max(320, Math.min(860, h + 2)) + 'px';
+    frame.style.height = Math.max(280, Math.min(860, h + 2)) + 'px';
   });
   /* 悬停 / 触摸前先让对应的演示页预热元数据，点播放更快出画面 */
   frames.forEach(function (f) {
@@ -243,12 +243,6 @@
 </script>
 
 
-  <section class="hero">
-    <p class="eyebrow">中国語 × 精読</p>
-    <h1><span data-zh>书换了语言，<br>灯还亮着。</span><span data-ja>本が言葉を変えても、<br>灯りはまだ点いている。</span></h1>
-    <p class="lede"><span data-zh>小时候背过的课文，多年以后在异国的书架上又遇见。字都认得，声音却要重新学一遍。</span><span data-ja>子どものころ覚えた文章を、何年もたって、異国の本棚でまた見つける。字は知っているのに、声は覚え直さなければならない。</span></p>
-    <p class="trial-note"><span data-zh>读书和朗读不限时，也不收费。登记后还会多一个精读工作台。</span><span data-ja>読書と朗読は時間制限なし、無料です。登録すると精読ワークベンチも使えます。</span></p>
-  </section>
   <section class="books" id="cnbooks">
     <h2 class="books-h2" role="button" tabindex="0" aria-expanded="true"><span data-zh>中文书</span><span data-ja>中国語の本</span><i class="fold-caret" aria-hidden="true"></i></h2>
     <p class="sub" data-zh="都是很久以前的书。作者不在了，句子还在。" data-ja="どれもずっと前の本。作者はいない。文だけが残っている。"></p>

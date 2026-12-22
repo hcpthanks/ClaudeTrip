@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>订单后台 — 读书</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
 .adm-main { max-width: 880px; margin: 0 auto; padding: clamp(28px, 6vw, 60px) clamp(16px, 4vw, 32px) 96px; }
@@ -24,34 +24,34 @@
 .adm-msg { min-height: 1.6em; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .adm-msg.err { color: var(--accent); }
 .adm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 14px; }
-.adm-tab { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-tab { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .adm-tab.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .adm-spacer { flex: 1; }
 .adm-list { display: grid; gap: 12px; }
 .adm-card { padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
 .adm-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .adm-card-head b { font-size: 15px; }
-.adm-card-head time { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.adm-card-head time { color: var(--muted); font-size:12px; white-space: nowrap; }
 .adm-kv { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
 .adm-kv b { color: var(--ink); font-weight: 600; }
 .adm-text { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
 .adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .adm-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 13.5px; }
 .adm-range { display: flex; gap: 6px; margin: 0 0 14px; }
-.adm-range button { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.adm-range button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
 .adm-range button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .adm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 10px; }
 .adm-stat { padding: 13px 15px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
-.adm-stat span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.adm-stat span { display: block; font-size:12px; color: var(--muted); margin-bottom: 5px; }
 .adm-stat b { font-family: var(--serif); font-size: 22px; font-weight: 600; }
-.adm-stat em { font-style: normal; font-size: 11.5px; color: var(--muted); margin-left: 5px; }
-.adm-sub { margin: 24px 0 8px; font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.adm-stat em { font-style: normal; font-size:12px; color: var(--muted); margin-left: 5px; }
+.adm-sub { margin: 24px 0 8px; font-size: 12px; color: var(--muted); }
 .adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .adm-table th, .adm-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-.adm-table th { font-weight: 500; color: var(--muted); font-size: 11.5px; }
+.adm-table th { font-weight: 500; color: var(--muted); font-size:12px; }
 .adm-table td.n, .adm-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .adm-table tr:last-child td { border-bottom: 0; }
-.adm-st { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
+.adm-st { font-size:12px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">

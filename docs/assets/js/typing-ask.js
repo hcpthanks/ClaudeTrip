@@ -18,7 +18,7 @@
   function queueLabel(q) {
     if (q.kind === "set") return T("练习组", "練習セット");
     if (q.kind === "wrong") return T("错题本", "間違い帳");
-    if (q.kind === "review") return T("错题复习", "間違い復習");
+    if (q.kind === "review") return T("今日复习", "今日の復習");
     if (q.kind === "mine") return T("我的句子", "マイ文庫");
     return "";
   }
