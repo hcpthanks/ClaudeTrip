@@ -3380,8 +3380,8 @@ function aiLimit(env, kind, tier) {
   const paid = tier === 'paid';
   if (kind === 'chat') return paid ? chatPassDaily(env) : chatDailyBase(env);
   if (kind === 'reading') {
-    const base = parseInt(env.READING_DAILY, 10) || 20;
-    return paid ? (parseInt(env.READING_PASS_DAILY, 10) || base * 10) : base;
+    const base = parseInt(env.READING_DAILY, 10) || 8;
+    return paid ? (parseInt(env.READING_PASS_DAILY, 10) || 200) : base;
   }
   let base;
   if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
