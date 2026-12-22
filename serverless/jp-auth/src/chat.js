@@ -190,7 +190,7 @@ async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
   }
   const pt = out.pt || ai.estIn;
   const ct = out.ct || ai.estOut;
-  const cost = gen === 'doubao' ? arkCostMicro(env, pt, ct) : ai.aiCostMicro(env, pt, ct);
+  const cost = gen === 'doubao' ? arkCostMicro(env, pt, ct, 'chat') : ai.aiCostMicro(env, pt, ct);
   await ai.aiSettle(env, uid, day, 'chat', { pt: pt, ct: ct, cost: cost });
   if (ipKey) await ai.aiBump(env, ipKey, day, 'chat_ip', {});
   await ai.aiAfterSpend(env, day);

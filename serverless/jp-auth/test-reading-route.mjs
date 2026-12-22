@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleReadingVerify, handleAdminReadingBatch, buildVerifyRequest, planMode } from './src/reading_route.js';
+import { arkChat, arkCostMicro } from './src/ark.js';
 
 function makeFetch(handlers) {
   const calls = [];
@@ -278,4 +279,37 @@ test('planMode：模型不可用时 plan=null 走降级；双模型缺一也是�
   assert.deepEqual(planMode('qwen_gen_doubao_verify', ['dict_unique'], { ark: {}, qwen: {} }).plan, ['ark']);
   assert.deepEqual(planMode('doubao_gen_qwen_verify', ['dict_unique'], { ark: {}, qwen: {} }).plan, ['qwen']);
   assert.deepEqual(planMode('local_only', ['dict_unique'], { ark: {}, qwen: {} }).plan, []);
+});
+
+test('Ark 调用显式关闭思考，单价按角色读取', async () => {
+  const f = makeFetch({ 'ark.cn': blindOk({ '1': GOOD_READING }) });
+  try {
+    const r = await arkChat(ENV, { model: 'doubao-x', messages: [{ role: 'user', content: 'hi' }] });
+    assert.equal(r.ok, true);
+    assert.deepEqual(f.calls[0].body.thinking, { type: 'disabled' });
+  } finally { f.restore(); }
+  const env = { ARK_PRICE_IN: '0.8', ARK_PRICE_OUT: '2.0', ARK_READING_PRICE_OUT: '2.7', ARK_CHAT_PRICE_IN: '3.0', ARK_CHAT_PRICE_OUT: '15.0' };
+  assert.equal(arkCostMicro(env, 1000000, 1000000, 'reading'), 800000 + 2700000);
+  assert.equal(arkCostMicro(env, 1000000, 1000000, 'chat'), 3000000 + 15000000);
+  assert.equal(arkCostMicro(env, 1000000, 1000000), 800000 + 2000000);
+});
+
+test('缓存种子包含模型名：换模型不会命中旧模型的缓存', async () => {
+  const seeds = [];
+  const f = makeFetch({ 'ark.cn': blindOk({ '1': GOOD_READING }) });
+  try {
+    for (const m of ['doubao-a', 'doubao-b']) {
+      const { deps } = makeDeps({ deps: {
+        sha256Hex: async (x) => { seeds.push(x); return 'h:' + m + ':' + seeds.length; },
+        modelFor: async (env, key) => (key === 'ai.chat' ? { model: 'qwen-test' } : { model: m })
+      } });
+      await handleReadingVerify(ENV, 'u1', {
+        dir: 'ja2zh', mode: 'qwen_gen_doubao_verify',
+        blocks: [{ id: '1', source: BAD_BLOCK.source, reading: BAD_BLOCK.reading }]
+      }, '*', {}, deps);
+    }
+    assert.ok(seeds.length >= 2);
+    assert.ok(seeds[0].includes('m:ark:doubao-a'));
+    assert.ok(seeds[seeds.length - 1].includes('m:ark:doubao-b'));
+  } finally { f.restore(); }
 });

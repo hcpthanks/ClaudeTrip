@@ -67,6 +67,11 @@ READING_PASS_DAILY = "200"
 # 模型 ID 填 D1 model_config 的 ai.reading.doubao / ai.chat.doubao，或这里的 ARK_READING_MODEL 兜底
 # ARK_READING_MODEL = ""
 # ARK_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+# 单价（元/百万 token）：先按角色配，没配才回退全局 ARK_PRICE_IN/OUT
+# ARK_READING_PRICE_IN = "0.8"   # Doubao-Seed-2.1-lite：0.0008 元/千 tokens
+# ARK_READING_PRICE_OUT = "2.7"  # 0.0027 元/千 tokens
+# ARK_CHAT_PRICE_IN = "3.0"      # Doubao-Seed-2.2-turbo：0.0030 元/千 tokens
+# ARK_CHAT_PRICE_OUT = "15.0"    # 0.0150 元/千 tokens
 # ARK_PRICE_IN = "0.8"
 # ARK_PRICE_OUT = "2.0"
 

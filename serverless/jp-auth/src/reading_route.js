@@ -146,7 +146,7 @@ async function callProvider(env, deps, prov, sys, user, maxTokens, timeoutMs) {
 function addUsage(usage, env, deps, prov, r) {
   usage.pt += r.pt || 0;
   usage.ct += r.ct || 0;
-  usage.cost += prov.kind === 'ark' ? arkCostMicro(env, r.pt, r.ct) : deps.aiCostMicro(env, r.pt, r.ct);
+  usage.cost += prov.kind === 'ark' ? arkCostMicro(env, r.pt, r.ct, 'reading') : deps.aiCostMicro(env, r.pt, r.ct);
 }
 
 function blindSystem(dir) {
@@ -299,6 +299,10 @@ async function verifyCore(ctx, req, opts) {
     : (req.blocks.some((b) => b.generator === 'qwen') ? 'qwen' : '');
   const sameModel = plan.length === 1 && plan[0] === 'qwen' && generator !== 'doubao';
   const verifierTag = plan.length ? plan.join('+') : 'none';
+  const modelTag = plan.map((p) => {
+    const prov = p === 'ark' ? providers.ark : (p === 'qwen' ? providers.qwen : null);
+    return p + ':' + String((prov && prov.model) || '');
+  }).join('+');
   const max = ctx.max || 0;
   const used = ctx.used || 0;
 
@@ -316,7 +320,7 @@ async function verifyCore(ctx, req, opts) {
   /* 缓存（仅模型模式；失败 / 未核不缓存） */
   let hash = '';
   if (!admin && !o.noCache) {
-    hash = await deps.sha256Hex(readingCacheSeed(resolved, req.dir, req.blocks, verifierTag + '|g:' + genre));
+    hash = await deps.sha256Hex(readingCacheSeed(resolved, req.dir, req.blocks, verifierTag + '|m:' + modelTag + '|g:' + genre));
     const cached = await deps.aiCacheGet(env, hash);
     if (cached) {
       try {

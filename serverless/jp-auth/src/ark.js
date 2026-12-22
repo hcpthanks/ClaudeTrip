@@ -4,7 +4,8 @@
  * ARK_API_KEY 只从 env 读（wrangler secret put ARK_API_KEY），不进代码 / 仓库 / 前端；
  * 模型 ID 由调用方用 modelFor(env, 'ai.reading.doubao' | 'ai.chat.doubao', ...) 解析，
  * 或 env.ARK_READING_MODEL 兜底；客户端不能传模型名。
- * 不联网搜索、不开思考（不传对应参数）；失败不静默换模型，由调用方降级。 */
+ * 不联网搜索、不开思考（显式传 thinking.type=disabled，Seed 2.x 默认开启思考）；
+ * 失败不静默换模型，由调用方降级。 */
 
 export const ARK_URL_DEFAULT = 'https://ark.cn-beijing.volces.com/api/v3/chat/completions';
 export const ARK_PRICE_IN_DEFAULT = 0.8;    // ¥/百万 token，可用环境变量改
@@ -18,11 +19,18 @@ export function arkAvailable(env) {
   return !!arkKey(env);
 }
 
-export function arkCostMicro(env, pt, ct) {
-  const pin = parseFloat(env && env.ARK_PRICE_IN);
-  const pout = parseFloat(env && env.ARK_PRICE_OUT);
-  const a = pin > 0 ? pin : ARK_PRICE_IN_DEFAULT;
-  const b = pout > 0 ? pout : ARK_PRICE_OUT_DEFAULT;
+function arkPrice(env, role, which, dflt) {
+  const r = role ? String(role).toUpperCase() : '';
+  const own = r ? parseFloat(env && env['ARK_' + r + '_PRICE_' + which]) : NaN;
+  if (own > 0) return own;
+  const all = parseFloat(env && env['ARK_PRICE_' + which]);
+  return all > 0 ? all : dflt;
+}
+
+/* 单价单位：元 / 百万 token；可按角色配 ARK_READING_PRICE_IN/OUT、ARK_CHAT_PRICE_IN/OUT */
+export function arkCostMicro(env, pt, ct, role) {
+  const a = arkPrice(env, role, 'IN', ARK_PRICE_IN_DEFAULT);
+  const b = arkPrice(env, role, 'OUT', ARK_PRICE_OUT_DEFAULT);
   return Math.round((Number(pt) || 0) * a + (Number(ct) || 0) * b);
 }
 
@@ -49,6 +57,7 @@ export async function arkChat(env, opts) {
     messages: Array.isArray(o.messages) ? o.messages : [],
     temperature: typeof o.temperature === 'number' ? o.temperature : 0,
     max_tokens: Math.max(1, Math.min(4096, Number(o.maxTokens) || 600)),
+    thinking: { type: 'disabled' },
     stream: false
   };
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
