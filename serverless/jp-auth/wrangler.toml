@@ -27,6 +27,11 @@ OWNER_TEMPLATE_ID = "241010"
 SITE_URL = "https://www.hcpthanks.com"
 # W88 打字成绩服务端复核：每人每日最多落库条数（上海自然日）；答案快照按 SITE_URL 拉静态 JSON
 TYPING_DAILY = "2000"
+# 火山方舟豆包（W98）：分角色单价，元/百万 token（2.1-lite 0.0008/0.0027、2.2-turbo 0.0030/0.0150 元/千）
+ARK_READING_PRICE_IN = "0.8"
+ARK_READING_PRICE_OUT = "2.7"
+ARK_CHAT_PRICE_IN = "3.0"
+ARK_CHAT_PRICE_OUT = "15.0"
 
 # 编曲（W15b）：off 关闭 / stub 本地假数据 / suno 真服务
 SING_MODE = "off"
