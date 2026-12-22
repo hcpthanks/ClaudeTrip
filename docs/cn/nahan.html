@@ -13,6 +13,70 @@
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
+<script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
    这里不碰 <html lang>，也不碰 data-reader-lang。
@@ -176,7 +240,7 @@
   if (window.JP_LS) return;
   var lang = document.documentElement.getAttribute('data-reader-lang');
   var NS = (lang === 'zh') ? 'cn' : 'jp';
-  var SHARED = { 'jp-token': 1, 'jp-ent': 1, 'jp-guest-day': 1, 'jp-guest-used': 1 };
+  var SHARED = { 'jp-token': 1, 'jp-ent': 1, 'jp-guest-day': 1, 'jp-guest-used': 1, 'jp-theme-dark': 1 };
   function map(k) {
     k = String(k);
     if (SHARED[k] || k.slice(0, 3) !== 'jp-') return k;

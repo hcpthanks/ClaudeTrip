@@ -8,6 +8,70 @@
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
 <title>404 — 读书</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fbf9f3;color:#1c1a17;
@@ -16,6 +80,12 @@
   h1{font-family:"Noto Serif JP","Yu Mincho",serif;font-size:26px;margin:0 0 12px}
   p{color:#6b645b;margin:0 0 26px}
   a{display:inline-block;margin:0 8px;color:#8e352d;text-decoration:none;border-bottom:1px solid #d8cfc0}
+  html.theme-dark body{background:#16181c;color:#d9d6cf}
+  html.theme-dark p{color:#a9a49b}
+  html.theme-dark a{color:#e08a7e;border-bottom-color:#4a4d53}
+  @media (max-width:720px), (pointer:coarse){
+    a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px}
+  }
 </style>
 </head>
 <body>

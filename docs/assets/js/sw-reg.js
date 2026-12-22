@@ -22,7 +22,7 @@
     b.textContent = zh ? '当前离线，已缓存的内容还能继续读。'
                        : 'オフラインです。キャッシュ済みの内容は読めます。';
     b.style.cssText = 'position:sticky;top:0;z-index:99;padding:6px 10px;'
-      + 'background:#fff6d8;color:#6b5a20;font:13px/1.5 system-ui,sans-serif;'
+      + 'background:#fff6d8;color:#6b5a20;font:14px/1.5 system-ui,sans-serif;'
       + 'text-align:center;border-bottom:1px solid #e8d9a8';
     document.body.insertBefore(b, document.body.firstChild);
     window.addEventListener('online', function () { b.remove(); });

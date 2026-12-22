@@ -81,24 +81,31 @@
     var st = S.feed;
     $("tyTopAcc").textContent = (st && st.totalKeys) ? Math.round(st.correctKeys / st.totalKeys * 100) + "%" : "—";
   }
-  /* ---------- 深浅主题：沿用阅读页的 jp-theme-dark；没存过就跟随系统 ---------- */
+  /* ---------- 深浅主题：统一走全站 JPTheme（jp-theme-dark；没存过就跟随系统） ---------- */
   function applySavedTheme() {
-    var v = null;
-    try { v = localStorage.getItem(THEME_KEY); } catch (e) {}
-    document.body.classList.toggle("dark", v === "1");
-    document.body.classList.toggle("ty-light", v === "0");
+    var dark = isDarkNow();
+    document.body.classList.toggle("dark", dark);
+    var btn = $("tyTheme");
+    if (btn) btn.setAttribute("aria-pressed", dark ? "true" : "false");
   }
   function isDarkNow() {
-    if (document.body.classList.contains("dark")) return true;
-    if (document.body.classList.contains("ty-light")) return false;
+    if (window.JPTheme) return window.JPTheme.isDark();
+    var v = null;
+    try { v = localStorage.getItem(THEME_KEY); } catch (e) {}
+    if (v === "1") return true;
+    if (v === "0") return false;
     return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
   }
   function toggleTheme() {
-    var next = isDarkNow() ? "0" : "1";
-    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-    document.body.classList.toggle("dark", next === "1");
-    document.body.classList.toggle("ty-light", next === "0");
-    $("tyTheme").setAttribute("aria-pressed", next === "1" ? "true" : "false");
+    if (window.JPTheme) window.JPTheme.toggle();
+    else {
+      var next = isDarkNow() ? "0" : "1";
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      document.documentElement.classList.toggle("theme-dark", next === "1");
+      document.documentElement.classList.toggle("theme-light", next !== "1");
+      document.body.classList.toggle("dark", next === "1");
+    }
+    applySavedTheme();
   }
   /* ---------- 顶栏 / 题库 ---------- */
   function setActiveTab() {
@@ -710,6 +717,7 @@
   }
   function init() {
     applySavedTheme();
+    document.addEventListener("jp-theme-change", applySavedTheme);
     S.hint = readJSON(HINT_KEY, { ja: true, zh: true });
     if (!S.hint || typeof S.hint !== "object") S.hint = { ja: true, zh: true };
     try { if (localStorage.getItem(IM_KEY) === "kana") S.im = "kana"; } catch (e) {}

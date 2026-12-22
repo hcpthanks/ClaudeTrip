@@ -21,17 +21,17 @@ a { color:inherit; }
 .nav nav { display:flex; gap:18px; align-items:center; font-size:14px; min-width:0; flex-wrap:wrap; }
 .nav nav a { color:var(--muted); text-decoration:none; }
 .nav .ui-switch { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:999px; background:#fff; }
-.nav .ui-switch button { border:0; background:transparent; color:var(--muted); font:inherit; font-size:12px;
+.nav .ui-switch button { border:0; background:transparent; color:var(--muted); font:inherit; font-size:14px;
   line-height:1; padding:5px 9px; border-radius:999px; cursor:pointer; }
 .nav .ui-switch button.on { background:var(--accent); color:#fff; }
-.eyebrow { margin:0 0 10px; color:var(--accent); font-size:12px; letter-spacing:.18em; }
+.eyebrow { margin:0 0 10px; color:var(--accent); font-size:14px; letter-spacing:.18em; }
 .set-main { max-width: 620px; margin: 0 auto; padding: clamp(28px, 6vw, 62px) clamp(16px, 4vw, 32px) 80px; }
 .set-card { padding: clamp(20px, 3.4vw, 30px); background: var(--paper-2); border: 1px solid var(--line);
   border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
 .set-head h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(22px, 3.4vw, 28px);
   line-height: 1.45; margin: 0 0 10px; }
 .set-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.85; margin: 0 0 20px; }
-.set-label { display: block; font-size: 12.5px; color: var(--muted); margin: 14px 0 6px; }
+.set-label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
 .set-input, .set-select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line);
   border-radius: 9px; background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
 .set-input:focus, .set-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -40,27 +40,27 @@ a { color:inherit; }
   background: var(--surface, #fff); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; }
 .ai-mode button:hover { border-color: var(--accent); color: var(--accent); }
 .ai-mode button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.set-tip { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
+.set-tip { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.75; }
 .set-byok { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 4px; }
-.set-hint { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 10px 0 0; }
+.set-hint { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 10px 0 0; }
 .set-hint.ok { color: #2f7d4f; }
 .set-key-row { display: flex; gap: 8px; align-items: stretch; }
 .set-key-row .set-input { flex: 1 1 auto; min-width: 0; }
 .set-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px;
-  background: var(--surface, #fff); color: var(--ink); font-family: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  background: var(--surface, #fff); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .set-btn:hover { border-color: var(--accent); color: var(--accent); }
 .set-btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
 .set-btn.primary:hover { filter: brightness(1.06); color: #fff; }
 .set-btn:disabled { opacity: .55; cursor: not-allowed; }
 .set-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
-.set-msg { min-height: 1.6em; margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.set-msg { min-height: 1.6em; margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 .set-msg[data-tone="ok"] { color: #2f7d4f; }
 .set-msg[data-tone="err"] { color: var(--accent); }
 .set-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
 .set-back { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px;
-  background: transparent; color: var(--ink-soft); font-family: inherit; font-size: 13.5px; cursor: pointer; }
+  background: transparent; color: var(--ink-soft); font-family: inherit; font-size: 14px; cursor: pointer; }
 .set-back:hover { border-color: var(--accent); color: var(--accent); }
-.set-link { color: var(--muted); font-size: 13px; text-decoration: none; }
+.set-link { color: var(--muted); font-size: 14px; text-decoration: none; }
 .set-link:hover { color: var(--accent); }
 html[data-ui-lang="zh"] [data-ja]:not([data-zh]), html[data-ui-lang="ja"] [data-zh]:not([data-ja]) { display: none !important; }
 @media (max-width: 480px) {
@@ -74,6 +74,70 @@ html[data-ui-lang="zh"] [data-ja]:not([data-zh]), html[data-ui-lang="ja"] [data-
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
 <script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
@@ -233,10 +297,10 @@ html[data-ui-lang="zh"] [data-ja]:not([data-zh]), html[data-ui-lang="ja"] [data-
 </script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
-</div></nav></header>
+</div></span></nav></header>
 <main class="set-main" role="main">
   <section class="set-card">
     <div class="set-head">

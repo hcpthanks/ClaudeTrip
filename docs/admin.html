@@ -11,53 +11,117 @@
 .adm-main { max-width: 880px; margin: 0 auto; padding: clamp(28px, 6vw, 60px) clamp(16px, 4vw, 32px) 96px; }
 [hidden] { display: none !important; }
 .adm-head h1 { font-family: var(--serif); font-size: clamp(24px, 4vw, 34px); line-height: 1.35; margin: 0 0 8px; }
-.adm-note { color: var(--muted); font-size: 13px; line-height: 1.75; margin: 0 0 16px; }
+.adm-note { color: var(--muted); font-size: 14px; line-height: 1.75; margin: 0 0 16px; }
 .adm-key { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
 .adm-key input { flex: 1 1 240px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; box-sizing: border-box; }
 .adm-key input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.adm-key button, .adm-btn { height: 42px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
+.adm-key button, .adm-btn { height: 42px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
 .adm-key button:hover, .adm-btn:hover { background: var(--accent-strong); }
 .adm-btn.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
 .adm-btn.ghost:hover { color: var(--ink); border-color: var(--ink); background: transparent; }
 .adm-btn.danger { background: transparent; color: var(--accent); border-color: var(--accent); }
 .adm-btn.danger:hover { background: var(--accent); color: #fff; }
-.adm-msg { min-height: 1.6em; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.adm-msg { min-height: 1.6em; margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .adm-msg.err { color: var(--accent); }
 .adm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 14px; }
-.adm-tab { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-tab { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 .adm-tab.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .adm-spacer { flex: 1; }
 .adm-list { display: grid; gap: 12px; }
 .adm-card { padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
 .adm-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .adm-card-head b { font-size: 15px; }
-.adm-card-head time { color: var(--muted); font-size:12px; white-space: nowrap; }
-.adm-kv { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+.adm-card-head time { color: var(--muted); font-size:14px; white-space: nowrap; }
+.adm-kv { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--ink-soft); font-size: 14px; line-height: 1.7; }
 .adm-kv b { color: var(--ink); font-weight: 600; }
-.adm-text { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+.adm-text { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); font-size: 14px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
 .adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.adm-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.adm-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 14px; }
 .adm-range { display: flex; gap: 6px; margin: 0 0 14px; }
-.adm-range button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.adm-range button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 .adm-range button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .adm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 10px; }
 .adm-stat { padding: 13px 15px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
-.adm-stat span { display: block; font-size:12px; color: var(--muted); margin-bottom: 5px; }
+.adm-stat span { display: block; font-size:14px; color: var(--muted); margin-bottom: 5px; }
 .adm-stat b { font-family: var(--serif); font-size: 22px; font-weight: 600; }
-.adm-stat em { font-style: normal; font-size:12px; color: var(--muted); margin-left: 5px; }
-.adm-sub { margin: 24px 0 8px; font-size: 12px; color: var(--muted); }
-.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adm-stat em { font-style: normal; font-size:14px; color: var(--muted); margin-left: 5px; }
+.adm-sub { margin: 24px 0 8px; font-size: 14px; color: var(--muted); }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .adm-table th, .adm-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-.adm-table th { font-weight: 500; color: var(--muted); font-size:12px; }
+.adm-table th { font-weight: 500; color: var(--muted); font-size:14px; }
 .adm-table td.n, .adm-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .adm-table tr:last-child td { border-bottom: 0; }
-.adm-st { font-size:12px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
+.adm-st { font-size:14px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
 </head>
 <body>
 <header class="nav">
@@ -65,6 +129,7 @@
   <nav>
     <a href="./index.html">回书库</a>
     <a href="#" id="admLogout">退出密钥</a>
+    <button type="button" class="nav-theme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-zh-aria-label="切换深色浅色" title="深色 / 浅色">◐</button>
   </nav>
 </header>
 <main class="adm-main" role="main">

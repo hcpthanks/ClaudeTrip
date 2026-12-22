@@ -345,11 +345,19 @@ function toggleTheme() {
   const darkSaved = JP_LS.getItem(THEME_KEY) !== null
     ? JP_LS.getItem(THEME_KEY)
     : JP_LS.getItem('jp-book-scroll-dark');
-  if (darkSaved === '1') document.body.classList.add('dark');
+  const darkNow = darkSaved !== null
+    ? darkSaved === '1'
+    : document.documentElement.classList.contains('theme-dark');
+  document.body.classList.toggle('dark', darkNow);
+  document.documentElement.classList.toggle('theme-dark', darkNow);
+  document.documentElement.classList.toggle('theme-light', !darkNow);
   const orig = toggleTheme;
   toggleTheme = function () {
     orig();
-    JP_LS.setItem(THEME_KEY, document.body.classList.contains('dark') ? '1' : '0');
+    const d = document.body.classList.contains('dark');
+    JP_LS.setItem(THEME_KEY, d ? '1' : '0');
+    document.documentElement.classList.toggle('theme-dark', d);
+    document.documentElement.classList.toggle('theme-light', !d);
   };
 })();
 (function () {

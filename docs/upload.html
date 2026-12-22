@@ -14,38 +14,38 @@
 .up-card h1 { font-family: var(--serif); font-weight: 600; font-size: 24px;
   line-height: 1.45; margin: 0 0 12px; text-wrap: balance; }
 .up-lead { color: var(--ink-soft); font-size: 14px; line-height: 1.9; margin: 0 0 22px; }
-.up-label { display: block; font-size: 12px; color: var(--muted); margin: 18px 0 6px; }
+.up-label { display: block; font-size: 14px; color: var(--muted); margin: 18px 0 6px; }
 .up-input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
   background: #fff; color: var(--ink); font-family: inherit; font-size: 15px; }
 .up-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .up-file { display: block; width: 100%; padding: 22px 12px; border: 1px dashed var(--line-strong, #d3c3a8);
-  border-radius: 12px; background: var(--paper); color: var(--muted); font-size: 13.5px; text-align: center; cursor: pointer; }
+  border-radius: 12px; background: var(--paper); color: var(--muted); font-size: 14px; text-align: center; cursor: pointer; }
 .up-file.drag { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .up-file input { display: none; }
 .up-btn { display: block; width: 100%; height: 44px; margin-top: 18px; border: 1px solid var(--accent);
   border-radius: 10px; background: var(--accent); color: #fff; font-family: inherit; font-size: 15px;
   font-weight: 600; cursor: pointer; }
 .up-btn:disabled { opacity: .5; cursor: not-allowed; }
-.up-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+.up-msg { min-height: 1.6em; margin: 12px 0 0; font-size: 14px; color: var(--muted); }
 .up-msg[data-tone="err"] { color: var(--accent); }
 .up-msg[data-tone="ok"] { color: #3a8f5c; }
-.up-tip { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.up-tip { margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.8; }
 .up-tip a { color: var(--accent); }
 .up-device { margin: 0 0 18px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px;
-  background: var(--paper); color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+  background: var(--paper); color: var(--ink-soft); font-size: 14px; line-height: 1.8; }
 .up-list { list-style: none; padding: 0; margin: 18px 0 0; }
 .up-list li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--line); }
 .up-list .t { flex: 1; min-width: 0; }
 .up-list .t b { display: block; font-family: var(--serif); font-size: 16px; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.up-list .t span { font-size: 12px; color: var(--muted); }
-.up-list a.go { font-size: 13px; color: var(--accent); text-decoration: none; }
-.up-list button { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.up-list .t span { font-size: 14px; color: var(--muted); }
+.up-list a.go { font-size: 14px; color: var(--accent); text-decoration: none; }
+.up-list button { border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
 .up-list button:hover { color: var(--accent); }
 .up-queue { margin: 12px 0 2px; }
 .up-queue li { border-top: 0; border-bottom: 1px solid var(--line); padding: 9px 2px; }
 .up-queue .t b { font-size: 14px; font-weight: 500; font-family: inherit; }
-.up-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.up-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .up-back:hover { color: var(--accent); }
 </style>
 <script>
@@ -210,12 +210,76 @@
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
-</div></nav></header>
+</div></span></nav></header>
 <main class="up-main" role="main">
   <div class="up-card">
     <p class="eyebrow"><span data-zh>我的书</span><span data-ja>マイ本棚</span></p>
