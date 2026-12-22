@@ -53,6 +53,7 @@
     };
     renderLast();
     render();
+    if (host.updateWelcome) host.updateWelcome();
   }
   function refreshProgress() {
     var s = S();
@@ -108,11 +109,20 @@
   }
   function render() {
     var s = S();
-    var rows = entries(s.lang);
-    var localN = rows.filter(function (e) { return !e.cloud; }).length;
+    var allRows = entries(s.lang);
+    var q = String(s.query || "").trim().toLowerCase();
+    var rows = q ? allRows.filter(function (e) { return String(e.item.display || "").toLowerCase().indexOf(q) >= 0; }) : allRows;
+    var localN = allRows.filter(function (e) { return !e.cloud; }).length;
     var cloudN = cloudCount();
     var box = $("tyWrongList");
     box.textContent = "";
+    if (allRows.length && !rows.length) {
+      var crumb = document.createElement("p");
+      crumb.className = "ty-crumb";
+      crumb.textContent = T("没有匹配的句子。", "該当する文がありません。");
+      box.appendChild(crumb);
+    }
+    var items = allRows.map(function (e) { return e.item; });
     rows.forEach(function (e) {
       var it = e.item;
       var row = document.createElement("button");
@@ -131,16 +141,26 @@
       }
       row.appendChild(t);
       row.appendChild(meta);
-      row.addEventListener("click", function () { host.startItem(it); });
+      row.addEventListener("click", function () {
+        var at = items.indexOf(it);
+        S().queue = { kind: "wrong", items: items, pos: at < 0 ? 0 : at, results: {} };
+        host.startItem(it, true);
+      });
       box.appendChild(row);
     });
-    $("tyWrong").hidden = rows.length === 0;
+    $("tyWrong").hidden = allRows.length === 0;
+    if ($("tyWrongEmpty")) $("tyWrongEmpty").hidden = allRows.length > 0;
+    if ($("tyWrongPractice")) {
+      $("tyWrongPractice").hidden = allRows.length === 0;
+      $("tyWrongPractice").textContent = T("练错题 (" + allRows.length + ")", "間違いを練習 (" + allRows.length + ")");
+    }
     if (s.cloud && s.cloud.loaded) {
       $("tyWrongMeta").textContent = T("本机 " + localN + " · 云端 " + cloudN,
         "端末 " + localN + " · クラウド " + cloudN);
     } else {
-      $("tyWrongMeta").textContent = rows.length ? T(rows.length + " 句", rows.length + " 文") : "";
+      $("tyWrongMeta").textContent = allRows.length ? T(allRows.length + " 句", allRows.length + " 文") : "";
     }
+    if (host.updateWelcome) host.updateWelcome();
   }
   function record(item, res, typedText, wrong) {
     if (!item) return;
@@ -159,13 +179,14 @@
     s.seen[item.id] = true;
     if (root.TypingReview) root.TypingReview.update(item, res, wrong);
     render();
+    if (host.updateWelcome) host.updateWelcome();
     host.submitAttempt(item, res, typedText);
   }
   function startPractice() {
     var rows = entries(S().lang);
     if (!rows.length) return;
     var items = rows.map(function (e) { return e.item; });
-    S().queue = { items: items, pos: 0 };
+    S().queue = { kind: "wrong", items: items, pos: 0, results: {} };
     host.startItem(items[0], true);
   }
   root.TypingWrong = {

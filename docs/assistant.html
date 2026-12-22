@@ -234,6 +234,116 @@
   .as-gate { min-height: calc(100dvh - var(--nav-h)); padding: 28px 14px 40px; align-items: flex-start; }
   .as-gate-card { padding: 22px 18px; border-radius: 16px; }
 }
+/* W98：我的句子入口与「存到我的句子」弹层 */
+.as-mine { font-size: 12.5px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.as-mine:hover { text-decoration: underline; }
+.as-dlg { width: min(680px, calc(100vw - 24px)); max-height: min(86dvh, 760px); padding: 0; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px rgba(30,24,18,.24); overflow: hidden; }
+.as-dlg::backdrop { background: rgba(24,20,16,.42); }
+.as-dlg-in { display: flex; flex-direction: column; max-height: inherit; }
+.as-dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.as-dlg-head h2 { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 600; }
+.as-dlg-x { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; min-width: 36px; min-height: 36px; }
+.as-dlg-tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
+.as-dlg-tabs button { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-soft);
+  font: inherit; font-size: 12.5px; padding: 5px 12px; cursor: pointer; }
+.as-dlg-tabs button.is-on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.as-dlg-list { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.as-dlg-empty { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 10px 0; }
+.as-srow { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--paper-2, var(--bg)); display: flex; flex-direction: column; gap: 6px; }
+.as-srow-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.as-srow-cb { width: 18px; height: 18px; accent-color: var(--accent); }
+.as-srow-g { font-size: 11.5px; color: var(--accent); font-weight: 600; }
+.as-srow-lang { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.as-srow-tag { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.as-srow-tag:hover { color: var(--accent); }
+.as-srow-text, .as-srow-zh, .as-srow-read { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--line); border-radius: 9px;
+  padding: 7px 9px; background: var(--surface); color: var(--ink); }
+.as-srow-text { font-family: var(--serif); font-size: 15px; line-height: 1.6; resize: vertical; min-height: 38px; }
+.as-srow-zh, .as-srow-read { font-size: 13px; }
+.as-srow-text:focus, .as-srow-zh:focus, .as-srow-read:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.as-srow-v { display: flex; flex-direction: column; gap: 5px; }
+.as-srow-v:empty { display: none; }
+.as-vtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.as-vissue { font-size: 11.5px; color: var(--muted); }
+.as-vopts { display: flex; flex-direction: column; gap: 3px; }
+.as-vopt { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
+.as-vopt em { font-style: normal; color: var(--muted); font-size: 11px; }
+.as-vopt.is-gated { opacity: .8; }
+.as-vany { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); cursor: pointer; }
+.as-srow-exp { font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
+.as-srow-exp summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.as-srow-exp p { margin: 4px 0 0; white-space: pre-wrap; }
+.as-srow-own { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.as-srow-own[hidden] { display: none; }
+.as-srow-own label, .as-dlg-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.as-srow-own input, .as-dlg-grid input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); min-width: 0; }
+.as-dlg-batch { padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper-2, var(--bg)); }
+.as-dlg-batch[hidden] { display: none; }
+.as-dlg-bh { margin: 0 0 6px; font-size: 11.5px; color: var(--muted); }
+.as-dlg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.as-dlg-msg { margin: 0; padding: 0 16px; min-height: 18px; font-size: 12.5px; color: var(--accent); }
+.as-dlg-msg:empty { display: none; }
+.as-dlg-foot { display: flex; gap: 8px; align-items: center; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.as-dlg-n { margin-right: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.as-dlg-btn { border: 1px solid var(--line-strong, var(--line)); background: transparent; color: var(--ink-soft); border-radius: 10px;
+  padding: 9px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.as-dlg-btn:hover { border-color: var(--accent); color: var(--accent); }
+.as-dlg-btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.as-dlg-btn.pri:hover { opacity: .92; color: #fff; }
+.as-dlg-btn[disabled] { opacity: .55; cursor: default; }
+@media (max-width: 640px) {
+  .as-dlg { width: 100vw; max-width: 100vw; margin: 0; position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+    max-height: 88dvh; border-radius: 18px 18px 0 0; }
+  .as-dlg-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .as-dlg-grid, .as-srow-own { grid-template-columns: 1fr; }
+  .as-dlg-btn { min-height: 44px; }
+  .as-srow-tag { min-height: 36px; }
+}
+/* W98 四栏双语块与读音核对：颜色走助手页变量 */
+.rd-wrap{display:flex;flex-direction:column;gap:10px}
+.rd-pre{margin:0;font-size:13.5px;line-height:1.8;color:var(--ink-soft)}
+.rd-tail{margin:0;font-size:13px;line-height:1.8;color:var(--muted)}
+.rd-block{border:1px solid var(--line,#ddd);border-radius:12px;background:var(--surface-2,var(--paper-2,#f7f4ee));
+  padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.rd-head{margin:0;font-family:var(--serif);font-size:13px;letter-spacing:.06em;color:var(--accent,#b8433a);
+  font-weight:600}
+.rd-field{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:baseline}
+.rd-k{font-size:11.5px;letter-spacing:.04em;color:var(--muted,#777);white-space:nowrap}
+.rd-v{font-size:15px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.rd-source .rd-v{font-family:var(--serif);font-size:16px}
+.rd-reading .rd-v{font-size:14px;color:var(--ink-soft,#444)}
+.rd-translation .rd-v{color:var(--ink-soft,#444)}
+.rd-note{margin:0;font-size:12px;line-height:1.7;color:var(--muted,#777)}
+.rd-verify{margin-top:4px;padding-top:8px;border-top:1px dashed var(--line,#ddd);display:flex;flex-direction:column;gap:6px}
+.rd-vtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rd-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.5;
+  border:1px solid var(--line-strong,#bbb);color:var(--ink-soft,#444);background:var(--surface,#fff)}
+.rd-badge.is-verified,.rd-badge.is-dict_checked{border-color:#4c7a52;color:#3c6643;background:#eef5ee}
+.rd-badge.is-likely{border-color:#b08a3c;color:#7a5d1f;background:#fbf4e3}
+.rd-badge.is-ambiguous,.rd-badge.is-unverified{border-color:#b0803c;color:#8a5a20;background:#fbf1e4}
+.rd-badge.is-user_verified{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a);background:var(--accent-weak,#f6e8e2)}
+.rd-by,.rd-degd{font-size:11px;color:var(--muted,#777)}
+.rd-issue,.rd-rej{margin:0;font-size:11.5px;line-height:1.65;color:var(--muted,#777)}
+.rd-opts{display:flex;flex-direction:column;gap:4px}
+.rd-opt{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;cursor:pointer;
+  padding:4px 8px;border-radius:8px;border:1px solid transparent}
+.rd-opt:hover{background:var(--surface,#fff);border-color:var(--line,#ddd)}
+.rd-opt.is-default{background:var(--surface,#fff);border-color:var(--line,#ddd)}
+.rd-opt.is-gated{opacity:.78}
+.rd-opt input{margin-top:3px;accent-color:var(--accent,#b8433a)}
+.rd-opt-t{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:baseline;min-width:0;overflow-wrap:anywhere}
+.rd-opt-l{font-style:normal;font-size:11px;color:var(--muted,#777)}
+.rd-opt-s{font-size:11px;color:var(--muted,#777)}
+.rd-adopt{align-self:flex-start;border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--ink-soft,#444);
+  border-radius:999px;padding:3px 12px;font-size:12px;line-height:1.5;cursor:pointer;font-family:inherit}
+.rd-adopt:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
+@media (max-width:900px){
+  .rd-field{grid-template-columns:1fr;gap:2px}
+  .rd-k{font-size:11px}
+  .rd-v{font-size:14.5px}
+}
 </style>
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -444,6 +554,7 @@
       </div>
       <div class="as-head-right">
         <span class="as-quota" id="quotaText">今日提问 —/5</span>
+        <a class="as-mine" href="./pool.html#mine">我的句子 →</a>
         <button type="button" class="as-new" id="asNew">新对话</button>
       </div>
     </header>
@@ -472,7 +583,39 @@
   </div>
 </section>
 
+<dialog class="as-dlg" id="asSaveDlg" aria-labelledby="asSaveTitle">
+  <div class="as-dlg-in" id="asSaveForm">
+    <header class="as-dlg-head">
+      <h2 id="asSaveTitle">存到我的句子</h2>
+      <button type="button" class="as-dlg-x" id="asSaveClose" aria-label="关闭">✕</button>
+    </header>
+    <div class="as-dlg-tabs" role="tablist" aria-label="要存的句子">
+      <button type="button" role="tab" class="is-on" id="asSaveTabReply" data-tab="reply" aria-selected="true">回答里的句子</button>
+      <button type="button" role="tab" id="asSaveTabAsk" data-tab="ask" aria-selected="false">我问的话</button>
+    </div>
+    <div class="as-dlg-list" id="asSaveList"></div>
+    <div class="as-dlg-batch" id="asSaveBatch">
+      <p class="as-dlg-bh">批量标签（没单独改过的句子用这里的值）</p>
+      <div class="as-dlg-grid">
+        <label>作者<input id="asSaveAuthor" maxlength="60" list="asAuthorList" placeholder="可留空"></label>
+        <label>体裁<input id="asSaveGenre" maxlength="20" list="asGenreList" placeholder="例句 / 小说 / 新闻…"></label>
+        <label>来源名<input id="asSaveSrcName" maxlength="120"></label>
+      </div>
+      <datalist id="asAuthorList"></datalist>
+      <datalist id="asGenreList"></datalist>
+    </div>
+    <p class="as-dlg-msg" id="asSaveMsg" role="status"></p>
+    <footer class="as-dlg-foot">
+      <span class="as-dlg-n" id="asSaveCount"></span>
+      <button type="button" class="as-dlg-btn" id="asSaveCancel">取消</button>
+      <button type="button" class="as-dlg-btn pri" id="asSaveGo">存到我的句子</button>
+    </footer>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" hidden></div>
+<script src="assets/js/cards.js"></script>
+<script src="assets/js/reading.js"></script>
 <script src="assets/js/chat.js"></script>
 <script>
 (function () {
@@ -483,9 +626,12 @@
   if (localish) API = 'http://127.0.0.1:8787';
   var STORE_KEY = 'jp-assistant-ctx';
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  var RD = window.JPReading || null;
+  var verifySeq = 0;
   var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };
   var state = { ctx: null, scope: 'none', msgs: [], history: [], busy: false, seq: 0,
-                used: 0, max: 5, loaded: false };
+                used: 0, max: 5, loaded: false, turns: [] };
+  window.__asBridge = { api: function () { return API; }, token: token, ctx: function () { return state.ctx; } };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -815,10 +961,56 @@
     if (role !== 'user') scrollThread();
     return row;
   }
-  function replyActions() {
+  /* W98：四栏块用纯 DOM 渲染（textContent），不把回复当 HTML 解析 */
+  function appendBlockReply(parsed) {
+    var thread = $('#thread');
+    var empty = thread.querySelector('.as-empty');
+    if (empty) empty.remove();
+    var row = document.createElement('div');
+    row.className = 'jpchat-row is-bot';
+    var bubble = document.createElement('div');
+    bubble.className = 'jpchat-bubble rd-bubble';
+    RD.renderBlocks(bubble, parsed);
+    row.appendChild(bubble);
+    var acts = replyActions(state.turns[state.turns.length - 1]);
+    if (acts.length) {
+      var bar = document.createElement('div');
+      bar.className = 'jpchat-acts';
+      acts.forEach(function (a) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'jpchat-act'; b.textContent = a.label;
+        b.addEventListener('click', a.onClick);
+        bar.appendChild(b);
+      });
+      row.appendChild(bar);
+    }
+    thread.appendChild(row);
+    scrollThread();
+    return { row: row, bubble: bubble };
+  }
+  function runVerify(row, bubble, parsed, r) {
+    if (!RD || !RD.verifyBlocks || !token()) return;
+    var seq = ++verifySeq;
+    var blocks = parsed.blocks.map(function (b) {
+      return { id: b.id, source: b.source, reading: b.reading, generator: r.gen === 'doubao' ? 'doubao' : 'qwen' };
+    });
+    var genre = (state.ctx && state.ctx.genre) || '';
+    RD.verifyBlocks(API, token(), parsed.dir, blocks, { genre: genre }).then(function (res) {
+      if (!row.parentNode || seq !== verifySeq) return;
+      if (!res || !res.ok) return;
+      parsed.verify = res;
+      parsed.chosen = parsed.chosen || {};
+      RD.applyVerify(bubble, res, { uid: 'm' + seq, onChoose: function (id, reading) { parsed.chosen[id] = reading; } });
+    });
+  }
+  function openSave(turn) {
+    if (window.JPAsSave && window.JPAsSave.open) window.JPAsSave.open(turn || {});
+  }
+  function replyActions(turn) {
     var acts = [];
     var s = targetSentence();
     if (s) acts.push({ label: '练这句', onClick: function () { goType(s); } });
+    acts.push({ label: '存到我的句子', onClick: function () { openSave(turn); } });
     var href = state.ctx ? openHref(state.ctx) : '';
     if (href) acts.push({ label: '回原文', onClick: function () { location.href = href; } });
     return acts;
@@ -904,6 +1096,7 @@
     state.busy = false;
     state.msgs = [];
     state.history = [];
+    state.turns = [];
     var thread = $('#thread');
     thread.textContent = '';
     showEmpty();
@@ -917,6 +1110,7 @@
     if (typeof JPChat === 'undefined') { toast('聊天脚本没有加载，请刷新页面再试'); return; }
     state.busy = true;
     state.msgs.push({ role: 'user', text: q });
+    appendMsg('user', q);
     var pending = appendMsg('bot', '正在想…');
     pending.classList.add('is-pending');
     var my = ++state.seq;
@@ -926,7 +1120,7 @@
     renderChips();
     renderQuota();
     var ctx = buildChatContext();
-    JPChat.ask({ apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx })
+    JPChat.ask({ apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx, format: 'blocks' })
       .then(function (r) {
         if (my !== state.seq) return;
         pending.remove();
@@ -944,8 +1138,16 @@
         if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
         else state.used = Math.min(state.max, state.used + 1);
         state.loaded = true;
-        var acts = replyActions();
-        appendMsg('bot', r.reply, acts);
+        var parsed = RD ? RD.parseFourFieldBlocks(r.reply, { dir: RD.detectDir(r.reply) }) : null;
+        var turn = { q: q, reply: r.reply, ctx: state.ctx, parsed: parsed && parsed.complete && parsed.blocks.length ? parsed : null };
+        state.turns.push(turn);
+        var acts = replyActions(turn);
+        if (turn.parsed) {
+          var ref = appendBlockReply(parsed);
+          runVerify(ref.row, ref.bubble, parsed, r);
+        } else {
+          appendMsg('bot', r.reply, acts);
+        }
         renderChips();
         renderQuota();
         scrollThread();
@@ -1014,6 +1216,516 @@
   renderChips();
   renderQuota();
   loadQuota();
+})();
+/* W98：助手「存到我的句子」弹层（assistant.html 内联）。
+ * 四栏块优先拆句，无块时按标点切句；读音只在已核 / 词典已核 / 用户确认后写入卡片。 */
+(function () {
+  'use strict';
+  var JC = window.JPCards;
+  var RD = window.JPReading;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var dlg = $('#asSaveDlg');
+  if (!dlg || !JC) return;
+
+  var rowSeq = 0;
+  var tabs = { reply: [], ask: [] };
+  var curTab = 'reply';
+  var batch = { author: '', genre: '', srcName: '双语助手' };
+  var resultHref = '';
+
+  function bridge() { return window.__asBridge || {}; }
+  function api() { var b = bridge(); return b.api ? b.api() : ''; }
+  function tok() { var b = bridge(); return b.token ? b.token() : JC.token(); }
+  function ctxNow() { var b = bridge(); return b.ctx ? b.ctx() : null; }
+  function dTry(d) { return d && typeof d.showModal === 'function'; }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function ctxKey(ctx) {
+    if (ctx && ctx.materialKind && ctx.materialId) return 'a:' + ctx.materialKind + ':' + ctx.materialId;
+    return 'assistant';
+  }
+  function linkSource() {
+    var ctx = ctxNow();
+    return 'assistant:' + ctxKey(ctx);
+  }
+  function splitFor(text, i, n) {
+    var parts = RD ? RD.splitSentences(text) : String(text || '').split('\n');
+    if (parts.length === n) return parts[i] || '';
+    return n === 1 ? String(text || '') : '';
+  }
+
+  /* 每个四栏块按句拆成候选；读音 / 译文按句对齐，句数对不上就不猜（整块仅一句时照用） */
+  function blockRows(parsed, ctx) {
+    var rows = [];
+    (parsed.blocks || []).forEach(function (b, bi) {
+      var sents = RD.splitSentences(b.source || '');
+      if (!sents.length) sents = [String(b.source || '')];
+      var n = sents.length;
+      var lang = parsed.dir === 'zh2ja' ? 'zh' : 'ja';
+      var explain = b.explain || '';
+      sents.forEach(function (st, i) {
+        rows.push({
+          key: 'r' + (++rowSeq), checked: true, text: st, orig: st, lang: lang,
+          zh: splitFor(b.translation, i, n), reading: splitFor(b.reading, i, n),
+          explain: explain, group: '#' + (b.n != null ? b.n : bi + 1) + (b.title ? ' ' + b.title : ''),
+          blockId: String(b.id != null ? b.id : bi + 1), sentIdx: i, sentCount: n,
+          verify: null, pick: '', saveAnyway: false, manual: false, readingField: splitFor(b.reading, i, n),
+          own: { author: '', genre: '', srcName: '' }, ownTouched: false, editedText: false, extra: b.extra || ''
+        });
+      });
+    });
+    return rows;
+  }
+
+  function plainRows(list, langHint) {
+    return (list || []).map(function (c) {
+      var lang = c.lang || langHint || 'ja';
+      return {
+        key: 'r' + (++rowSeq), checked: false, text: c.text, orig: c.text, lang: lang, zh: '',
+        reading: '', explain: '', group: '', blockId: '', sentIdx: 0, sentCount: 1,
+        verify: null, pick: '', saveAnyway: false, manual: false, readingField: '',
+        own: { author: '', genre: '', srcName: '' }, ownTouched: false, editedText: false, extra: ''
+      };
+    });
+  }
+
+  function applyVerifyToRows(rows, parsed) {
+    if (!parsed || !parsed.verify || !parsed.verify.blocks) return;
+    var by = {};
+    parsed.verify.blocks.forEach(function (rb) { by[String(rb.id)] = rb; });
+    rows.forEach(function (r) {
+      if (r.lang !== (parsed.dir === 'zh2ja' ? 'zh' : 'ja')) return;
+      var rb = by[r.blockId];
+      if (!rb) return;
+      r.verify = rb;
+      var optSent = (rb.options || []).map(function (op) {
+        var txt = splitFor(op.reading, r.sentIdx, r.sentCount);
+        return { reading: txt, label: op.label || '', sources: op.sources || [], default: !!op.default, gated: !!op.gated };
+      }).filter(function (op) { return op.reading || !(rb.options || []).length; });
+      r.optRows = optSent.length ? optSent : (rb.options || []).map(function (op) {
+        return { reading: r.sentCount === 1 ? (op.reading || '') : '', label: op.label || '', sources: op.sources || [], default: !!op.default, gated: !!op.gated };
+      });
+      if (parsed.chosen && parsed.chosen[r.blockId] && r.sentCount === 1) {
+        r.pick = parsed.chosen[r.blockId];
+        r.readingField = r.pick;
+        r.manual = true;
+      } else if (r.optRows.length && (rb.status === 'verified' || rb.status === 'dict_checked')) {
+        var def = null;
+        r.optRows.forEach(function (op) { if (!def && op.default) def = op; });
+        if (def) r.pick = def.reading;
+      }
+    });
+  }
+
+  /* ---------- 渲染 ---------- */
+  function langLabel(v) { return v === 'zh' ? '中文' : '日语'; }
+  function statusText(s) { return (RD && RD.statusLabel && RD.statusLabel(s)) || s || ''; }
+
+  function buildRow(r) {
+    var li = el('div', 'as-srow');
+    li.dataset.key = r.key;
+    var head = el('div', 'as-srow-head');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = 'as-srow-cb'; cb.checked = !!r.checked;
+    cb.addEventListener('change', function () { r.checked = cb.checked; paintCount(); });
+    head.appendChild(cb);
+    if (r.group) head.appendChild(el('span', 'as-srow-g', r.group));
+    var langSel = document.createElement('select');
+    langSel.className = 'as-srow-lang';
+    ['ja', 'zh'].forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v; o.textContent = langLabel(v); o.selected = r.lang === v;
+      langSel.appendChild(o);
+    });
+    langSel.addEventListener('change', function () { r.lang = langSel.value; r.manual = true; paintCount(); });
+    head.appendChild(langSel);
+    var editBtn = el('button', 'as-srow-tag', '改标签');
+    editBtn.type = 'button';
+    head.appendChild(editBtn);
+    li.appendChild(head);
+
+    var ta = document.createElement('textarea');
+    ta.className = 'as-srow-text'; ta.rows = 1; ta.maxLength = 2000; ta.value = r.text || '';
+    ta.setAttribute('aria-label', '原文');
+    ta.addEventListener('input', function () { r.text = ta.value; r.editedText = true; });
+    li.appendChild(ta);
+
+    var tr = document.createElement('input');
+    tr.className = 'as-srow-zh'; tr.type = 'text'; tr.maxLength = 4000; tr.value = r.zh || '';
+    tr.placeholder = r.lang === 'zh' ? '日语译文（可留空）' : '中文意思（可留空）';
+    tr.setAttribute('aria-label', r.lang === 'zh' ? '日语译文' : '中文意思');
+    tr.addEventListener('input', function () { r.zh = tr.value; });
+    li.appendChild(tr);
+
+    var rd = document.createElement('input');
+    rd.className = 'as-srow-read'; rd.type = 'text'; rd.maxLength = 2000; rd.value = r.readingField || '';
+    rd.placeholder = r.lang === 'zh' ? '拼音（可留空）' : '假名（可留空）';
+    rd.setAttribute('aria-label', r.lang === 'zh' ? '拼音' : '假名');
+    rd.addEventListener('input', function () {
+      r.readingField = rd.value; r.manual = !!rd.value; r.pick = '';
+      if (r.readingField) markManual(li, r);
+    });
+    li.appendChild(rd);
+
+    var noteBox = el('div', 'as-srow-v');
+    if (r.verify) buildVerifyBox(noteBox, r, rd);
+    li.appendChild(noteBox);
+
+    if (r.explain) {
+      var det = document.createElement('details');
+      det.className = 'as-srow-exp';
+      var sm = el('summary', '', '解说预览');
+      det.appendChild(sm);
+      det.appendChild(el('p', '', r.explain));
+      li.appendChild(det);
+    }
+
+    var tagBox = el('div', 'as-srow-own');
+    tagBox.hidden = true;
+    [['author', '作者', 60], ['genre', '体裁', 20], ['srcName', '来源名', 120]].forEach(function (cfg) {
+      var lab = el('label', '', cfg[1]);
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = cfg[2]; inp.placeholder = '不改就用批量值';
+      inp.value = r.own[cfg[0]] || '';
+      inp.addEventListener('input', function () {
+        r.own[cfg[0]] = inp.value; r.ownTouched = true;
+      });
+      lab.appendChild(inp);
+      tagBox.appendChild(lab);
+    });
+    li.appendChild(tagBox);
+    editBtn.addEventListener('click', function () {
+      tagBox.hidden = !tagBox.hidden;
+      editBtn.setAttribute('aria-pressed', String(!tagBox.hidden));
+    });
+    if (r.explain && r.verify) li.classList.add('has-v');
+    return li;
+  }
+
+  function markManual(li, r) {
+    var box = $('.as-srow-v', li);
+    if (box) box.textContent = '';
+    if (box) box.appendChild(el('span', 'rd-badge is-user_verified', '你选的'));
+    r.pick = '';
+  }
+
+  function buildVerifyBox(box, r, rd) {
+    var rb = r.verify;
+    var st = rb.status || 'unverified';
+    var top = el('div', 'as-vtop');
+    top.appendChild(el('span', 'rd-badge is-' + st, statusText(st)));
+    if (rb.issues && rb.issues.length) top.appendChild(el('span', 'as-vissue', rb.issues.join('；')));
+    box.appendChild(top);
+    var opts = r.optRows || [];
+    if (!opts.length) {
+      if (st === 'likely' || st === 'ambiguous' || st === 'unverified') box.appendChild(saveAnywayEl(r, rd));
+      return;
+    }
+    var list = el('div', 'as-vopts');
+    opts.forEach(function (op) {
+      if (op.gated && st !== 'ambiguous' && !r.pick) return;
+      if (!op.reading) return;
+      var lab = el('label', 'as-vopt' + (op.gated ? ' is-gated' : ''));
+      var radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'aspick-' + r.key; radio.value = op.reading;
+      radio.checked = !!r.pick && r.pick === op.reading;
+      radio.addEventListener('change', function () {
+        r.pick = radio.value; r.manual = true; r.saveAnyway = false;
+        if (rd) rd.value = radio.value;
+        r.readingField = radio.value;
+      });
+      lab.appendChild(radio);
+      var t = el('span', 'as-vopt-t', op.reading);
+      if (op.label) t.appendChild(el('em', '', ' ' + op.label));
+      lab.appendChild(t);
+      list.appendChild(lab);
+    });
+    box.appendChild(list);
+    if (st === 'likely' || st === 'ambiguous' || st === 'unverified') box.appendChild(saveAnywayEl(r, rd));
+  }
+
+  function saveAnywayEl(r, rd) {
+    var lab = el('label', 'as-vany');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = !!r.saveAnyway;
+    cb.addEventListener('change', function () {
+      r.saveAnyway = cb.checked;
+      if (cb.checked && rd && !rd.value && r.readingField) rd.value = r.readingField;
+    });
+    lab.appendChild(cb);
+    lab.appendChild(el('span', '', '按此读音保存'));
+    return lab;
+  }
+
+  function renderList() {
+    var list = $('#asSaveList');
+    list.textContent = '';
+    var rows = tabs[curTab] || [];
+    $('#asSaveTabReply').classList.toggle('is-on', curTab === 'reply');
+    $('#asSaveTabAsk').classList.toggle('is-on', curTab === 'ask');
+    $('#asSaveTabReply').setAttribute('aria-selected', String(curTab === 'reply'));
+    $('#asSaveTabAsk').setAttribute('aria-selected', String(curTab === 'ask'));
+    if (!rows.length) {
+      list.appendChild(el('p', 'as-dlg-empty', curTab === 'reply'
+        ? '这条回答里没找到能收藏的句子。可以复制文本，或换个问法要例句。'
+        : '这次提问里没有可收藏的句子。'));
+    } else {
+      rows.forEach(function (r) { list.appendChild(buildRow(r)); });
+    }
+    $('#asSaveBatch').hidden = !rows.length;
+    paintCount();
+  }
+
+  function allRows() { return tabs.reply.concat(tabs.ask); }
+  function checkedRows() {
+    return allRows().filter(function (r) { return r.checked && String(r.text || '').trim(); });
+  }
+  function paintCount() {
+    var n = checkedRows().length;
+    var go = $('#asSaveGo');
+    if (go) go.textContent = n ? '存到我的句子 (' + n + ')' : '存到我的句子';
+    var c = $('#asSaveCount');
+    if (c) c.textContent = '已选 ' + n + ' 句';
+  }
+
+  function fillDatalist(id, values) {
+    var dl = $(id);
+    if (!dl) return;
+    dl.textContent = '';
+    values.forEach(function (v) {
+      if (!v) return;
+      var o = document.createElement('option');
+      o.value = v;
+      dl.appendChild(o);
+    });
+  }
+
+  /* 拼音库按需加载：中文句子保存前用 pinyin-pro 复核 / 补齐拼音 */
+  var pyQ = [], pyBusy = false;
+  function ensurePinyin(cb) {
+    if (window.pinyinPro) { cb(true); return; }
+    pyQ.push(cb);
+    if (pyBusy) return;
+    pyBusy = true;
+    var s = document.createElement('script');
+    s.src = 'assets/js/pinyin-pro.js';
+    s.onload = function () { finishPy(true); };
+    s.onerror = function () { finishPy(false); };
+    document.head.appendChild(s);
+  }
+  function finishPy(ok) {
+    pyBusy = false;
+    var q = pyQ; pyQ = [];
+    q.forEach(function (fn) { try { fn(ok && !!window.pinyinPro); } catch (e) { } });
+  }
+  function libPinyin(text) {
+    try { return window.pinyinPro ? String(window.pinyinPro.pinyin(text) || '') : ''; } catch (e) { return ''; }
+  }
+  function recheckZhRows() {
+    ensurePinyin(function (ok) {
+      if (!ok) return;
+      allRows().forEach(function (r) {
+        if (r.lang !== 'zh') return;
+        var text = String(r.text || '').trim();
+        if (!text) return;
+        var lib = libPinyin(text);
+        if (!lib) return;
+        var st = r.verify && r.verify.status;
+        if (!r.readingField || ((st === 'likely' || st === 'ambiguous' || st === 'unverified') && !r.manual)) {
+          r.readingField = lib;
+          r.reading = lib;
+          var inp = $('.as-srow[data-key="' + r.key + '"] .as-srow-read');
+          if (inp) inp.value = lib;
+        }
+      });
+    });
+  }
+
+  function open(turn) {
+    if (!turn) return;
+    var ctx = turn.ctx || ctxNow() || {};
+    var parsed = turn.parsed || (RD ? RD.parseFourFieldBlocks(turn.reply || '', { dir: RD.detectDir(turn.reply || '') }) : null);
+    var replyRows;
+    if (parsed && parsed.complete && parsed.blocks && parsed.blocks.length) {
+      replyRows = blockRows(parsed, ctx);
+      applyVerifyToRows(replyRows, parsed);
+    } else {
+      replyRows = plainRows(RD ? RD.extractCandidates(turn.reply || '') : [], ctx.lang || 'ja');
+      replyRows.forEach(function (r) { r.checked = true; });
+    }
+    var askRows = plainRows(RD ? RD.extractCandidates(turn.q || '') : [], ctx.lang || 'ja');
+    tabs = { reply: replyRows, ask: askRows };
+    curTab = replyRows.length ? 'reply' : (askRows.length ? 'ask' : 'reply');
+    batch.author = String(ctx.author || '').slice(0, 60);
+    batch.genre = String(ctx.genre || '例句').slice(0, 20) || '例句';
+    batch.srcName = '双语助手';
+    $('#asSaveAuthor').value = batch.author;
+    $('#asSaveGenre').value = batch.genre;
+    $('#asSaveSrcName').value = batch.srcName;
+    $('#asSaveMsg').textContent = '';
+    resultHref = './pool.html#mine?by=source&source=' + encodeURIComponent(linkSource());
+    var authors = batch.author ? [batch.author] : [];
+    try {
+      JC.liveItems().forEach(function (c) { if (c.author && authors.indexOf(c.author) < 0 && authors.length < 40) authors.push(c.author); });
+    } catch (e) { }
+    fillDatalist('#asAuthorList', authors);
+    fillDatalist('#asGenreList', JC.GENRE_SUGGESTIONS);
+    renderList();
+    if (dTry(dlg)) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
+    recheckZhRows();
+  }
+
+  function pickRowReading(r) {
+    if (r.manual) {
+      var v = String(r.readingField || '').trim();
+      return v ? { reading: v, user: true } : null;
+    }
+    var rb = r.verify;
+    if (!rb) return null;
+    var st = rb.status || 'unverified';
+    if (st === 'verified' || st === 'dict_checked') {
+      var rd = String((r.pick || r.readingField || r.reading || rb.reading || '')).trim();
+      return rd ? { reading: rd, user: false, status: st } : null;
+    }
+    if (st === 'likely' || st === 'ambiguous') {
+      if (r.pick && r.optRows && r.optRows.some(function (o) { return o.reading === r.pick; })) {
+        return { reading: r.pick, user: true, status: st };
+      }
+      if (r.saveAnyway) {
+        var v2 = String(r.readingField || r.reading || '').trim();
+        return v2 ? { reading: v2, user: false, status: st } : null;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  function sourcesMeta(r) {
+    var rb = r.verify || {};
+    var srcs = [];
+    if (rb.sources && rb.sources.length) srcs = rb.sources.slice(0);
+    else if (r.optRows && r.optRows.length) {
+      var hit = r.optRows.filter(function (o) { return o.reading === (r.reading || ''); })[0] || r.optRows[0];
+      if (hit && hit.sources) srcs = hit.sources.slice(0);
+    }
+    return srcs;
+  }
+
+  function buildDraft(r) {
+    var ctx = ctxNow() || {};
+    var pick = pickRowReading(r);
+    var reading = pick ? pick.reading : '';
+    var lang = r.lang === 'zh' ? 'zh' : 'ja';
+    var author = r.ownTouched ? String(r.own.author || '').trim().slice(0, 60) : batch.author;
+    var genre = r.ownTouched ? String(r.own.genre || '').trim().slice(0, 20) : batch.genre;
+    var srcName = r.ownTouched ? String(r.own.srcName || '').trim().slice(0, 120) : batch.srcName;
+    var meta = null;
+    if (reading) {
+      var rb = r.verify || {};
+      var st = pick && pick.user ? 'user_verified' : (pick && pick.status ? pick.status : (rb.status || 'user_verified'));
+      meta = {
+        status: st,
+        userChosen: (pick && pick.user) ? reading : '',
+        verifiedBy: rb.verifier || (pick && pick.user ? 'user' : ''),
+        sources: pick && pick.user ? ['user'] : sourcesMeta(r),
+        label: (pick && pick.user) ? '你选的' : '',
+        alternatives: (r.optRows || []).map(function (o) { return o.reading; }).filter(Boolean),
+        version: rcVersion()
+      };
+      if (lang === 'zh') meta.pinyin = reading; else meta.kana = reading;
+    }
+    return {
+      id: '', text: r.text, orig: r.text, zh: r.zh || '', lang: lang,
+      ruby: lang === 'ja' ? reading : '', pinyin: lang === 'zh' ? reading : '',
+      explain: r.explain || '', author: author, genre: genre,
+      src: { kind: 'assistant', id: ctxKey(ctx), name: srcName || '双语助手' },
+      readingMeta: meta
+    };
+  }
+  function rcVersion() { return 'reading-v1'; }
+
+  function doSave() {
+    var rows = checkedRows();
+    var msg = $('#asSaveMsg');
+    if (!rows.length) { msg.textContent = '先勾选至少一句。'; return; }
+    var drafts = [];
+    rows.forEach(function (r) {
+      var d = buildDraft(r);
+      if (String(d.text || '').trim()) drafts.push(d);
+    });
+    if (!drafts.length) { msg.textContent = '勾选的句子是空的。'; return; }
+    var go = $('#asSaveGo');
+    go.disabled = true;
+    msg.textContent = '正在保存…';
+    JC.saveDrafts(drafts).then(function (res) {
+      go.disabled = false;
+      if (res && res.ok) {
+        var n = (res.saved || []).length;
+        close();
+        showSavedToast(n, resultHref, res.local ? 'local' : '');
+        return;
+      }
+      if (res && res.code === 'cards_full') {
+        msg.textContent = '我的句子已满 2000 句，先去资料池删一些再存。';
+        return;
+      }
+      if (res && res.status === 401) {
+        msg.textContent = '登录已过期，请重新登录后再存。';
+        return;
+      }
+      if (res && res.failed) {
+        close();
+        showSavedToast(drafts.length, resultHref, 'pending');
+        return;
+      }
+      msg.textContent = (res && res.error) || '没存下来，稍后再试。';
+    });
+  }
+
+  function showSavedToast(n, href, mode) {
+    var t = $('#toast');
+    if (!t) return;
+    t.textContent = '';
+    var head = mode === 'pending'
+      ? '已存到这台设备，联网后会自动同步。'
+      : (mode === 'local' ? '已存到这台设备，登录后跟账号同步。' : '已存到我的句子' + (n ? '（' + n + ' 句）' : '') + '。');
+    t.appendChild(document.createTextNode(head));
+    var a = document.createElement('a');
+    a.href = href || './pool.html#mine';
+    a.textContent = '去看看 →';
+    a.style.marginLeft = '6px';
+    a.style.color = 'inherit';
+    a.style.textDecoration = 'underline';
+    t.appendChild(a);
+    t.hidden = false;
+    t.classList.add('show');
+    clearTimeout(showSavedToast._t);
+    showSavedToast._t = setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.hidden = true; }, 200); }, 7000);
+  }
+
+  function close() {
+    if (dlg.open) dlg.close();
+    else dlg.removeAttribute('open');
+  }
+
+  function bind() {
+    $('#asSaveClose').addEventListener('click', close);
+    $('#asSaveCancel').addEventListener('click', close);
+    $('#asSaveGo').addEventListener('click', doSave);
+    $('#asSaveTabReply').addEventListener('click', function () { curTab = 'reply'; renderList(); });
+    $('#asSaveTabAsk').addEventListener('click', function () { curTab = 'ask'; renderList(); });
+    $('#asSaveAuthor').addEventListener('input', function () { batch.author = this.value.trim(); });
+    $('#asSaveGenre').addEventListener('input', function () { batch.genre = this.value.trim(); });
+    $('#asSaveSrcName').addEventListener('input', function () { batch.srcName = this.value.trim(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+  }
+  bind();
+
+  window.JPAsSave = { open: open, close: close };
 })();
 </script>
 </body>

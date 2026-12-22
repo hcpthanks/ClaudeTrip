@@ -61,13 +61,18 @@
           question: opts.question,
           history: opts.history || [],
           context: opts.context || {},
+          format: opts.format || 'text',
+          gen: opts.gen || 'qwen',
           turnstileToken: ts
         })
       });
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (d) {
         if (res.ok && d && d.ok) {
-          return { ok: true, reply: String(d.reply || ''), remaining: d.remaining };
+          return {
+            ok: true, reply: String(d.reply || ''), remaining: d.remaining,
+            gen: d.gen || 'qwen', fellBack: !!d.fellBack, format: d.format || opts.format || 'text'
+          };
         }
         var msg = (d && d.error) || '';
         if (res.status === 401) msg = '登录已过期，请重新登录';

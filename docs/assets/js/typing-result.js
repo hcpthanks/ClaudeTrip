@@ -74,6 +74,12 @@
       } else { rr.hidden = true; rr.textContent = ""; }
     }
     var wrong = isWrong(res);
+    var note = $("tyResultNote");
+    if (note) {
+      note.hidden = !wrong;
+      if (wrong) $("tyResultNoteText").textContent =
+        T("错了 " + res.errors + " 处，已记入错题本。", "誤り " + res.errors + " か所、間違い帳に記録しました。");
+    }
     var flag = $("tyResultFlag");
     flag.textContent = wrong ? T("已记入错题本", "間違い帳に記録しました") : T("这句过了", "この文は合格");
     flag.classList.toggle("is-ok", !wrong);
@@ -94,6 +100,7 @@
     saveLast(s.current, res);
     host.refreshAsk();
     host.record(s.current, res, typedText, wrong);
+    if (s.queue && s.queue.kind === "set" && root.TypingSet) root.TypingSet.record(s.current, wrong);
     $("tyWrongOnly").hidden = !host.wrongCount();
     try { (s.cont ? $("tyNext") : $("tyResult")).focus(); } catch (e) {}
   }

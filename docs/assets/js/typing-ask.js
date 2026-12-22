@@ -15,9 +15,24 @@
     var cur = S().current;
     return cur ? String(cur.id || cur.sentence_id || cur.display || "") : "";
   }
+  function queueLabel(q) {
+    if (q.kind === "set") return T("练习组", "練習セット");
+    if (q.kind === "wrong") return T("错题本", "間違い帳");
+    if (q.kind === "review") return T("错题复习", "間違い復習");
+    if (q.kind === "mine") return T("我的句子", "マイ文庫");
+    return "";
+  }
   function material() {
     var s = S(), cur = s.current;
     if (!cur) return null;
+    var q = s.queue;
+    if (q && q.items && q.items.length) {
+      var pos = Math.max(0, Math.min(q.pos || 0, q.items.length - 1));
+      return {
+        book: queueLabel(q),
+        progress: T("第 " + (pos + 1) + " / " + q.items.length + " 句", (pos + 1) + " / " + q.items.length + " 文")
+      };
+    }
     if (cur.adhoc) {
       return { book: T("临时练这句（只记本机）", "臨時の文（この端末だけ）"), progress: "" };
     }
@@ -165,7 +180,13 @@
     if (m.progress) ctx.progress = m.progress;
     var read = readingOf(cur);
     if (read) ctx.reading = read;
-    if (!cur.adhoc && s.index >= 0 && s.items) {
+    var qu = s.queue;
+    if (qu && qu.items && qu.items.length) {
+      var qp = Math.max(0, Math.min(qu.pos || 0, qu.items.length - 1));
+      var qprev = qu.items[qp - 1], qnext = qu.items[qp + 1];
+      if (qprev) ctx.before = qprev.display || "";
+      if (qnext) ctx.after = qnext.display || "";
+    } else if (!cur.adhoc && s.index >= 0 && s.items) {
       var prev = s.items[s.index - 1], next = s.items[s.index + 1];
       if (prev) ctx.before = prev.display || "";
       if (next) ctx.after = next.display || "";

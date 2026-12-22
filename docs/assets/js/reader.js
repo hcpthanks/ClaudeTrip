@@ -5855,9 +5855,15 @@ window.STUDY = STUDY;
     var sentences = items.map(function (it) { return { text: it.text, tr: '' }; });
     if (!sentences.length && sentence) sentences = [{ text: sentence, tr: '' }];
     var url = location.pathname + location.search + (blockEl && blockEl.id ? '#' + blockEl.id : '');
+    var bAttr = function (k) { return (document.body && document.body.getAttribute(k)) || ''; };
     return {
       v: 1, src: 'reader',
       book: bookName(),
+      author: bAttr('data-book-author'),
+      genre: bAttr('data-book-genre') || '小说',
+      bookSlug: bAttr('data-book-slug'),
+      materialKind: 'book',
+      materialId: bAttr('data-book-slug'),
       paraNo: bi >= 0 ? bi + 1 : 0,
       paraCount: blocks.length,
       scope: scope,

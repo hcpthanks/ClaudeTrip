@@ -39,6 +39,8 @@ import {
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
+import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
+import { listCards, saveCards } from './cards.js';
 import { saveTypingAttempt, typingProgress } from './typing.js';
 
 /* 日语小说站 · 账号与权限服务
@@ -61,7 +63,6 @@ const SEND_MAX_PER_DAY = 500;
 const VERIFY_FAIL_PER_EMAIL = 8;       // 同一邮箱 1 小时内最多错 8 次
 const VERIFY_FAIL_PER_IP = 30;         // 同一 IP 1 小时内最多错 30 次
 const VERIFY_FAIL_WINDOW_MS = 3600 * 1000;
-const CARD_MAX = 2000;                 // 句子本每账号上限（服务端判定）
 const PAY_ORDER_IP_DAILY = 20;         // 同一 IP 每天最多下单次数
 const PING_STEP_SEC = 15;
 const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -982,6 +983,15 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiChatTurn(env, uid, body, cors, request);
+      }
+      if (request.method === 'POST' && path === '/reading/verify') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await readingVerifyTurn(env, uid, body, cors, request);
+      }
+      if (request.method === 'POST' && path === '/admin/reading-batch') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return await handleAdminReadingBatch(env, body, cors, readingDeps());
       }
       if (request.method === 'POST' && path === '/translate') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -3369,6 +3379,10 @@ function aiTierOf(user, now) {
 function aiLimit(env, kind, tier) {
   const paid = tier === 'paid';
   if (kind === 'chat') return paid ? chatPassDaily(env) : chatDailyBase(env);
+  if (kind === 'reading') {
+    const base = parseInt(env.READING_DAILY, 10) || 20;
+    return paid ? (parseInt(env.READING_PASS_DAILY, 10) || base * 10) : base;
+  }
   let base;
   if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
   else if (kind === 'verify') base = parseInt(env.VERIFY_DAILY, 10) || 20;
@@ -3386,107 +3400,22 @@ async function aiUsed(env, uid, day, kind) {
 /* 讲解 / 翻译今天还剩多少：前端只用来显示，额度判定仍在各接口里 */
 async function aiQuota(env, uid, tier) {
   const day = dayInShanghai(Date.now());
-  const [explain, translate, verify, chat] = await Promise.all([
+  const [explain, translate, verify, chat, reading] = await Promise.all([
     aiUsed(env, uid, day, 'explain'),
     aiUsed(env, uid, day, 'translate'),
     aiUsed(env, uid, day, 'verify'),
-    aiUsed(env, uid, day, 'chat')
+    aiUsed(env, uid, day, 'chat'),
+    aiUsed(env, uid, day, 'reading')
   ]);
   return {
     explain: { used: explain, limit: aiLimit(env, 'explain', tier) },
     translate: { used: translate, limit: aiLimit(env, 'translate', tier) },
     verify: { used: verify, limit: aiLimit(env, 'verify', tier) },
-    chat: { used: chat, limit: aiLimit(env, 'chat', tier) }
+    chat: { used: chat, limit: aiLimit(env, 'chat', tier) },
+    reading: { used: reading, limit: aiLimit(env, 'reading', tier) }
   };
 }
 
-/* ---------- 句子本同步（W43）：只存精听页收的句子 ---------- */
-function clipText(s, n) { return String(s == null ? '' : s).slice(0, n); }
-
-/* 句子本列表：分页 + 关键词。limit 最大 200；q 同时搜日文、中文和原文。
-   返回 total，个人中心据此显示「已加载 / 全部」。 */
-async function listCards(env, uid, url) {
-  const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 50));
-  const offset = Math.max(0, parseInt(url.searchParams.get('offset'), 10) || 0);
-  const q = String(url.searchParams.get('q') || '').replace(/[%_]/g, ' ').trim().slice(0, 80);
-  let where = 'user_id = ? AND deleted = 0';
-  const params = [uid];
-  if (q) {
-    where += ' AND (text LIKE ? OR zh LIKE ? OR orig LIKE ?)';
-    const like = '%' + q + '%';
-    params.push(like, like, like);
-  }
-  const countRow = await env.DB.prepare(
-    'SELECT COUNT(*) AS n FROM user_cards WHERE ' + where
-  ).bind(...params).first();
-  const rows = await env.DB.prepare(
-    'SELECT id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at '
-    + 'FROM user_cards WHERE ' + where + ' ORDER BY added DESC, updated_at DESC LIMIT ? OFFSET ?'
-  ).bind(...params, limit, offset).all();
-  return {
-    items: (rows.results || []).map(r => ({
-      id: r.id, text: r.text, orig: r.orig, zh: r.zh, ruby: r.ruby,
-      src: { kind: r.src_kind, id: r.src_id, name: r.src_name },
-      at: r.at_ms, end: r.end_ms, audio: r.audio, added: r.added, updated: r.updated_at
-    })),
-    total: Number(countRow && countRow.n) || 0,
-    limit: limit,
-    offset: offset
-  };
-}
-
-/* 单次最多 100 条；updated_at 大的赢，删除也用时间戳，避免本机删了又拉回来。
-   总量由服务端判定：只把「本批新增的 id」计入上限，更新已有句子不占新额度。 */
-async function saveCards(env, uid, body) {
-  const list = Array.isArray(body && body.items) ? body.items.slice(0, 100) : [];
-  const now = Date.now();
-  const ids = Array.from(new Set(
-    list
-      .filter(it => clipText(it && it.id, 40) && clipText(it && it.text, 2000))
-      .map(it => clipText(it && it.id, 40))
-  ));
-  let existing = 0;
-  for (let i = 0; i < ids.length; i += 50) {
-    const chunk = ids.slice(i, i + 50);
-    const ph = chunk.map(() => '?').join(',');
-    const row = await env.DB.prepare(
-      'SELECT COUNT(*) AS n FROM user_cards WHERE user_id = ? AND deleted = 0 AND id IN (' + ph + ')'
-    ).bind(uid, ...chunk).first();
-    existing += Number(row && row.n) || 0;
-  }
-  if (ids.length > existing) {
-    const totalRow = await env.DB.prepare(
-      'SELECT COUNT(*) AS n FROM user_cards WHERE user_id = ? AND deleted = 0'
-    ).bind(uid).first();
-    const current = Number(totalRow && totalRow.n) || 0;
-    if (current + (ids.length - existing) > CARD_MAX) {
-      return { ok: false, error: '句子本最多存 ' + CARD_MAX + ' 句，先删一些再加', code: 'cards_full' };
-    }
-  }
-  let n = 0;
-  for (const it of list) {
-    const id = clipText(it && it.id, 40);
-    const text = clipText(it && it.text, 2000);
-    if (!id || !text) continue;
-    const updated = Number(it.updated) || Number(it.added) || now;
-    const src = (it && it.src) || {};
-    await env.DB.prepare(
-      'INSERT INTO user_cards (user_id, id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at, deleted) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
-      + 'ON CONFLICT(user_id, id) DO UPDATE SET text=excluded.text, orig=excluded.orig, zh=excluded.zh, ruby=excluded.ruby, '
-      + 'src_kind=excluded.src_kind, src_id=excluded.src_id, src_name=excluded.src_name, audio=excluded.audio, '
-      + 'at_ms=excluded.at_ms, end_ms=excluded.end_ms, added=excluded.added, updated_at=excluded.updated_at, deleted=excluded.deleted '
-      + 'WHERE excluded.updated_at >= user_cards.updated_at'
-    ).bind(uid, id, text, clipText(it.orig, 2000), clipText(it.zh, 4000), clipText(it.ruby, 2000),
-      clipText(src.kind, 20), clipText(src.id, 80), clipText(src.name, 120), clipText(it.audio, 500),
-      Number(it.at) || 0, Number(it.end) || 0, Number(it.added) || now, updated,
-      it.deleted ? 1 : 0).run();
-    n++;
-  }
-  return { ok: true, n };
-}
-
-/* 站内反馈：登录用户提交，图片随 Resend 邮件发给站长。不落 R2，避免截图外泄。 */
 const FEEDBACK_KINDS = { bug: '问题', idea: '建议', content: '内容错误', other: '其他' };
 
 function feedbackKind(kind) {
@@ -3700,7 +3629,7 @@ async function aiDaySpend(env, day) {
     const row = await env.DB.prepare(
       'SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits FROM ai_usage '
-      + "WHERE day = ? AND kind IN ('explain','translate','verify','chat')"
+      + "WHERE day = ? AND kind IN ('explain','translate','verify','chat','reading')"
     ).bind(day).first();
     return {
       cost: Number(row && row.cost) || 0,
@@ -3942,8 +3871,26 @@ function aiChatTurn(env, uid, body, cors, request) {
     aiUsed: aiUsed, aiIpKey: aiIpKey, aiIpOn: aiIpOn, ipDaily: AI_IP_DAILY, aiBudgetOpen: aiBudgetOpen,
     aiReserve: aiReserve, aiRelease: aiRelease, aiSettle: aiSettle, aiBump: aiBump,
     aiAfterSpend: aiAfterSpend, aiCostMicro: aiCostMicro, modelFor: modelFor, aiChat: aiChat,
+    loadFlags: loadFlags, flagOn: flagOn,
     defaultModel: AI_MODEL_DEFAULT, estIn: AI_EST_IN, estOut: AI_EST_OUT
   });
+}
+
+/* /reading/verify 与 /admin/reading-batch 的依赖注入（W98）；判定在 src/reading.js / reading_route.js。 */
+function readingDeps() {
+  return {
+    json: json, withCors: withCors, rateLimited: rateLimited, aiClientIp: aiClientIp,
+    loadUser: loadUser, aiTierOf: aiTierOf, dayInShanghai: dayInShanghai, aiLimit: aiLimit,
+    aiUsed: aiUsed, aiReserve: aiReserve, aiRelease: aiRelease, aiSettle: aiSettle, aiBump: aiBump,
+    aiAfterSpend: aiAfterSpend, aiCostMicro: aiCostMicro, modelFor: modelFor, aiBudgetOpen: aiBudgetOpen,
+    aiIpKey: aiIpKey, aiIpOn: aiIpOn, ipDaily: AI_IP_DAILY, loadFlags: loadFlags, flagOn: flagOn,
+    sha256Hex: sha256Hex, aiCacheGet: aiCacheGet, aiCachePut: aiCachePut,
+    defaultModel: AI_MODEL_DEFAULT, estIn: AI_EST_IN, estOut: AI_EST_OUT
+  };
+}
+
+function readingVerifyTurn(env, uid, body, cors, request) {
+  return handleReadingVerify(env, uid, body, cors, request, readingDeps());
 }
 
 /* 上传任务：以 D1 里的 cue 原文为准，避免客户端把译文 / 改写当原文传进来。
@@ -5188,14 +5135,14 @@ async function adminStats(env, days) {
     first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince),
     first('SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits, COUNT(DISTINCT user_id) AS users FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat')", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading')", daySince),
     all('SELECT day, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(hits),0) AS hits, '
       + 'COALESCE(SUM(cost_micro),0) AS cost FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat') GROUP BY day ORDER BY day DESC", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') GROUP BY day ORDER BY day DESC", daySince),
     all('SELECT tier, kind, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(cost_micro),0) AS cost '
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat') GROUP BY tier, kind", daySince),
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') GROUP BY tier, kind", daySince),
     all("SELECT user_id, COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls "
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat') "
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') "
       + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince),
     /* 今日每人的讲解 / 翻译次数，用来看免费额度打满率（额度按档位算，见 aiLimit） */
     all("SELECT user_id, kind, tier, n FROM ai_usage WHERE day = ? "

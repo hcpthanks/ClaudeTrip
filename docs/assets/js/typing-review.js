@@ -67,24 +67,34 @@
   function practiceRows(rows, row) {
     var items = rows.map(function (r) { return r.item; });
     var pos = row ? items.indexOf(row.item) : 0;
-    S().queue = { items: items, pos: pos < 0 ? 0 : pos };
+    S().queue = { kind: "review", items: items, pos: pos < 0 ? 0 : pos, results: {} };
     host.startItem(items[pos < 0 ? 0 : pos], true);
   }
   function render(at) {
     if (!host) return;
     var now = at == null ? Date.now() : at;
-    var rows = entries(S().lang, now);
+    var allRows = entries(S().lang, now);
+    var q = String(S().query || "").trim().toLowerCase();
+    var rows = q ? allRows.filter(function (e) { return String(e.item.display || "").toLowerCase().indexOf(q) >= 0; })
+      : allRows;
     var btn = $("tyReviewBtn");
     if (btn) {
-      btn.hidden = rows.length === 0;
-      btn.textContent = rows.length ? T("今日复习 " + rows.length + " 句", "今日の復習 " + rows.length + " 文") : "";
+      btn.hidden = allRows.length === 0;
+      btn.textContent = allRows.length ? T("错题复习 " + allRows.length + " 句", "間違い復習 " + allRows.length + " 文") : "";
     }
     var box = $("tyReview");
     if (!box) return;
-    box.hidden = rows.length === 0;
-    $("tyReviewMeta").textContent = rows.length ? T(rows.length + " 句", rows.length + " 文") : "";
+    box.hidden = allRows.length === 0;
+    if ($("tyReviewEmpty")) $("tyReviewEmpty").hidden = allRows.length > 0;
+    $("tyReviewMeta").textContent = allRows.length ? T(allRows.length + " 句", allRows.length + " 文") : "";
     var list = $("tyReviewList");
     list.textContent = "";
+    if (allRows.length && !rows.length) {
+      var crumb = document.createElement("p");
+      crumb.className = "ty-crumb";
+      crumb.textContent = T("没有匹配的句子。", "該当する文がありません。");
+      list.appendChild(crumb);
+    }
     rows.forEach(function (e) {
       var row = document.createElement("button");
       row.type = "button";
@@ -97,10 +107,11 @@
       meta.textContent = T("盒 " + (e.rec.box || 1), "箱 " + (e.rec.box || 1));
       row.appendChild(t);
       row.appendChild(meta);
-      row.addEventListener("click", function () { practiceRows(rows, e); });
+      row.addEventListener("click", function () { practiceRows(allRows, e); });
       list.appendChild(row);
     });
-    $("tyReviewStart").hidden = rows.length === 0;
+    $("tyReviewStart").hidden = allRows.length === 0;
+    if (host.updateWelcome) host.updateWelcome();
   }
   function startDue() {
     var rows = entries(S().lang);
@@ -109,7 +120,10 @@
   function mount(h) {
     host = h;
     var btn = $("tyReviewBtn");
-    if (btn) btn.addEventListener("click", startDue);
+    if (btn) btn.addEventListener("click", function () {
+      if (host.openPickerTab) host.openPickerTab("review");
+      else startDue();
+    });
     var start = $("tyReviewStart");
     if (start) start.addEventListener("click", startDue);
   }

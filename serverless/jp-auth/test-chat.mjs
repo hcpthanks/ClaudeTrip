@@ -6,7 +6,7 @@ import {
   CHAT_DAILY_DEFAULT, CHAT_PASS_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX,
   buildChatRequest, buildChatSystem, chatDailyBase, chatPassDaily, cleanChatContext, cleanChatHistory, handleChat
 } from './src/chat.js';
-import { CHAT_SYS } from './src/prompts.js';
+import { CHAT_SYS, CHAT_TEXT_ONLY_RULE } from './src/prompts.js';
 
 test('chatDailyBase 读 CHAT_DAILY，非法值回落 5；chatPassDaily 读 CHAT_PASS_DAILY，回落 100', () => {
   assert.equal(CHAT_DAILY_DEFAULT, 5);
@@ -57,12 +57,13 @@ test('cleanChatContext 只收白名单字段并按上限截断', () => {
   assert.equal(cleanChatContext({ stage: 'other' }).stage, 'reader');
 });
 
-test('buildChatSystem 没上下文只用 CHAT_SYS，有上下文附在当前内容里', () => {
-  assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS);
+test('buildChatSystem 没上下文只用 CHAT_SYS（blocks）/ 文本模式附加短答规则', () => {
+  assert.equal(buildChatSystem(cleanChatContext({}), 'blocks'), CHAT_SYS);
+  assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS + CHAT_TEXT_ONLY_RULE);
   const sys = buildChatSystem(cleanChatContext({
     stage: 'typing', book: '走れメロス（太宰治）', progress: '第 3 / 262 句',
     sentence: '親譲りの無鉄砲で', before: '前句', after: '后句', typed: 'oyayuzuri', errors: '1 错'
-  }));
+  }), 'blocks');
   assert.ok(sys.startsWith(CHAT_SYS));
   assert.ok(sys.includes('书名：走れメロス（太宰治）'));
   assert.ok(sys.includes('练习进度：第 3 / 262 句'));
@@ -72,6 +73,7 @@ test('buildChatSystem 没上下文只用 CHAT_SYS，有上下文附在当前内�
   assert.ok(sys.includes('用户打字输入：oyayuzuri'));
   const reader = buildChatSystem(cleanChatContext({ book: '坊っちゃん', sentence: '親譲りの無鉄砲で' }));
   assert.ok(!reader.includes('练习进度：'));
+  assert.ok(reader.includes(CHAT_TEXT_ONLY_RULE));
 });
 
 test('cleanChatContext 支持 listen / 选区 / 整段 与译文', () => {
@@ -169,6 +171,44 @@ test('handleChat 正常流程：占位、带历史调用、结算、返回剩余
   assert.equal(calls.chat.key, 'ai.chat');
   assert.equal(calls.chat.history.length, 2);
   assert.ok(calls.chat.sys.includes('当前句：親譲りの無鉄砲で'));
+});
+
+test('buildChatRequest 透传 format / gen 白名单', () => {
+  const blocks = buildChatRequest({ question: '给几句表白的话', format: 'blocks', gen: 'doubao' });
+  assert.equal(blocks.format, 'blocks');
+  assert.equal(blocks.gen, 'doubao');
+  const plain = buildChatRequest({ question: '问', format: 'evil', gen: 'gpt' });
+  assert.equal(plain.format, 'text');
+  assert.equal(plain.gen, 'qwen');
+});
+
+test('handleChat blocks 用 1400 token；text 用 700', async () => {
+  const { deps, calls } = fakeDeps();
+  await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
+  assert.equal(calls.chat.maxTokens, 1400);
+  await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
+  assert.equal(calls.chat.maxTokens, 700);
+});
+
+test('handleChat gen=doubao 无 ARK key 时回退 Qwen 并标 fellBack', async () => {
+  const { deps, calls } = fakeDeps();
+  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks', gen: 'doubao' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.gen, 'qwen');
+  assert.equal(res.obj.fellBack, true);
+  assert.equal(res.obj.format, 'blocks');
+  assert.equal(calls.chat.maxTokens, 1400);
+});
+
+test('handleChat reading.block_format=0 时 blocks 退回 text', async () => {
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'reading.block_format': '0', 'reading.gen': '' }),
+    flagOn: (v) => v === '1' || v === 'true'
+  });
+  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.format, 'text');
+  assert.equal(calls.chat.maxTokens, 700);
 });
 
 test('handleChat 通票按 100 次/日算剩余', async () => {

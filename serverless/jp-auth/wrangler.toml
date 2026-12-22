@@ -60,6 +60,15 @@ AI_IP_ENFORCE = "0"
 # W83 / W96 双语助手对话（/chat）：免费 5 次/日、通票 100 次/日；Turnstile 密钥走 secret TURNSTILE_SECRET，不写这里
 CHAT_DAILY = "5"
 CHAT_PASS_DAILY = "100"
+# W98 读音核对（/reading/verify）：免费 20 次/日、通票 200 次/日；纯词典 / 缓存命中不扣
+READING_DAILY = "20"
+READING_PASS_DAILY = "200"
+# 火山方舟豆包：ARK_API_KEY 走 wrangler secret put ARK_API_KEY（不写这里）；
+# 模型 ID 填 D1 model_config 的 ai.reading.doubao / ai.chat.doubao，或这里的 ARK_READING_MODEL 兜底
+# ARK_READING_MODEL = ""
+# ARK_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+# ARK_PRICE_IN = "0.8"
+# ARK_PRICE_OUT = "2.0"
 
 # TTS 默认模型已移到 D1 model_config（W25，key = tts.default），改表即热切换。
 # 这里只作迁移前的兜底；没有表时才读它。

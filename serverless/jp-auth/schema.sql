@@ -301,6 +301,12 @@ CREATE TABLE IF NOT EXISTS user_cards (
   added      INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,
   deleted    INTEGER NOT NULL DEFAULT 0,
+  author     TEXT NOT NULL DEFAULT '',
+  genre      TEXT NOT NULL DEFAULT '',
+  lang       TEXT NOT NULL DEFAULT '',
+  pinyin     TEXT NOT NULL DEFAULT '',
+  explain    TEXT NOT NULL DEFAULT '',
+  reading_meta TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (user_id, id)
 );
 

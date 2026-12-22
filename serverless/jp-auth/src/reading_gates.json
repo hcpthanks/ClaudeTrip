@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "updated": "2026-12-22",
+  "track": "读音 / 拼音核对（W98）",
+  "chain": "门 0 解析规范化 → 门 1 词典真值 → 门 2 独立盲读 + 匿名互评 → 门 3 仲裁与 1–3 选项 → 门 4 黄金集回测",
+  "default_mode": "qwen_gen_doubao_verify",
+  "max_options": 3,
+  "routing": {
+    "dict_unique": "local_only",
+    "dict_multi": "qwen_gen_doubao_verify",
+    "classical": "dual_cross_score",
+    "name": "dual_cross_score",
+    "oov": "qwen_gen_doubao_verify",
+    "conflict": "dual_cross_score"
+  },
+  "gates": {
+    "gate0": {
+      "name": "解析与规范化",
+      "artifact": ["src/reading.js parseFourFieldBlocks / normJaReading / normPinyin / splitSentences", "build/reading_gates.py（Python 镜像）"],
+      "release_conditions": ["四栏块缺栏 / 截断 / 围栏容错；句数不一致标 parse_align_failed 不猜对齐", "NFKC + 片假名→平假名 + 标点剥离后再比较"],
+      "rollback_switch": "reading.block_format"
+    },
+    "gate1": {
+      "name": "词典真值",
+      "artifact": ["build/reading_dict.py → src/reading_map.json", "build/data/quality/reading_overrides.json", "src/reading.js dictCandidates / classifyBlockDict"],
+      "release_conditions": ["词典覆盖与未覆盖分开：未覆盖弃权不硬判", "多读音给候选集与常见度；古典读法 gated 不支配现代语境", "词表只读、可重建；dictVersion 进缓存键"],
+      "rollback_switch": "reading.verify（关模型后仍保留词典）"
+    },
+    "gate2": {
+      "name": "独立盲读与匿名互评",
+      "artifact": ["src/prompts.js READING_BLIND_SYS_JA/ZH / READING_CROSS_SCORE_SYS / READING_ADJUDICATE_SYS", "src/ark.js", "src/reading_route.js"],
+      "release_conditions": ["盲读只给原文 + 体裁，payload 不含生成读数 / 解说 / 译文 / 历史（单测断言）", "先读后比；M3 仅对分歧句匿名互评，只选不写；M4 只对非 dict_unique 块调模型", "失败降级为词典、不扣额度，不伪称双模型一致"],
+      "rollback_switch": "reading.verify"
+    },
+    "gate3": {
+      "name": "仲裁与展示",
+      "artifact": ["src/reading.js arbitrateSentence / arbitrateBlock", "assets/js/reading.js", "assistant.html 候选 UI"],
+      "release_conditions": ["verified 需词典候选 + 至少一方模型读数一致；仅词典叫 dict_checked", "1–3 个带标签选项，默认项首位；reading.enforce=0 不自动改写", "block.status = worst(span)；用户点选后 user_verified 不再被覆盖"],
+      "rollback_switch": "reading.enforce / reading.block_format"
+    },
+    "gate4": {
+      "name": "黄金集回测",
+      "artifact": ["build/data/quality/reading_set.json", "build/reading_backtest.py", "build/data/quality/thresholds.json reading 块", "reports/reading-backtest-<date>.html"],
+      "release_conditions": ["先只报告不拦截；按模式 × 类别出 WCR、option_recall@3、coverage、CER、成本、p50/p95", "默认模式：WCR ≤ 0.5% 且 option_recall@3 ≥ 0.98 且 coverage ≥ 0.95 里成本最低", "5% 影子 → 全量；回退 enabled=0 → block_format=0 → mode=single_model → 上一版 Worker"],
+      "rollback_switch": "reading.enabled"
+    }
+  },
+  "benchmark_note": "黄金集 240 条（ja2zh 160 + zh2ja 80）+ 10 条格式负例；当前 humanChosen 为初始标注稿（annotator=seed），回测报告会列待人工复核比例。"
+}

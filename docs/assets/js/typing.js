@@ -14,10 +14,12 @@
   var MD = window.TypingModes;
   var RS = window.TypingResult;
   var WR = window.TypingWrong;
-  var RV = window.TypingReview, HW = window.TypingHandwrite;
+  var RV = window.TypingReview, HW = window.TypingHandwrite, TS = window.TypingSet;
+  var HM = window.TypingWelcome;
+  var SB = window.TypingSubmit;
   var VP = window.TypingViewport;
   var API = typeof window.TYPING_API === "string" ? window.TYPING_API : "";
-  var WRONG_KEY = "jp-typing-wrong-v1", PENDING_KEY = "jp-typing-pending-v1";
+  var WRONG_KEY = "jp-typing-wrong-v1";
   var THEME_KEY = "jp-theme-dark", HINT_KEY = "jp-typing-hint-v1", IM_KEY = "jp-typing-im";
   var PAGE = 50;
   var localish = location.protocol === "file:" || location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -25,7 +27,7 @@
   var S = {
     lang: "ja", items: [], byId: {}, meta: null, current: null, index: -1,
     feed: null, typed: "", startedAt: 0, done: false, composing: false, cont: true,
-    loadToken: 0, pickerOpen: false, filter: "all", query: "", shown: [], rendered: 0,
+    loadToken: 0, pickerOpen: false, pickerTab: "bank", query: "", shown: [], rendered: 0, welcome: false,
     seen: {}, last: null,
     im: "romaji", whole: false, hint: { ja: true, zh: true }, combo: 0,
     queue: null, compEndedAt: -1e9, form: "type",
@@ -105,25 +107,13 @@
       tabs[i].setAttribute("aria-pressed", tabs[i].getAttribute("data-lang") === S.lang ? "true" : "false");
     }
   }
-  function renderMeta() {
-    if (!S.meta && !(S.current && S.current.adhoc)) return;
-    var total = S.items.length;
-    if (S.current && S.current.adhoc) {
-      var d = S.current.display;
-      $("tyMeta").textContent = T("临时练这句 · 只记本机", "臨時の文 · この端末だけ") + " · " +
-        d.slice(0, 24) + (d.length > 24 ? "…" : "");
-    } else if (S.current && S.index >= 0) {
-      $("tyMeta").textContent = S.meta.title + " · " +
-        T("第 " + (S.index + 1) + " / " + total + " 句", (S.index + 1) + " / " + total + " 文");
-    } else {
-      $("tyMeta").textContent = S.meta.title + " · " + T(total + " 句", total + " 文");
-    }
-    if ($("tyPickBook")) {
-      $("tyPickBook").textContent = S.meta ? S.meta.title + " · " + (S.meta.author || "") + " · " +
-        T(total + " 句", total + " 文") : "";
-    }
-  }
+  function renderMeta() { if (HM) HM.meta(); }
+  function updateWelcome() { if (HM) HM.update(); }
+  function showWelcome() { if (HM) HM.show(); }
   function showEmpty(text, withPick) {
+    S.welcome = false;
+    $("tyWelcome").hidden = true;
+    $("tySetSummary").hidden = true;
     $("tyEmpty").hidden = false; $("tyEmptyText").textContent = text; $("tyEmptyPick").hidden = !withPick;
     $("tyPractice").hidden = true; $("tyResult").hidden = true;
   }
@@ -137,6 +127,9 @@
     setActiveTab();
     closePicker();
     hideEmpty();
+    S.welcome = false;
+    if ($("tyWelcome")) $("tyWelcome").hidden = true;
+    if ($("tySetSummary")) $("tySetSummary").hidden = true;
     $("tyPractice").hidden = true;
     $("tyResult").hidden = true;
     $("tyReading").hidden = true; $("tyReading").textContent = "";
@@ -197,10 +190,26 @@
       return;
     }
     if (opts.ref) { unmatchedText(); return; }
-    openPicker();
+    if (opts.setRun && TS) { TS.start(opts.setRun.set, opts.setRun.pos || 0); return; }
+    if (opts.set) {
+      var st = TS ? TS.load() : null;
+      if (st && st.id === opts.set && st.items && st.items.length) {
+        var sl = st.lang === "zh" ? "zh" : "ja";
+        if (sl !== S.lang) { loadLang(sl, { setRun: { set: st, pos: Number(opts.i) || 0 } }); return; }
+        TS.start(st, Number(opts.i) || 0);
+        return;
+      }
+      var msg = T("这组练习不在这台设备上。回我的句子重新选一次。",
+        "この練習セットはこの端末にありません。マイ文庫で選び直してください。");
+      setHint(msg, "warn");
+      showEmpty(msg, true);
+      return;
+    }
+    if (opts.openBank) { openPickerTab("bank"); return; }
+    showWelcome();
   }
   function unmatchedText() {
-    var msg = T("这句还没有打字题。点「选题」挑一句。", "この文にはまだ問題がありません。「選ぶ」から選んでください。");
+    var msg = T("这句还没有打字题。点「选练习」挑一句。", "この文にはまだ問題がありません。「練習を選ぶ」から選んでください。");
     setHint(msg, "normal"); showEmpty(msg, true);
   }
   function startByText(text) {
@@ -222,8 +231,18 @@
     startItem(hits[0]);
     return true;
   }
-  function openPicker() { PK.open(); }
+  function openPicker() { PK.open("bank"); }
+  function openPickerTab(tab) { PK.open(tab || "bank"); }
   function closePicker() { PK.close(); }
+  function startSet(set, pos) {
+    if (!set || !set.items || !set.items.length) return;
+    var lang = set.lang === "zh" ? "zh" : "ja";
+    if (S.lang !== lang || !S.meta || !S.items.length) {
+      loadLang(lang, { setRun: { set: set, pos: Number(pos) || 0 } });
+      return;
+    }
+    if (TS) TS.start(set, Number(pos) || 0);
+  }
   function renderModes() { MD.render(); }
   /* ---------- 练习舞台 ---------- */
   function startItem(it, fromQueue) {
@@ -231,6 +250,9 @@
     if (fromQueue !== true) S.queue = null;
     closePicker();
     hideEmpty();
+    S.welcome = false;
+    if ($("tyWelcome")) $("tyWelcome").hidden = true;
+    if ($("tySetSummary")) $("tySetSummary").hidden = true;
     if (it.lang) S.lang = it.lang;
     S.current = it;
     S.index = S.items.indexOf(it);
@@ -244,7 +266,10 @@
     $("tyTarget").setAttribute("lang", S.lang === "zh" ? "zh-CN" : "ja");
     $("tyTarget").classList.remove("is-long", "has-py");
     $("tyTarget").textContent = it.display;
-    $("tyBar").style.width = (S.index >= 0 ? Math.round((S.index + 1) / Math.max(1, S.items.length) * 100) : 0) + "%";
+    var q = S.queue, pct = 0;
+    if (q && q.items && q.items.length) pct = Math.round(((q.pos || 0) + 1) / q.items.length * 100);
+    else if (S.index >= 0) pct = Math.round((S.index + 1) / Math.max(1, S.items.length) * 100);
+    $("tyBar").style.width = pct + "%";
     renderMeta();
     setTopStats(0, null, null);
     setCombo(0);
@@ -300,6 +325,12 @@
   }
   function syncUrl(it) {
     var q = "?lang=" + S.lang;
+    var qu = S.queue;
+    if (qu && qu.kind === "set" && qu.setId) {
+      q += "&src=sentencebook&set=" + encodeURIComponent(qu.setId) + "&i=" + (qu.pos || 0);
+      try { history.replaceState(null, "", location.pathname + q); } catch (e) {}
+      return;
+    }
     if (it && it.adhoc) {
       q += "&text=" + encodeURIComponent(it.display.slice(0, 300));
       if (it.src && it.src !== "adhoc") q += "&src=" + encodeURIComponent(it.src);
@@ -418,9 +449,20 @@
   }
   function showResult(res, typedText) { RS.show(res, typedText); }
   function goNext() {
-    if (S.queue && S.queue.items.length) {
-      S.queue.pos = (S.queue.pos + 1) % S.queue.items.length;
-      startItem(S.queue.items[S.queue.pos], true);
+    var q = S.queue;
+    if (q && q.items && q.items.length) {
+      if (q.kind === "set") {
+        if ((q.pos || 0) + 1 >= q.items.length) {
+          if (TS) TS.showSummary();
+          return;
+        }
+        q.pos = (q.pos || 0) + 1;
+        startItem(q.items[q.pos], true);
+        return;
+      }
+      if (q.kind === "mine" && q.items.length === 1) { openPickerTab("mine"); return; }
+      q.pos = ((q.pos || 0) + 1) % q.items.length;
+      startItem(q.items[q.pos], true);
       return;
     }
     if (S.current && S.current.adhoc) { openPicker(); return; }
@@ -429,89 +471,13 @@
     var next = S.items[(S.index + 1) % S.items.length];
     startItem(next);
   }
-  /* ---------- 提交成绩 ---------- */
-  function uuid() {
-    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
-    return "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  function skipCurrent() {
+    if (S.current && S.queue && S.queue.kind === "set" && TS) TS.recordSkip(S.current);
+    goNext();
   }
-  function send(payload, tok) {
-    return fetch(API + "/typing/attempts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
-      body: JSON.stringify(payload)
-    }).then(function (r) {
-      if (!r.ok) {
-        return r.json().catch(function () { return {}; }).then(function (d) {
-          var e = new Error("status " + r.status);
-          e.status = r.status;
-          e.code = (d && d.code) || "";
-          throw e;
-        });
-      }
-      return r.json();
-    });
-  }
-  function dropPendingError(err) { return !!(err && (err.status === 400 || err.status === 401)); }
-  function shouldQueueError(err) { return !err || !err.status || err.status >= 500; }
-  function queuePending(payload) {
-    var list = readJSON(PENDING_KEY, []);
-    list.push(payload);
-    if (list.length > 200) list = list.slice(list.length - 200);
-    writeJSON(PENDING_KEY, list);
-  }
-  function dropPending(idem) {
-    var left = readJSON(PENDING_KEY, []).filter(function (x) { return x.idem_key !== idem; });
-    writeJSON(PENDING_KEY, left);
-  }
-  function flushPending() {
-    var tok = getToken();
-    var list = readJSON(PENDING_KEY, []);
-    if (!tok || !list.length) return;
-    var landed = 0, pending = list.length;
-    list.forEach(function (p) {
-      send(p, tok).then(function () {
-        dropPending(p.idem_key);
-        landed++;
-      }).catch(function (err) {
-        if (dropPendingError(err)) {
-          dropPending(p.idem_key);
-          try { console.warn("[typing] 丢弃无法补交的记录", err.status, err.code || ""); } catch (e) {}
-        }
-      }).then(function () {
-        pending--;
-        if (!pending && landed) WR.refreshProgress();
-      });
-    });
-  }
-  function submitAttempt(item, res, typedText) {
-    if (!item || item.adhoc) return;
-    var tok = getToken();
-    if (!tok) return;
-    var mode = S.lang === "ja" ? (S.whole ? "kana" : "romaji") : "direct";
-    var payload = {
-      item_id: item.id,
-      sentence_id: item.sentence_id,
-      skill: "write",
-      lang: S.lang,
-      mode: mode,
-      input_text: String(typedText || "").slice(0, 2000),
-      duration_ms: Math.max(1, Math.round(res.durationMs)),
-      item_version: Number(item.item_version) || 1,
-      accuracy: res.accuracy,
-      cpm: res.cpm,
-      errors: res.errors,
-      idem_key: uuid()
-    };
-    send(payload, tok).then(function () {
-      WR.refreshProgress();
-    }).catch(function (err) {
-      if (dropPendingError(err)) {
-        try { console.warn("[typing] 丢弃被拒绝的成绩", err.status, err.code || ""); } catch (e) {}
-        return;
-      }
-      if (shouldQueueError(err)) queuePending(payload);
-    });
-  }
+  /* ---------- 提交成绩（typing_submit.js） ---------- */
+  function submitAttempt(item, res, typedText) { if (SB) SB.submit(item, res, typedText); }
+  function flushPending() { if (SB) SB.flush(); }
   /* ---------- 键盘 ---------- */
   function typingTarget(el) {
     if (!el) return true;
@@ -625,13 +591,21 @@
       (function (tab) {
         tab.addEventListener("click", function () {
           var lang = tab.getAttribute("data-lang") === "zh" ? "zh" : "ja";
+          var wasWelcome = !!S.welcome;
           try { history.replaceState(null, "", location.pathname + "?lang=" + lang); } catch (e) {}
-          loadLang(lang, {});
+          loadLang(lang, wasWelcome ? {} : { openBank: true });
         });
       })(tabs[i]);
     }
     $("tyPickBtn").addEventListener("click", openPicker);
     $("tyEmptyPick").addEventListener("click", openPicker);
+    if ($("tyOpenWrong")) $("tyOpenWrong").addEventListener("click", function () { openPickerTab("wrong"); });
+    var cards = document.querySelectorAll("#tyWelcome .ty-src-card");
+    for (var k = 0; k < cards.length; k++) {
+      (function (card) {
+        card.addEventListener("click", function () { openPickerTab(card.getAttribute("data-src")); });
+      })(cards[k]);
+    }
     $("tyTheme").addEventListener("click", toggleTheme);
     $("tyCont").addEventListener("change", function () { S.cont = !!$("tyCont").checked; });
   }
@@ -698,7 +672,7 @@
     $("tySubmit").addEventListener("click", function () { WH.submit(); });
     $("tyRetry").addEventListener("click", function () { if (S.current) startItem(S.current, !!S.queue); });
     $("tyNext").addEventListener("click", goNext);
-    $("tySkip").addEventListener("click", goNext);
+    $("tySkip").addEventListener("click", skipCurrent);
     $("tyWrongOnly").addEventListener("click", function () { WR.startPractice(); });
     $("tyWrongPractice").addEventListener("click", function () { WR.startPractice(); });
   }
@@ -715,6 +689,7 @@
     WR.render();
     if (RV) RV.render();
     setCombo(S.combo);
+    updateWelcome();
     if (PK && PK.refresh) PK.refresh();
     if (KB) KB.update();
   }
@@ -727,9 +702,11 @@
     if (q.get("im") === "kana") S.im = "kana";
     var host = {
       state: function () { return S; }, t: T, engine: TE, kana: KN,
+      api: function () { return API; }, token: getToken,
       readJSON: readJSON, writeJSON: writeJSON, key: WRONG_KEY, adhoc: AD,
       hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats,
       now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
+      openPickerTab: openPickerTab, startSet: startSet, updateWelcome: updateWelcome,
       wrongCount: function () { return WR.entries(S.lang).length; },
       record: function (item, res, text, wrong) { WR.record(item, res, text, wrong); },
       showResult: function (res, text) { RS.show(res, text); }
@@ -738,7 +715,10 @@
     WR.mount(Object.assign({}, host, {
       api: function () { return API; }, token: getToken
     }));
+    if (SB) SB.mount({ state: function () { return S; }, api: function () { return API; }, token: getToken, t: T,
+      readJSON: readJSON, writeJSON: writeJSON });
     if (RV) RV.mount(host); if (HW) HW.mount(host);
+    if (TS) TS.mount(Object.assign({}, host, { refreshAsk: refreshAsk, setHint: setHint }));
     WH.mount(host);
     MD.mount({
       state: function () { return S; }, t: T, kb: KB,
@@ -746,9 +726,15 @@
     });
     PK.mount({
       state: function () { return S; }, t: T, engine: function () { return TE; },
-      startItem: startItem, readJSON: readJSON, setHint: setHint, WRONG_KEY: WRONG_KEY, PAGE: PAGE
+      startItem: startItem, readJSON: readJSON, setHint: setHint, WRONG_KEY: WRONG_KEY, PAGE: PAGE,
+      startSet: startSet
     });
     if (KB) KB.mount({ state: function () { return S; }, t: T });
+    if (HM) HM.mount({
+      state: function () { return S; }, t: T, setTopStats: setTopStats, setHint: setHint,
+      refreshAsk: refreshAsk,
+      pickerRefresh: function () { if (PK && PK.isOpen && PK.isOpen() && PK.refresh) PK.refresh(); }
+    });
     bindTop();
     bindPractice();
     document.addEventListener("keydown", onKeyDown);
@@ -760,7 +746,8 @@
     setInterval(tick, 500);
     loadLang(q.get("lang") === "zh" ? "zh" : "ja", {
       text: q.get("text") || "", item: q.get("item") || "",
-      ref: q.get("ref") || "", src: q.get("src") || ""
+      ref: q.get("ref") || "", src: q.get("src") || "",
+      set: q.get("set") || "", i: q.get("i") || ""
     });
     flushPending();
   }

@@ -3,6 +3,16 @@
  "title_zh": "雨天的公交站 · 音频",
  "title_ja": "雨のバス停・音声",
  "level": "N5",
+ "type": "audio",
+ "register": "modern",
+ "source": {
+  "name": "P3 单元音频（MVP 复用）",
+  "url": "",
+  "license": "original"
+ },
+ "source_name": "P3 单元音频（MVP 复用）",
+ "author": "",
+ "genre": "对话",
  "src": "./assets/pool/audio-bus-stop.mp3",
  "cues": [
   {

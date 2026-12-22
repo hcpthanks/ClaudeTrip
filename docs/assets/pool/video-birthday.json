@@ -3,6 +3,16 @@
  "title_zh": "生日礼物 · 视频",
  "title_ja": "誕生日の贈り物・映像",
  "level": "N4",
+ "type": "video",
+ "register": "modern",
+ "source": {
+  "name": "P3 单元音频 + 静帧（MVP 示例）",
+  "url": "",
+  "license": "original"
+ },
+ "source_name": "P3 单元音频 + 静帧（MVP 示例）",
+ "author": "",
+ "genre": "对话",
  "src": "./assets/pool/video-birthday.mp3",
  "cues": [
   {

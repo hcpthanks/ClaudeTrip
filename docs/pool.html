@@ -106,69 +106,39 @@ a.pattern-ex:hover{background:var(--paper);}
 button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pool-view .pool-back{display:inline-block;margin:0 0 14px}
 
+.sent-book [hidden] { display: none !important; }
 .sent-book h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0 0 10px; }
 .pf-note { color: var(--muted); font-size: 13px; line-height: 1.85; margin: 0 0 14px; }
-.pf-card { margin-top: 16px; padding: clamp(18px, 3vw, 26px); background: var(--paper-2); border: 1px solid var(--line); border-radius: 14px; }
-.pf-card h2 { font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 0 0 12px; }
-.pf-empty { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
-.pf-msg { list-style: none; margin: 0; padding: 0; }
-.pf-msg li { padding: 12px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
-.pf-msg li:last-child { border-bottom: 0; }
-.pf-msg h3 { font-size: 14.5px; margin: 0 0 4px; font-weight: 600; }
-.pf-msg h3 i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 7px; vertical-align: 2px; }
-.pf-msg p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; white-space: pre-wrap; }
-.pf-msg time { display: block; color: var(--muted); font-size: 11.5px; margin-top: 5px; }
-.pf-msg li.read { cursor: default; }
-.pf-msg li.read h3 i { display: none; }
-.pf-msg li.read h3 { color: var(--muted); }
+.pf-empty { color: var(--muted); font-size: 13px; margin: 6px 0 0; line-height: 1.8; }
 .pf-btn { height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; font-size: 13.5px; cursor: pointer; }
 .pf-btn:hover { color: var(--ink); border-color: var(--ink); }
 .pf-btn.danger { color: var(--accent); border-color: var(--accent); }
 .pf-btn.danger:hover { background: var(--accent); color: #fff; }
 .pf-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .pf-btn[disabled] { opacity: .55; cursor: default; }
-.pf-sent-act { margin-left: 10px; border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; padding: 0; }
-.pf-sent-del { margin-left: 10px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; }
-.pf-sent-del:hover { color: var(--accent); }
-.pf-sent-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-.pf-sent-actions[hidden] { display: none; }
-.pf-sent-actions .pf-export-label { color: var(--muted); font-size: 12.5px; }
-.pf-sent-actions .pf-btn { height: 36px; padding: 0 14px; font-size: 13px; }
-.pf-sent-tip { flex: 1 1 100%; color: var(--muted); font-size: 12px; line-height: 1.7; }
-/* 导出收成一个下拉，和精听页一致 */
-.pf-export { position: relative; }
-.pf-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 168px;
-  padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 10px 26px rgba(36,31,24,.14); }
-.pf-export-menu[hidden] { display: none; }
-.pf-export-menu button { display: flex; justify-content: space-between; gap: 14px; width: 100%;
-  padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
-  font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.pf-export-menu button:hover, .pf-export-menu button:focus-visible { background: var(--accent-soft); outline: none; }
-.pf-export-ext { color: var(--muted); font-size: 12px; font-style: normal; }
-/* 精简播放条：上一句 / 播放 / 下一句 / 循环，跟着当前句子走 */
-.pf-sent-msg { margin: 0 0 10px; color: var(--accent); font-size: 12.5px; line-height: 1.7; }
-.pf-sent-msg[hidden] { display: none; }
-.pf-mini { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
-  z-index: 40; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-  width: min(680px, calc(100vw - 24px)); margin: 0; padding: 10px 12px; border: 1px solid var(--line);
-  border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(36,31,24,.16); }
-.pf-mini[hidden] { display: none; }
-.pf-mini-text { flex: 1 1 180px; min-width: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-mini button { height: 38px; min-width: 40px; padding: 0 12px; border: 1px solid var(--line);
-  border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
-.pf-mini button:hover { border-color: var(--accent); color: var(--accent); }
-.pf-mini button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pf-mini button.pri:hover { opacity: .9; color: #fff; }
-.pf-mini button.on { border-color: var(--accent); color: var(--accent); }
-.pf-mini .pf-mini-close { min-width: 34px; padding: 0 8px; color: var(--muted); font-size: 16px; }
-/* 我的句子：搜索、日期分组、复习、反馈 */
 .pf-sent-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
 .pf-sent-bar input { flex: 1 1 220px; min-width: 0; height: 42px; padding: 0 12px;
   border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
 .pf-sent-bar input:focus { outline: none; border-color: var(--accent); }
-.pf-sent-bar .pf-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pf-sent-meta { color: var(--muted); font-size: 12px; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+.pf-sent-by { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0 0; }
+.pf-by-btn { min-height: 38px; border: 1px solid var(--line); border-radius: 10px; background: transparent;
+  font: inherit; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
+.pf-by-btn:hover { border-color: var(--accent); color: var(--accent); }
+.pf-by-btn.is-on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--paper-2); }
+.pf-by-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-facets { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; }
+.pf-facet { padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 12px; color: var(--ink-soft); cursor: pointer; white-space: nowrap; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis; }
+.pf-facet em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.pf-facet:hover { border-color: var(--accent); color: var(--accent); }
+.pf-facet.is-on { border-color: var(--accent); color: var(--accent); background: var(--paper-2); font-weight: 600; }
+.pf-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0 0; }
+.pf-fchip { display: inline-flex; gap: 5px; align-items: center; padding: 3px 9px; border: 1px solid var(--accent);
+  border-radius: 999px; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.pf-fclear { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 3px 4px; }
+.pf-sent-meta { color: var(--muted); font-size: 12px; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.pf-sent-msg { margin: 6px 0 8px; color: var(--accent); font-size: 12.5px; line-height: 1.7; }
 .pf-sent-day { margin-top: 4px; }
 .pf-day-head { display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 13px 0;
   border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--ink);
@@ -178,22 +148,94 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pf-day-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .pf-day-arrow { font-size: 10px; color: var(--accent); transition: transform .15s ease; }
 .pf-sent-day.is-open .pf-day-arrow { transform: rotate(90deg); }
-.pf-day-label { font-family: var(--serif); font-size: 15px; font-weight: 600; }
-.pf-day-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pf-day-label { font-family: var(--serif); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-day-k { font-size: 11px; color: var(--muted); }
+.pf-day-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-sent-day ul[hidden] { display: none; }
-.pf-sent-day ul { list-style: none; margin: 0; padding: 0; }
-.pf-sent-day .pf-msg li { padding-left: 0; }
-.pf-sent-row-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.pf-sent-day ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pf-card-item { position: relative; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.pf-card-item:hover { border-color: var(--accent); }
+.pf-card-item.is-picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pf-sent-pick { margin-right: 8px; vertical-align: -2px; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.pf-sent-text { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 1.75; font-weight: 600; color: var(--ink); }
+.pf-sent-read { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.6; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.pf-rbadge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pf-rbadge.is-verified { border-color: var(--accent); color: var(--accent); }
+.pf-rbadge.is-dict_checked { border-color: var(--line); color: var(--ink-soft); }
+.pf-rbadge.is-likely { border-style: dashed; color: var(--ink-soft); }
+.pf-rbadge.is-ambiguous { border-color: #b9861f; color: #8a6410; }
+.pf-rbadge.is-user_verified { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pf-sent-zh { margin: 6px 0 0; color: var(--ink-soft); font-size: 13.5px; line-height: 1.75; }
+.pf-sent-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; align-items: center; }
+.pf-chip { border: 1px solid var(--line); border-radius: 999px; background: transparent; padding: 2px 9px;
+  font: inherit; font-size: 11.5px; color: var(--ink-soft); cursor: pointer; }
+.pf-chip:hover { border-color: var(--accent); color: var(--accent); }
+.pf-chip.is-muted { color: var(--muted); border-style: dashed; }
+.pf-chip.is-plain { cursor: default; border-color: transparent; color: var(--muted); padding: 2px 0; }
+.pf-chip.is-plain:hover { color: var(--muted); }
+.pf-sent-row-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
 .pf-sent-row-actions button { border: 0; background: transparent; color: var(--accent); font-size: 12.5px; cursor: pointer; padding: 3px 0; }
 .pf-sent-row-actions a { color: var(--accent); font-size: 12.5px; text-decoration: none; padding: 3px 0; }
 .pf-sent-row-actions a:hover { text-decoration: underline; }
 .pf-sent-row-actions button.ghost { color: var(--muted); }
 .pf-sent-row-actions button:hover { text-decoration: underline; }
-.pf-sent-pick { margin-right: 8px; vertical-align: 2px; }
+.pf-sent-act { color: var(--accent); }
 .pf-sent-more { margin-top: 14px; }
-.pf-sent-more[hidden] { display: none; }
+.pf-sent-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.pf-sent-actions .pf-export-label { color: var(--muted); font-size: 12.5px; }
+.pf-sent-actions .pf-btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.pf-sent-tip { flex: 1 1 100%; color: var(--muted); font-size: 12px; line-height: 1.7; }
+/* 导出下拉 */
+.pf-export { position: relative; }
+.pf-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 168px;
+  padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 10px 26px rgba(36,31,24,.14); }
+.pf-export-menu button { display: flex; justify-content: space-between; gap: 14px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pf-export-menu button:hover, .pf-export-menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.pf-export-ext { color: var(--muted); font-size: 12px; font-style: normal; }
+/* 精简播放条 */
+.pf-mini { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+  z-index: 40; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  width: min(680px, calc(100vw - 24px)); margin: 0; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(36,31,24,.16); }
+.pf-mini-text { flex: 1 1 180px; min-width: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mini button { height: 38px; min-width: 40px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pf-mini button:hover { border-color: var(--accent); color: var(--accent); }
+.pf-mini button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pf-mini button.pri:hover { opacity: .9; color: #fff; }
+.pf-mini button.on { border-color: var(--accent); color: var(--accent); }
+.pf-mini .pf-mini-close { min-width: 34px; padding: 0 8px; color: var(--muted); font-size: 16px; }
+/* 挑选条 */
+.pf-pickbar { position: sticky; bottom: 12px; z-index: 35; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin: 12px 0 8px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px;
+  background: var(--paper); box-shadow: 0 8px 24px rgba(36,31,24,.14); }
+.pf-pickbar-n { font-size: 12.5px; color: var(--ink-soft); margin-right: auto; font-variant-numeric: tabular-nums; }
+.pf-pickbar button { min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pf-pickbar button:hover { border-color: var(--accent); color: var(--accent); }
+.pf-pickbar button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pf-pickbar button.danger { color: var(--accent); border-color: var(--accent); }
+.pf-pickbar button.ghost { color: var(--muted); }
+/* 改标签浮层 */
+.pf-edit { width: min(460px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 18px 50px rgba(30,24,18,.24); }
+.pf-edit::backdrop { background: rgba(24,20,16,.4); }
+.pf-edit-in { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pf-edit h3 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; }
+.pf-edit-q { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.7; color: var(--ink-soft);
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pf-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.pf-edit input { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; font: inherit;
+  font-size: 14px; background: #fff; color: var(--ink); }
+.pf-edit input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pf-edit-kind { font-size: 11.5px; color: var(--muted); }
+.pf-edit-foot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+.pf-edit-foot .pf-edit-note { margin-right: auto; font-size: 11.5px; color: var(--muted); }
+/* 复习（回忆复习）面板，留在 sentence_book.py 的 SENTENCES_REVIEW_HTML */
 .pf-review { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-.pf-review[hidden] { display: none; }
 .pf-review-head { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
 .pf-review-head b { color: var(--ink); font-family: var(--serif); font-size: 15px; }
 .pf-review-head .pf-review-prog { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -201,13 +243,10 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pf-review-type { color: var(--accent); font-size: 12px; margin: 14px 0 4px; }
 .pf-review-text { font-family: var(--serif); font-size: clamp(19px, 2.6vw, 23px); line-height: 1.7; margin: 0 0 14px; }
 .pf-review-ans { margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--paper-2); color: var(--ink-soft); font-size: 14px; line-height: 1.8; }
-.pf-review-ans[hidden] { display: none; }
 .pf-review-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.pf-review-acts[hidden] { display: none; }
 .pf-review-acts button { height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; background: transparent; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--ink); }
 .pf-review-acts button:hover { border-color: var(--accent); color: var(--accent); }
 .pf-review-msg { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
-/* 记忆曲线：六档，今天到期多少张一目了然 */
 .pf-rev-stats { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .pf-rev-curve { display: flex; gap: 6px; margin: 10px 0 2px; flex-wrap: wrap; }
 .pf-rev-step { display: flex; flex-direction: column; align-items: center; min-width: 46px;
@@ -217,6 +256,27 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pf-rev-step.is-empty { opacity: .42; }
 .pf-review-stage { margin: -4px 0 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pf-rev-hint { margin: 14px 0 0; font-size: 12px; line-height: 1.75; color: var(--muted); }
+@media (max-width: 560px) {
+  .pf-sent-bar input { flex: 1 1 100%; }
+  .pf-sent-bar .pf-btn { flex: 1 1 calc(50% - 5px); min-height: 44px; }
+  .pf-by-btn { min-height: 44px; }
+  .pf-facets { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .pf-facets::-webkit-scrollbar { display: none; }
+  .pf-card-item { padding: 13px 13px; }
+  .pf-sent-row-actions { gap: 12px 16px; }
+  .pf-sent-row-actions button, .pf-sent-row-actions a { min-height: 36px; display: inline-flex; align-items: center; }
+  .pf-chip { min-height: 30px; display: inline-flex; align-items: center; }
+  .pf-pickbar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .pf-pickbar button { min-height: 44px; flex: 1 1 calc(50% - 4px); }
+  .pf-pickbar-n { flex: 1 1 100%; }
+  .pf-edit { width: 100vw; max-width: 100vw; margin: 0; position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+    border-radius: 16px 16px 0 0; }
+  .pf-edit-foot { padding-bottom: env(safe-area-inset-bottom); }
+  .pf-edit-foot .pf-btn { min-height: 44px; }
+  .pf-edit input { height: 44px; }
+}
+/* 有 mini 播放条时挑选条让位 */
+.sent-book.has-mini .pf-pickbar { bottom: 78px; }
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
@@ -380,7 +440,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 </script></head><body><header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html" aria-current="page"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
-</div></nav></header><main role="main"><section class="pool-page" id="poolHub"><p class="lp-kicker">资料池</p><h1 class="pool-h1">在真实材料里，再遇到一次。</h1><p class="pool-sub">四扇门：复习、我的句子、句型、材料。点一扇进去，左上角能回来。</p><div class="pool-hub"><button class="pool-tile" type="button" data-view="review"><span class="pool-tile-k">复习</span><strong>今天十张</strong><span class="pool-tile-n" id="tileReview">…</span><span class="pool-tile-d">到期先来。忘记、模糊、记得，决定 1 · 3 · 7 · 14 · 30 · 60 天后再见。</span></button><button class="pool-tile" type="button" data-view="mine"><span class="pool-tile-k">句子本</span><strong>我的句子</strong><span class="pool-tile-n" id="tileMine">…</span><span class="pool-tile-d">精听页点「收」的句子都在这里，跟着账号走。可以搜、导出、挑几句复习。</span></button><button class="pool-tile" type="button" data-view="patterns"><span class="pool-tile-k">句型</span><strong>句型</strong><span class="pool-tile-n" id="tilePatterns">185 条</span><span class="pool-tile-d">可判定句型，配一条现代例句；能找到旧书例句的单独标在后面。</span></button><button class="pool-tile" type="button" data-view="materials"><span class="pool-tile-k">材料</span><strong>材料</strong><span class="pool-tile-n" id="tileMaterials">5 条</span><span class="pool-tile-d">新闻、音频、视频、书页、一分钟单元。点开一篇，看它覆盖了哪些单元。</span></button></div></section><section class="pool-view" id="viewReview" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>今天十张</h2><p>复习的是「你收过的」和「资料池里的」句子，同一份进度，存在这台设备。</p></div>
+</div></nav></header><main role="main"><section class="pool-page" id="poolHub"><p class="lp-kicker">资料池</p><h1 class="pool-h1">在真实材料里，再遇到一次。</h1><p class="pool-sub">四扇门：回忆复习、我的句子、句型、材料。点一扇进去，左上角能回来。</p><div class="pool-hub"><button class="pool-tile" type="button" data-view="review"><span class="pool-tile-k">回忆</span><strong>回忆复习</strong><span class="pool-tile-n" id="tileReview">…</span><span class="pool-tile-d">到期先来。忘记、模糊、记得，决定 1 · 3 · 7 · 14 · 30 · 60 天后再见；自己挑的不限张数。</span></button><button class="pool-tile" type="button" data-view="mine"><span class="pool-tile-k">收藏</span><strong>我的句子</strong><span class="pool-tile-n" id="tileMine">…</span><span class="pool-tile-d">精听页点「收」、助手里点「存到我的句子」的句子都在这里，跟着账号走。可以按作者、来源、体裁分组，挑几句去回忆复习或打字练习。</span></button><button class="pool-tile" type="button" data-view="patterns"><span class="pool-tile-k">句型</span><strong>句型</strong><span class="pool-tile-n" id="tilePatterns">185 条</span><span class="pool-tile-d">可判定句型，配一条现代例句；能找到旧书例句的单独标在后面。</span></button><button class="pool-tile" type="button" data-view="materials"><span class="pool-tile-k">材料</span><strong>材料</strong><span class="pool-tile-n" id="tileMaterials">5 条</span><span class="pool-tile-d">新闻、音频、视频、书页、一分钟单元。点开一篇，看它覆盖了哪些单元。</span></button></div></section><section class="pool-view" id="viewReview" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>回忆复习</h2><p>回忆的是「你收过的」和「资料池里的」句子，同一份进度，存在这台设备。自己挑的句子不截断；默认「今天十张」。</p></div>
     <div class="pf-review" id="pfSentReview">
       <div class="pf-review-head">
         <span class="pf-review-prog" id="pfRvProg"></span>
@@ -399,20 +459,39 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
         <button type="button" id="pfRvPlay" hidden data-zh="听一遍" data-ja="もう一度聴く"></button>
       </div>
       <p class="pf-review-msg" id="pfRvMsg"></p>
-      <p class="pf-rev-hint" data-zh="忘记 → 明天再见；模糊 → 往后一档；记得 → 往后两档。每天最多十张，到期先来。" data-ja="忘れた → 明日また；あやふや → 一つ先へ；覚えた → 二つ先へ。一日十枚まで、期限が先です。"></p>
+      <p class="pf-rev-hint" data-zh="忘记 → 明天再见；模糊 → 往后一档；记得 → 往后两档。这是自评回忆：每天最多十张，到期先来；自己挑的不限张数。" data-ja="忘れた → 明日また；あやふや → 一つ先へ；覚えた → 二つ先へ。自己採点の思い出し復習です。一日十枚まで、期限が先です。選んだ文は枚数制限なし。"></p>
     </div>
 </section><section class="pool-view" id="viewMine" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button>
   <div class="sent-book">
     <h2 data-zh="我的句子" data-ja="マイ文庫"></h2>
-    <p class="pf-note" data-zh="精听页点「收」的句子会到这里，跟着账号走。这里的「媒体文件」指你上传的音视频：免费档保留 30 天、精听包 365 天；到期后文件会删，「听这一句」失效，句子、译文和收藏日期都还在。" data-ja="精聴ページで「収める」を押した文がここに来ます。アカウントについてきます。ここでの「メディア」はアップロードした音声・動画のことです。無料は 30 日、精聴パックは 365 日保存され、期限が切れると「この文を聴く」だけ使えなくなります。文と訳は残ります。"></p>
+    <p class="pf-note" data-zh="精听页点「收」、助手里点「存到我的句子」的句子都会到这里，跟着账号走。可以按作者、来源、体裁分组找，也可以挑几句去回忆复习或打字练习。这里的「媒体文件」指你上传的音视频：免费档保留 30 天、精听包 365 天；到期后文件会删，「听这一句」失效，句子、译文和收藏日期都还在。" data-ja="精聴ページで「収める」、アシスタントで「マイ文庫に保存」した文がここに来ます。アカウントについてきます。著者・出典・ジャンルで分けて探せます。ここでの「メディア」はアップロードした音声・動画のことです。無料は 30 日、精聴パックは 365 日保存され、期限が切れると「この文を聴く」だけ使えなくなります。文と訳は残ります。"></p>
     <div class="pf-sent-bar">
-      <input id="pfSentSearch" type="search" autocomplete="off" data-zh-placeholder="搜日文或中文…" data-ja-placeholder="日本語・中国語で検索…" placeholder="搜日文或中文…" aria-label="搜索我的句子" data-zh-aria="搜索我的句子" data-ja-aria="文庫を検索">
-      <button class="pf-btn primary" id="pfSentReviewStart" type="button" data-zh="复习我的句子" data-ja="文庫を復習"></button>
+      <input id="pfSentSearch" type="search" autocomplete="off" data-zh-placeholder="搜句子、译文、作者…" data-ja-placeholder="文・訳・著者で検索…" placeholder="搜句子、译文、作者…" aria-label="搜索我的句子" data-zh-aria="搜索我的句子" data-ja-aria="文庫を検索">
+      <button class="pf-btn primary" id="pfSentReviewStart" type="button" data-zh="回忆复习 · 今天十张" data-ja="思い出し復習・今日の十枚"></button>
       <button class="pf-btn" id="pfSentPick" type="button" aria-pressed="false" data-zh="挑几句" data-ja="文を選ぶ"></button>
     </div>
+    <div class="pf-sent-by" id="pfSentBy" role="tablist" aria-label="分组方式">
+      <button type="button" class="pf-by-btn is-on" data-by="date" role="tab" aria-selected="true" data-zh="日期" data-ja="日付"></button>
+      <button type="button" class="pf-by-btn" data-by="author" role="tab" aria-selected="false" data-zh="作者" data-ja="著者"></button>
+      <button type="button" class="pf-by-btn" data-by="source" role="tab" aria-selected="false" data-zh="来源" data-ja="出典"></button>
+      <button type="button" class="pf-by-btn" data-by="genre" role="tab" aria-selected="false" data-zh="体裁" data-ja="ジャンル"></button>
+    </div>
+    <div class="pf-facets" id="pfSentFacets" hidden></div>
+    <div class="pf-filters" id="pfSentFilters" hidden></div>
     <p class="pf-sent-meta" id="pfSentMeta" hidden></p>
     <p class="pf-sent-msg" id="pfSentMsg" hidden></p>
     <div id="pfSents"></div>
+    <div class="pf-pickbar" id="pfSentPickBar" hidden>
+      <span class="pf-pickbar-n" id="pfSentPickN"></span>
+      <button type="button" class="pri" id="pfSentTyping" data-zh="练这几句" data-ja="選んだ文を練習"></button>
+      <button type="button" class="pri" id="pfSentTypingAlt" hidden></button>
+      <button type="button" id="pfSentPickExport" data-zh="导出所选" data-ja="選んだ文を書き出す"></button>
+      <button type="button" id="pfSentPickReview" data-zh="回忆复习" data-ja="思い出し復習"></button>
+      <button type="button" class="danger" id="pfSentPickDel" data-zh="删除所选" data-ja="選んだ文を削除"></button>
+      <button type="button" class="ghost" id="pfSentPickAll" data-zh="全选已加载" data-ja="表示中をすべて選ぶ"></button>
+      <button type="button" class="ghost" id="pfSentPickClear" data-zh="清空" data-ja="選択を空に"></button>
+      <button type="button" class="ghost" id="pfSentPickCancel" data-zh="取消挑选" data-ja="選択をやめる"></button>
+    </div>
     <div class="pf-mini" id="pfMini" hidden>
       <span class="pf-mini-text" id="pfMiniText"></span>
       <button type="button" id="pfMiniPrev" data-zh="上一句" data-ja="前の文"></button>
@@ -421,7 +500,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       <button type="button" id="pfMiniLoop" aria-pressed="false"></button>
       <button type="button" class="pf-mini-close" id="pfMiniClose" data-zh-aria="收起播放条" data-ja-aria="プレーヤーを閉じる">✕</button>
     </div>
-    <p class="pf-empty" id="pfSentsEmpty" hidden data-zh="句子本还是空的。去精听页，选一句点「收」。" data-ja="文庫はまだ空です。精聴ページで文を選んで「収める」を押してください。"></p>
+    <p class="pf-empty" id="pfSentsEmpty" hidden data-zh="句子本还是空的。去精听页选一句点「收」，或在双语助手里点「存到我的句子」。" data-ja="文庫はまだ空です。精聴ページで「収める」か、アシスタントで「マイ文庫に保存」を押してください。"></p>
     <div class="pf-sent-more" id="pfSentMoreWrap" hidden>
       <button class="pf-btn" id="pfSentMore" type="button" data-zh="加载更多" data-ja="もっと読み込む"></button>
     </div>
@@ -433,14 +512,38 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
           <button type="button" role="menuitem" id="pfSentDuo"><span data-zh="原文 + 译文" data-ja="原文＋訳"></span><i class="pf-export-ext">_对照.txt</i></button>
         </div>
       </div>
-      <span class="pf-sent-tip" data-zh="导出是把句子带走：纯文本方便贴进笔记，对照带中文，方便打印或发给别人。只导出已加载的句子。" data-ja="書き出しは文を持ち出すためのものです。本文はメモに貼りやすく、対訳は印刷や共有に向いています。読み込んだ文だけを書き出します。"></span>
+      <span class="pf-sent-tip" data-zh="导出是把句子带走：纯文本方便贴进笔记，对照带中文，方便打印或发给别人。只导出已加载的句子；挑选时只导出所选。" data-ja="書き出しは文を持ち出すためのものです。本文はメモに貼りやすく、対訳は印刷や共有に向いています。読み込んだ文だけを書き出します。選択中は選んだ文だけです。"></span>
     </div>
+    <dialog class="pf-edit" id="pfEditDlg" aria-labelledby="pfEditTitle">
+      <div class="pf-edit-in">
+        <h3 id="pfEditTitle" data-zh="改标签" data-ja="ラベルを変える"></h3>
+        <p class="pf-edit-q" id="pfEditQ"></p>
+        <input type="hidden" id="pfEditId">
+        <label><span data-zh="作者" data-ja="著者"></span><input id="pfEditAuthor" maxlength="60" list="pfAuthorList" data-zh-placeholder="可留空" data-ja-placeholder="空でも可" placeholder="可留空"></label>
+        <label><span data-zh="体裁" data-ja="ジャンル"></span><input id="pfEditGenre" maxlength="20" list="pfGenreList" data-zh-placeholder="小说 / 新闻 / 例句…" data-ja-placeholder="小説・ニュース・例文…" placeholder="小说 / 新闻 / 例句…"></label>
+        <label><span data-zh="来源名" data-ja="出典名"></span><span class="pf-edit-kind" id="pfEditKind"></span><input id="pfEditSrc" maxlength="120" data-zh-placeholder="材料名，可留空" data-ja-placeholder="資料名、空でも可" placeholder="材料名，可留空"></label>
+        <datalist id="pfGenreList"></datalist>
+        <datalist id="pfAuthorList"></datalist>
+        <div class="pf-edit-foot">
+          <span class="pf-edit-note" id="pfEditNote"></span>
+          <button class="pf-btn" type="button" id="pfEditCancel" data-zh="取消" data-ja="キャンセル"></button>
+          <button class="pf-btn primary" type="button" id="pfEditSave" data-zh="保存" data-ja="保存"></button>
+        </div>
+      </div>
+    </dialog>
   </div>
 </section><section class="pool-view" id="viewPatterns" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>句型</h2><p>185 条可判定句型，每条给一条现代例句；能找到旧书例句的，单独标在后面。</p></div><p><a class="pool-back" href="./patterns.html">打开句型页 →</a></p></section><section class="pool-view" id="viewMaterials" hidden><button class="pool-back" type="button" data-view="hub">← 资料池</button><div class="pool-vh"><h2>材料</h2><p>5 条材料，点开一篇看它覆盖了哪些单元。</p></div><div class="pool-filters"><button class="pool-filter is-on" data-type="all">全部</button><button class="pool-filter" data-type="news">新闻</button><button class="pool-filter" data-type="audio">音频</button><button class="pool-filter" data-type="video">视频</button><button class="pool-filter" data-type="book">书页</button><button class="pool-filter" data-type="unit">单元</button></div><div class="pool-grid" id="poolGrid"><a class="pool-card" data-type="audio" href="./pool/audio-bus-stop.html"><span class="pool-type">音频 · <span class="pool-lv">N5</span></span><strong>雨のバス停・音声</strong><span class="pool-zh">雨天的公交站 · 音频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频（MVP 复用）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="unit" href="./pool/unit-bus-stop.html"><span class="pool-type">单元 · <span class="pool-lv">N5</span></span><strong>雨のバス停・原文</strong><span class="pool-zh">雨天的公交站 · 原文</span><span class="pool-meta">12 句 · 现代 · P3 原创单元</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="news" href="./pool/news-library-hours.html"><span class="pool-type">新闻 · <span class="pool-lv">N4</span></span><strong>図書館の夜</strong><span class="pool-zh">图书馆的夜晚</span><span class="pool-meta">8 句 · 现代 · 原创示例（新闻体）</span><span class="pool-units">覆盖 4 个单元</span></a><a class="pool-card" data-type="video" href="./pool/video-birthday.html"><span class="pool-type">视频 · <span class="pool-lv">N4</span></span><strong>誕生日の贈り物・映像</strong><span class="pool-zh">生日礼物 · 视频</span><span class="pool-meta">12 句 · 现代 · P3 单元音频 + 静帧（MVP 示例）</span><span class="pool-units">覆盖 6 个单元</span></a><a class="pool-card" data-type="book" href="./pool/book-botchan-414.html"><span class="pool-type">书页 · <span class="pool-lv">N2</span></span><strong>坊っちゃん・学校へ</strong><span class="pool-zh">《哥儿》去学校</span><span class="pool-meta">1 句 · 旧书 · 青空文库《坊っちゃん》</span><span class="pool-units">覆盖 1 个单元</span></a></div></section>
 <script>
 window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "雨が止まりました。", "word": "雨", "reading": "あめ", "gloss": "雨；雨天；下雨的天气", "zh": "雨停了。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 0, "end_ms": 1584, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-01", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "空は少し暗いです。", "word": "暗い", "reading": "くらい", "gloss": "昏暗；阴郁；沮丧", "zh": "天空有点暗。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 1584, "end_ms": 3552, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-02", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "私はバスを待っています。", "word": "私", "reading": "わたし", "gloss": "我", "zh": "我在等公交车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 3552, "end_ms": 6096, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-03", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "隣に老人がいます。", "word": "居る", "reading": "いる", "gloss": "存在（用于有生命的事物）；存在；待在某处", "zh": "旁边有一位老人。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 6096, "end_ms": 7920, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-04", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "彼は駅で友達を待ちました。", "word": "友達", "reading": "ともだち", "gloss": "朋友；同伴", "zh": "他在车站等了朋友。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 7920, "end_ms": 10608, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-05", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "風が寒いですね。", "word": "風", "reading": "かぜ", "gloss": "风；微风；穿堂风", "zh": "风挺冷的呢。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 10608, "end_ms": 12504, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-06", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "窓の外を見てください。", "word": "外", "reading": "そと", "gloss": "外面；外部；户外", "zh": "请看看窗外。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 12504, "end_ms": 14400, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-07", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスが遠くに見えます。", "word": "見える", "reading": "みえる", "gloss": "被看见；可见；在视野中", "zh": "远处能看到公交车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 14400, "end_ms": 16368, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-08", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "老人は帰る時間です。", "word": "時間", "reading": "じかん", "gloss": "时间；小时；时段", "zh": "该是老人回家的时间了。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 16368, "end_ms": 18264, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-09", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "バスがゆっくり止まります。", "word": "ゆっくりと", "reading": "ゆっくりと", "gloss": "慢慢地、不慌不忙地", "zh": "公交车缓缓停下。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 18264, "end_ms": 20232, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-10", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "ドアが開いています。", "word": "ドア", "reading": "ドア", "gloss": "门", "zh": "车门开着。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 20232, "end_ms": 21648, "source": "P3 单元音频（MVP 复用）"}, {"id": "audio-bus-stop-11", "item": "audio-bus-stop", "type": "audio", "register": "modern", "level": "N5", "text": "二人は静かに乗りました。", "word": "乗る", "reading": "のる", "gloss": "乘坐（火车、飞机、公交车、轮船等）；上车；登船", "zh": "两人安静地上了车。", "audio": "assets/pool/audio-bus-stop.mp3", "start_ms": 21648, "end_ms": 23544, "source": "P3 单元音频（MVP 复用）"}, {"id": "book-botchan-414-00", "item": "book-botchan-414", "type": "book", "register": "classic", "level": "N2", "text": "翌日おれは学校へ出て校長室へ入って談判を始めた。", "word": "学校", "reading": "がっこう", "gloss": "学校", "zh": "第二天，我去学校进了校长室，开始跟他谈判。", "audio": "", "start_ms": null, "end_ms": null, "source": "青空文库《坊っちゃん》"}, {"id": "news-library-hours-00", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "市立図書館は来月から、平日の閉館時間を夜八時に延ばす。", "word": "来月", "reading": "らいげつ", "gloss": "下个月", "zh": "市立图书馆从下个月起，将工作日的闭馆时间延长至晚上八点。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-01", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "仕事帰りにも利用しやすくするためだ。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "这是为了方便大家下班后也能使用。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-02", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "延長は火曜日から金曜日までで、土日はこれまで通り五時まで。", "word": "火曜日", "reading": "かようび", "gloss": "星期二", "zh": "延长时间为周二至周五，周六和周日仍维持原样，到五点为止。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-03", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "図書館の担当者は「勉強や調べ物に使う人が増えている」と話す。", "word": "勉強", "reading": "べんきょう (する)", "gloss": "学习；勤奋；努力", "zh": "图书馆负责人说：“用来学习和查资料的人越来越多了。”", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-04", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "去年の利用者数は前の年より一割多かった。", "word": "利用", "reading": "りよう", "gloss": "使用；利用；应用", "zh": "去年的读者人数比前年增加了一成。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-05", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "夜の時間帯は、静かに読書をしたい人向けに席を増やす。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "夜间时段会增加座位，供想安静阅读的人使用。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-06", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "駐車場の閉門も八時半に変更する。", "word": "する", "reading": "する", "gloss": "做；执行；进行", "zh": "停车场的关门时间也改为八点半。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "news-library-hours-07", "item": "news-library-hours", "type": "news", "register": "modern", "level": "N4", "text": "詳しい日程は市のホームページで確認できる。", "word": "詳しい", "reading": "くわしい", "gloss": "详细的；详尽的；细致的", "zh": "具体日程可在市政府官方网站上查询。", "audio": "", "start_ms": null, "end_ms": null, "source": "原创示例（新闻体）"}, {"id": "video-birthday-00", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "友達の誕生日が近い。", "word": "誕生", "reading": "たんじょう", "gloss": "出生；降生；诞生", "zh": "朋友的生日快到了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 0, "end_ms": 1824, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-01", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "贈り物を買いに店へ行った。", "word": "贈り物", "reading": "おくりもの", "gloss": "礼物", "zh": "我去店里买礼物。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 1824, "end_ms": 4368, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-02", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "予算は三千円までに決めた。", "word": "予算", "reading": "よさん", "gloss": "（费用）估算；预算", "zh": "预算定在三千日元以内。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 4368, "end_ms": 7056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-03", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "安いし、かわいいから、これにする。", "word": "これ", "reading": "これ", "gloss": "这；这个；这个人", "zh": "这个又便宜又可爱，就选它了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 7056, "end_ms": 10152, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-04", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "でも、高すぎるものばかりだ。", "word": "高い", "reading": "たかい", "gloss": "高；昂贵；高（程度）", "zh": "可是，东西都太贵了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 10152, "end_ms": 12696, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-05", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "結局、何も買わずに帰った。", "word": "結局", "reading": "けっきょく", "gloss": "终究；到头来；最终", "zh": "结果，我什么都没买就回家了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 12696, "end_ms": 15792, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-06", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "別の店に入ることにした。", "word": "別", "reading": "べつ", "gloss": "区别；差异；歧视", "zh": "我决定去另一家店看看。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 15792, "end_ms": 17856, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-07", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "そこでいい箱を見つけた。", "word": "箱", "reading": "はこ", "gloss": "箱子；盒子；箱", "zh": "在那里我发现了一个不错的盒子。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 17856, "end_ms": 19752, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-08", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "値段も安くて助かった。", "word": "助かる", "reading": "たすかる", "gloss": "获救；被救；幸存", "zh": "价格也很便宜，真是帮大忙了。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 19752, "end_ms": 22056, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-09", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "家に帰って丁寧に包んだ。", "word": "帰る", "reading": "かえる", "gloss": "返回；回家；回去", "zh": "回家后我把它精心包装好。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 22056, "end_ms": 24432, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-10", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "明日のパーティーで渡すつもりだ。", "word": "渡す", "reading": "わたす", "gloss": "渡河（如渡河）；运送（过河）；横渡", "zh": "打算在明天的派对上送给他/她。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 24432, "end_ms": 26880, "source": "P3 单元音频 + 静帧（MVP 示例）"}, {"id": "video-birthday-11", "item": "video-birthday", "type": "video", "register": "modern", "level": "N4", "text": "きっと友達も喜ぶだろう。", "word": "きっと", "reading": "きっと", "gloss": "必定；毫无疑问；几乎确定", "zh": "朋友一定会很高兴的。", "audio": "assets/pool/video-birthday.mp3", "start_ms": 26880, "end_ms": 29016, "source": "P3 单元音频 + 静帧（MVP 示例）"}];
 (function(){
   var VIEWS = {review: 'viewReview', mine: 'viewMine', patterns: 'viewPatterns', materials: 'viewMaterials'};
+  var curView = '';
+  function hashView() {
+    var h = (location.hash || '').replace(/^#/, '');
+    var i = h.indexOf('?');
+    var name = i >= 0 ? h.slice(0, i) : h;
+    return VIEWS[name] ? name : '';
+  }
   function show(name) {
     var hub = document.getElementById('poolHub');
     if (hub) hub.hidden = !!name;
@@ -448,13 +551,12 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       var el = document.getElementById(VIEWS[k]);
       if (el) el.hidden = (k !== name);
     });
-    if (name) window.scrollTo(0, 0);
+    var same = name === curView;
+    curView = name;
+    if (name && !same) window.scrollTo(0, 0);
     if (name === 'review' && window.JPReview) window.JPReview.ensure();
   }
-  function fromHash() {
-    var h = (location.hash || '').replace(/^#/, '');
-    return VIEWS[h] ? h : '';
-  }
+  function fromHash() { return hashView(); }
   window.addEventListener('hashchange', function(){ show(fromHash()); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function(b){
     b.addEventListener('click', function(){
@@ -533,60 +635,68 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
 })();
 </script>
 <script>
-
+/* W98：我的句子（资料池 #mine）列表脚本。
+ * 本机 jp-cards-v1 + 服务端 /cards；分组（日期 / 作者 / 来源 / 体裁）、分面、筛选、
+ * 改标签、挑选、导出、练这几句（练习组）。复习与数据层共用方在 sentence_book.py。 */
 (function () {
-  var API = (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-    ? 'http://127.0.0.1:8787' : 'https://api.hcpthanks.ccwu.cc';
+  'use strict';
+  var API = 'https://api.hcpthanks.ccwu.cc';
+  function jcNow() { return window.JPCards || null; }
+  var BYS = ['date', 'author', 'source', 'genre'];
+  var DIM_OF = { date: 'month', author: 'author', genre: 'genre', source: 'source' };
+  function renderSentences() {
+    var o = window.JPSentences;
+    if (o && typeof o.render === 'function') o.render();
+  }
   function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-  function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function lset(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lrem(k) { try { localStorage.removeItem(k); } catch (e) { } }
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
-  var token = ls('jp-token');
-  function loggedOut() {
-    lrem('jp-token'); lrem('jp-ent'); token = '';
-  }
-  /* ---------- 我的句子（W43 / W47）：本机缓存 + 服务端分页 ---------- */
-  var sentList = document.getElementById('pfSents');
-  var sentMsg = document.getElementById('pfSentMsg');
-  var miniEl = document.getElementById('pfMini');
-  var miniText = document.getElementById('pfMiniText');
-  var miniPrev = document.getElementById('pfMiniPrev');
-  var miniPlay = document.getElementById('pfMiniPlay');
-  var miniNext = document.getElementById('pfMiniNext');
-  var miniLoop = document.getElementById('pfMiniLoop');
-  var miniClose = document.getElementById('pfMiniClose');
-  var sentEmpty = document.getElementById('pfSentsEmpty');
-  var sentActions = document.getElementById('pfSentActions');
-  var sentMeta = document.getElementById('pfSentMeta');
-  var sentMoreWrap = document.getElementById('pfSentMoreWrap');
-  var sentMoreBtn = document.getElementById('pfSentMore');
-  var sentSearch = document.getElementById('pfSentSearch');
-  var sentPickBtn = document.getElementById('pfSentPick');
-  var sentReviewStart = document.getElementById('pfSentReviewStart');
-  var sentState = {
+  function tok() { return ls('jp-token'); }
+  function loggedOut() { lrem('jp-token'); lrem('jp-ent'); }
+  function $(id) { return document.getElementById(id); }
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+  var sentList = $('pfSents'), sentMsg = $('pfSentMsg'), miniEl = $('pfMini'), miniText = $('pfMiniText');
+  var miniPrev = $('pfMiniPrev'), miniPlay = $('pfMiniPlay'), miniNext = $('pfMiniNext');
+  var miniLoop = $('pfMiniLoop'), miniClose = $('pfMiniClose');
+  var sentEmpty = $('pfSentsEmpty'), sentActions = $('pfSentActions'), sentMeta = $('pfSentMeta');
+  var sentMoreWrap = $('pfSentMoreWrap'), sentMoreBtn = $('pfSentMore');
+  var sentSearch = $('pfSentSearch'), sentPickBtn = $('pfSentPick'), sentReviewStart = $('pfSentReviewStart');
+  var sentBy = $('pfSentBy'), sentFacets = $('pfSentFacets'), sentFilters = $('pfSentFilters');
+  var pickBar = $('pfSentPickBar'), pickN = $('pfSentPickN'), pickTyping = $('pfSentTyping'), pickTypingAlt = $('pfSentTypingAlt');
+  var pickExport = $('pfSentPickExport'), pickReview = $('pfSentPickReview'), pickDel = $('pfSentPickDel');
+  var pickAll = $('pfSentPickAll'), pickClear = $('pfSentPickClear'), pickCancel = $('pfSentPickCancel');
+  var editDlg = $('pfEditDlg');
+
+  var state = {
     items: [], pageItems: [], total: 0, offset: 0, hasMore: false,
-    loading: false, q: '', localMode: false, localLimit: 50, req: 0,
-    pickMode: false, picked: {}
+    loading: false, localMode: false, localLimit: 50, req: 0,
+    q: '', by: 'date', sel: { author: '', genre: '', source: '', month: '' },
+    facets: null, facetsApprox: false, pickMode: false, picked: {}, open: {}, lastParams: ''
   };
+
+  /* ---------- 本机数据 ---------- */
   function sentAll() {
+    var jc = jcNow();
+    if (jc) return jc.load();
     try {
       var db = JSON.parse(ls('jp-cards-v1') || '{}');
       if (db && db.items) return db;
     } catch (e) { }
     return { v: 1, items: [] };
   }
-  function sentSave(db) { lset('jp-cards-v1', JSON.stringify(db)); }
+  function sentSave(db) { return lset('jp-cards-v1', JSON.stringify(db)); }
   function sentWhen(ms) {
     var d = new Date(Number(ms) || 0);
     if (!d.getTime()) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  function monthOf(ms) { return sentWhen(ms).slice(0, 7); }
   function sentDayLabel(key) {
-    var now = new Date();
-    var t = sentWhen(now.getTime());
-    var y = new Date(now.getTime() - 86400000);
+    var now = new Date(), t = sentWhen(now.getTime());
     if (key === t) return T('今天', '今日');
-    if (key === sentWhen(y.getTime())) return T('昨天', '昨日');
+    if (key === sentWhen(now.getTime() - 86400000)) return T('昨天', '昨日');
     return key || T('未标日期', '日付なし');
   }
   function sentDedupe(list) {
@@ -594,26 +704,16 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     (list || []).forEach(function (x) { if (x && x.id) by[x.id] = x; });
     return Object.keys(by).map(function (k) { return by[k]; });
   }
-  function sentLocalAll(q) {
-    var arr = sentAll().items.filter(function (x) { return !x.deleted; });
-    if (q) {
-      var low = q.toLowerCase();
-      arr = arr.filter(function (x) {
-        return String(x.text || '').toLowerCase().indexOf(low) >= 0
-          || String(x.zh || '').toLowerCase().indexOf(low) >= 0
-          || String(x.orig || '').toLowerCase().indexOf(low) >= 0;
-      });
-    }
-    return arr.sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
-  }
-  /* 服务端拉回来的页并进本机缓存：只留 600 条最近的句子，加 dirty / 墓碑，
-     这样收藏到一万句时本机也不会撑爆 localStorage。 */
   function sentCacheRemote(items) {
     var db = sentAll(), by = {};
     db.items.forEach(function (x) { by[x.id] = x; });
     (items || []).forEach(function (r) {
       var old = by[r.id];
-      if (!old || (r.updated || 0) > (old.updated || old.added || 0)) by[r.id] = r;
+      if (!old || (r.updated || 0) > (old.updated || old.added || 0)) {
+        var merged = {};
+        [old || {}, r].forEach(function (o) { Object.keys(o).forEach(function (k) { if (o[k] !== undefined) merged[k] = o[k]; }); });
+        by[r.id] = merged;
+      }
     });
     var arr = Object.keys(by).map(function (k) { return by[k]; });
     var dirty = arr.filter(function (x) { return x.dirty; });
@@ -624,28 +724,37 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     db.items = dirty.concat(dead, live);
     sentSave(db);
   }
-  function sentPush(list) {
-    if (!token || !list || !list.length) return;
-    var batch = list.slice(0, 100).map(function (it) {
-      return {
-        id: it.id, text: it.text || '', orig: it.orig || '', zh: it.zh || '', ruby: it.ruby || '',
-        src: it.src || {}, at: it.at || 0, end: it.end || 0, audio: it.audio || '',
-        added: it.added || 0, updated: it.updated || it.added || 0, deleted: it.deleted ? 1 : 0
-      };
-    });
+  function pushPayload(it) {
+    var p = {
+      id: it.id, text: it.text || '', orig: it.orig || '', zh: it.zh || '', ruby: it.ruby || '',
+      src: it.src || {}, at: it.at || 0, end: it.end || 0, audio: it.audio || '',
+      added: it.added || 0, updated: it.updated || it.added || 0, deleted: it.deleted ? 1 : 0,
+      author: it.author || '', genre: it.genre || '', lang: it.lang || '',
+      pinyin: it.pinyin || '', explain: it.explain || ''
+    };
+    if (it.readingMeta) p.readingMeta = it.readingMeta;
+    return p;
+  }
+  function sentPush(list, done) {
+    var tk = tok();
+    if (!tk || !list || !list.length) return;
+    var batch = list.slice(0, 100).map(pushPayload);
     fetch(API + '/cards', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
       body: JSON.stringify({ items: batch })
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (d) {
         if (!(d && d.ok)) return;
-        var db = sentAll(), stamp = {};
+        var db = sentAll(), stamp = {}, aliases = d.aliases || {};
         batch.forEach(function (b) { stamp[b.id] = b.updated; });
+        db.items = db.items.filter(function (x) { return !aliases[x.id]; });
         db.items.forEach(function (x) {
           if (stamp[x.id] !== undefined && (x.updated || 0) === stamp[x.id]) x.dirty = 0;
         });
         sentSave(db);
+        if (typeof done === 'function') done(aliases);
+        if (Object.keys(aliases).length) sentLoad(true);
       })
       .catch(function () { });
   }
@@ -655,20 +764,302 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     all.concat(extra || []).forEach(function (x) { if (x && x.id) by[x.id] = x; });
     sentPush(Object.keys(by).map(function (k) { return by[k]; }));
   }
-  function sentCountLabel() {
-    var n = sentState.items.filter(function (x) { return !x.deleted; }).length;
-    var total = sentState.total || n;
-    if (sentState.q) return T('搜索「' + sentState.q + '」· ' + total + ' 句', '「' + sentState.q + '」の検索 · ' + total + ' 文');
-    return T('已收藏 ' + total + ' 句 · 已加载 ' + n + ' 句', '保存 ' + total + ' 文 · 表示中 ' + n + ' 文');
+
+  /* ---------- 来源 / 筛选 / 分面 ---------- */
+  function sentSrcKind(it) {
+    var src = it.src || {}, k = String(src.kind || '');
+    if (k) return k;
+    var a = String(it.audio || '');
+    if (/\/assets\/topics\//i.test(a)) return 'topic';
+    if (/\/assets\/pool\//i.test(a)) return 'pool';
+    if (/\/song-audio\//i.test(a)) return 'listen';
+    return '';
   }
-  /* 旧卡片里的译文可能是错的（早期把别的材料的译法按同文本串了过来）：
-     小单元材料的正确译文就在 assets/topics/<id>.json 里，打开时按原文对一次，改了就同步。 */
+  function sentSrcId(it) {
+    var src = it.src || {}, k = sentSrcKind(it), id = String(src.id || '');
+    if (k === 'topic') {
+      var mt = String(it.audio || '').match(/\/assets\/topics\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
+      if (mt) return decodeURIComponent(mt[1]);
+    }
+    if (k === 'pool') {
+      var mp = String(it.audio || '').match(/\/assets\/pool\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
+      if (mp) return decodeURIComponent(mp[1]);
+    }
+    return id;
+  }
+  function sourceKey(it) { return sentSrcKind(it) + ':' + sentSrcId(it); }
+  function sentSrcName(it) { return String((it.src && it.src.name) || '').trim(); }
+  function sourceLabel(key, name) {
+    if (name) return name;
+    if (!key || key === ':') return T('未标来源', '出典なし');
+    return key;
+  }
+  function qMatch(x) {
+    if (!state.q) return true;
+    var low = state.q.toLowerCase();
+    return [x.text, x.zh, x.orig, x.author, x.genre, x.explain].some(function (v) {
+      return String(v || '').toLowerCase().indexOf(low) >= 0;
+    });
+  }
+  function dimMatch(x, dim, skip) {
+    if (dim === 'author' && skip !== 'author') {
+      var a = String(x.author || '').trim();
+      if (state.sel.author === '__none__') return !a;
+      if (state.sel.author && a !== state.sel.author) return false;
+    }
+    if (dim === 'genre' && skip !== 'genre') {
+      var g = String(x.genre || '').trim();
+      if (state.sel.genre === '__none__') return !g;
+      if (state.sel.genre && g !== state.sel.genre) return false;
+    }
+    if (dim === 'source' && skip !== 'source' && state.sel.source) {
+      if (sourceKey(x) !== state.sel.source) return false;
+    }
+    if (dim === 'month' && skip !== 'month' && state.sel.month) {
+      if (monthOf(x.added) !== state.sel.month) return false;
+    }
+    return true;
+  }
+  function passFilter(x, skip) {
+    if (!x || x.deleted) return false;
+    if (skip !== 'q' && !qMatch(x)) return false;
+    return dimMatch(x, 'author', skip) && dimMatch(x, 'genre', skip)
+      && dimMatch(x, 'source', skip) && dimMatch(x, 'month', skip);
+  }
+  function sentLocalAll(skipDim) {
+    return sentAll().items.filter(function (x) { return passFilter(x, skipDim); })
+      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
+  }
+  function sortFacet(list) { return list.sort(function (a, b) { return (b.n - a.n) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); }); }
+  function localFacets(skip) {
+    var skipDim = skip || '';
+    function get(dim, skipName, fn) {
+      var m = {};
+      sentAll().items.filter(function (x) { return passFilter(x, dim === 'month' ? 'month' : skipName) && (dim === 'month' || true); })
+        .forEach(function (x) {
+          var v = fn(x);
+          if (!m[v]) m[v] = { key: v, n: 0 };
+          m[v].n++;
+        });
+      return sortFacet(Object.keys(m).map(function (k) { return m[k]; }));
+    }
+    var authors = get('author', 'author', function (x) { return String(x.author || '').trim(); });
+    var genres = get('genre', 'genre', function (x) { return String(x.genre || '').trim(); });
+    var sm = {}, sn = {};
+    sentAll().items.filter(function (x) { return passFilter(x, 'source'); }).forEach(function (x) {
+      var k = sourceKey(x);
+      if (!sm[k]) { sm[k] = { key: k, kind: sentSrcKind(x), id: sentSrcId(x), name: sentSrcName(x), n: 0 }; }
+      sm[k].n++;
+    });
+    var sources = sortFacet(Object.keys(sm).map(function (k) { return sm[k]; }));
+    var mm = {};
+    sentAll().items.filter(function (x) { return passFilter(x, 'month'); }).forEach(function (x) {
+      var v = monthOf(x.added);
+      if (!mm[v]) mm[v] = { key: v, n: 0 };
+      mm[v].n++;
+    });
+    var months = sortFacet(Object.keys(mm).map(function (k) { return mm[k]; }));
+    void skipDim;
+    return { author: authors, genre: genres, source: sources, month: months };
+  }
+  function normFacets(f) {
+    if (!f) return null;
+    return {
+      author: (f.authors || []).map(function (x) { return { key: x.key || '', n: Number(x.n) || 0 }; }),
+      genre: (f.genres || []).map(function (x) { return { key: x.key || '', n: Number(x.n) || 0 }; }),
+      source: (f.sources || []).map(function (x) {
+        return { key: (x.kind || '') + ':' + (x.id || ''), kind: x.kind || '', id: x.id || '', name: x.name || '', n: Number(x.n) || 0 };
+      }),
+      month: (f.months || []).map(function (x) { return { key: x.key || '', n: Number(x.n) || 0 }; })
+    };
+  }
+  function facetList(dim) {
+    var key = DIM_OF[dim] || dim;
+    if (state.facets && state.facets[key]) return state.facets[key];
+    return localFacets('')[key] || [];
+  }
+  function facetValue(dim, f) {
+    if (dim === 'author' || dim === 'genre') return f.key === '' ? '__none__' : f.key;
+    return f.key;
+  }
+  function facetLabel(dim, f) {
+    if (dim === 'author') return f.key || T('未标作者', '著者なし');
+    if (dim === 'genre') return f.key || T('未标体裁', 'ジャンルなし');
+    if (dim === 'source') return sourceLabel(f.key, f.name);
+    return f.key || T('未标日期', '日付なし');
+  }
+
+  /* ---------- 地址栏（#mine?by=…&author=…）---------- */
+  function paramsFromState() {
+    var sp = new URLSearchParams();
+    if (state.by && state.by !== 'date') sp.set('by', state.by);
+    if (state.q) sp.set('q', state.q);
+    ['author', 'genre', 'source', 'month'].forEach(function (k) { if (state.sel[k]) sp.set(k, state.sel[k]); });
+    return sp;
+  }
+  function readHash() {
+    var h = String(location.hash || '').replace(/^#/, '');
+    var i = h.indexOf('?');
+    var sp = new URLSearchParams(i >= 0 ? h.slice(i + 1) : '');
+    var by = sp.get('by') || 'date';
+    if (BYS.indexOf(by) < 0) by = 'date';
+    return { by: by, q: (sp.get('q') || '').trim(), author: sp.get('author') || '', genre: sp.get('genre') || '',
+      source: sp.get('source') || '', month: sp.get('month') || '' };
+  }
+  function paramsKey(p) {
+    return [p.by, p.q, p.author, p.genre, p.source, p.month].map(function (x) { return String(x || ''); }).join('\u0001');
+  }
+  function stateKey() {
+    var sp = paramsFromState();
+    return paramsKey({ by: sp.get('by') || 'date', q: sp.get('q') || '', author: sp.get('author') || '',
+      genre: sp.get('genre') || '', source: sp.get('source') || '', month: sp.get('month') || '' });
+  }
+  function writeHash(replace) {
+    var sp = paramsFromState();
+    var qs = sp.toString();
+    var target = 'mine' + (qs ? '?' + qs : '');
+    state.lastParams = stateKey();
+    var cur = decodeURIComponent(String(location.hash || '').replace(/^#/, ''));
+    if (cur === target) return;
+    var url = location.pathname + location.search + '#' + target;
+    if (replace && history.replaceState) { history.replaceState(null, '', url); return; }
+    location.hash = target;
+  }
+  function applyHash(force) {
+    var p = readHash();
+    var key = paramsKey(p);
+    if (!force && key === state.lastParams) return;
+    state.lastParams = key;
+    state.by = p.by; state.q = p.q;
+    state.sel = { author: p.author, genre: p.genre, source: p.source, month: p.month };
+    if (sentSearch && sentSearch.value !== state.q) sentSearch.value = state.q;
+    sentLoad(true);
+  }
+
+  /* ---------- 额度 / 拉取 ---------- */
+  function apiQuery(reset) {
+    var sp = new URLSearchParams();
+    sp.set('limit', '50');
+    sp.set('offset', String(state.offset));
+    if (state.q) sp.set('q', state.q);
+    if (state.sel.author) sp.set('author', state.sel.author);
+    if (state.sel.genre) sp.set('genre', state.sel.genre);
+    if (state.sel.source) {
+      var i = state.sel.source.indexOf(':');
+      var kind = i >= 0 ? state.sel.source.slice(0, i) : state.sel.source;
+      var id = i >= 0 ? state.sel.source.slice(i + 1) : '';
+      if (kind) sp.set('kind', kind);
+      if (id) sp.set('src_id', id);
+    }
+    if (state.sel.month) {
+      var m = /^(\d{4})-(\d{2})$/.exec(state.sel.month);
+      if (m) {
+        var from = new Date(Number(m[1]), Number(m[2]) - 1, 1, 0, 0, 0, 0).getTime();
+        var to = new Date(Number(m[1]), Number(m[2]), 1, 0, 0, 0, 0).getTime() - 1;
+        sp.set('from', String(from)); sp.set('to', String(to));
+      }
+    }
+    if (reset) sp.set('facets', '1');
+    return sp.toString();
+  }
+  function sentLoadMore() {
+    if (state.localMode) {
+      state.localLimit += 50;
+      state.items = sentLocalAll('').slice(0, state.localLimit);
+      state.total = sentLocalAll('').length;
+      state.hasMore = state.items.length < state.total;
+      renderSentences();
+      return;
+    }
+    sentLoad(false);
+  }
+  function sentLoad(reset) {
+    var tk = tok();
+    if (!tk) {
+      if (reset) state.localLimit = 50;
+      var mine = sentLocalAll('');
+      state.items = mine.slice(0, state.localLimit);
+      state.total = mine.length;
+      state.hasMore = state.items.length < state.total;
+      state.localMode = true;
+      state.loading = false;
+      state.facets = null;
+      state.facetsApprox = true;
+      renderSentences();
+      return;
+    }
+    if (!reset && state.loading) return;
+    if (reset) state.req = (state.req || 0) + 1;
+    var req = state.req || 0;
+    if (reset) {
+      state.offset = 0;
+      state.pageItems = [];
+      state.localLimit = 50;
+      var loc = sentLocalAll('');
+      state.items = loc.slice(0, 50);
+      state.total = loc.length;
+      state.hasMore = loc.length > 50;
+      state.localMode = true;
+      state.facets = state.facets && !state.facetsApprox ? state.facets : null;
+      renderSentences();
+    }
+    state.loading = true;
+    var url = API + '/cards?' + apiQuery(reset);
+    fetch(url, { headers: { Authorization: 'Bearer ' + tk } })
+      .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
+      .then(function (res) {
+        if (req !== (state.req || 0)) return;
+        state.loading = false;
+        if (res.s === 401) { loggedOut(); sentLoad(true); return; }
+        if (!(res.d && res.d.ok)) throw new Error('bad');
+        var items = (res.d.items || []).filter(function (x) { return passFilter(x, ''); });
+        state.offset += items.length;
+        state.pageItems = state.pageItems.concat(items);
+        sentCacheRemote(res.d.items || []);
+        if (res.d.facets) {
+          state.facets = normFacets(res.d.facets);
+          state.facetsApprox = false;
+        } else {
+          state.facets = null;
+          state.facetsApprox = true;
+        }
+        var page = sentDedupe(state.pageItems);
+        var maxRemote = 0;
+        page.forEach(function (p) { maxRemote = Math.max(maxRemote, p.updated || p.added || 0); });
+        var inPage = {};
+        page.forEach(function (p) { inPage[p.id] = 1; });
+        var extra = sentAll().items.filter(function (x) {
+          if (!passFilter(x, '') || inPage[x.id]) return false;
+          return x.dirty || (x.updated || x.added || 0) > maxRemote;
+        });
+        state.items = sentDedupe(page.concat(extra));
+        state.total = Number(res.d.total) || state.items.length;
+        state.hasMore = state.offset < state.total;
+        state.localMode = false;
+        renderSentences();
+        sentPushDirty(extra);
+      })
+      .catch(function () {
+        if (req !== (state.req || 0)) return;
+        state.loading = false;
+        if (reset) {
+          var mine = sentLocalAll('');
+          state.items = mine.slice(0, state.localLimit);
+          state.total = mine.length;
+          state.hasMore = state.items.length < state.total;
+          state.localMode = true;
+          state.facets = null;
+          state.facetsApprox = true;
+          renderSentences();
+        }
+      });
+  }
+
+  /* 旧卡译文串材料：按小单元 JSON 修一次 */
   function sentRepairTopics() {
     var db = sentAll(), need = {};
     db.items.forEach(function (x) {
-      if (x && !x.deleted && x.text && x.text === x.orig && x.src && x.src.kind === 'topic' && x.src.id) {
-        need[x.src.id] = 1;
-      }
+      if (x && !x.deleted && x.text && x.text === x.orig && x.src && x.src.kind === 'topic' && x.src.id) need[x.src.id] = 1;
     });
     Object.keys(need).forEach(function (sid) {
       fetch('./assets/topics/' + encodeURIComponent(sid) + '.json')
@@ -689,99 +1080,12 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
             sentPushDirty(dirty);
             renderSentences();
           }
-        })
-        .catch(function () { });
+        }).catch(function () { });
     });
   }
-  function sentLoadMore() {
-    if (sentState.localMode) {
-      sentState.localLimit += 50;
-      sentState.items = sentLocalAll(sentState.q).slice(0, sentState.localLimit);
-      sentState.total = sentLocalAll(sentState.q).length;
-      sentState.hasMore = sentState.items.length < sentState.total;
-      renderSentences();
-      return;
-    }
-    sentLoad(false);
-  }
-  function sentLoad(reset) {
-    if (!token) {
-      /* 没登录也要能看本机收的句子（精听页游客也能收） */
-      var mine = sentLocalAll(sentState.q);
-      sentState.items = mine.slice(0, sentState.localLimit);
-      sentState.total = mine.length;
-      sentState.hasMore = sentState.items.length < sentState.total;
-      sentState.localMode = true;
-      sentState.loading = false;
-      renderSentences();
-      return;
-    }
-    if (!reset && sentState.loading) return;
-    if (reset) sentState.req = (sentState.req || 0) + 1;
-    var req = sentState.req || 0;
-    if (reset) {
-      sentState.offset = 0;
-      sentState.pageItems = [];
-      sentState.localLimit = 50;
-      var loc = sentLocalAll(sentState.q);
-      sentState.items = loc.slice(0, 50);
-      sentState.total = loc.length;
-      sentState.hasMore = loc.length > 50;
-      sentState.localMode = true;
-      renderSentences();
-    }
-    sentState.loading = true;
-    var limit = 50;
-    var url = API + '/cards?limit=' + limit + '&offset=' + sentState.offset
-      + (sentState.q ? '&q=' + encodeURIComponent(sentState.q) : '');
-    fetch(url, { headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: {} }; }); })
-      .then(function (res) {
-        if (req !== (sentState.req || 0)) return;
-        sentState.loading = false;
-        if (res.s === 401) { loggedOut(); return; }
-        if (!(res.d && res.d.ok)) throw new Error('bad');
-        var items = res.d.items || [];
-        sentState.offset += items.length;
-        sentState.pageItems = sentState.pageItems.concat(items);
-        sentCacheRemote(items);
-        var page = sentDedupe(sentState.pageItems);
-        var maxRemote = 0;
-        page.forEach(function (p) { maxRemote = Math.max(maxRemote, p.updated || p.added || 0); });
-        var inPage = {};
-        page.forEach(function (p) { inPage[p.id] = 1; });
-        var extra = sentAll().items.filter(function (x) {
-          if (x.deleted || inPage[x.id]) return false;
-          if (sentState.q) {
-            var low = sentState.q.toLowerCase();
-            if (String(x.text || '').toLowerCase().indexOf(low) < 0
-              && String(x.zh || '').toLowerCase().indexOf(low) < 0
-              && String(x.orig || '').toLowerCase().indexOf(low) < 0) return false;
-          }
-          return x.dirty || (x.updated || x.added || 0) > maxRemote;
-        });
-        sentState.items = sentDedupe(page.concat(extra));
-        sentState.total = Number(res.d.total) || page.length;
-        sentState.hasMore = sentState.offset < sentState.total;
-        sentState.localMode = false;
-        renderSentences();
-        sentPushDirty(extra);
-      })
-      .catch(function () {
-        if (req !== (sentState.req || 0)) return;
-        sentState.loading = false;
-        if (reset) {
-          var loc = sentLocalAll(sentState.q);
-          sentState.items = loc.slice(0, sentState.localLimit);
-          sentState.total = loc.length;
-          sentState.hasMore = sentState.items.length < sentState.total;
-          sentState.localMode = true;
-          renderSentences();
-        }
-      });
-  }
+
+  /* ---------- 播放 ---------- */
   var replayAudio = null;
-  /* 句子列表里的提示条：播放失败时写在这里；复习面板打开时同时写进面板 */
   function sentFlash(text) {
     if (!sentMsg) return;
     sentMsg.textContent = text || '';
@@ -789,9 +1093,6 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     clearTimeout(sentFlash.t);
     if (text) sentFlash.t = setTimeout(function () { sentMsg.hidden = true; }, 9000);
   }
-  /* 站点自己的素材（/assets/topics/、/assets/pool/）跟着当前域名走：
-     本地预览时收的句子存的是 127.0.0.1 绝对地址，线上打开要能自动纠正。
-     R2 上的用户媒体保持原地址，过期就是过期。 */
   function audioUrlOf(it) {
     var u = String((it && it.audio) || '');
     if (!u) return '';
@@ -801,28 +1102,18 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       return abs.href;
     } catch (e) { return u; }
   }
-  /* 手机 / iPad 上 currentTime 要在 loadedmetadata 之后设，否则会被忽略，
-     播到一半就停。这里同时兼容「能立刻设」和「必须等元数据」两种情况。 */
   function playSentence(it, onErr) {
     if (!it || !it.audio) return;
     try { if (replayAudio) replayAudio.pause(); } catch (e) { }
     var a = new Audio();
     replayAudio = a;
     a.preload = 'auto';
-    var start = (Number(it.at) || 0) / 1000;
-    var end = (Number(it.end) || 0) / 1000;
-    var moved = false;
-    function seek() {
-      if (moved) return;
-      moved = true;
-      try { if (start > 0) a.currentTime = start; } catch (e) { }
-    }
+    var start = (Number(it.at) || 0) / 1000, end = (Number(it.end) || 0) / 1000, moved = false;
+    function seek() { if (moved) return; moved = true; try { if (start > 0) a.currentTime = start; } catch (e) { } }
     a.addEventListener('loadedmetadata', seek);
     a.addEventListener('canplay', function () {
       if (!moved) seek();
-      else if (start > 0 && a.currentTime < start - 0.15) {
-        try { a.currentTime = start; } catch (e) { }
-      }
+      else if (start > 0 && a.currentTime < start - 0.15) { try { a.currentTime = start; } catch (e) { } }
     });
     a.addEventListener('timeupdate', function () {
       if (end > start && a.currentTime >= end - 0.04) { try { a.pause(); } catch (e) { } }
@@ -836,23 +1127,22 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       if (onErr) onErr(T('播放没有开始。再点一下播放键；iPad 还要看侧边静音开关和音量。', '再生が始まりませんでした。もう一度押してください。iPad はマナースイッチと音量も確認してください。'));
     });
   }
-  /* ---------- 精简播放条：上一句 / 播放 / 下一句 / 循环 ---------- */
   var miniState = { queue: [], idx: -1, cur: null, loop: 0, loops: 0, playing: false, a: null };
   function miniStop() {
     var a = miniState.a;
-    miniState.a = null;
-    miniState.playing = false;
+    miniState.a = null; miniState.playing = false;
     if (a) { try { a.pause(); } catch (e) { } }
   }
   function miniQueue() {
-    return sentState.items.filter(function (x) { return x && !x.deleted; })
-      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); })
-      .filter(function (x) { return !!x.audio; });
+    return state.items.filter(function (x) { return x && !x.deleted && !!x.audio; })
+      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
   }
   function miniPaint() {
     if (!miniEl) return;
     var it = miniState.cur;
     miniEl.hidden = !it;
+    var book = document.querySelector('.sent-book');
+    if (book) book.classList.toggle('has-mini', !!it);
     if (!it) return;
     var n = miniState.queue.length ? (miniState.idx + 1) + ' / ' + miniState.queue.length : '';
     miniText.textContent = n + '　' + (it.text || '');
@@ -864,14 +1154,15 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
         : T(lv + ' 次', lv + ' 回');
     miniLoop.setAttribute('aria-pressed', lv === 0 ? 'false' : 'true');
     miniLoop.className = lv === 0 ? '' : 'on';
-    miniPrev.disabled = miniState.idx <= 0;
-    miniNext.disabled = miniState.idx >= miniState.queue.length - 1;
+    if (miniPrev) miniPrev.disabled = miniState.idx <= 0;
+    if (miniNext) miniNext.disabled = miniState.idx >= miniState.queue.length - 1;
   }
   function miniError() {
     miniState.playing = false;
     miniPaint();
-    sentFlash(T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。'));
-    if (!rvPanel.hidden) message(T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。'), 'err');
+    var m = T('原媒体已过期或被删除，句子还在。', '元のメディアは期限切れか削除済みです。文は残っています。');
+    sentFlash(m);
+    if (window.JPReview && window.JPReview.playError) window.JPReview.playError(m);
   }
   function miniPlayIndex(i, autoplay) {
     var it = miniState.queue[i];
@@ -977,55 +1268,31 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   if (miniNext) miniNext.textContent = T('下一句', '次の文');
   if (miniPlay) miniPlay.textContent = T('播放', '再生');
   if (miniLoop) miniLoop.textContent = T('不循环', 'リピートなし');
+  var sentExportBtn = $('pfSentExportBtn');
   if (sentExportBtn) sentExportBtn.textContent = T('导出 ▾', '書き出し ▾');
-  /* 离开「我的句子」或进复习时停掉，别让声音跟着页面走 */
   window.addEventListener('hashchange', function () {
-    var h = String(location.hash || '').replace('#', '');
-    if (h === 'mine') return;
+    var h = String(location.hash || '').replace(/^#/, '');
+    if (h === 'mine' || h.indexOf('mine?') === 0) return;
     miniStop();
     try { if (replayAudio) replayAudio.pause(); } catch (e) { }
-    miniState.cur = null;
-    miniState.queue = [];
-    miniState.idx = -1;
+    miniState.cur = null; miniState.queue = []; miniState.idx = -1;
     miniPaint();
   });
+
+  /* ---------- 删除 / 来源链接 ---------- */
   function sentDelete(it) {
-    var db = sentAll(), now = Date.now();
-    db.items.forEach(function (x) {
-      if (x.id === it.id) { x.deleted = 1; x.updated = now; x.dirty = 1; }
-    });
-    sentSave(db);
+    var db = sentAll().items, now = Date.now();
+    db.forEach(function (x) { if (x.id === it.id) { x.deleted = 1; x.updated = now; x.dirty = 1; } });
+    sentSave({ v: 1, items: db });
     sentPush([{ id: it.id, text: it.text || '', updated: now, deleted: 1 }]);
-    sentState.items = sentState.items.filter(function (x) { return x.id !== it.id; });
-    sentState.pageItems = sentState.pageItems.filter(function (x) { return x.id !== it.id; });
-    delete sentState.picked[it.id];
-    sentState.total = Math.max(0, sentState.total - 1);
+    state.items = state.items.filter(function (x) { return x.id !== it.id; });
+    state.pageItems = state.pageItems.filter(function (x) { return x.id !== it.id; });
+    delete state.picked[it.id];
+    state.total = Math.max(0, state.total - 1);
+    if (window.JPReview && window.JPReview.dropId) window.JPReview.dropId(it.id);
     renderSentences();
-    if (rvState.cur && rvState.cur.id === it.id) rvState.queue = rvState.queue.filter(function (x) { return x.id !== it.id; });
   }
-  /* 旧卡片可能没记 src.kind：从保存的音频路径反推来源，别拼成 listen.html?id=<slug> */
-  function sentSrcKind(it) {
-    var src = it.src || {}, k = String(src.kind || '');
-    if (k) return k;
-    var a = String(it.audio || '');
-    if (/\/assets\/topics\//i.test(a)) return 'topic';
-    if (/\/assets\/pool\//i.test(a)) return 'pool';
-    if (/\/song-audio\//i.test(a)) return 'listen';
-    return '';
-  }
-  function sentSrcId(it) {
-    var src = it.src || {}, k = sentSrcKind(it), id = String(src.id || '');
-    if (k === 'topic') {
-      var mt = String(it.audio || '').match(/\/assets\/topics\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
-      if (mt) return decodeURIComponent(mt[1]);
-    }
-    if (k === 'pool') {
-      var mp = String(it.audio || '').match(/\/assets\/pool\/([^\/?#]+)\.(?:mp3|m4a|wav|mp4|webm|mov)/i);
-      if (mp) return decodeURIComponent(mp[1]);
-    }
-    return id;
-  }
-  function sentSourceUrl(it) {
+  function sourceUrl(it) {
     var kind = sentSrcKind(it), srcId = sentSrcId(it);
     if (!srcId || srcId === 'demo' || srcId === 'listen') return '';
     var base = kind === 'topic' ? './listen.html?topic='
@@ -1034,36 +1301,164 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     if (it.at) u += '&t=' + Math.round(it.at);
     return u;
   }
+
+  var OUT = {
+    API: API, T: T, BYS: BYS, state: state, tok: tok,
+    sentAll: sentAll, all: sentAll, play: playSentence, sentSave: sentSave, sentWhen: sentWhen, sentDayLabel: sentDayLabel,
+    sentSrcKind: sentSrcKind, sentSrcId: sentSrcId, sourceKey: sourceKey,
+    sentSrcName: sentSrcName, sourceLabel: sourceLabel, sentLocalAll: sentLocalAll,
+    sentCacheRemote: sentCacheRemote, sentPush: sentPush, sentPushDirty: sentPushDirty,
+    sentRepairTopics: sentRepairTopics, sentFlash: sentFlash, audioUrlOf: audioUrlOf,
+    playSentence: playSentence, miniStartFor: miniStartFor, miniStop: miniStop,
+    sentDelete: sentDelete, sourceUrl: sourceUrl, facetList: facetList,
+    facetLabel: facetLabel, facetValue: facetValue, writeHash: writeHash, applyHash: applyHash,
+    sentLoad: sentLoad, sentLoadMore: sentLoadMore, render: null
+  };
+  Object.defineProperty(OUT, 'JC', { get: function () { return window.JPCards || null; }, enumerable: true });
+  window.JPSentences = OUT;
+  applyHash(true);
+  sentRepairTopics();
+})();
+
+(function () {
+  'use strict';
+  var S = window.JPSentences || {};
+  function JC() { return window.JPCards || S.JC || null; }
+  var API = S.API, state = S.state, T = S.T;
+  var BYS = S.BYS || ['date', 'author', 'source', 'genre'];
+  var sentWhen = S.sentWhen, sentAll = S.sentAll, sentSave = S.sentSave, sentDayLabel = S.sentDayLabel;
+  var sentSrcKind = S.sentSrcKind, sentSrcId = S.sentSrcId, sourceKey = S.sourceKey;
+  var sentSrcName = S.sentSrcName, sourceLabel = S.sourceLabel;
+  var facetList = S.facetList, facetLabel = S.facetLabel, facetValue = S.facetValue;
+  var sentLocalAll = S.sentLocalAll, sentFlash = S.sentFlash, sentDelete = S.sentDelete;
+  var sourceUrl = S.sourceUrl, miniStartFor = S.miniStartFor;
+  var writeHash = S.writeHash, sentLoad = S.sentLoad, sentLoadMore = S.sentLoadMore;
+  function tok() { return S.tok(); }
+  function $(id) { return document.getElementById(id); }
+  var sentList = $('pfSents'), sentMsg = $('pfSentMsg'), miniEl = $('pfMini');
+  var sentEmpty = $('pfSentsEmpty'), sentActions = $('pfSentActions'), sentMeta = $('pfSentMeta');
+  var sentMoreWrap = $('pfSentMoreWrap'), sentMoreBtn = $('pfSentMore');
+  var sentSearch = $('pfSentSearch'), sentPickBtn = $('pfSentPick'), sentReviewStart = $('pfSentReviewStart');
+  var sentBy = $('pfSentBy'), sentFacets = $('pfSentFacets'), sentFilters = $('pfSentFilters');
+  var pickBar = $('pfSentPickBar'), pickN = $('pfSentPickN'), pickTyping = $('pfSentTyping'), pickTypingAlt = $('pfSentTypingAlt');
+  var pickExport = $('pfSentPickExport'), pickReview = $('pfSentPickReview'), pickDel = $('pfSentPickDel');
+  var pickAll = $('pfSentPickAll'), pickClear = $('pfSentPickClear'), pickCancel = $('pfSentPickCancel');
+  var editDlg = $('pfEditDlg');
+  var sentExportBtn = $('pfSentExportBtn');
+  void sentMsg; void miniEl;
+  /* ---------- 分组 / 渲染 ---------- */
+  function dimVal(it, by) {
+    if (by === 'date') return sentWhen(it.added) || '';
+    if (by === 'author') return String(it.author || '').trim();
+    if (by === 'genre') return String(it.genre || '').trim();
+    return sourceKey(it);
+  }
+  function groupLabel(it, by, key) {
+    if (by === 'date') return sentDayLabel(key);
+    if (by === 'author') return key || T('未标作者', '著者なし');
+    if (by === 'genre') return key || T('未标体裁', 'ジャンルなし');
+    return sourceLabel(key, sentSrcName(it));
+  }
+  function countLabel() {
+    var n = state.items.filter(function (x) { return !x.deleted; }).length;
+    var total = state.total || n;
+    if (state.q) return T('搜索「' + state.q + '」· ' + total + ' 句', '「' + state.q + '」の検索 · ' + total + ' 文');
+    return T('已收藏 ' + total + ' 句 · 已加载 ' + n + ' 句', '保存 ' + total + ' 文 · 表示中 ' + n + ' 文')
+      + (state.facetsApprox ? T(' · 分面按已加载统计', ' · 分類は読み込み済みのみ') : '');
+  }
+  function readingInfo(it) {
+    var rd = String(it.ruby || it.pinyin || '').trim();
+    if (!rd) return '';
+    return rd;
+  }
+  var STATUS_TXT = { verified: ['已核', '確認済み'], dict_checked: ['词典已核', '辞書確認'], likely: ['较可信', '有力'],
+    ambiguous: ['待确认', '要確認'], unverified: ['未核', '未確認'], user_verified: ['你选的', 'あなたの選択'] };
+  function badgeOf(it) {
+    var m = it.readingMeta;
+    if (!m || !m.status) return null;
+    var txt = (JC() && window.JPReading && window.JPReading.statusLabel) ? window.JPReading.statusLabel(m.status)
+      : (STATUS_TXT[m.status] ? T(STATUS_TXT[m.status][0], STATUS_TXT[m.status][1]) : m.status);
+    return { status: m.status, text: txt };
+  }
+  function pickCheckbox(it) {
+    var lab = document.createElement('label');
+    lab.className = 'pf-sent-pick';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!state.picked[it.id];
+    cb.setAttribute('aria-label', T('勾选这句', 'この文を選ぶ'));
+    cb.addEventListener('change', function () {
+      if (cb.checked) state.picked[it.id] = 1; else delete state.picked[it.id];
+      var li = lab.closest ? lab.closest('li') : null;
+      if (li) li.classList.toggle('is-picked', cb.checked);
+      paintPick();
+    });
+    lab.appendChild(cb);
+    return { lab: lab, cb: cb };
+  }
+  function chip(text, fn, cls) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pf-chip' + (cls ? ' ' + cls : '');
+    b.textContent = text;
+    if (fn) b.addEventListener('click', function (e) { e.stopPropagation(); fn(); });
+    else b.disabled = true;
+    return b;
+  }
   function sentRow(it) {
     var li = document.createElement('li');
+    li.className = 'pf-card-item' + (state.pickMode ? ' is-pick' : '') + (state.picked[it.id] ? ' is-picked' : '');
     li.dataset.id = it.id;
-    if (sentState.pickMode) {
-      var lab = document.createElement('label');
-      lab.className = 'pf-sent-pick';
-      var cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = !!sentState.picked[it.id];
-      cb.addEventListener('change', function () {
-        if (cb.checked) sentState.picked[it.id] = 1; else delete sentState.picked[it.id];
-        sentReviewStart.textContent = T('复习所选 (' + Object.keys(sentState.picked).length + ')', '選んだ文を復習 (' + Object.keys(sentState.picked).length + ')');
-      });
-      lab.appendChild(cb);
-      li.appendChild(lab);
-    }
+    if (state.pickMode) li.appendChild(pickCheckbox(it).lab);
     var h = document.createElement('h3');
+    h.className = 'pf-sent-text';
     h.textContent = it.text || '';
     li.appendChild(h);
+    var rd = readingInfo(it);
+    if (rd) {
+      var rr = document.createElement('p');
+      rr.className = 'pf-sent-read';
+      rr.appendChild(document.createTextNode(rd));
+      var bd = badgeOf(it);
+      if (bd) {
+        var bg = document.createElement('span');
+        bg.className = 'pf-rbadge is-' + bd.status;
+        bg.textContent = bd.text;
+        rr.appendChild(bg);
+      }
+      li.appendChild(rr);
+    }
     if (it.zh) {
       var p = document.createElement('p');
+      p.className = 'pf-sent-zh';
       p.textContent = it.zh;
       li.appendChild(p);
     }
-    var meta = document.createElement('time');
-    meta.textContent = (it.src && it.src.name ? it.src.name + ' · ' : '') + sentWhen(it.added);
-    li.appendChild(meta);
+    var chips = document.createElement('div');
+    chips.className = 'pf-sent-chips';
+    var author = String(it.author || '').trim();
+    chips.appendChild(chip(author || T('未标作者', '著者なし'), function () {
+      if (!author) { openEdit(it); return; }
+      setSel('author', author === state.sel.author ? '' : author);
+    }, author ? '' : 'is-muted'));
+    var genre = String(it.genre || '').trim();
+    chips.appendChild(chip(genre || T('未标体裁', 'ジャンルなし'), function () {
+      if (!genre) { openEdit(it); return; }
+      setSel('genre', genre === state.sel.genre ? '' : genre);
+    }, genre ? '' : 'is-muted'));
+    var sk = sourceKey(it), sname = sentSrcName(it);
+    chips.appendChild(chip(sourceLabel(sk, sname), function () {
+      setSel('source', sk === state.sel.source ? '' : sk);
+    }));
+    var dt = document.createElement('span');
+    dt.className = 'pf-chip is-plain';
+    dt.textContent = sentWhen(it.added);
+    chips.appendChild(dt);
+    li.appendChild(chips);
+
     var acts = document.createElement('div');
     acts.className = 'pf-sent-row-actions';
-    var srcUrl = sentSourceUrl(it);
+    var srcUrl = sourceUrl(it);
     if (srcUrl) {
       var op = document.createElement('a');
       op.href = srcUrl;
@@ -1076,109 +1471,288 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       pb.type = 'button';
       pb.className = 'pf-sent-act';
       pb.textContent = T('听这一句', 'この文を聴く');
-      pb.addEventListener('click', function (e) {
-        e.stopPropagation();
-        miniStartFor(it);
-      });
+      pb.addEventListener('click', function (e) { e.stopPropagation(); miniStartFor(it); });
       acts.appendChild(pb);
     }
+    var tb = document.createElement('button');
+    tb.type = 'button';
+    tb.textContent = T('练这句', 'この文を練習');
+    tb.addEventListener('click', function (e) { e.stopPropagation(); goTyping(it); });
+    acts.appendChild(tb);
     var rb = document.createElement('button');
     rb.type = 'button';
-    rb.textContent = T('复习', '復習');
-    rb.addEventListener('click', function (e) {
-      e.stopPropagation();
-      reviewStart([it.id]);
-    });
+    rb.textContent = T('回忆复习', '思い出し復習');
+    rb.addEventListener('click', function (e) { e.stopPropagation(); startReview([it.id]); });
     acts.appendChild(rb);
+    var eb = document.createElement('button');
+    eb.type = 'button';
+    eb.className = 'ghost';
+    eb.textContent = T('改标签', 'ラベル');
+    eb.addEventListener('click', function (e) { e.stopPropagation(); openEdit(it); });
+    acts.appendChild(eb);
     var del = document.createElement('button');
     del.type = 'button';
-    del.className = 'pf-sent-del';
+    del.className = 'pf-sent-del ghost';
     del.textContent = T('删', '削除');
-    del.addEventListener('click', function (e) {
-      e.stopPropagation();
-      sentDelete(it);
-    });
+    del.addEventListener('click', function (e) { e.stopPropagation(); sentDelete(it); });
     acts.appendChild(del);
     li.appendChild(acts);
-    if (sentState.pickMode) {
-      li.addEventListener('click', function () {
+    if (state.pickMode) {
+      li.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('button,a,input,label')) return;
         var box = li.querySelector('input[type=checkbox]');
         if (box) { box.checked = !box.checked; box.dispatchEvent(new Event('change')); }
       });
     }
     return li;
   }
-  function renderSentences() {
-    if (!sentList) return;
-    var items = sentState.items.filter(function (x) { return !x.deleted; })
-      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
-    sentList.innerHTML = '';
-    sentEmpty.hidden = items.length > 0;
-    sentActions.hidden = items.length === 0;
-    sentMeta.hidden = items.length === 0 && !sentState.q;
-    sentMeta.textContent = items.length ? sentCountLabel() : '';
-    sentMoreWrap.hidden = !sentState.hasMore;
-    sentPickBtn.textContent = sentState.pickMode ? T('取消挑选', '選択をやめる') : T('挑几句', '文を選ぶ');
-    sentPickBtn.setAttribute('aria-pressed', sentState.pickMode ? 'true' : 'false');
-    if (!sentState.pickMode) {
-      sentReviewStart.textContent = T('复习', '復習');
-    } else {
-      var n = Object.keys(sentState.picked).length;
-      sentReviewStart.textContent = n ? T('复习所选 (' + n + ')', '選んだ文を復習 (' + n + ')') : T('复习所选', '選んだ文を復習');
-    }
-    var lastDay = null, ul = null, group = null;
-    var dayCount = {};
-    var open = sentState.open || (sentState.open = {});
-    /* 搜索、挑选时全部展开，其余时候按日期折叠：先看日期，点开再看句子 */
-    var forceOpen = !!sentState.q || sentState.pickMode;
-    items.forEach(function (it) {
-      var d = sentWhen(it.added) || '';
-      dayCount[d] = (dayCount[d] || 0) + 1;
-    });
-    items.forEach(function (it) {
-      var day = sentWhen(it.added) || '';
-      if (day !== lastDay) {
-        lastDay = day;
-        group = document.createElement('div');
-        group.className = 'pf-sent-day';
-        var head = document.createElement('button');
-        head.type = 'button';
-        head.className = 'pf-day-head';
-        var arrow = document.createElement('span');
-        arrow.className = 'pf-day-arrow';
-        arrow.textContent = '▸';
-        var label = document.createElement('span');
-        label.className = 'pf-day-label';
-        label.textContent = sentDayLabel(day);
-        var cnt = document.createElement('span');
-        cnt.className = 'pf-day-count';
-        cnt.textContent = T(dayCount[day] + ' 句', dayCount[day] + ' 文');
-        head.appendChild(arrow);
-        head.appendChild(label);
-        head.appendChild(cnt);
-        ul = document.createElement('ul');
-        ul.className = 'pf-msg';
-        var shown = forceOpen || !!open[day];
-        ul.hidden = !shown;
-        group.className = 'pf-sent-day' + (shown ? ' is-open' : '');
-        head.setAttribute('aria-expanded', shown ? 'true' : 'false');
-        head.addEventListener('click', function () {
-          var box = this.parentNode.querySelector('ul');
-          var next = box.hidden;
-          open[day] = next;
-          box.hidden = !next;
-          this.parentNode.className = 'pf-sent-day' + (next ? ' is-open' : '');
-          this.setAttribute('aria-expanded', next ? 'true' : 'false');
-        });
-        group.appendChild(head);
-        group.appendChild(ul);
-        sentList.appendChild(group);
-      }
-      ul.appendChild(sentRow(it));
+  function goTyping(it) {
+    var lang = (JC() && JC().cardLang) ? JC().cardLang(it) : (/[\u3040-\u30ff]/.test(it.text || '') ? 'ja' : 'zh');
+    var text = norm(it.text).slice(0, 300);
+    if (!text) return;
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=sentencebook';
+  }
+  function setSel(dim, val) {
+    state.sel[dim] = val || '';
+    writeHash(false);
+    sentLoad(true);
+  }
+  function clearAllFilters() {
+    state.q = ''; state.sel = { author: '', genre: '', source: '', month: '' };
+    if (sentSearch) sentSearch.value = '';
+    writeHash(true);
+    sentLoad(true);
+  }
+
+  function renderBy() {
+    if (!sentBy) return;
+    Array.prototype.forEach.call(sentBy.querySelectorAll('.pf-by-btn'), function (b) {
+      var on = b.getAttribute('data-by') === state.by;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
   }
+  function renderFacets() {
+    if (!sentFacets) return;
+    sentFacets.textContent = '';
+    var dim = state.by;
+    var list = facetList(dim);
+    var cur = state.sel[dim];
+    var all = document.createElement('button');
+    all.type = 'button';
+    all.className = 'pf-facet' + (!cur ? ' is-on' : '');
+    all.textContent = T('全部', 'すべて');
+    all.addEventListener('click', function () { if (cur) setSel(dim, ''); });
+    sentFacets.appendChild(all);
+    list.slice(0, 24).forEach(function (f) {
+      var val = facetValue(dim, f);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pf-facet' + (cur === val ? ' is-on' : '');
+      b.title = facetLabel(dim, f);
+      b.appendChild(document.createTextNode(facetLabel(dim, f)));
+      var em = document.createElement('em');
+      em.textContent = String(f.n);
+      b.appendChild(em);
+      b.addEventListener('click', function () { setSel(dim, cur === val ? '' : val); });
+      sentFacets.appendChild(b);
+    });
+    sentFacets.hidden = list.length === 0;
+  }
+  function renderFilters() {
+    if (!sentFilters) return;
+    sentFilters.textContent = '';
+    var chips = [];
+    if (state.q) chips.push([T('搜索', '検索') + '：' + state.q, function () { state.q = ''; if (sentSearch) sentSearch.value = ''; writeHash(true); sentLoad(true); }]);
+    var labels = { author: T('作者', '著者'), genre: T('体裁', 'ジャンル'), source: T('来源', '出典'), month: T('日期', '日付') };
+    ['author', 'genre', 'source', 'month'].forEach(function (dim) {
+      var v = state.sel[dim];
+      if (!v) return;
+      var txt = v;
+      if (dim === 'author' || dim === 'genre') txt = v === '__none__' ? T('未标', 'なし') : v;
+      if (dim === 'source') {
+        var hit = facetList('source').filter(function (f) { return f.key === v; })[0];
+        txt = hit ? facetLabel('source', hit) : v;
+      }
+      chips.push([labels[dim] + '：' + txt, function () { setSel(dim, ''); }]);
+    });
+    sentFilters.hidden = chips.length === 0;
+    chips.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pf-fchip';
+      b.textContent = c[0] + ' ×';
+      b.addEventListener('click', c[1]);
+      sentFilters.appendChild(b);
+    });
+    if (chips.length) {
+      var cl = document.createElement('button');
+      cl.type = 'button';
+      cl.className = 'pf-fclear';
+      cl.textContent = T('清空条件', '条件をクリア');
+      cl.addEventListener('click', clearAllFilters);
+      sentFilters.appendChild(cl);
+    }
+  }
+  function paintPick() {
+    var n = Object.keys(state.picked).length;
+    if (sentReviewStart) {
+      if (state.pickMode) {
+        sentReviewStart.textContent = n ? T('回忆复习 (' + n + ')', '思い出し復習 (' + n + ')') : T('回忆复习', '思い出し復習');
+      } else {
+        sentReviewStart.textContent = T('回忆复习 · 今天十张', '思い出し復習・今日の十枚');
+      }
+    }
+    if (sentPickBtn) {
+      sentPickBtn.textContent = state.pickMode ? T('取消挑选', '選択をやめる') : T('挑几句', '文を選ぶ');
+      sentPickBtn.setAttribute('aria-pressed', state.pickMode ? 'true' : 'false');
+    }
+    if (!pickBar) return;
+    pickBar.hidden = !state.pickMode;
+    if (pickN) pickN.textContent = T('已选 ' + n + ' 句', '選択 ' + n + ' 文');
+    var cards = pickedCards();
+    var ja = 0, zh = 0;
+    cards.forEach(function (c) {
+      var l = (JC() && JC().cardLang) ? JC().cardLang(c) : (/[\u3040-\u30ff]/.test(c.text || '') ? 'ja' : 'zh');
+      if (l === 'zh') zh++; else ja++;
+    });
+    if (pickTyping) {
+      if (ja && zh) {
+        pickTyping.textContent = T('练日语 (' + ja + ')', '日本語を練習 (' + ja + ')');
+        pickTyping.disabled = false;
+        if (pickTypingAlt) {
+          pickTypingAlt.hidden = false;
+          pickTypingAlt.textContent = T('练中文 (' + zh + ')', '中国語を練習 (' + zh + ')');
+          pickTypingAlt.disabled = false;
+        }
+      } else {
+        var cnt = ja + zh;
+        pickTyping.textContent = T('练这几句' + (cnt ? ' (' + cnt + ')' : ''), '選んだ文を練習' + (cnt ? ' (' + cnt + ')' : ''));
+        pickTyping.disabled = !cnt;
+        if (pickTypingAlt) pickTypingAlt.hidden = true;
+      }
+    }
+    if (pickReview) {
+      pickReview.textContent = T('回忆复习' + (n ? ' (' + n + ')' : ''), '思い出し復習' + (n ? ' (' + n + ')' : ''));
+      pickReview.disabled = !n;
+    }
+    if (pickDel) {
+      pickDel.textContent = T('删除所选' + (n ? ' (' + n + ')' : ''), '選んだ文を削除' + (n ? ' (' + n + ')' : ''));
+      pickDel.disabled = !n;
+    }
+    if (pickExport) pickExport.disabled = !n && !state.items.length;
+  }
+  function renderSentences() {
+    if (!sentList) return;
+    var items = state.items.filter(function (x) { return !x.deleted; })
+      .sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
+    sentList.textContent = '';
+    if (sentEmpty) sentEmpty.hidden = items.length > 0;
+    if (sentActions) sentActions.hidden = items.length === 0;
+    if (sentMeta) {
+      sentMeta.hidden = items.length === 0 && !state.q;
+      sentMeta.textContent = items.length ? countLabel() : '';
+    }
+    if (sentMoreWrap) sentMoreWrap.hidden = !state.hasMore;
+    renderBy();
+    renderFacets();
+    renderFilters();
+    paintPick();
+    var groups = {}, order = [];
+    items.forEach(function (it) {
+      var k = dimVal(it, state.by);
+      if (!groups[k]) { groups[k] = { key: k, items: [], name: sentSrcName(it) }; order.push(k); }
+      groups[k].items.push(it);
+      if (!groups[k].name) groups[k].name = sentSrcName(it);
+    });
+    if (state.by === 'date') {
+      order.sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0; });
+    } else {
+      order.sort(function (a, b) { return (groups[b].items.length - groups[a].items.length) || (a < b ? -1 : a > b ? 1 : 0); });
+    }
+    var forceOpen = !!state.q || state.pickMode;
+    var defaultOpen = state.by !== 'date';
+    order.forEach(function (key) {
+      var g = groups[key];
+      var grp = document.createElement('div');
+      grp.className = 'pf-sent-day';
+      var head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'pf-day-head';
+      var arrow = document.createElement('span');
+      arrow.className = 'pf-day-arrow';
+      arrow.textContent = '▸';
+      var label = document.createElement('span');
+      label.className = 'pf-day-label';
+      label.textContent = groupLabel({ src: { name: g.name } }, state.by, key);
+      var cnt = document.createElement('span');
+      cnt.className = 'pf-day-count';
+      cnt.textContent = T(g.items.length + ' 句', g.items.length + ' 文');
+      head.appendChild(arrow); head.appendChild(label); head.appendChild(cnt);
+      var ul = document.createElement('ul');
+      ul.className = 'pf-msg';
+      var ok = 'open:' + state.by + '|' + key;
+      var shown = forceOpen || (state.open[ok] !== undefined ? !!state.open[ok] : defaultOpen);
+      ul.hidden = !shown;
+      grp.className = 'pf-sent-day' + (shown ? ' is-open' : '');
+      head.setAttribute('aria-expanded', shown ? 'true' : 'false');
+      head.addEventListener('click', function () {
+        var next = ul.hidden;
+        state.open[ok] = next;
+        ul.hidden = !next;
+        grp.className = 'pf-sent-day' + (next ? ' is-open' : '');
+        head.setAttribute('aria-expanded', next ? 'true' : 'false');
+      });
+      grp.appendChild(head);
+      grp.appendChild(ul);
+      g.items.forEach(function (it) { ul.appendChild(sentRow(it)); });
+      sentList.appendChild(grp);
+    });
+  }
+
+  /* ---------- 挑选 / 练习组 / 导出 ---------- */
+  function findCard(id) {
+    var hit = null;
+    state.items.forEach(function (x) { if (x && x.id === id) hit = x; });
+    if (hit) return hit;
+    sentAll().items.forEach(function (x) { if (!hit && x && x.id === id && !x.deleted) hit = x; });
+    return hit;
+  }
+  function pickedCards() {
+    return Object.keys(state.picked).map(findCard).filter(Boolean);
+  }
+  function startReview(ids) {
+    if (window.JPReview) window.JPReview.start(ids || null);
+    if (String(location.hash || '').replace(/^#/, '') !== 'review') location.hash = 'review';
+  }
+  function pickTypingGo(lang) {
+    var cards = pickedCards().filter(function (c) {
+      var l = (JC() && JC().cardLang) ? JC().cardLang(c) : (/[\u3040-\u30ff]/.test(c.text || '') ? 'ja' : 'zh');
+      return l === lang;
+    });
+    if (!cards.length) { sentFlash(T('还没有选句子。', '文が選ばれていません。')); return; }
+    if (cards.length > 100) { sentFlash(T('一次最多练 100 句，少选一些。', '一度に練習できるのは 100 文までです。')); return; }
+    if (!JC()) { sentFlash(T('收藏脚本没加载，刷新后再试。', 'スクリプトを読み込めませんでした。')); return; }
+    var set = JC().buildSet(cards, { lang: lang });
+    if (!set.items.length) {
+      sentFlash(T('没有可以练的句子（超过 300 字的会跳过）。', '練習できる文がありません（300 字を超える文は飛ばします）。'));
+      return;
+    }
+    if (!JC().saveSet(set)) { sentFlash(T('练习组没写进浏览器，存储可能满了。', '保存できませんでした。')); return; }
+    location.href = './typing.html?lang=' + lang + '&src=sentencebook&set=' + encodeURIComponent(set.id) + '&i=0';
+  }
+  function pickDelGo() {
+    var cards = pickedCards();
+    if (!cards.length) { sentFlash(T('还没有选句子。', '文が選ばれていません。')); return; }
+    if (window.confirm && !window.confirm(T('删除所选 ' + cards.length + ' 句？会从账号里一起删掉。', '選んだ ' + cards.length + ' 文を削除しますか？アカウントからも消えます。'))) return;
+    cards.forEach(function (c) { sentDelete(c); });
+    state.picked = {};
+    renderSentences();
+    sentFlash(T('已删除所选 ' + cards.length + ' 句。', cards.length + ' 文を削除しました。'));
+  }
   function sentExport(kind) {
-    var items = (sentState.items.length ? sentState.items : sentLocalAll(''))
+    var picked = pickedCards();
+    var items = (picked.length ? picked : (state.items.length ? state.items : sentLocalAll('')))
       .filter(function (x) { return !x.deleted; });
     if (!items.length) return;
     var NL = String.fromCharCode(10), rows = [];
@@ -1200,44 +1774,225 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     } catch (e) { }
   }
-  /* ---------- 复习：直接在「我的句子」里做，不再跳 pool.html ---------- */
+
+  /* ---------- 改标签 ---------- */
+  var editCur = null;
+  function fillList(id, vals) {
+    var dl = $(id);
+    if (!dl) return;
+    dl.textContent = '';
+    vals.forEach(function (v) {
+      if (!v) return;
+      var o = document.createElement('option');
+      o.value = v;
+      dl.appendChild(o);
+    });
+  }
+  function openEdit(it) {
+    if (!editDlg) return;
+    editCur = it;
+    $('pfEditId').value = it.id;
+    $('pfEditQ').textContent = it.text || '';
+    $('pfEditAuthor').value = it.author || '';
+    $('pfEditGenre').value = it.genre || '';
+    $('pfEditSrc').value = sentSrcName(it);
+    var kind = sentSrcKind(it);
+    $('pfEditKind').textContent = kind ? ((JC() && JC().channelLabel) ? JC().channelLabel(it) : kind) : T('手动', '手動');
+    var genres = (JC() && JC().GENRE_SUGGESTIONS) ? JC().GENRE_SUGGESTIONS.slice(0) : ['小说', '新闻', '例句', '对话', '歌词', '演讲', '其他'];
+    sentAll().items.forEach(function (x) { if (x && x.genre && genres.indexOf(x.genre) < 0) genres.push(x.genre); });
+    fillList('pfGenreList', genres);
+    var authors = [];
+    sentAll().items.forEach(function (x) { if (x && x.author && authors.indexOf(x.author) < 0) authors.push(x.author); });
+    fillList('pfAuthorList', authors);
+    $('pfEditNote').textContent = '';
+    if (editDlg.showModal) { if (!editDlg.open) editDlg.showModal(); } else editDlg.setAttribute('open', '');
+    try { $('pfEditAuthor').focus(); } catch (e) { }
+  }
+  function closeEdit() {
+    if (!editDlg) return;
+    if (editDlg.open) editDlg.close(); else editDlg.removeAttribute('open');
+    editCur = null;
+  }
+  function saveEdit() {
+    if (!editCur || !JC()) return;
+    var it = editCur;
+    var author = $('pfEditAuthor').value.trim().slice(0, 60);
+    var genre = $('pfEditGenre').value.trim().slice(0, 20);
+    var sname = $('pfEditSrc').value.trim().slice(0, 120);
+    var src = {};
+    var oldSrc = it.src || {};
+    Object.keys(oldSrc).forEach(function (k) { src[k] = oldSrc[k]; });
+    if (!src.kind) src.kind = sentSrcKind(it);
+    if (!src.id) src.id = sentSrcId(it);
+    src.name = sname;
+    $('pfEditSave').disabled = true;
+    JC().updateCard(it.id, { author: author, genre: genre, src: src }).then(function (res) {
+      $('pfEditSave').disabled = false;
+      if (!res || (res.ok === false && res.code && res.code !== '')) {
+        $('pfEditNote').textContent = res && res.code === 'cards_full'
+          ? T('账号句子本已满，暂时改不了。', 'アカウントの文庫がいっぱいです。')
+          : T('没保存下来，稍后再试。', '保存できませんでした。');
+        if (res && res.code === 'cards_full') return;
+      }
+      it.author = author; it.genre = genre; it.src = src;
+      state.items.forEach(function (x) { if (x && x.id === it.id) { x.author = author; x.genre = genre; x.src = src; } });
+      state.pageItems.forEach(function (x) { if (x && x.id === it.id) { x.author = author; x.genre = genre; x.src = src; } });
+      closeEdit();
+      renderSentences();
+      sentFlash(res && res.ok === false && res.failed ? T('已存在本机，联网后再同步。', '端末には保存しました。') : T('标签已更新。', 'ラベルを更新しました。'));
+    });
+  }
+
+  /* ---------- 绑定 ---------- */
+  if (sentPickBtn) sentPickBtn.addEventListener('click', function () {
+    state.pickMode = !state.pickMode;
+    if (!state.pickMode) state.picked = {};
+    renderSentences();
+  });
+  if (sentReviewStart) sentReviewStart.addEventListener('click', function () {
+    if (state.pickMode) {
+      var ids = Object.keys(state.picked);
+      if (!ids.length) { sentFlash(T('先勾选几句要复习的。', '復習する文を選んでください。')); return; }
+      startReview(ids);
+      return;
+    }
+    startReview(null);
+  });
+  if (pickReview) pickReview.addEventListener('click', function () {
+    var ids = Object.keys(state.picked);
+    if (ids.length) startReview(ids);
+  });
+  if (pickTyping) pickTyping.addEventListener('click', function () {
+    var cards = pickedCards(), ja = 0, zh = 0;
+    cards.forEach(function (c) {
+      var l = (JC() && JC().cardLang) ? JC().cardLang(c) : (/[\u3040-\u30ff]/.test(c.text || '') ? 'ja' : 'zh');
+      if (l === 'zh') zh++; else ja++;
+    });
+    pickTypingGo(ja && zh ? 'ja' : (zh && !ja ? 'zh' : 'ja'));
+  });
+  if (pickTypingAlt) pickTypingAlt.addEventListener('click', function () { pickTypingGo('zh'); });
+  if (pickDel) pickDel.addEventListener('click', pickDelGo);
+  if (pickAll) pickAll.addEventListener('click', function () {
+    state.items.forEach(function (x) { if (x && !x.deleted) state.picked[x.id] = 1; });
+    renderSentences();
+  });
+  if (pickClear) pickClear.addEventListener('click', function () { state.picked = {}; renderSentences(); });
+  if (pickCancel) pickCancel.addEventListener('click', function () { state.pickMode = false; state.picked = {}; renderSentences(); });
+  if (sentBy) sentBy.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.pf-by-btn') : null;
+    if (!b) return;
+    var by = b.getAttribute('data-by');
+    if (BYS.indexOf(by) < 0 || by === state.by) return;
+    state.by = by;
+    writeHash(false);
+    renderSentences();
+  });
+  if (sentMoreBtn) sentMoreBtn.addEventListener('click', sentLoadMore);
+  if (sentMoreBtn && window.IntersectionObserver) {
+    var sentMoreIO = new IntersectionObserver(function (ents) {
+      for (var i = 0; i < ents.length; i++) {
+        if (ents[i].isIntersecting && state.hasMore && !state.loading) sentLoadMore();
+      }
+    }, { rootMargin: '300px 0px' });
+    sentMoreIO.observe(sentMoreBtn);
+  }
+  if (sentSearch) {
+    var sentSearchTimer = 0;
+    sentSearch.addEventListener('input', function () {
+      clearTimeout(sentSearchTimer);
+      sentSearchTimer = setTimeout(function () {
+        state.q = sentSearch.value.trim();
+        writeHash(true);
+        sentLoad(true);
+      }, 350);
+    });
+  }
+  var sentTxt = $('pfSentTxt'), sentDuo = $('pfSentDuo'), sentExportMenu = $('pfSentExportMenu');
+  function sentExportClose() {
+    if (!sentExportMenu) return;
+    sentExportMenu.hidden = true;
+    if (sentExportBtn) sentExportBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (sentExportBtn && sentExportMenu) {
+    sentExportBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = sentExportMenu.hidden;
+      sentExportMenu.hidden = !open;
+      sentExportBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!sentExportMenu.hidden && !sentExportMenu.parentNode.contains(e.target)) sentExportClose();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sentExportClose(); });
+  }
+  if (sentTxt) sentTxt.addEventListener('click', function () { sentExportClose(); sentExport('txt'); });
+  if (sentDuo) sentDuo.addEventListener('click', function () { sentExportClose(); sentExport('duo'); });
+  if (pickExport) pickExport.addEventListener('click', function () {
+    var picked = pickedCards();
+    var items = picked.length ? picked : state.items.filter(function (x) { return !x.deleted; });
+    if (!items.length) return;
+    var NL = String.fromCharCode(10), rows = [];
+    items.forEach(function (it) { rows.push(it.text || ''); rows.push(it.zh || ''); rows.push(''); });
+    rows.push('— https://www.hcpthanks.com');
+    try {
+      var blob = new Blob([rows.join(NL) + NL], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = '我的句子_对照.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (e) { }
+  });
+  if (editDlg) {
+    $('pfEditCancel').addEventListener('click', closeEdit);
+    $('pfEditSave').addEventListener('click', saveEdit);
+    editDlg.addEventListener('click', function (e) { if (e.target === editDlg) closeEdit(); });
+  }
+  window.addEventListener('hashchange', function () {
+    var h = String(location.hash || '').replace(/^#/, '');
+    if (h === 'mine' || h.indexOf('mine?') === 0) applyHash(false);
+  });
+
+
+  S.render = renderSentences;
+  S.setSel = setSel;
+  renderSentences();
+})();
+
+
+(function () {
+  'use strict';
+  var S = window.JPSentences || {};
+  function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
+  function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function $(id) { return document.getElementById(id); }
+  /* ---------- 回忆复习：直接在「我的句子」里做 ---------- */
   var RV_LS = 'jp-review-v1';
-  var rvPanel = document.getElementById('pfSentReview');
-  var rvProg = document.getElementById('pfRvProg');
-  var rvType = document.getElementById('pfRvType');
-  var rvText = document.getElementById('pfRvText');
-  var rvReveal = document.getElementById('pfRvReveal');
-  var rvAns = document.getElementById('pfRvAns');
-  var rvActs = document.getElementById('pfRvActs');
-  var rvPlay = document.getElementById('pfRvPlay');
-  var rvMsg = document.getElementById('pfRvMsg');
-  var rvStats = document.getElementById('pfRvStats');
-  var rvCurve = document.getElementById('pfRvCurve');
-  var rvStage = document.getElementById('pfRvStage');
+  var rvPanel = $('pfSentReview'), rvProg = $('pfRvProg'), rvType = $('pfRvType'), rvText = $('pfRvText');
+  var rvReveal = $('pfRvReveal'), rvAns = $('pfRvAns'), rvActs = $('pfRvActs'), rvPlay = $('pfRvPlay');
+  var rvMsg = $('pfRvMsg'), rvStats = $('pfRvStats'), rvCurve = $('pfRvCurve'), rvStage = $('pfRvStage');
   var rvState = { queue: [], idx: 0, cur: null };
   function rvData() {
     try { return JSON.parse(ls(RV_LS) || '{}') || {}; } catch (e) { return {}; }
   }
   function rvSave(d) { lset(RV_LS, JSON.stringify(d)); }
-  function rvToday() {
-    var d = new Date();
+  function ymd(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  function rvToday() { return ymd(new Date()); }
   function rvAddDays(n) {
     var d = new Date();
     d.setDate(d.getDate() + n);
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return ymd(d);
   }
   function message(t, tone) {
+    if (!rvMsg) return;
     rvMsg.textContent = t || '';
     rvMsg.className = 'pf-review-msg' + (tone ? ' ' + tone : '');
   }
   function rvRender() {
     if (!rvPanel) return;
-    if (!rvState.cur) {
-      rvPanel.hidden = true;
-      return;
-    }
+    if (!rvState.cur) { rvPanel.hidden = true; return; }
     rvPanel.hidden = false;
     rvProg.textContent = T('第 ' + (rvState.idx + 1) + ' / ' + rvState.queue.length + ' 句',
       rvState.idx + 1 + ' / ' + rvState.queue.length + ' 文');
@@ -1268,11 +2023,11 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       at: c.start_ms || 0, end: c.end_ms || 0, added: 0, pool: 1, src: { name: meta } };
   }
   function rvUniverse() {
-    var all = sentAll().items.filter(function (x) { return !x.deleted; });
+    var all = S.all().items.filter(function (x) { return !x.deleted; });
     var seen = {};
     all.forEach(function (x) { seen[x.id] = 1; });
     /* 服务端分页里已经显示、但本机 600 条缓存之外的老句子，也要进复习池 */
-    sentState.items.forEach(function (x) {
+    ((S.state && S.state.items) || []).forEach(function (x) {
       if (x && !x.deleted && !seen[x.id]) { seen[x.id] = 1; all.push(x); }
     });
     (window.JP_POOL_CARDS || []).forEach(function (c) {
@@ -1297,12 +2052,17 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       ? T('今天到期 ' + due + ' 张 · 新卡 ' + fresh + ' 张', '今日の期限 ' + due + ' 枚 · 新規 ' + fresh + ' 枚')
       : T('今天没有到期的，下次再来。', '今日の期限はありません。');
     if (rvCurve) {
-      rvCurve.innerHTML = '';
+      rvCurve.textContent = '';
       RV_STEPS.forEach(function (n) {
         var c = byStage[n] || 0;
         var s = document.createElement('span');
         s.className = 'pf-rev-step' + (c ? '' : ' is-empty');
-        s.innerHTML = '<b>' + n + ' 天</b><i>' + c + '</i>';
+        var b = document.createElement('b');
+        b.textContent = n + ' 天';
+        var i = document.createElement('i');
+        i.textContent = String(c);
+        s.appendChild(b);
+        s.appendChild(i);
         s.title = T(n + ' 天档：' + c + ' 张', n + '日：' + c + ' 枚');
         rvCurve.appendChild(s);
       });
@@ -1313,7 +2073,8 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     var by = {};
     all.forEach(function (x) { by[x.id] = x; });
     var q = [];
-    if (ids && ids.length) {
+    var explicit = !!(ids && ids.length);
+    if (explicit) {
       q = ids.map(function (id) { return by[id]; }).filter(Boolean);
     } else {
       var st = rvData(), t = rvToday(), due = [], fresh = [];
@@ -1331,13 +2092,14 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       rvPanel.hidden = false;
       rvProg.textContent = '';
       rvType.textContent = '';
-      rvText.textContent = T('今天没有要复习的句子。先去精听页收几句。', '今日の復習はありません。精聴ページで文を集めてください。');
+      rvText.textContent = T('今天没有要复习的句子。先去精听页收几句，或在助手里存几句。', '今日の復習はありません。精聴ページかアシスタントで文を集めてください。');
       if (rvStage) rvStage.textContent = '';
       rvAns.hidden = true; rvActs.hidden = true; rvReveal.hidden = true; rvPlay.hidden = true;
       rvPaintStats();
       return;
     }
-    rvState.queue = q.slice(0, 10);
+    /* 自己挑的不截断；默认「今天十张」才取前 10 张 */
+    rvState.queue = explicit ? q : q.slice(0, 10);
     rvState.idx = 0;
     rvState.cur = rvState.queue[0];
     rvRender();
@@ -1372,84 +2134,26 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     if (window.JP_PaintPool) window.JP_PaintPool();
   });
   if (rvPlay) rvPlay.addEventListener('click', function () {
-    if (rvState.cur) playSentence(rvState.cur, function (m) { message(m, 'err'); });
+    if (rvState.cur) S.play(rvState.cur, function (m) { message(m, 'err'); });
   });
-  var rvClose = document.getElementById('pfRvClose');
+  var rvClose = $('pfRvClose');
   if (rvClose) rvClose.addEventListener('click', function () { rvPanel.hidden = true; });
-  if (sentReviewStart) sentReviewStart.addEventListener('click', function () {
-    var picked = Object.keys(sentState.picked);
-    if (sentState.pickMode) {
-      if (!picked.length) {
-        sentMeta.hidden = false;
-        sentMeta.textContent = T('先勾选几句要复习的。', '復習する文を選んでください。');
-        return;
-      }
-      reviewStart(picked);
-      if (location.hash !== '#review') location.hash = 'review';
-      return;
-    }
-    reviewStart(null);
-    if (location.hash !== '#review') location.hash = 'review';
-  });
-  if (sentPickBtn) sentPickBtn.addEventListener('click', function () {
-    sentState.pickMode = !sentState.pickMode;
-    if (!sentState.pickMode) sentState.picked = {};
-    renderSentences();
-  });
-  if (sentMoreBtn) sentMoreBtn.addEventListener('click', sentLoadMore);
-  // 滚到底部自动接着加载：句子本上万条也是一段一段来，不用一直点
-  if (sentMoreBtn && window.IntersectionObserver) {
-    var sentMoreIO = new IntersectionObserver(function (ents) {
-      for (var i = 0; i < ents.length; i++) {
-        if (ents[i].isIntersecting && sentState.hasMore && !sentState.loading) sentLoadMore();
-      }
-    }, { rootMargin: '300px 0px' });
-    sentMoreIO.observe(sentMoreBtn);
+  function dropId(id) {
+    if (rvState.cur && rvState.cur.id === id) rvState.queue = rvState.queue.filter(function (x) { return x.id !== id; });
   }
-  if (sentSearch) {
-    var sentSearchTimer = 0;
-    sentSearch.addEventListener('input', function () {
-      clearTimeout(sentSearchTimer);
-      sentSearchTimer = setTimeout(function () {
-        sentState.q = sentSearch.value.trim();
-        sentLoad(true);
-      }, 350);
-    });
+  function playError(msg) {
+    if (rvPanel && !rvPanel.hidden) message(msg, 'err');
   }
-  var sentTxt = document.getElementById('pfSentTxt');
-  var sentDuo = document.getElementById('pfSentDuo');
-  var sentExportBtn = document.getElementById('pfSentExportBtn');
-  var sentExportMenu = document.getElementById('pfSentExportMenu');
-  function sentExportClose() {
-    if (!sentExportMenu) return;
-    sentExportMenu.hidden = true;
-    sentExportBtn.setAttribute('aria-expanded', 'false');
-  }
-  if (sentExportBtn && sentExportMenu) {
-    sentExportBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var open = sentExportMenu.hidden;
-      sentExportMenu.hidden = !open;
-      sentExportBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-    document.addEventListener('click', function (e) {
-      if (!sentExportMenu.hidden && !sentExportMenu.parentNode.contains(e.target)) sentExportClose();
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sentExportClose(); });
-  }
-  if (sentTxt) sentTxt.addEventListener('click', function () { sentExportClose(); sentExport('txt'); });
-  if (sentDuo) sentDuo.addEventListener('click', function () { sentExportClose(); sentExport('duo'); });
-  sentLoad(true);
-  sentRepairTopics();
   /* 资料池的入口用这两个口子：ensure 只在还没开始时起一轮，start 负责按自选句子开 */
   window.JPReview = {
     start: reviewStart,
     ensure: function () { if (!rvState.cur) reviewStart(null); else rvPaintStats(); },
-    paint: rvPaintStats
+    paint: rvPaintStats,
+    dropId: dropId,
+    playError: playError
   };
   /* 直接打开 pool.html#review 时，资料池那段脚本还拿不到 JPReview，这里自己补一次 */
   if (location.hash === '#review') window.JPReview.ensure();
-
 })();
 </script>
-</main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer></body></html>
+</main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer><script src="assets/js/cards.js"></script></body></html>

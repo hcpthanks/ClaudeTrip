@@ -2130,7 +2130,8 @@ window.JPStudyUI = (function () {
         before: before, after: after,
         explanation: ex,
         url: location.pathname + location.search + (location.hash || ''),
-        lang: srcLangOf()
+        lang: srcLangOf(),
+        author: String((TOPIC && TOPIC.author) || '').trim(), genre: cardGenreLabel(), materialKind: TOPIC_ID ? 'topic' : POOL_ID ? 'pool' : 'listen', materialId: cardSrcId()
       };
     }
   };
@@ -3039,7 +3040,7 @@ window.JPStudyUI = (function () {
     if (g === 'book' || g === 'news' || g === 'unit' || g === 'song' || g === 'speech') return g;
     return TOPIC_ID ? 'unit' : 'speech';
   }
-  function cardIdOf(text) { return 'c' + h32(cardSrcId() + '|' + text); }
+  function cardGenreLabel() { return (String((TOPIC && TOPIC.genre) || '').trim() || ({ book: '小说', news: '新闻', unit: '例句', song: '歌词', speech: '演讲', audio: '对话', video: '对话' })[(TOPIC && TOPIC.type) || genreOf()] || '例句').slice(0, 20); } function cardIdOf(text) { return 'c' + h32(cardSrcId() + '|' + text); }
   function cardIndex(db, key) {
     for (var i = 0; i < db.items.length; i++) if (db.items[i].id === key) return i;
     return -1;
@@ -3117,7 +3118,7 @@ window.JPStudyUI = (function () {
       } catch (e) { u = ''; }
       db.items.unshift({
         id: idc, text: c.text, orig: c.orig, zh: transOf(i) || '',
-        ruby: rubyFlat(c.text),
+        ruby: rubyFlat(c.text), author: String((TOPIC && TOPIC.author) || '').trim(), genre: cardGenreLabel(), lang: srcLangOf() || 'ja',
         src: { kind: TOPIC_ID ? 'topic' : POOL_ID ? 'pool' : 'listen', id: cardSrcId(), name: (titleEl.textContent || '').trim() },
         at: c.start || 0, end: cueEnd(i), audio: u, added: Date.now(), updated: Date.now(), dirty: 1
       });
@@ -5902,9 +5903,15 @@ window.JPStudyUI = (function () {
     var sentences = items.map(function (it) { return { text: it.text, tr: '' }; });
     if (!sentences.length && sentence) sentences = [{ text: sentence, tr: '' }];
     var url = location.pathname + location.search + (blockEl && blockEl.id ? '#' + blockEl.id : '');
+    var bAttr = function (k) { return (document.body && document.body.getAttribute(k)) || ''; };
     return {
       v: 1, src: 'reader',
       book: bookName(),
+      author: bAttr('data-book-author'),
+      genre: bAttr('data-book-genre') || '小说',
+      bookSlug: bAttr('data-book-slug'),
+      materialKind: 'book',
+      materialId: bAttr('data-book-slug'),
       paraNo: bi >= 0 ? bi + 1 : 0,
       paraCount: blocks.length,
       scope: scope,

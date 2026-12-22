@@ -407,6 +407,50 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   .ty-stage.is-wrong{animation:none;border-color:var(--accent)}
   .ty-bar i,.ty-target .ty-ch,.ty-btn,.ty-key{transition:none}
 }
+/* W101：练习台统一 IA（欢迎页 / 来源选择器 / 我的句子 / 本组结果） */
+.ty-welcome{padding:8px 0 4px}
+.ty-welcome-k{margin:0;font-size:11px;letter-spacing:.16em;color:var(--accent);font-weight:600}
+.ty-welcome-h{margin:4px 0 6px;font-family:var(--serif);font-size:clamp(26px,3.4vw,36px);font-weight:600;color:var(--ink)}
+.ty-welcome-lead{margin:0 0 16px;font-size:14px;line-height:1.8;color:var(--muted)}
+.ty-src-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ty-src-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px 18px;
+  border:1px solid var(--line);border-radius:14px;background:var(--paper-2);color:var(--ink);font-family:inherit;
+  cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.ty-src-card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 8px 20px color-mix(in oklab,var(--ink) 10%,transparent)}
+.ty-src-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ty-src-k{font-size:10.5px;letter-spacing:.14em;color:var(--accent);font-weight:600}
+.ty-src-card strong{font-family:var(--serif);font-size:19px;font-weight:600}
+.ty-src-n{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.ty-src-d{font-size:12px;line-height:1.7;color:var(--muted)}
+.ty-pane{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;gap:8px}
+.ty-pane[hidden]{display:none!important}
+.ty-mine-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.ty-mine-tools .ty-btn{min-height:30px;padding:3px 10px;font-size:12px}
+.ty-mine-tools span{margin-right:auto;font-variant-numeric:tabular-nums}
+.ty-mine-item{cursor:default}
+.ty-mine-check{display:inline-flex;align-items:center;flex:none}
+.ty-mine-cb{width:18px;height:18px;accent-color:var(--accent);margin:0;cursor:pointer}
+.ty-mine-go{flex:none;min-height:30px;padding:3px 10px;font-size:12px}
+.ty-mine-msg{margin:0;font-size:12px;color:var(--accent);line-height:1.6}
+.ty-pickfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.ty-pickfoot .ty-crumb{margin-right:auto;flex:1 1 140px;white-space:normal;line-height:1.6}
+.ty-pickfoot a.ty-btn{text-decoration:none}
+.ty-pickfoot .ty-btn{min-height:36px;padding:6px 12px;font-size:13px}
+.ty-result-note{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:var(--ink-soft)}
+.ty-linkbtn{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12.5px;cursor:pointer;padding:0 2px}
+.ty-linkbtn:hover{text-decoration:underline}
+.ty-set-summary{border:1px solid var(--line);background:var(--paper-2);border-radius:16px;padding:22px 26px;outline:none}
+.ty-set-summary[hidden]{display:none!important}
+.ty-set-summary .ty-actions a.ty-btn{text-decoration:none}
+@media (max-width:720px){
+  .ty-src-grid{grid-template-columns:1fr}
+  .ty-src-card{min-height:88px}
+  .ty-picker{align-items:flex-end;padding:0}
+  .ty-pickcard{width:100%;max-height:86vh;height:86vh;border-radius:16px 16px 0 0;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .ty-pickfoot .ty-btn,.ty-mine-go,.ty-mine-tools .ty-btn{min-height:44px}
+  .ty-set-summary{padding:18px 16px;border-radius:14px}
+}
 
 /* W83 双语助手对话：阅读页与打字页共用；颜色走各自主题变量，带回退。 */
 .jpchat-log{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
@@ -613,7 +657,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 </div></nav></header><main role="main">
 <section class="ty-page">
   <header class="ty-top" id="tyTop">
-    <button type="button" id="tyPickBtn" class="ty-btn ty-pickbtn" aria-haspopup="dialog" aria-controls="tyPicker" aria-expanded="false">☰ <span data-zh="选题" data-ja="選ぶ">选题</span></button>
+    <button type="button" id="tyPickBtn" class="ty-btn ty-pickbtn" aria-haspopup="dialog" aria-controls="tyPicker" aria-expanded="false">☰ <span data-zh="选练习" data-ja="選ぶ">选练习</span></button>
     <div class="ty-crumbwrap">
       <div class="ty-crumb" id="tyMeta"></div>
       <div class="ty-bar" aria-hidden="true"><i id="tyBar"></i></div>
@@ -638,9 +682,41 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   </header>
 
   <div class="ty-work">
+    <section class="ty-welcome" id="tyWelcome" hidden>
+      <p class="ty-welcome-k" data-zh="打字练习" data-ja="タイピング練習">打字练习</p>
+      <h1 class="ty-welcome-h" data-zh="练习台" data-ja="練習台">练习台</h1>
+      <p class="ty-welcome-lead" data-zh="选一处开始。一次练一种语言。" data-ja="どこから始めるか選んでください。一度に一種類の言語です。">选一处开始。一次练一种语言。</p>
+      <div class="ty-src-grid">
+        <button type="button" class="ty-src-card" data-src="bank">
+          <span class="ty-src-k" data-zh="题库" data-ja="問題集">题库</span>
+          <strong data-zh="题库" data-ja="問題集">题库</strong>
+          <span class="ty-src-n" id="tySrcBankN">—</span>
+          <span class="ty-src-d" data-zh="书上的一整本，选一句或按顺序练。" data-ja="本一冊から、一文ずつ選んで練習。">书上的一整本，选一句或按顺序练。</span>
+        </button>
+        <button type="button" class="ty-src-card" data-src="mine">
+          <span class="ty-src-k" data-zh="收藏" data-ja="コレクション">收藏</span>
+          <strong data-zh="我的句子" data-ja="マイ文庫">我的句子</strong>
+          <span class="ty-src-n" id="tySrcMineN">—</span>
+          <span class="ty-src-d" data-zh="精听收的、助手里存的；可以挑几句一起练。" data-ja="精聴やアシスタントで集めた文。選んでまとめて練習。">精听收的、助手里存的；可以挑几句一起练。</span>
+        </button>
+        <button type="button" class="ty-src-card" data-src="wrong">
+          <span class="ty-src-k" data-zh="账本" data-ja="記録">账本</span>
+          <strong data-zh="错题本" data-ja="間違い帳">错题本</strong>
+          <span class="ty-src-n" id="tySrcWrongN">—</span>
+          <span class="ty-src-d" data-zh="打错过的句子都在这里，按错次排。" data-ja="間違えた文がここに。回数順。">打错过的句子都在这里，按错次排。</span>
+        </button>
+        <button type="button" class="ty-src-card" data-src="review">
+          <span class="ty-src-k" data-zh="排期" data-ja="復習予定">排期</span>
+          <strong data-zh="错题复习" data-ja="間違い復習">错题复习</strong>
+          <span class="ty-src-n" id="tySrcReviewN">—</span>
+          <span class="ty-src-d" data-zh="按 1 · 3 · 7 天排好的到期复习。" data-ja="1・3・7 日で予定された復習。">按 1 · 3 · 7 天排好的到期复习。</span>
+        </button>
+      </div>
+    </section>
+
     <div class="ty-empty" id="tyEmpty" hidden>
       <p id="tyEmptyText"></p>
-      <button type="button" id="tyEmptyPick" class="ty-btn" data-zh="选题" data-ja="選ぶ">选题</button>
+      <button type="button" id="tyEmptyPick" class="ty-btn" data-zh="选练习" data-ja="選ぶ">选练习</button>
     </div>
 
     <section class="ty-stage" id="tyPractice" tabindex="0" hidden>
@@ -712,6 +788,7 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
 
     <section class="ty-result" id="tyResult" tabindex="-1" role="status" aria-live="polite" hidden>
       <p class="ty-result-flag" id="tyResultFlag"></p>
+      <p class="ty-result-note" id="tyResultNote" hidden><span id="tyResultNoteText"></span><button type="button" class="ty-linkbtn" id="tyOpenWrong" data-zh="看错题本 →" data-ja="間違い帳を見る →">看错题本 →</button></p>
       <div class="ty-stats">
         <span><b id="tyAcc">-</b><em data-zh="准确率" data-ja="正確率">准确率</em></span>
         <span><b id="tyTime">-</b><em data-zh="用时" data-ja="時間">用时</em></span>
@@ -729,22 +806,26 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
       </div>
     </section>
 
+    <section class="ty-set-summary" id="tySetSummary" tabindex="-1" role="status" aria-live="polite" hidden>
+      <p class="ty-result-flag" id="tySetFlag" data-zh="本组结果" data-ja="セットの結果">本组结果</p>
+      <div class="ty-stats">
+        <span><b id="tySetTotal">-</b><em data-zh="共" data-ja="合計">共</em></span>
+        <span><b id="tySetPass">-</b><em data-zh="一次过" data-ja="一発合格">一次过</em></span>
+        <span><b id="tySetWrongN">-</b><em data-zh="有错" data-ja="誤りあり">有错</em></span>
+        <span><b id="tySetSkipN">-</b><em data-zh="跳过" data-ja="スキップ">跳过</em></span>
+      </div>
+      <p class="ty-note" id="tySetNote"></p>
+      <div class="ty-actions">
+        <button type="button" id="tySetWrongOnly" class="ty-btn ty-btn-primary" hidden>只练错的</button>
+        <button type="button" id="tySetAgain" class="ty-btn" data-zh="再练一遍" data-ja="もう一度">再练一遍</button>
+        <a id="tySetBackMine" class="ty-btn" href="./pool.html#mine" data-zh="回我的句子" data-ja="マイ文庫へ">回我的句子</a>
+      </div>
+    </section>
+
     <p class="ty-hint" id="tyStatus" aria-live="polite"></p>
   </div>
 
   <p class="ty-lastsum" id="tyCloudLast" hidden></p>
-
-  <details class="ty-wrong ty-review" id="tyReview" hidden>
-    <summary><span data-zh="今日复习" data-ja="今日の復習">今日复习</span> <span class="ty-wrong-n" id="tyReviewMeta"></span></summary>
-    <div class="ty-wrong-list" id="tyReviewList"></div>
-    <button type="button" id="tyReviewStart" class="ty-btn" data-zh="开始复习" data-ja="復習を始める">开始复习</button>
-  </details>
-
-  <details class="ty-wrong" id="tyWrong" hidden>
-    <summary><span data-zh="错题本" data-ja="間違い帳">错题本</span> <span class="ty-wrong-n" id="tyWrongMeta"></span></summary>
-    <div class="ty-wrong-list" id="tyWrongList"></div>
-    <button type="button" id="tyWrongPractice" class="ty-btn" data-zh="练错题" data-ja="間違いを練習">练错题</button>
-  </details>
 
   <div class="ty-ask" id="tyAskPanel" hidden>
     <div class="ty-ask-mask" id="tyAskMask"></div>
@@ -769,23 +850,69 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
     <div class="ty-mask" id="tyMask"></div>
     <section class="ty-pickcard" role="dialog" aria-modal="true" aria-labelledby="tyPickTitle">
       <header class="ty-pickhead">
-        <h2 id="tyPickTitle" data-zh="选一句" data-ja="文を選ぶ">选一句</h2>
+        <h2 id="tyPickTitle" data-zh="选练习" data-ja="練習を選ぶ">选练习</h2>
         <button type="button" id="tyPickClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
       </header>
       <p class="ty-pickbook" id="tyPickBook"></p>
       <div class="ty-picktools">
         <input type="search" id="tySearch" placeholder="搜汉字或假名" data-zh-placeholder="搜汉字或假名" data-ja-placeholder="漢字・かなで検索" autocomplete="off">
-        <div class="ty-chips" id="tyFilter" role="group">
-          <button type="button" class="ty-chip" data-f="all" aria-pressed="true" data-zh="全部" data-ja="すべて">全部</button>
-          <button type="button" class="ty-chip" data-f="wrong" aria-pressed="false" data-zh="错题" data-ja="間違い">错题</button>
+        <div class="ty-chips" id="tyFilter" role="group" aria-label="来源">
+          <button type="button" class="ty-chip" data-f="bank" aria-pressed="true" data-zh="题库" data-ja="問題集">题库</button>
+          <button type="button" class="ty-chip" data-f="mine" aria-pressed="false" data-zh="我的句子" data-ja="マイ文庫">我的句子</button>
+          <button type="button" class="ty-chip" data-f="wrong" aria-pressed="false" data-zh="错题本" data-ja="間違い帳">错题本</button>
+          <button type="button" class="ty-chip" data-f="review" aria-pressed="false" data-zh="错题复习" data-ja="間違い復習">错题复习</button>
+          <button type="button" class="ty-chip" data-f="set" aria-pressed="false" hidden data-zh="本组" data-ja="このセット">本组</button>
         </div>
       </div>
-      <div class="ty-list" id="tyList"></div>
+      <div class="ty-pane" id="tyPaneBank">
+        <div class="ty-list" id="tyList"></div>
+      </div>
+      <div class="ty-pane" id="tyPaneMine" hidden>
+        <div class="ty-mine-tools">
+          <span id="tyMineMeta"></span>
+          <button type="button" id="tyMinePickAll" class="ty-btn" data-zh="全选" data-ja="すべて選ぶ">全选</button>
+          <button type="button" id="tyMineClear" class="ty-btn" data-zh="清空" data-ja="空にする">清空</button>
+        </div>
+        <div class="ty-list" id="tyMineList"></div>
+        <p class="ty-crumb" id="tyMineEmpty" hidden data-zh="这个语言还没有收藏的句子。去精听页点「收」，或在助手里点「存到我的句子」。" data-ja="この言語の文庫はまだ空です。精聴ページかアシスタントで文を集めてください。">这个语言还没有收藏的句子。去精听页点「收」，或在助手里点「存到我的句子」。</p>
+        <p class="ty-mine-msg" id="tyMineMsg" hidden></p>
+        <div class="ty-pickfoot">
+          <span class="ty-crumb" id="tyMineCount"></span>
+          <a class="ty-btn" id="tyPickMineLink" href="./pool.html#mine" data-zh="去我的句子挑几句 / 改标签 / 导出 →" data-ja="マイ文庫で選ぶ・ラベル・書き出し →">去我的句子挑几句 / 改标签 / 导出 →</a>
+          <button type="button" id="tyMineTyping" class="ty-btn ty-btn-primary" disabled>练所选</button>
+        </div>
+      </div>
+      <div class="ty-pane" id="tyPaneWrong" hidden>
+        <div id="tyWrong">
+          <p class="ty-crumb" id="tyWrongMeta"></p>
+          <div class="ty-wrong-list" id="tyWrongList"></div>
+          <button type="button" id="tyWrongPractice" class="ty-btn" data-zh="练错题" data-ja="間違いを練習">练错题</button>
+        </div>
+        <p class="ty-crumb" id="tyWrongEmpty" hidden data-zh="错题本是空的。打错的句子会自动记到这里。" data-ja="間違い帳は空です。間違えた文が自動で記録されます。">错题本是空的。打错的句子会自动记到这里。</p>
+      </div>
+      <div class="ty-pane" id="tyPaneReview" hidden>
+        <div id="tyReview">
+          <p class="ty-crumb" id="tyReviewMeta"></p>
+          <div class="ty-wrong-list" id="tyReviewList"></div>
+          <button type="button" id="tyReviewStart" class="ty-btn" data-zh="开始复习" data-ja="復習を始める">开始复习</button>
+        </div>
+        <p class="ty-crumb" id="tyReviewEmpty" hidden data-zh="今天没有到期的错题复习。打错的句子会按 1 · 3 · 7 天排进来。" data-ja="今日の期限はありません。間違えた文が 1・3・7 日で予定されます。">今天没有到期的错题复习。打错的句子会按 1 · 3 · 7 天排进来。</p>
+      </div>
+      <div class="ty-pane" id="tyPaneSet" hidden>
+        <p class="ty-crumb" id="tySetMeta"></p>
+        <div class="ty-list" id="tySetList"></div>
+        <p class="ty-crumb" id="tySetEmpty" hidden data-zh="这台设备上没有练习组。回我的句子挑几句练。" data-ja="この端末には練習セットがありません。マイ文庫で選んでください。">这台设备上没有练习组。回我的句子挑几句练。</p>
+        <div class="ty-pickfoot">
+          <a class="ty-btn" id="tySetGoMine" href="./pool.html#mine" data-zh="去我的句子 →" data-ja="マイ文庫へ →">去我的句子 →</a>
+          <button type="button" id="tySetStart" class="ty-btn ty-btn-primary" data-zh="开始练本组" data-ja="このセットを始める">开始练本组</button>
+        </div>
+      </div>
     </section>
   </div>
 
   <script>window.TYPING_API = "https://api.hcpthanks.ccwu.cc";</script>
   <script src="assets/js/chat.js"></script>
+  <script src="assets/js/cards.js"></script>
   <script src="assets/js/typing-engine.js"></script>
   <script src="assets/js/typing-kana.js"></script>
   <script src="assets/js/typing-keyboard.js"></script>
@@ -796,9 +923,12 @@ body.dark .nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
   <script src="assets/js/typing-review.js"></script>
   <script src="assets/js/typing-handwrite.js"></script>
   <script src="assets/js/typing-adhoc.js"></script>
+  <script src="assets/js/typing-set.js"></script>
+  <script src="assets/js/typing-welcome.js"></script>
+  <script src="assets/js/typing-submit.js"></script>
   <script src="assets/js/typing-picker.js"></script>
   <script src="assets/js/typing-viewport.js"></script>
   <script src="assets/js/typing.js"></script>
   <script src="assets/js/typing-ask.js"></script>
 </section>
-</main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer></body></html>
+</main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer><script src="assets/js/cards.js"></script></body></html>
