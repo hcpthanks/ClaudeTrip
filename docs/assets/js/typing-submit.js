@@ -16,10 +16,30 @@
     try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
     return "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }
+  var FP_KEY = "jp-typing-device-v1";
+  function deviceFp() {
+    var fp = "";
+    try { fp = localStorage.getItem(FP_KEY) || ""; } catch (e) {}
+    if (!fp) {
+      fp = uuid();
+      try { localStorage.setItem(FP_KEY, fp); } catch (e) {}
+    }
+    return fp;
+  }
+  function loadQuota(api, tok, done) {
+    var headers = {};
+    if (tok) headers.Authorization = "Bearer " + tok;
+    fetch(api + "/typing/quota?fp=" + encodeURIComponent(deviceFp()), { headers: headers })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) { if (d && d.ok) done(d); })
+      .catch(function () { });
+  }
   function send(payload, tok) {
+    var headers = { "Content-Type": "application/json" };
+    if (tok) headers.Authorization = "Bearer " + tok;
     return fetch(host.api() + "/typing/attempts", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+      headers: headers,
       body: JSON.stringify(payload)
     }).then(function (r) {
       if (!r.ok) {
@@ -33,7 +53,7 @@
       return r.json();
     });
   }
-  function dropPendingError(err) { return !!(err && (err.status === 400 || err.status === 401)); }
+  function dropPendingError(err) { return !!(err && (err.status === 400 || err.status === 401 || err.status === 429)); }
   function shouldQueueError(err) { return !err || !err.status || err.status >= 500; }
   function queuePending(payload) {
     var list = readJSON(PENDING_KEY, []);
@@ -68,7 +88,6 @@
   function submit(item, res, typedText) {
     if (!item || item.adhoc) return;
     var tok = host.token();
-    if (!tok) return;
     var st = S();
     var mode = st.lang === "ja" ? (st.whole ? "kana" : "romaji") : "direct";
     var payload = {
@@ -80,24 +99,27 @@
       input_text: String(typedText || "").slice(0, 2000),
       duration_ms: Math.max(1, Math.round(res.durationMs)),
       item_version: Number(item.item_version) || 1,
-      accuracy: res.accuracy,
-      cpm: res.cpm,
-      errors: res.errors,
+      strict_errors: Math.max(0, Math.round(Number(res.strictErrors) || 0)),
+      fp: deviceFp(),
       idem_key: uuid()
     };
-    send(payload, tok).then(function () {
+    send(payload, tok).then(function (d) {
+      if (d && d.quota && host.setQuota) host.setQuota(d.quota);
       if (root.TypingWrong) root.TypingWrong.refreshProgress();
     }).catch(function (err) {
       if (dropPendingError(err)) {
+        if (err.status === 429 && host.quotaExhausted) host.quotaExhausted();
         try { console.warn("[typing] 丢弃被拒绝的成绩", err.status, err.code || ""); } catch (e) {}
         return;
       }
-      if (shouldQueueError(err)) queuePending(payload);
+      if (tok && shouldQueueError(err)) queuePending(payload);
     });
   }
   root.TypingSubmit = {
     mount: function (h) { host = h; },
     submit: submit,
-    flush: flush
+    flush: flush,
+    deviceFp: deviceFp,
+    loadQuota: loadQuota
   };
 })(typeof window !== "undefined" ? window : globalThis);

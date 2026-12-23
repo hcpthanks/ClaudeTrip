@@ -31,6 +31,7 @@
     seen: {}, last: null,
     im: "romaji", whole: false, hint: { ja: true, zh: true }, combo: 0,
     queue: null, compEndedAt: -1e9, form: "type",
+    quota: { loaded: false, used: 0, limit: 0, left: 0 },
     cloud: { loaded: false, wrong: {}, last: null }
   };
   /* W83：常驻「问」入口在 typing_ask.js（单独文件），这里暴露它需要的状态与工具 */
@@ -48,6 +49,22 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
   function getToken() { try { return localStorage.getItem("jp-token") || ""; } catch (e) { return ""; } }
+  function setQuota(q) {
+    if (!q) return;
+    S.quota = { loaded: true, used: Number(q.used) || 0, limit: Number(q.limit) || 0, left: Number(q.left) || 0 };
+    var el = $("tyQuota"), sep = $("tyQuotaSep");
+    if (el) {
+      el.hidden = false;
+      el.textContent = T("今日还可练 " + S.quota.left + " / " + S.quota.limit + " 句",
+        "今日あと " + S.quota.left + " / " + S.quota.limit + " 文");
+    }
+    if (sep) sep.hidden = false;
+  }
+  function quotaExhausted() {
+    var limit = S.quota.limit || 10;
+    setQuota({ used: limit, limit: limit, left: 0 });
+    setHint(T("今天的打字练习次数用完了，明天再来。", "今日の練習回数を使い切りました。また明日。"), "warn");
+  }
   function fmtClock(ms) {
     var sec = Math.max(0, Math.floor((ms || 0) / 1000));
     return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
@@ -272,6 +289,7 @@
     S.index = S.items.indexOf(it);
     S.done = false; S.typed = ""; S.startedAt = 0; S.feed = null; S.composing = false;
     S.last = null; S.combo = 0; S.compEndedAt = -1e9;
+    S.wh = { errors: 0, badKey: "", badAt: -1 };
     S.whole = S.lang === "zh" || !!it.adhoc || (S.lang === "ja" && S.im === "kana");
     refreshAsk();
     $("tyResult").hidden = true;
@@ -711,6 +729,7 @@
     WR.render();
     if (RV) RV.render();
     setCombo(S.combo);
+    if (S.quota.loaded) setQuota(S.quota);
     updateWelcome();
     if (PK && PK.refresh) PK.refresh();
     if (KB) KB.update();
@@ -727,7 +746,8 @@
       state: function () { return S; }, t: T, engine: TE, kana: KN,
       api: function () { return API; }, token: getToken,
       readJSON: readJSON, writeJSON: writeJSON, key: WRONG_KEY, adhoc: AD,
-      hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats,
+      hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats, flashWrong: flashWrong,
+      defaultHint: defaultHint,
       now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
       openPickerTab: openPickerTab, startSet: startSet, updateWelcome: updateWelcome,
       wrongCount: function () { return WR.entries(S.lang).length; },
@@ -739,7 +759,7 @@
       api: function () { return API; }, token: getToken
     }));
     if (SB) SB.mount({ state: function () { return S; }, api: function () { return API; }, token: getToken, t: T,
-      readJSON: readJSON, writeJSON: writeJSON });
+      readJSON: readJSON, writeJSON: writeJSON, setQuota: setQuota, quotaExhausted: quotaExhausted });
     if (RV) RV.mount(host); if (HW) HW.mount(host);
     if (TS) TS.mount(Object.assign({}, host, { refreshAsk: refreshAsk, setHint: setHint }));
     WH.mount(host);
@@ -767,6 +787,7 @@
     if (VP) VP.mount(host);
     if (UI && UI.onChange) UI.onChange(onUiChange);
     setInterval(tick, 500);
+    if (SB && SB.loadQuota) SB.loadQuota(API, getToken(), setQuota);
     loadLang(q.get("lang") === "zh" ? "zh" : "ja", {
       text: q.get("text") || "", item: q.get("item") || "",
       ref: q.get("ref") || "", src: q.get("src") || "",

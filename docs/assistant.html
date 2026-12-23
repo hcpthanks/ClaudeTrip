@@ -104,6 +104,10 @@
 .as-title h1 { margin: 0; font-family: var(--serif); font-size: 31px; font-weight: 600; line-height: 1.2; }
 .as-title p { margin: 5px 0 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
 .as-head-right { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.as-model { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.as-model select { font: inherit; font-size: 14px; color: var(--ink-soft); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 9px; min-height: 32px; cursor: pointer; }
+.as-model select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .as-quota { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .as-new { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-soft); border-radius: 999px;
   padding: 6px 14px; font-size: 14px; line-height: 1.4; cursor: pointer; white-space: nowrap; }
@@ -166,6 +170,18 @@
   max-width: min(92vw, 600px); padding: 10px 14px; border-radius: 10px; background: #2a2520; color: #f4efe4;
   font-size: 14px; line-height: 1.6; z-index: 300; transition: opacity .18s, transform .18s; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.show.has-action { pointer-events: auto; }
+.toast a { color: #fff; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; margin-left: 6px; }
+/* 回答底部来源行：生成 / 核对 / 回退 */
+.msg-prov { margin-top: 6px; max-width: 100%; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.msg-prov .prov-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.msg-prov details { display: inline-block; margin-left: 8px; vertical-align: baseline; }
+.msg-prov summary { cursor: pointer; color: var(--ink-soft); list-style: none; }
+.msg-prov summary::-webkit-details-marker { display: none; }
+.msg-prov summary::before { content: "+"; color: var(--accent); font-weight: 700; margin-right: 4px; }
+.msg-prov details[open] summary::before { content: "−"; }
+.msg-prov-body { margin: 5px 0 0; padding: 8px 11px; border-left: 2px solid var(--line-strong);
+  border-radius: 0 8px 8px 0; background: var(--paper-2); font-size: 14px; line-height: 1.75; color: var(--ink-soft); }
 
 /* 未登录态：整页提示登录 */
 .as-gate { display: flex; align-items: center; justify-content: center; padding: clamp(36px, 7vh, 84px) 18px 56px;
@@ -196,7 +212,15 @@
   .as-hint { margin-top: 5px; }
 }
 
-@media (max-width: 900px) {
+@media (min-width: 601px) and (max-width: 900px) {
+  .as-shell { grid-template-columns: 280px minmax(0, 1fr); }
+  .as-context { padding: 20px 18px; }
+  .as-head { padding: 18px 24px 12px; }
+  .as-thread { padding: 20px 24px 10px; }
+  .as-compose { padding: 10px 24px 14px; }
+}
+
+@media (max-width: 600px) {
   .as-shell { display: block; height: auto; min-height: 0; max-width: none; }
   .as-context { border-right: 0; border-bottom: 1px solid var(--line); padding: 0; overflow: visible; }
   .as-context.no-ctx { display: none; }
@@ -342,7 +366,22 @@
 .rd-adopt{align-self:flex-start;border:1px solid var(--line-strong,#bbb);background:transparent;color:var(--ink-soft,#444);
   border-radius:999px;padding:3px 12px;font-size:14px;line-height:1.5;cursor:pointer;font-family:inherit}
 .rd-adopt:hover{border-color:var(--accent,#b8433a);color:var(--accent,#b8433a)}
-@media (max-width:900px){
+/* 读音核对：默认只展示一个推荐读法，其他读法折叠 */
+.rd-one{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-family:var(--serif);font-size:17px;
+  line-height:1.8;color:var(--ink)}
+.rd-one-l{font-family:var(--sans);font-size:14px;color:var(--muted)}
+.rd-one-note{font-size:14px;color:var(--muted);font-family:var(--sans)}
+.rd-more{border:1px solid var(--line,#ddd);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
+.rd-more>summary{cursor:pointer;list-style:none;padding:7px 11px;font-size:14px;color:var(--ink-soft,#444)}
+.rd-more>summary::-webkit-details-marker{display:none}
+.rd-more>summary::before{content:"+";color:var(--accent,#b8433a);font-weight:700;margin-right:6px}
+.rd-more[open]>summary::before{content:"−"}
+.rd-more-body{padding:0 11px 10px;font-size:14px;line-height:1.8;color:var(--ink-soft,#444)}
+.rd-alt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.rd-alt li{overflow-wrap:anywhere}
+.rd-alt-l{font-style:normal;font-size:14px;color:var(--muted,#777);margin-left:6px}
+.rd-alt-s{font-size:14px;color:var(--muted,#777);margin-left:6px}
+@media (max-width:600px){
   .rd-field{grid-template-columns:1fr;gap:2px}
   .rd-k{font-size:14px}
   .rd-v{font-size:14.5px}
@@ -389,25 +428,49 @@
 .as-save-one:hover { background: var(--accent-soft); border-color: var(--accent); }
 .as-save-one.is-saved { color: var(--muted); border-color: var(--line); background: transparent; cursor: default; }
 
-/* 纯文本回答：一句一行，行间留白，右边收藏 */
-#thread .jpchat-bubble.as-plain { padding: 6px 22px; white-space: normal; }
-.as-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 14px 0;
-  border-top: 1px solid var(--line); }
-.as-line:first-child { border-top: 0; }
-.as-line-t { flex: 1 1 auto; min-width: 0; font-family: var(--serif); font-size: 17.5px; line-height: 1.95;
-  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-.as-line .as-save-one { margin-top: 5px; }
+/* 纯文本回答：按段落与编号列表排版，底部一组操作（不再每句挂收藏） */
+#thread .jpchat-bubble.as-plain { padding: 18px 24px; white-space: normal; font-family: var(--sans); }
+.as-prose p { margin: 0 0 12px; font-size: 16px; line-height: 1.92; }
+.as-prose p:last-child { margin-bottom: 0; }
+.as-prose ol { margin: 8px 0 14px; padding-left: 1.55em; }
+.as-prose li { margin: 8px 0; padding-left: 3px; font-size: 16px; line-height: 1.88; }
+.as-prose li::marker { color: var(--accent); font-family: var(--serif); font-weight: 600; }
+.as-prose .as-jp { font-family: var(--serif); font-size: 17px; }
+.as-prose .as-note { margin: 14px 0 0; padding: 9px 12px; border-left: 2px solid var(--line-strong);
+  color: var(--ink-soft); font-size: 14.5px; line-height: 1.8; background: var(--paper); border-radius: 0 8px 8px 0; }
+.as-save-one { display: none !important; }
 
-@media (max-width: 900px) {
+@media (min-width: 601px) and (max-width: 900px) {
+  .as-guide-row { grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 10px 12px; font-size: 14px; }
+  .as-empty { max-width: none; }
+  #thread .jpchat-row.is-bot { width: min(92%, 880px); max-width: 92%; }
+  #thread .jpchat-row.is-user .jpchat-bubble { max-width: min(78%, 660px); padding: 14px 20px; }
+  #thread .jpchat-bubble { padding: 18px 24px; font-size: 16px; }
+  #thread .jpchat-bubble.as-plain { padding: 18px 24px; }
+  .rd-fields, .rd-field { grid-template-columns: 5.6em minmax(0, 1fr) !important; gap: 10px; }
+  .rd-k { font-size: 14px; }
+  .rd-v { font-size: 16px; }
+  .rd-source .rd-v { font-size: 18px; }
+  .rd-block { padding: 14px 18px 16px; }
+}
+
+@media (max-width: 600px) {
   .as-guide-row { grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 10px 12px; font-size: 14px; }
   .as-empty { max-width: none; }
   #thread .jpchat-row.is-bot { width: 100%; max-width: 100%; }
-  #thread .jpchat-row.is-user .jpchat-bubble { max-width: 88%; }
+  #thread .jpchat-row.is-user .jpchat-bubble { max-width: 88%; padding: 12px 15px; font-size: 15px; }
   #thread .jpchat-bubble { padding: 15px 16px; font-size: 15.5px; }
-  #thread .jpchat-bubble.as-plain { padding: 4px 14px; }
-  .as-line-t { font-size: 16px; }
+  #thread .jpchat-bubble.as-plain { padding: 16px; }
+  .as-prose p, .as-prose li { font-size: 15.5px; }
+  .as-prose .as-jp { font-size: 16px; }
+  .rd-field { grid-template-columns: 1fr; gap: 2px; }
   .rd-block { padding: 12px 13px 14px; }
   .rd-source .rd-v { font-size: 17px; }
+  .as-save-one { display: none !important; }
+  .as-model { order: 4; }
+  .msg-prov details { display: block; margin-left: 0; }
+  .as-head-right { gap: 8px; }
+  .as-head-right .as-model { flex: 1 1 auto; }
 }
 </style>
 <script src="assets/js/sw-reg.js" defer></script>
@@ -565,6 +628,12 @@
       var h = html[k].getAttribute('data-' + l + '-html');
       if (h != null) html[k].innerHTML = h;
     }
+    /* 旧页面沿用的简写属性：data-zh-aria / data-ja-aria → aria-label */
+    var ariaShort = document.querySelectorAll('[data-zh-aria], [data-ja-aria]');
+    for (var a2 = 0; a2 < ariaShort.length; a2++) {
+      var av = ariaShort[a2].getAttribute('data-' + l + '-aria');
+      if (av != null) ariaShort[a2].setAttribute('aria-label', av);
+    }
     // option / 动态按钮：两种语言都是属性，直接换文本
     var dual = document.querySelectorAll('[data-zh][data-ja]');
     for (var d = 0; d < dual.length; d++) {
@@ -644,90 +713,95 @@
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
 <main class="as-shell" id="asShell" hidden>
-  <aside class="as-context" id="ctxCol" aria-label="上下文">
+  <aside class="as-context" id="ctxCol" aria-label="上下文" data-zh-aria-label="上下文" data-ja-aria-label="文脈">
     <button type="button" class="ctx-toggle" id="ctxToggle" aria-expanded="false">
       <span class="ctx-tg-main"><span class="ctx-tg-src" id="ctxTgSrc"></span><span class="ctx-tg-text" id="ctxTgText"></span></span>
       <span class="ctx-tg-ico" id="ctxTgIco">展开 ▾</span>
     </button>
     <div class="ctx-body">
-      <p class="ctx-kicker">上下文</p>
+      <p class="ctx-kicker" data-zh="上下文" data-ja="文脈">上下文</p>
       <p class="ctx-source" id="ctxSource"></p>
-      <div class="scope-bar" id="ctxScopes" role="group" aria-label="提问范围"></div>
+      <div class="scope-bar" id="ctxScopes" role="group" aria-label="提问范围" data-zh-aria-label="提问范围" data-ja-aria-label="質問の範囲"></div>
       <div id="ctxCard"></div>
       <details class="ctx-expl" id="ctxExpl" hidden>
         <summary id="ctxExplTitle">阅读页里这一句的讲解（已生成）</summary>
         <div class="ctx-expl-body" id="ctxExplBody"></div>
       </details>
       <div class="ctx-links" id="ctxLinks">
-        <a class="ctx-open" id="ctxOpen" href="#">在原文中打开 →</a>
-        <button type="button" class="ctx-clear" id="ctxClear">清掉上下文</button>
+        <a class="ctx-open" id="ctxOpen" href="#" data-zh="在原文中打开 →" data-ja="原文で開く →">在原文中打开 →</a>
+        <button type="button" class="ctx-clear" id="ctxClear" data-zh="清掉上下文" data-ja="文脈を消す">清掉上下文</button>
       </div>
       <p class="ctx-note" id="ctxNote">助手只看到这里的内容，不检索整本书。</p>
       <div class="ctx-none" id="ctxNone" hidden>
-        <h2>没有带上下文</h2>
-        <p>可以直接在右边贴一段日文或中文来问。</p>
+        <h2 data-zh="没有带上下文" data-ja="文脈がありません">没有带上下文</h2>
+        <p data-zh="可以直接在右边贴一段日文或中文来问。" data-ja="右側に日本語か中国語の文を貼ってそのまま聞けます。">可以直接在右边贴一段日文或中文来问。</p>
         <ol>
-          <li>在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」</li>
-          <li>在精听页点「助手」或「问这条字幕」</li>
-          <li>句子、段落、选区、字幕会一起带到这里</li>
+          <li data-zh="在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」" data-ja="読書ページの「アシスタント」、または精読パネルの「この文を聞く / 段落を聞く」から">在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」</li>
+          <li data-zh="在精听页点「助手」或「问这条字幕」" data-ja="精聴ページの「アシスタント」か「この字幕を聞く」から">在精听页点「助手」或「问这条字幕」</li>
+          <li data-zh="句子、段落、选区、字幕会一起带到这里" data-ja="文・段落・選択範囲・字幕がまとめてここに届きます">句子、段落、选区、字幕会一起带到这里</li>
         </ol>
       </div>
     </div>
   </aside>
 
-  <section class="as-main" id="asMain" aria-label="双语助手">
+  <section class="as-main" id="asMain" aria-label="双语助手" data-zh-aria-label="双语助手" data-ja-aria-label="バイリンガル助手">
     <header class="as-head">
       <div class="as-title">
-        <h1>双语助手</h1>
-        <p>问语法、语气、译法。中文问，日本語で聞いても。</p>
+        <h1 data-zh="双语助手" data-ja="バイリンガル助手">双语助手</h1>
+        <p data-zh="问语法、语气、译法。中文问，日本語で聞いても。" data-ja="文法・ニュアンス・訳し方を聞く。中文でも日本語でも。">问语法、语气、译法。中文问，日本語で聞いても。</p>
       </div>
       <div class="as-head-right">
-        <span class="as-quota" id="quotaText" title="免费 5 次/日，通票 100 次/日">今日提问 —/5</span>
-        <button type="button" class="as-new" id="asNew" hidden title="清空当前对话，重新开始">清空对话</button>
+        <label class="as-model" for="asModel"><span data-zh="模型" data-ja="モデル">模型</span><select id="asModel">
+          <option value="auto" data-zh="自动（推荐）" data-ja="自動（おすすめ）">自动（推荐）</option>
+          <option value="qwen" data-zh="Qwen" data-ja="Qwen">Qwen</option>
+          <option value="doubao" data-zh="豆包" data-ja="豆包">豆包</option>
+        </select></label>
+        <span class="as-quota" id="quotaText" title="免费 5 次/日，通票 100 次/日" data-zh-title="免费 5 次/日，通票 100 次/日" data-ja-title="無料は 1 日 5 回、定期券は 1 日 100 回" data-zh="今日提问 —/5" data-ja="今日の質問 —/5">今日提问 —/5</span>
+        <button type="button" class="as-new" id="asNew" hidden title="清空当前对话，重新开始" data-zh-title="清空当前对话，重新开始" data-ja-title="会話を消して最初から" data-zh="清空对话" data-ja="会話を消す">清空对话</button>
       </div>
     </header>
     <div class="as-thread" id="thread" aria-live="polite"></div>
     <footer class="as-compose" id="composer">
       <div class="as-chips" id="chips" hidden></div>
       <form class="as-form" id="chatForm">
-        <textarea class="as-input" id="chatInput" rows="1" maxlength="1000" placeholder="贴一句日文或中文，或者直接问…" aria-label="问双语助手"></textarea>
-        <button type="submit" class="as-send" id="chatSend">发送</button>
+        <textarea class="as-input" id="chatInput" rows="1" maxlength="1000" placeholder="贴一句日文或中文，或者直接问…" data-zh-placeholder="贴一句日文或中文，或者直接问…" data-ja-placeholder="日本語か中国語の文を貼るか、そのまま質問…" aria-label="问双语助手" data-zh-aria-label="问双语助手" data-ja-aria-label="バイリンガル助手に質問"></textarea>
+        <button type="submit" class="as-send" id="chatSend" data-zh="发送" data-ja="送信">发送</button>
       </form>
-      <p class="as-hint"><span id="asHintKey">Enter 发送 · Shift+Enter 换行 · 回答一次给出整段</span><span>每次提问计 1 次，失败不扣</span></p>
+      <p class="as-hint"><span id="asHintKey" data-zh="Enter 发送 · Shift+Enter 换行 · 回答一次给出整段" data-ja="Enter で送信 · Shift+Enter で改行 · 回答は一度にまとめて">Enter 发送 · Shift+Enter 换行 · 回答一次给出整段</span><span data-zh="每次提问计 1 次，失败不扣" data-ja="1 回の質問で 1 回分。失敗は減りません">每次提问计 1 次，失败不扣</span></p>
     </footer>
   </section>
 </main>
 
 <section class="as-gate" id="asGate" hidden aria-labelledby="gateTitle">
   <div class="as-gate-card">
-    <p class="as-kicker">双语助手</p>
-    <h1 id="gateTitle">登录后使用双语助手</h1>
-    <p>助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。</p>
-    <p>登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。</p>
+    <p class="as-kicker" data-zh="双语助手" data-ja="バイリンガル助手">双语助手</p>
+    <h1 id="gateTitle" data-zh="登录后使用双语助手" data-ja="ログインしてバイリンガル助手を使う">登录后使用双语助手</h1>
+    <p data-zh="助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。" data-ja="助手はログインした方だけが使えます。質問ごとに不正利用防止の確認を行い、日ごとに回数を数えます。無料は 1 日 5 回、定期券は 1 日 100 回。回答に失敗した回は減りません。">助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。</p>
+    <p data-zh="登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。" data-ja="ログインすると、読書ページの今の文・選択範囲・段落や、精聴ページの字幕を持ってきて続けて質問できます。">登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。</p>
     <div class="as-gate-actions">
-      <a class="as-gate-btn" id="gateLogin" href="./login.html?next=./assistant.html">去登录 →</a>
+      <a class="as-gate-btn" id="gateLogin" href="./login.html?next=./assistant.html" data-zh="去登录 →" data-ja="ログインへ →">去登录 →</a>
     </div>
-    <p class="as-gate-note">未登录时整页只显示这张提示，不加载对话、不读取上下文。登录成功后回到这一页。</p>
+    <p class="as-gate-note" data-zh="未登录时整页只显示这张提示，不加载对话、不读取上下文。登录成功后回到这一页。" data-ja="未ログインのときはこの案内だけを表示し、会話を読み込まず、文脈も読みません。ログイン後はこのページに戻ります。">未登录时整页只显示这张提示，不加载对话、不读取上下文。登录成功后回到这一页。</p>
   </div>
 </section>
 
 <dialog class="as-dlg" id="asSaveDlg" aria-labelledby="asSaveTitle">
   <div class="as-dlg-in" id="asSaveForm">
     <header class="as-dlg-head">
-      <h2 id="asSaveTitle">存到我的句子</h2>
-      <button type="button" class="as-dlg-x" id="asSaveClose" aria-label="关闭">✕</button>
+      <h2 id="asSaveTitle" data-zh="存到我的句子" data-ja="マイ文庫に保存">存到我的句子</h2>
+      <button type="button" class="as-dlg-x" id="asSaveClose" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">✕</button>
     </header>
-    <div class="as-dlg-tabs" role="tablist" aria-label="要存的句子">
-      <button type="button" role="tab" class="is-on" id="asSaveTabReply" data-tab="reply" aria-selected="true">回答里的句子</button>
-      <button type="button" role="tab" id="asSaveTabAsk" data-tab="ask" aria-selected="false">我问的话</button>
+    <div class="as-dlg-tabs" role="tablist" aria-label="要存的句子" data-zh-aria-label="要存的句子" data-ja-aria-label="保存する文">
+      <button type="button" role="tab" class="is-on" id="asSaveTabReply" data-tab="reply" aria-selected="true" data-zh="回答里的句子" data-ja="回答の文">回答里的句子</button>
+      <button type="button" role="tab" id="asSaveTabAsk" data-tab="ask" aria-selected="false" data-zh="我问的话" data-ja="質問した文">我问的话</button>
     </div>
     <div class="as-dlg-list" id="asSaveList"></div>
     <div class="as-dlg-batch" id="asSaveBatch">
-      <p class="as-dlg-bh">批量标签（没单独改过的句子用这里的值）</p>
+      <p class="as-dlg-bh" data-zh="批量标签（没单独改过的句子用这里的值）" data-ja="まとめて付けるラベル（個別に変えていない文に使います）">批量标签（没单独改过的句子用这里的值）</p>
       <div class="as-dlg-grid">
-        <label>作者<input id="asSaveAuthor" maxlength="60" list="asAuthorList" placeholder="可留空"></label>
-        <label>体裁<input id="asSaveGenre" maxlength="20" list="asGenreList" placeholder="例句 / 小说 / 新闻…"></label>
-        <label>来源名<input id="asSaveSrcName" maxlength="120"></label>
+        <label><span data-zh="作者" data-ja="著者">作者</span><input id="asSaveAuthor" maxlength="60" list="asAuthorList" placeholder="可留空" data-zh-placeholder="可留空" data-ja-placeholder="空でも可"></label>
+        <label><span data-zh="体裁" data-ja="ジャンル">体裁</span><input id="asSaveGenre" maxlength="20" list="asGenreList" placeholder="例句 / 小说 / 新闻…" data-zh-placeholder="例句 / 小说 / 新闻…" data-ja-placeholder="例文・小説・ニュース…"></label>
+        <label><span data-zh="来源名" data-ja="出典名">来源名</span><input id="asSaveSrcName" maxlength="120"></label>
       </div>
       <datalist id="asAuthorList"></datalist>
       <datalist id="asGenreList"></datalist>
@@ -735,8 +809,8 @@
     <p class="as-dlg-msg" id="asSaveMsg" role="status"></p>
     <footer class="as-dlg-foot">
       <span class="as-dlg-n" id="asSaveCount"></span>
-      <button type="button" class="as-dlg-btn" id="asSaveCancel">取消</button>
-      <button type="button" class="as-dlg-btn pri" id="asSaveGo">存到我的句子</button>
+      <button type="button" class="as-dlg-btn" id="asSaveCancel" data-zh="取消" data-ja="キャンセル">取消</button>
+      <button type="button" class="as-dlg-btn pri" id="asSaveGo" data-zh="存到我的句子" data-ja="マイ文庫に保存">存到我的句子</button>
     </footer>
   </div>
 </dialog>
@@ -746,6 +820,126 @@
 <script src="assets/js/reading.js"></script>
 <script src="assets/js/chat.js"></script>
 <script>
+/* W104 助手页文案数据（中/日成对），由 assistant_page.py 内联在 assistant_page.js 之前。 */
+(function (root) {
+  "use strict";
+  var COPY = {
+    sugg: {
+      sent: [
+        ['这句的主干是什么？', 'この文の骨組みは？'],
+        ['这句的语法怎么拆？', 'この文の文法を分解すると？'],
+        ['换个更自然的译法试试。', 'もっと自然な訳し方を試して。'],
+        ['给两个同类例句。', '似た例文を二つ。']
+      ],
+      para: [
+        ['这几句在段落里怎么连起来？', 'この何文かは段落でどうつながる？'],
+        ['哪一句最难，为什么？', '一番難しい文はどれ、なぜ？'],
+        ['把它们连成一段更口语的中文。', 'もっと口語的な中国語の一段にまとめて。'],
+        ['挑一个语法点讲讲。', '文法ポイントを一つ説明して。']
+      ],
+      sel: [
+        ['这几个字在句子里作什么成分？', 'この部分は文の中でどんな役割？'],
+        ['给两个同样用法的例句。', '同じ用法の例文を二つ。'],
+        ['换一种更自然的说法。', 'もっと自然な言い方に変えて。'],
+        ['和整句是什么关系？', '文全体とはどういう関係？']
+      ],
+      cue: [
+        ['这条字幕的语法怎么拆？', 'この字幕の文法を分解すると？'],
+        ['标一下这句的读音。', 'この文の読みを付けて。'],
+        ['换个更自然的译法。', 'もっと自然な訳し方に。'],
+        ['给一个同类例句。', '似た例文を一つ。']
+      ],
+      none: [
+        ['「〜なければならない」和「〜てはいけない」有什么区别？给两个例句。', '「〜なければならない」と「〜てはいけない」の違いは？例文を二つ。'],
+        ['把「今日は早く家を出た。」译成自然的中文，再说说直译和调整之处。', '「今日は早く家を出た。」を自然な中国語に訳し、直訳と調整点を説明して。'],
+        ['「気が利く」是什么意思？怎么用在句子里？', '「気が利く」の意味と、文での使い方は？']
+      ]
+    },
+    empty: {
+      none: {
+        kicker: ['自由提问', '自由な質問'],
+        h2: ['贴一句，或者直接问。', '一文を貼るか、そのまま聞く。'],
+        lead: ['日文、中文都行。贴原句、贴段落，或者只问一个语法点。', '日本語でも中国語でも。文を貼る、段落を貼る、文法ポイントだけ聞く。'],
+        foot: ['每次提问计 1 次，回答失败不扣。免费 5 次/日，通票 100 次/日。', '1 回の質問で 1 回分。失敗は減りません。無料は 1 日 5 回、定期券は 1 日 100 回。']
+      },
+      cue: {
+        kicker: ['围绕这条字幕', 'この字幕について'],
+        h2: ['从这条字幕开始问。', 'この字幕から聞く。'],
+        lead: ['原字幕、译文和前后条字幕都带在左边了。点一个常见问法，或在下面自己问。', '字幕・訳・前後の字幕は左にあります。よくある聞き方を選ぶか、下で自由に。'],
+        foot: ['助手只看到这条字幕、译文和前后条字幕；不会检索整段视频，也不记得上次对话。', 'アシスタントはこの字幕・訳・前後の字幕だけを見ます。動画全体は検索せず、前の会話も覚えません。']
+      },
+      para: {
+        kicker: ['围绕这一段', 'この段落について'],
+        h2: ['从这一段开始问。', 'この段落から聞く。'],
+        lead: ['整段已经带在左边。可以问结构、难点，也可以挑一句细问。', '段落全体は左にあります。構成や難点、一文だけの質問もできます。'],
+        foot: ['助手只看到这一段和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントはこの段落と添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+      },
+      sel: {
+        kicker: ['围绕选区', '選択範囲について'],
+        h2: ['关于选中的这几个字。', '選んだこの部分について。'],
+        lead: ['选中的文字已经带在左边，连同它所在的句子和上面的讲解。', '選んだ文字は、含まれる文と解説と一緒に左にあります。'],
+        foot: ['助手只看到选区、所在句和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントは選択範囲・含まれる文・添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+      },
+      sent: {
+        kicker: ['围绕当前句', 'この文について'],
+        h2: ['从这一句开始问。', 'この一文から聞く。'],
+        lead: ['这一句、前后句和上面的讲解都带在左边了。点一个常见问法，或在下面自己问。', 'この文・前後の文・解説は左にあります。よくある聞き方を選ぶか、下で自由に。'],
+        foot: ['助手只看到这一句、前后句和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントはこの文・前後の文・添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+      }
+    },
+    guide: {
+      row1k: ['能做什么', 'できること'],
+      row1: ['讲语法、辨语气、比较译法、把句子改自然、给例句。日文中文都行；贴原句，说清想问哪一点更准。', '文法・ニュアンス・訳の比較・自然な言い換え・例文。日本語も中国語も。文を貼り、聞きたい点をはっきり言うと正確です。'],
+      row2k: ['边界与收藏', '範囲と保存'],
+      row2: ['只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答底部点「存到我的句子」，存进资料池的「我的句子」。', '貼った文や添えた文脈だけを見ます。本全体は検索せず、前の会話も覚えません。回答の下の「マイ文庫に保存」から資料庫の「マイ文庫」に保存できます。']
+    },
+    provDetail: {
+      doubao: ['手动选择豆包：只改变生成方。核对改由 Qwen 盲读 + 本地词典完成，避免同一个模型自己核自己；豆包生成失败不会静默换模型。配额与计费不变。',
+        '手動で 豆包 を選択：生成側だけが変わります。確認は Qwen の目隠し読み + ローカル辞書に切り替え、同じモデルでの自己確認を避けます。生成に失敗しても黙って切り替えません。回数と料金は変わりません。'],
+      qwen: ['手动选择 Qwen：只改变生成方。核对仍由豆包盲读 + 本地词典完成。配额与计费不变。',
+        '手動で Qwen を選択：生成側だけが変わります。確認は 豆包 の目隠し読み + ローカル辞書のままです。回数と料金は変わりません。'],
+      auto: ['自动模式：按测试后的默认分工，由 Qwen 生成、豆包核对读音；生成失败可按后台配置回退，并在来源行标出。配额与计费不变。',
+        '自動モード：テスト後の既定分担で、Qwen が生成し 豆包 が読みを確認します。生成失敗時は設定に従って戻り、出典行に表示します。回数と料金は変わりません。']
+    }
+  };
+  root.JPAssistantCopy = COPY;
+})(typeof window !== "undefined" ? window : globalThis);
+/* W104 助手页纯文本回答渲染（段落 + 编号列表 + 提示段），由 assistant_page.py 内联。 */
+(function (root) {
+  "use strict";
+  var NOTE_RE = /^(?:補足|补足|补充|提示|注意|Note)\s*[:：]/;
+  var NUM_RE = /^(?:[-*•]\s*)?(\d{1,2})\s*[.、．)]\s+(.*)$/;
+  function fillProse(bubble, text) {
+    var prose = document.createElement('div');
+    prose.className = 'as-prose';
+    var raw = String(text || '').replace(/\r\n?/g, '\n');
+    var lines = raw.split('\n').map(function (s) { return s.trim(); });
+    var ol = null;
+    lines.forEach(function (ln) {
+      if (!ln) { ol = null; return; }
+      var nm = NUM_RE.exec(ln);
+      if (nm) {
+        if (!ol) { ol = document.createElement('ol'); prose.appendChild(ol); }
+        var li = document.createElement('li');
+        li.textContent = nm[2];
+        ol.appendChild(li);
+        return;
+      }
+      ol = null;
+      var p = document.createElement('p');
+      if (NOTE_RE.test(ln)) p.className = 'as-note';
+      p.textContent = ln;
+      prose.appendChild(p);
+    });
+    if (!prose.childNodes.length) {
+      var p0 = document.createElement('p');
+      p0.textContent = raw;
+      prose.appendChild(p0);
+    }
+    bubble.appendChild(prose);
+  }
+  root.JPAsRender = { fillProse: fillProse };
+})(typeof window !== "undefined" ? window : globalThis);
 (function () {
   'use strict';
   /* W84 双语助手独立页：读 sessionStorage['jp-assistant-ctx']，走 JPChat.ask → POST /chat。 */
@@ -753,12 +947,23 @@
   var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   if (localish) API = 'http://127.0.0.1:8787';
   var STORE_KEY = 'jp-assistant-ctx';
+  var MODEL_KEY = 'jp-assistant-model';
+  var UI = window.UI;
+  var COPY = window.JPAssistantCopy || {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var RD = window.JPReading || null;
   var verifySeq = 0;
   var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };
+  function T(zh, ja) { return (UI && UI.t) ? UI.t(zh, ja) : zh; }
+  function pair(p) { return T(p[0], p[1]); }
+  function readModel() {
+    var v = '';
+    try { v = localStorage.getItem(MODEL_KEY) || ''; } catch (e) { }
+    return (v === 'qwen' || v === 'doubao') ? v : 'auto';
+  }
+  function writeModel(v) { try { localStorage.setItem(MODEL_KEY, v); } catch (e) { } }
   var state = { ctx: null, scope: 'none', msgs: [], history: [], busy: false, seq: 0,
-                used: 0, max: 5, loaded: false, turns: [] };
+                used: 0, max: 5, loaded: false, turns: [], model: readModel() };
   window.__asBridge = { api: function () { return API; }, token: token, ctx: function () { return state.ctx; } };
 
   function esc(s) {
@@ -774,16 +979,29 @@
     sec = Math.max(0, Math.floor(sec || 0));
     return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   }
-  function isMobile() { return window.matchMedia('(max-width: 900px)').matches; }
-  function toast(text, ms) {
+  function isMobile() { return window.matchMedia('(max-width: 600px)').matches; }
+  function toast(text, ms, href) {
     var t = $('#toast');
     if (!t) return;
-    t.textContent = text; t.hidden = false; t.classList.add('show');
+    t.textContent = '';
+    t.appendChild(document.createTextNode(String(text == null ? '' : text)));
+    if (href) {
+      var a = document.createElement('a');
+      a.href = href;
+      a.textContent = T('去看看 →', '見に行く →');
+      t.appendChild(a);
+    }
+    t.hidden = false;
+    t.classList.add('show');
+    t.classList.toggle('has-action', !!href);
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.hidden = true; }, 200); }, ms || 3200);
+    toast._t = setTimeout(function () {
+      t.classList.remove('show', 'has-action');
+      setTimeout(function () { t.hidden = true; }, 200);
+    }, ms || 3200);
   }
   var toastEl = $('#toast');
-  if (toastEl) toastEl.addEventListener('click', function () { this.hidden = true; this.classList.remove('show'); });
+  if (toastEl) toastEl.addEventListener('click', function () { this.hidden = true; this.classList.remove('show', 'has-action'); });
 
   function showGate() {
     var sh = $('#asShell'), g = $('#asGate');
@@ -802,14 +1020,17 @@
   function ctxIsCue(ctx) { return !!ctx && (ctx.src === 'listen' || ctx.scope === 'cue' || !!ctx.cue); }
   function scopesFor(ctx) {
     if (!ctx) return [];
-    if (ctxIsCue(ctx)) return [['cue', '这条字幕']];
-    var out = [['sent', '当前句']];
-    if (ctx.sentences && ctx.sentences.length > 1) out.push(['para', '整段']);
-    if (ctx.sel && ctx.sel.text) out.push(['sel', '选区']);
+    if (ctxIsCue(ctx)) return [['cue', T('这条字幕', 'この字幕')]];
+    var out = [['sent', T('当前句', 'この文')]];
+    if (ctx.sentences && ctx.sentences.length > 1) out.push(['para', T('整段', '段落')]);
+    if (ctx.sel && ctx.sel.text) out.push(['sel', T('选区', '選択範囲')]);
     return out;
   }
   function scopeLabel(scope) {
-    return { sent: '当前句', para: '整段', sel: '选区', cue: '这条字幕', none: '文字' }[scope] || '当前句';
+    return {
+      sent: T('当前句', 'この文'), para: T('整段', '段落'), sel: T('选区', '選択範囲'),
+      cue: T('这条字幕', 'この字幕'), none: T('文字', '文')
+    }[scope] || T('当前句', 'この文');
   }
   function sentenceAt(ctx, idx) {
     if (!ctx || !ctx.sentences || !ctx.sentences.length) return null;
@@ -856,13 +1077,13 @@
   }
   function openHref(ctx) { return ctx ? safeUrl(ctx.url) : ''; }
   function sourceText(ctx) {
-    if (!ctx) return '未带上下文';
+    if (!ctx) return T('未带上下文', '文脈なし');
     if (ctxIsCue(ctx)) {
       var c = ctx.cue || {};
-      return '精听 · <b>' + esc(ctx.book || '当前材料') + '</b> · 第 ' + ((c.index || 0) + 1) + ' 条 · ' + fmt(c.start) + '–' + fmt(c.end);
+      return T('精听 · <b>', '精聴 · <b>') + esc(ctx.book || T('当前材料', '現在の教材')) + T('</b> · 第 ', '</b> · 第 ') + ((c.index || 0) + 1) + T(' 条 · ', ' 件 · ') + fmt(c.start) + '–' + fmt(c.end);
     }
-    var para = ctx.paraNo ? ' · 第 ' + esc(ctx.paraNo) + ' 段' : '';
-    return '阅读 · <b>' + esc(ctx.book || '当前书籍') + '</b>' + para;
+    var para = ctx.paraNo ? T(' · 第 ', ' · 第 ') + esc(ctx.paraNo) + T(' 段', ' 段落') : '';
+    return T('阅读 · <b>', '読書 · <b>') + esc(ctx.book || T('当前书籍', '現在の本')) + '</b>' + para;
   }
   function readContext() {
     try {
@@ -887,8 +1108,8 @@
     $('#ctxLinks').hidden = !ctx;
     $('#ctxNote').textContent = ctx
       ? (ctxIsCue(ctx)
-        ? '助手只看到这条字幕、译文、前后条字幕和带上的讲解，不检索整段视频。'
-        : '助手只看到这里的内容，不检索整本书。')
+        ? T('助手只看到这条字幕、译文、前后条字幕和带上的讲解，不检索整段视频。', 'アシスタントはこの字幕・訳・前後の字幕と添えた解説だけを見ます。動画全体は検索しません。')
+        : T('助手只看到这里的内容，不检索整本书。', 'アシスタントはここにある内容だけを見ます。本全体は検索しません。'))
       : '';
 
     var scopes = $('#ctxScopes');
@@ -920,7 +1141,7 @@
       var cue = ctx.cue || {};
       html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(cue.text || ctx.sentence || '') + '</p>';
       var ctr = cue.tr || ctx.translation || '';
-      if (ctr) html += '<p class="ctx-trans"><b>字幕译文</b>' + esc(ctr) + '</p>';
+      if (ctr) html += '<p class="ctx-trans"><b>' + esc(T('字幕译文', '字幕の訳')) + '</b>' + esc(ctr) + '</p>';
       html += '</div>';
     } else if (scope === 'para') {
       html += '<div class="ctx-card"><div class="ctx-para">';
@@ -929,21 +1150,21 @@
       });
       html += '</div>';
       var ptr = currentTr(ctx, 'para');
-      if (ptr) html += '<p class="ctx-trans"><b>段译文</b>' + esc(ptr) + '</p>';
+      if (ptr) html += '<p class="ctx-trans"><b>' + esc(T('段译文', '段落の訳')) + '</b>' + esc(ptr) + '</p>';
       html += '</div>';
     } else if (scope === 'sel') {
       var st = (ctx.sel && ctx.sel.text) || '';
       var s = sentenceAt(ctx, ctx.idx);
       var selSent = (ctx.sel && ctx.sel.sentence) || (s ? s.text : '');
       html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(st) + '</p>';
-      if (selSent) html += '<p class="ctx-inline">所在句：<q>' + esc(selSent) + '</q></p>';
+      if (selSent) html += '<p class="ctx-inline">' + esc(T('所在句：', '含まれる文：')) + '<q>' + esc(selSent) + '</q></p>';
       var tr = currentTr(ctx, 'sent');
-      if (tr) html += '<p class="ctx-trans"><b>译文</b>' + esc(tr) + '</p>';
+      if (tr) html += '<p class="ctx-trans"><b>' + esc(T('译文', '訳')) + '</b>' + esc(tr) + '</p>';
       html += '</div>';
     } else {
       html += '<div class="ctx-card"><p class="ctx-sentence">' + esc(currentText(ctx, 'sent')) + '</p>';
       var t = currentTr(ctx, 'sent');
-      if (t) html += '<p class="ctx-trans"><b>译文</b>' + esc(t) + '</p>';
+      if (t) html += '<p class="ctx-trans"><b>' + esc(T('译文', '訳')) + '</b>' + esc(t) + '</p>';
       html += '</div>';
     }
     card.innerHTML = html;
@@ -952,7 +1173,8 @@
     if (ctx.explanation) {
       expl.hidden = false;
       $('#ctxExplTitle').textContent = ctxIsCue(ctx)
-        ? '精听页里这一条的讲解（已生成）' : '阅读页里这一句的讲解（已生成）';
+        ? T('精听页里这一条的讲解（已生成）', '精聴ページのこの字幕の解説（生成済み）')
+        : T('阅读页里这一句的讲解（已生成）', '読書ページのこの文の解説（生成済み）');
       $('#ctxExplBody').innerHTML = String(ctx.explanation).split('\n').map(function (ln) {
         return '<p>' + esc(ln) + '</p>';
       }).join('');
@@ -969,51 +1191,24 @@
   }
 
   /* ---------- 推荐问句 / 快捷 chips ---------- */
-  var SUGG = {
-    sent: [
-      '这句的主干是什么？',
-      '这句的语法怎么拆？',
-      '换个更自然的译法试试。',
-      '给两个同类例句。'
-    ],
-    para: [
-      '这几句在段落里怎么连起来？',
-      '哪一句最难，为什么？',
-      '把它们连成一段更口语的中文。',
-      '挑一个语法点讲讲。'
-    ],
-    sel: [
-      '这几个字在句子里作什么成分？',
-      '给两个同样用法的例句。',
-      '换一种更自然的说法。',
-      '和整句是什么关系？'
-    ],
-    cue: [
-      '这条字幕的语法怎么拆？',
-      '标一下这句的读音。',
-      '换个更自然的译法。',
-      '给一个同类例句。'
-    ],
-    none: [
-      '「〜なければならない」和「〜てはいけない」有什么区别？给两个例句。',
-      '把「今日は早く家を出た。」译成自然的中文，再说说直译和调整之处。',
-      '「気が利く」是什么意思？怎么用在句子里？'
-    ]
-  };
+  var SUGG = COPY.sugg || {};
+  function pairList(list) {
+    return list.map(function (p) { return T(p[0], p[1]); });
+  }
   function suggestions() {
     var ctx = state.ctx;
-    if (!ctx) return SUGG.none;
-    if (ctxIsCue(ctx)) return SUGG.cue;
-    if (state.scope === 'para') return SUGG.para;
-    if (state.scope === 'sel') return SUGG.sel;
-    return SUGG.sent;
+    if (!ctx) return pairList(SUGG.none);
+    if (ctxIsCue(ctx)) return pairList(SUGG.cue);
+    if (state.scope === 'para') return pairList(SUGG.para);
+    if (state.scope === 'sel') return pairList(SUGG.sel);
+    return pairList(SUGG.sent);
   }
   function chipLabels() {
-    if (!state.ctx) return ['拆语法', '比译法', '练例句', '解释一个词'];
-    if (ctxIsCue(state.ctx)) return ['这句的语法', '读音标一下', '换个译法', '给个例句'];
-    if (state.scope === 'para') return ['这段的结构', '挑难句讲', '换个译法', '给个例句'];
-    if (state.scope === 'sel') return ['在这里做什么成分', '给个同用法例句', '换个说法', '和整句什么关系'];
-    return ['这句的语法', '给个例句', '简单点说', '换个译法'];
+    if (!state.ctx) return [T('拆语法', '文法'), T('比译法', '訳の比較'), T('练例句', '例文'), T('解释一个词', '語の説明')];
+    if (ctxIsCue(state.ctx)) return [T('这句的语法', 'この字幕の文法'), T('读音标一下', '読みを付ける'), T('换个译法', '別の訳'), T('给个例句', '例文')];
+    if (state.scope === 'para') return [T('这段的结构', '段落の構成'), T('挑难句讲', '難しい文'), T('换个译法', '別の訳'), T('给个例句', '例文')];
+    if (state.scope === 'sel') return [T('在这里做什么成分', 'この部分の役割'), T('给个同用法例句', '同用法の例文'), T('换个说法', '別の言い方'), T('和整句什么关系', '全体との関係')];
+    return [T('这句的语法', 'この文の文法'), T('给个例句', '例文'), T('简单点说', 'やさしく'), T('换个译法', '別の訳')];
   }
   function renderChips() {
     var box = $('#chips');
@@ -1035,42 +1230,24 @@
   /* ---------- 空态与回答 ---------- */
   function emptyState() {
     var ctx = state.ctx, scope = state.scope;
-    var kicker, h2, lead, foot;
-    if (!ctx) {
-      kicker = '自由提问';
-      h2 = '贴一句，或者直接问。';
-      lead = '日文、中文都行。贴原句、贴段落，或者只问一个语法点。';
-      foot = '每次提问计 1 次，回答失败不扣。免费 5 次/日，通票 100 次/日。';
-    } else if (ctxIsCue(ctx)) {
-      kicker = '围绕这条字幕';
-      h2 = '从这条字幕开始问。';
-      lead = '原字幕、译文和前后条字幕都带在左边了。点一个常见问法，或在下面自己问。';
-      foot = '助手只看到这条字幕、译文和前后条字幕；不会检索整段视频，也不记得上次对话。';
-    } else if (scope === 'para') {
-      kicker = '围绕这一段';
-      h2 = '从这一段开始问。';
-      lead = '整段已经带在左边。可以问结构、难点，也可以挑一句细问。';
-      foot = '助手只看到这一段和带上的讲解，不检索整本书；回答一次给出整段。';
-    } else if (scope === 'sel') {
-      kicker = '围绕选区';
-      h2 = '关于选中的这几个字。';
-      lead = '选中的文字已经带在左边，连同它所在的句子和上面的讲解。';
-      foot = '助手只看到选区、所在句和带上的讲解，不检索整本书；回答一次给出整段。';
-    } else {
-      kicker = '围绕当前句';
-      h2 = '从这一句开始问。';
-      lead = '这一句、前后句和上面的讲解都带在左边了。点一个常见问法，或在下面自己问。';
-      foot = '助手只看到这一句、前后句和带上的讲解，不检索整本书；回答一次给出整段。';
-    }
+    var key = !ctx ? 'none' : (ctxIsCue(ctx) ? 'cue' : (scope === 'para' || scope === 'sel' ? scope : 'sent'));
+    var c = (COPY.empty && COPY.empty[key]) || {};
+    var kicker = c.kicker ? pair(c.kicker) : '';
+    var h2 = c.h2 ? pair(c.h2) : '';
+    var lead = c.lead ? pair(c.lead) : '';
+    var foot = c.foot ? pair(c.foot) : '';
     var items = suggestions().map(function (q, i) {
       return '<li><button type="button" data-q="' + esc(q) + '"><span class="no">0' + (i + 1) + '</span>'
         + '<span class="q">' + esc(q) + '</span><span class="arrow">↗</span></button></li>';
     }).join('');
+    var g = COPY.guide || {};
     if (!ctx) {
       return '<div class="as-empty"><h2>' + esc(h2) + '</h2>'
         + '<div class="as-guide">'
-        + '<div class="as-guide-row"><span class="as-guide-k">能做什么</span><span>讲语法、辨语气、比较译法、把句子改自然、给例句。日文中文都行；贴原句，说清想问哪一点更准。</span></div>'
-        + '<div class="as-guide-row"><span class="as-guide-k">边界与收藏</span><span>只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答里每句点「收藏这句」，直接存进资料池的「我的句子」。</span></div>'
+        + '<div class="as-guide-row"><span class="as-guide-k">' + esc(g.row1k ? pair(g.row1k) : '') + '</span><span>'
+        + esc(g.row1 ? pair(g.row1) : '') + '</span></div>'
+        + '<div class="as-guide-row"><span class="as-guide-k">' + esc(g.row2k ? pair(g.row2k) : '') + '</span><span>'
+        + esc(g.row2 ? pair(g.row2) : '') + '</span></div>'
         + '</div>'
         + '<ul class="as-sugg">' + items + '</ul></div>';
     }
@@ -1125,33 +1302,39 @@
     if (!btn) return;
     btn.disabled = true;
     btn.classList.add('is-saved');
-    btn.textContent = '已收藏 ✓';
+    btn.textContent = T('已收藏 ✓', '保存済み ✓');
+  }
+  function savedHref() {
+    var c = state.ctx || {};
+    var key = (c.materialKind && c.materialId) ? ('a:' + c.materialKind + ':' + c.materialId) : 'assistant';
+    return './pool.html#mine?by=source&source=' + encodeURIComponent('assistant:' + key);
   }
   function quickSave(btn, text, opts) {
     text = String(text || '').trim();
     var JC = window.JPCards;
-    if (!text || !JC) { toast('收藏脚本没加载，刷新再试'); return; }
+    if (!text || !JC) { toast(T('收藏脚本没加载，刷新再试', '保存スクリプトが読み込めません。更新して再試行')); return; }
     if (JC.findLiveByText && JC.findLiveByText(text)) {
       markSaved(btn);
-      toast('这句已经在「我的句子」里了');
+      toast(T('这句已经在「我的句子」里了', 'この文はもう「マイ文庫」にあります'), 3200, savedHref());
       return;
     }
     var oldText = btn ? btn.textContent : '';
-    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    if (btn) { btn.disabled = true; btn.textContent = T('保存中…', '保存中…'); }
     JC.saveDrafts([saveDraftFor(text, opts)]).then(function (res) {
       if (res && res.ok) {
         markSaved(btn);
-        toast(res.local ? '已存到这台设备，登录后跟账号同步；在资料池「我的句子」里' : '已收藏到「我的句子」，在资料池里可以看到');
+        toast(res.local ? T('已存到这台设备，登录后跟账号同步；在资料池「我的句子」里', 'この端末に保存しました。ログインするとアカウントと同期します')
+          : T('已收藏到「我的句子」，在资料池里可以看到', '「マイ文庫」に保存しました'), 5000, savedHref());
       } else if (res && res.failed) {
         markSaved(btn);
-        toast('已存到这台设备，联网后会自动同步；在资料池「我的句子」里');
+        toast(T('已存到这台设备，联网后会自动同步；在资料池「我的句子」里', 'この端末に保存しました。オンラインで自動同期します'), 5000, savedHref());
       } else {
-        if (btn) { btn.disabled = false; btn.textContent = oldText || '收藏这句'; }
-        toast((res && res.error) || '没存下来，稍后再试');
+        if (btn) { btn.disabled = false; btn.textContent = oldText || T('收藏这句', 'この文を保存'); }
+        toast((res && res.error) || T('没存下来，稍后再试', '保存できませんでした。後でもう一度'));
       }
     }).catch(function () {
-      if (btn) { btn.disabled = false; btn.textContent = oldText || '收藏这句'; }
-      toast('没存下来，稍后再试');
+      if (btn) { btn.disabled = false; btn.textContent = oldText || T('收藏这句', 'この文を保存'); }
+      toast(T('没存下来，稍后再试', '保存できませんでした。後でもう一度'));
     });
   }
   function buildActs(row, actions) {
@@ -1166,16 +1349,59 @@
     });
     row.appendChild(bar);
   }
-  function blockSaveOpts(b, parsed) {
-    var opts = { lang: parsed.dir === 'zh2ja' ? 'zh' : 'ja', zh: b.translation || '', explain: b.explain || '' };
-    var vb = null;
-    if (parsed.verify && parsed.verify.blocks) {
-      parsed.verify.blocks.forEach(function (rb) { if (String(rb.id) === String(b.id)) vb = rb; });
+  function provText(turn, verifyRes) {
+    var r = turn || {};
+    var requested = r.model || (r.requestedGen === 'doubao' ? 'doubao' : (r.requestedGen === 'qwen' ? 'qwen' : 'auto'));
+    var gen = r.gen === 'doubao' ? 'doubao' : 'qwen';
+    var genName = gen === 'doubao' ? T('豆包', '豆包') : 'Qwen';
+    var head;
+    if (requested === 'doubao') head = T('手动：豆包生成', '手動：豆包生成');
+    else if (requested === 'qwen') head = T('手动：Qwen 生成', '手動：Qwen 生成');
+    else if (r.fellBack) head = T('自动：豆包不可用，已回退 Qwen 生成', '自動：豆包が使えず Qwen 生成に戻りました');
+    else head = T('自动：', '自動：') + genName + T(' 生成', ' 生成');
+    var expectVerify = gen === 'doubao' ? 'Qwen' : T('豆包', '豆包');
+    var verify;
+    if (verifyRes) {
+      verify = verifyRes.degraded
+        ? T('仅词典核对', '辞書のみで確認')
+        : ((String(verifyRes.verifier || '').indexOf('qwen') >= 0 ? 'Qwen' : T('豆包', '豆包')) + T(' + 词典', ' + 辞書'));
+    } else {
+      verify = expectVerify + T(' + 词典', ' + 辞書');
     }
-    if (vb && (vb.status === 'verified' || vb.status === 'dict_checked')) opts.reading = vb.reading || b.reading || '';
-    return opts;
+    return head + T(' · 核对：', ' · 確認：') + verify;
   }
-  function appendBlockReply(parsed) {
+  function provDetail(turn) {
+    var r = turn || {};
+    var requested = r.model || 'auto';
+    var d = COPY.provDetail || {};
+    return pair(d[requested] || d.auto || ['', '']);
+  }
+  function appendProv(row, turn) {
+    var box = document.createElement('div');
+    box.className = 'msg-prov';
+    var line = document.createElement('span');
+    line.className = 'prov-line';
+    var txt = document.createElement('span');
+    txt.className = 'prov-text';
+    txt.textContent = provText(turn, turn.parsed && turn.parsed.verify);
+    line.appendChild(txt);
+    var det = document.createElement('details');
+    var sm = document.createElement('summary');
+    sm.textContent = T('本次怎么生成', '今回の生成方法');
+    var body = document.createElement('div');
+    body.className = 'msg-prov-body';
+    body.textContent = provDetail(turn);
+    det.appendChild(sm); det.appendChild(body);
+    line.appendChild(det);
+    box.appendChild(line);
+    row.appendChild(box);
+    return box;
+  }
+  function updateProv(row, turn, verifyRes) {
+    var txt = row && row.querySelector('.msg-prov .prov-text');
+    if (txt) txt.textContent = provText(turn, verifyRes);
+  }
+  function appendBlockReply(parsed, turn) {
     var thread = $('#thread');
     var empty = thread.querySelector('.as-empty');
     if (empty) empty.remove();
@@ -1184,25 +1410,16 @@
     var bubble = document.createElement('div');
     bubble.className = 'jpchat-bubble rd-bubble';
     RD.renderBlocks(bubble, parsed);
-    var cards = bubble.querySelectorAll('.rd-block');
-    (parsed.blocks || []).forEach(function (b, i) {
-      var card = cards[i], text = String(b.source || '').trim();
-      if (!card || !text) return;
-      var head = card.querySelector('.rd-head');
-      if (!head) { head = document.createElement('div'); head.className = 'rd-head'; card.insertBefore(head, card.firstChild); }
-      var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'as-save-one'; btn.textContent = '收藏这句';
-      btn.title = '存进「我的句子」';
-      btn.addEventListener('click', function (e) { e.stopPropagation(); quickSave(btn, text, blockSaveOpts(b, parsed)); });
-      head.appendChild(btn);
-    });
     row.appendChild(bubble);
-    buildActs(row, replyActions(state.turns[state.turns.length - 1]));
+    if (turn) {
+      buildActs(row, replyActions(turn));
+      appendProv(row, turn);
+    }
     thread.appendChild(row);
     scrollThread();
     return { row: row, bubble: bubble };
   }
-  function appendPlainReply(text, actions) {
+  function appendPlainReply(text, turn) {
     var thread = $('#thread');
     var empty = thread.querySelector('.as-empty');
     if (empty) empty.remove();
@@ -1210,33 +1427,17 @@
     row.className = 'jpchat-row is-bot';
     var bubble = document.createElement('div');
     bubble.className = 'jpchat-bubble as-plain';
-    var raw = String(text || '').replace(/\r\n?/g, '\n');
-    var paras = raw.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!paras.length) paras = [raw];
-    paras.forEach(function (par) {
-      var sents = RD && RD.splitSentences ? RD.splitSentences(par) : [par];
-      if (!sents.length) sents = [par];
-      sents.forEach(function (sent) {
-        var line = document.createElement('div');
-        line.className = 'as-line';
-        var sp = document.createElement('span');
-        sp.className = 'as-line-t';
-        sp.textContent = sent;
-        var btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'as-save-one'; btn.textContent = '收藏这句';
-        btn.title = '存进「我的句子」';
-        btn.addEventListener('click', function () { quickSave(btn, sent, { lang: guessLang(sent) }); });
-        line.appendChild(sp); line.appendChild(btn);
-        bubble.appendChild(line);
-      });
-    });
+    if (window.JPAsRender) window.JPAsRender.fillProse(bubble, text);
     row.appendChild(bubble);
-    buildActs(row, actions);
+    if (turn) {
+      buildActs(row, replyActions(turn));
+      appendProv(row, turn);
+    }
     thread.appendChild(row);
     scrollThread();
     return row;
   }
-  function runVerify(row, bubble, parsed, r) {
+  function runVerify(row, bubble, parsed, r, turn) {
     if (!RD || !RD.verifyBlocks || !token()) return;
     var seq = ++verifySeq;
     var blocks = parsed.blocks.map(function (b) {
@@ -1249,6 +1450,7 @@
       parsed.verify = res;
       parsed.chosen = parsed.chosen || {};
       RD.applyVerify(bubble, res, { uid: 'm' + seq, onChoose: function (id, reading) { parsed.chosen[id] = reading; } });
+      updateProv(row, turn || {}, res);
     });
   }
   function openSave(turn) {
@@ -1257,10 +1459,10 @@
   function replyActions(turn) {
     var acts = [];
     var s = targetSentence();
-    if (s) acts.push({ label: '练这句', onClick: function () { goType(s); } });
-    acts.push({ label: '存到我的句子', onClick: function () { openSave(turn); } });
+    if (s) acts.push({ label: T('练这句', 'この文を練習'), onClick: function () { goType(s); } });
+    acts.push({ label: T('存到我的句子', 'マイ文庫に保存'), onClick: function () { openSave(turn); } });
     var href = state.ctx ? openHref(state.ctx) : '';
-    if (href) acts.push({ label: '回原文', onClick: function () { location.href = href; } });
+    if (href) acts.push({ label: T('回原文', '原文へ戻る'), onClick: function () { location.href = href; } });
     return acts;
   }
   function goType(text) {
@@ -1310,16 +1512,18 @@
   function renderQuota() {
     var full = state.used >= state.max;
     var qt = $('#quotaText');
-    if (qt) qt.textContent = '今日提问 ' + (state.loaded ? state.used : '—') + '/' + state.max;
+    if (qt) qt.textContent = T('今日提问 ', '今日の質問 ') + (state.loaded ? state.used : '—') + '/' + state.max;
     var input = $('#chatInput'), sendBtn = $('#chatSend');
     if (input) {
       input.disabled = full;
-      input.placeholder = full ? '今天的提问次数用完了，明天再来。'
-        : (state.ctx ? '问这一句的意思、语法或换个说法…' : '贴一句日文或中文，或者直接问…');
+      input.placeholder = full ? T('今天的提问次数用完了，明天再来。', '今日の質問回数を使い切りました。また明日。')
+        : (state.ctx ? T('问这一句的意思、语法或换个说法…', 'この文の意味・文法・別の言い方を聞く…')
+          : T('贴一句日文或中文，或者直接问…', '日本語か中国語の文を貼るか、そのまま質問…'));
     }
     if (sendBtn) sendBtn.disabled = full || state.busy;
     var hint = $('#asHintKey');
-    if (hint) hint.textContent = full ? '今天的提问次数用完了，明天再来' : 'Enter 发送 · Shift+Enter 换行 · 回答一次给出整段';
+    if (hint) hint.textContent = full ? T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')
+      : T('Enter 发送 · Shift+Enter 换行 · 回答一次给出整段', 'Enter で送信 · Shift+Enter で改行 · 回答は一度にまとめて');
   }
   function loadQuota() {
     if (!token()) return;
@@ -1351,15 +1555,55 @@
     renderChips();
     renderQuota();
   }
+  function paintThread() {
+    var thread = $('#thread');
+    if (!state.turns.length) { showEmpty(); return; }
+    thread.textContent = '';
+    state.turns.forEach(function (turn, i) {
+      appendMsg('user', turn.q);
+      if (turn.parsed) {
+        var ref = appendBlockReply(turn.parsed, turn);
+        if (turn.parsed.verify) {
+          RD.applyVerify(ref.bubble, turn.parsed.verify, {
+            uid: 're' + i, onChoose: function (id, reading) {
+              turn.parsed.chosen = turn.parsed.chosen || {};
+              turn.parsed.chosen[id] = reading;
+            }
+          });
+        }
+      } else {
+        appendPlainReply(turn.reply, turn);
+      }
+    });
+  }
+  function appendError(r, q, model) {
+    var msg = T('提问失败：', '質問に失敗：') + ((r && r.error) || '');
+    var acts = [];
+    if (model === 'doubao') {
+      msg = T('豆包没有返回结果，已停止（不会静默换成别的模型）。可以改用自动再问一次。',
+        '豆包から応答がありませんでした（黙って別モデルに切り替えません）。自動に戻してもう一度聞けます。');
+      acts.push({
+        label: T('改用自动', '自動に切り替える'),
+        onClick: function () {
+          state.model = 'auto';
+          writeModel('auto');
+          var sel = $('#asModel'); if (sel) sel.value = 'auto';
+          toast(T('已切到自动，正在重新提问', '自動に切り替え、もう一度質問します'));
+          send(q);
+        }
+      });
+    }
+    appendMsg('bot', msg, acts);
+  }
   function send(q) {
     q = String(q || '').trim();
     if (!q || state.busy) return;
-    if (state.used >= state.max) { toast('今天的提问次数用完了，明天再来'); return; }
-    if (typeof JPChat === 'undefined') { toast('聊天脚本没有加载，请刷新页面再试'); return; }
+    if (state.used >= state.max) { toast(T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')); return; }
+    if (typeof JPChat === 'undefined') { toast(T('聊天脚本没有加载，请刷新页面再试', 'チャットスクリプトが読み込めません。更新して再試行')); return; }
     state.busy = true;
     state.msgs.push({ role: 'user', text: q });
     appendMsg('user', q);
-    var pending = appendMsg('bot', '正在想…');
+    var pending = appendMsg('bot', T('正在想…', '考えています…'));
     pending.classList.add('is-pending');
     var my = ++state.seq;
     var input = $('#chatInput');
@@ -1368,7 +1612,11 @@
     renderChips();
     renderQuota();
     var ctx = buildChatContext();
-    JPChat.ask({ apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx, format: 'blocks' })
+    var model = state.model === 'qwen' || state.model === 'doubao' ? state.model : 'auto';
+    JPChat.ask({
+      apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx,
+      format: 'blocks', gen: model === 'auto' ? '' : model
+    })
       .then(function (r) {
         if (my !== state.seq) return;
         pending.remove();
@@ -1376,7 +1624,7 @@
         if (!r.ok) {
           if (r.status === 401) { clearToken(); showGate(); return; }
           if (r.status === 429) state.used = state.max;
-          appendMsg('bot', '提问失败：' + r.error);
+          appendError(r, q, model);
           renderChips();
           renderQuota();
           return;
@@ -1387,14 +1635,18 @@
         else state.used = Math.min(state.max, state.used + 1);
         state.loaded = true;
         var parsed = RD ? RD.parseFourFieldBlocks(r.reply, { dir: RD.detectDir(r.reply) }) : null;
-        var turn = { q: q, reply: r.reply, ctx: state.ctx, parsed: parsed && parsed.complete && parsed.blocks.length ? parsed : null };
+        var turn = {
+          q: q, reply: r.reply, ctx: state.ctx, model: model,
+          requestedGen: model === 'auto' ? '' : model,
+          gen: r.gen === 'doubao' ? 'doubao' : 'qwen', fellBack: !!r.fellBack,
+          parsed: parsed && parsed.complete && parsed.blocks.length ? parsed : null
+        };
         state.turns.push(turn);
-        var acts = replyActions(turn);
         if (turn.parsed) {
-          var ref = appendBlockReply(parsed);
-          runVerify(ref.row, ref.bubble, parsed, r);
+          var ref = appendBlockReply(parsed, turn);
+          runVerify(ref.row, ref.bubble, parsed, r, turn);
         } else {
-          appendPlainReply(r.reply, acts);
+          appendPlainReply(r.reply, turn);
         }
         renderChips();
         renderQuota();
@@ -1408,7 +1660,7 @@
     state.scope = scope;
     resetThread();
     renderContext();
-    toast('已换成「' + scopeLabel(scope) + '」，开始新对话');
+    toast(T('已换成「', '「') + scopeLabel(scope) + T('」，开始新对话', '」に切り替え、新しい会話を始めます'));
   }
   function clearContext() {
     state.ctx = null;
@@ -1427,12 +1679,25 @@
 
   /* ---------- 绑定 ---------- */
   function bind() {
+    var sel = $('#asModel');
+    if (sel) {
+      sel.value = state.model;
+      sel.addEventListener('change', function () {
+        var v = sel.value === 'qwen' || sel.value === 'doubao' ? sel.value : 'auto';
+        state.model = v;
+        writeModel(v);
+        toast(T('后续提问使用：', 'これからの質問：') + (v === 'auto' ? T('自动', '自動') : (v === 'qwen' ? 'Qwen' : T('豆包', '豆包'))));
+      });
+    }
     $('#chatForm').addEventListener('submit', function (ev) { ev.preventDefault(); send($('#chatInput').value); });
     $('#chatInput').addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('#chatInput').value); }
     });
     $('#chatInput').addEventListener('input', autoGrow);
-    $('#asNew').addEventListener('click', function () { if (state.msgs.length && !confirm('清空当前对话？')) return; resetThread(); });
+    $('#asNew').addEventListener('click', function () {
+      if (state.msgs.length && !confirm(T('清空当前对话？', '今の会話を消しますか？'))) return;
+      resetThread();
+    });
     $('#ctxClear').addEventListener('click', clearContext);
     $('#thread').addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-q]') : null;
@@ -1443,8 +1708,17 @@
       var open = !col.classList.contains('is-open');
       col.classList.toggle('is-open', open);
       this.setAttribute('aria-expanded', String(open));
-      $('#ctxTgIco').textContent = open ? '收起 ▴' : '展开 ▾';
+      $('#ctxTgIco').textContent = open ? T('收起 ▴', '閉じる ▴') : T('展开 ▾', '開く ▾');
     });
+    if (UI && UI.onChange) {
+      UI.onChange(function () {
+        if (state.busy) return;
+        renderContext();
+        renderChips();
+        renderQuota();
+        paintThread();
+      });
+    }
     window.addEventListener('resize', fitNav);
   }
 
@@ -1472,6 +1746,8 @@
   var JC = window.JPCards;
   var RD = window.JPReading;
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  var UI = window.UI;
+  function T(zh, ja) { return (UI && UI.t) ? UI.t(zh, ja) : zh; }
   var dlg = $('#asSaveDlg');
   if (!dlg || !JC) return;
 
@@ -1570,7 +1846,7 @@
   }
 
   /* ---------- 渲染 ---------- */
-  function langLabel(v) { return v === 'zh' ? '中文' : '日语'; }
+  function langLabel(v) { return v === 'zh' ? T('中文', '中国語') : T('日语', '日本語'); }
   function statusText(s) { return (RD && RD.statusLabel && RD.statusLabel(s)) || s || ''; }
 
   function buildRow(r) {
@@ -1591,28 +1867,28 @@
     });
     langSel.addEventListener('change', function () { r.lang = langSel.value; r.manual = true; paintCount(); });
     head.appendChild(langSel);
-    var editBtn = el('button', 'as-srow-tag', '改标签');
+    var editBtn = el('button', 'as-srow-tag', T('改标签', 'ラベル'));
     editBtn.type = 'button';
     head.appendChild(editBtn);
     li.appendChild(head);
 
     var ta = document.createElement('textarea');
     ta.className = 'as-srow-text'; ta.rows = 1; ta.maxLength = 2000; ta.value = r.text || '';
-    ta.setAttribute('aria-label', '原文');
+    ta.setAttribute('aria-label', T('原文', '原文'));
     ta.addEventListener('input', function () { r.text = ta.value; r.editedText = true; });
     li.appendChild(ta);
 
     var tr = document.createElement('input');
     tr.className = 'as-srow-zh'; tr.type = 'text'; tr.maxLength = 4000; tr.value = r.zh || '';
-    tr.placeholder = r.lang === 'zh' ? '日语译文（可留空）' : '中文意思（可留空）';
-    tr.setAttribute('aria-label', r.lang === 'zh' ? '日语译文' : '中文意思');
+    tr.placeholder = r.lang === 'zh' ? T('日语译文（可留空）', '日本語訳（空でも可）') : T('中文意思（可留空）', '中国語の意味（空でも可）');
+    tr.setAttribute('aria-label', r.lang === 'zh' ? T('日语译文', '日本語訳') : T('中文意思', '中国語の意味'));
     tr.addEventListener('input', function () { r.zh = tr.value; });
     li.appendChild(tr);
 
     var rd = document.createElement('input');
     rd.className = 'as-srow-read'; rd.type = 'text'; rd.maxLength = 2000; rd.value = r.readingField || '';
-    rd.placeholder = r.lang === 'zh' ? '拼音（可留空）' : '假名（可留空）';
-    rd.setAttribute('aria-label', r.lang === 'zh' ? '拼音' : '假名');
+    rd.placeholder = r.lang === 'zh' ? T('拼音（可留空）', 'ピンイン（空でも可）') : T('假名（可留空）', '読み（空でも可）');
+    rd.setAttribute('aria-label', r.lang === 'zh' ? T('拼音', 'ピンイン') : T('假名', '読み'));
     rd.addEventListener('input', function () {
       r.readingField = rd.value; r.manual = !!rd.value; r.pick = '';
       if (r.readingField) markManual(li, r);
@@ -1626,7 +1902,7 @@
     if (r.explain) {
       var det = document.createElement('details');
       det.className = 'as-srow-exp';
-      var sm = el('summary', '', '解说预览');
+      var sm = el('summary', '', T('解说预览', '解説プレビュー'));
       det.appendChild(sm);
       det.appendChild(el('p', '', r.explain));
       li.appendChild(det);
@@ -1634,10 +1910,10 @@
 
     var tagBox = el('div', 'as-srow-own');
     tagBox.hidden = true;
-    [['author', '作者', 60], ['genre', '体裁', 20], ['srcName', '来源名', 120]].forEach(function (cfg) {
+    [['author', T('作者', '著者'), 60], ['genre', T('体裁', 'ジャンル'), 20], ['srcName', T('来源名', '出典名'), 120]].forEach(function (cfg) {
       var lab = el('label', '', cfg[1]);
       var inp = document.createElement('input');
-      inp.type = 'text'; inp.maxLength = cfg[2]; inp.placeholder = '不改就用批量值';
+      inp.type = 'text'; inp.maxLength = cfg[2]; inp.placeholder = T('不改就用批量值', '変えなければ一括の値');
       inp.value = r.own[cfg[0]] || '';
       inp.addEventListener('input', function () {
         r.own[cfg[0]] = inp.value; r.ownTouched = true;
@@ -1657,7 +1933,7 @@
   function markManual(li, r) {
     var box = $('.as-srow-v', li);
     if (box) box.textContent = '';
-    if (box) box.appendChild(el('span', 'rd-badge is-user_verified', '你选的'));
+    if (box) box.appendChild(el('span', 'rd-badge is-user_verified', T('你选的', 'あなたの選択')));
     r.pick = '';
   }
 
@@ -1705,7 +1981,7 @@
       if (cb.checked && rd && !rd.value && r.readingField) rd.value = r.readingField;
     });
     lab.appendChild(cb);
-    lab.appendChild(el('span', '', '按此读音保存'));
+    lab.appendChild(el('span', '', T('按此读音保存', 'この読みで保存')));
     return lab;
   }
 
@@ -1719,8 +1995,8 @@
     $('#asSaveTabAsk').setAttribute('aria-selected', String(curTab === 'ask'));
     if (!rows.length) {
       list.appendChild(el('p', 'as-dlg-empty', curTab === 'reply'
-        ? '这条回答里没找到能收藏的句子。可以复制文本，或换个问法要例句。'
-        : '这次提问里没有可收藏的句子。'));
+        ? T('这条回答里没找到能收藏的句子。可以复制文本，或换个问法要例句。', 'この回答に保存できる文が見つかりませんでした。コピーするか、例文を求めて聞き直してください。')
+        : T('这次提问里没有可收藏的句子。', 'この質問に保存できる文はありません。')));
     } else {
       rows.forEach(function (r) { list.appendChild(buildRow(r)); });
     }
@@ -1735,9 +2011,9 @@
   function paintCount() {
     var n = checkedRows().length;
     var go = $('#asSaveGo');
-    if (go) go.textContent = n ? '存到我的句子 (' + n + ')' : '存到我的句子';
+    if (go) go.textContent = n ? T('存到我的句子 (', 'マイ文庫に保存 (') + n + ')' : T('存到我的句子', 'マイ文庫に保存');
     var c = $('#asSaveCount');
-    if (c) c.textContent = '已选 ' + n + ' 句';
+    if (c) c.textContent = T('已选 ', '選択済み ') + n + T(' 句', ' 文');
   }
 
   function fillDatalist(id, values) {
@@ -1809,8 +2085,8 @@
     tabs = { reply: replyRows, ask: askRows };
     curTab = replyRows.length ? 'reply' : (askRows.length ? 'ask' : 'reply');
     batch.author = String(ctx.author || '').slice(0, 60);
-    batch.genre = String(ctx.genre || '例句').slice(0, 20) || '例句';
-    batch.srcName = '双语助手';
+    batch.genre = String(ctx.genre || T('例句', '例文')).slice(0, 20) || T('例句', '例文');
+    batch.srcName = T('双语助手', 'バイリンガル助手');
     $('#asSaveAuthor').value = batch.author;
     $('#asSaveGenre').value = batch.genre;
     $('#asSaveSrcName').value = batch.srcName;
@@ -1899,16 +2175,16 @@
   function doSave() {
     var rows = checkedRows();
     var msg = $('#asSaveMsg');
-    if (!rows.length) { msg.textContent = '先勾选至少一句。'; return; }
+    if (!rows.length) { msg.textContent = T('先勾选至少一句。', '先に一文以上選んでください。'); return; }
     var drafts = [];
     rows.forEach(function (r) {
       var d = buildDraft(r);
       if (String(d.text || '').trim()) drafts.push(d);
     });
-    if (!drafts.length) { msg.textContent = '勾选的句子是空的。'; return; }
+    if (!drafts.length) { msg.textContent = T('勾选的句子是空的。', '選んだ文が空です。'); return; }
     var go = $('#asSaveGo');
     go.disabled = true;
-    msg.textContent = '正在保存…';
+    msg.textContent = T('正在保存…', '保存中…');
     JC.saveDrafts(drafts).then(function (res) {
       go.disabled = false;
       if (res && res.ok) {
@@ -1918,11 +2194,11 @@
         return;
       }
       if (res && res.code === 'cards_full') {
-        msg.textContent = '我的句子已满 2000 句，先去资料池删一些再存。';
+        msg.textContent = T('我的句子已满 2000 句，先去资料池删一些再存。', 'マイ文庫がいっぱいです（2000 文）。先に資料庫でいくつか削除してください。');
         return;
       }
       if (res && res.status === 401) {
-        msg.textContent = '登录已过期，请重新登录后再存。';
+        msg.textContent = T('登录已过期，请重新登录后再存。', 'ログインの期限が切れました。再度ログインしてから保存してください。');
         return;
       }
       if (res && res.failed) {
@@ -1930,7 +2206,7 @@
         showSavedToast(drafts.length, resultHref, 'pending');
         return;
       }
-      msg.textContent = (res && res.error) || '没存下来，稍后再试。';
+      msg.textContent = (res && res.error) || T('没存下来，稍后再试。', '保存できませんでした。後でもう一度。');
     });
   }
 
@@ -1939,20 +2215,22 @@
     if (!t) return;
     t.textContent = '';
     var head = mode === 'pending'
-      ? '已存到这台设备，联网后会自动同步。'
-      : (mode === 'local' ? '已存到这台设备，登录后跟账号同步。' : '已存到我的句子' + (n ? '（' + n + ' 句）' : '') + '。');
+      ? T('已存到这台设备，联网后会自动同步。', 'この端末に保存しました。オンラインで自動同期します。')
+      : (mode === 'local'
+        ? T('已存到这台设备，登录后跟账号同步。', 'この端末に保存しました。ログインするとアカウントと同期します。')
+        : T('已存到我的句子', 'マイ文庫に保存しました') + (n ? T('（', '（') + n + T(' 句）', ' 文）') : '') + '。');
     t.appendChild(document.createTextNode(head));
     var a = document.createElement('a');
     a.href = href || './pool.html#mine';
-    a.textContent = '去看看 →';
-    a.style.marginLeft = '6px';
-    a.style.color = 'inherit';
-    a.style.textDecoration = 'underline';
+    a.textContent = T('去看看 →', '見に行く →');
     t.appendChild(a);
     t.hidden = false;
-    t.classList.add('show');
+    t.classList.add('show', 'has-action');
     clearTimeout(showSavedToast._t);
-    showSavedToast._t = setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.hidden = true; }, 200); }, 7000);
+    showSavedToast._t = setTimeout(function () {
+      t.classList.remove('show', 'has-action');
+      setTimeout(function () { t.hidden = true; }, 200);
+    }, 7000);
   }
 
   function close() {

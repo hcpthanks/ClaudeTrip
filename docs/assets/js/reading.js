@@ -26,11 +26,22 @@
     ja2zh: { source: '日文原文', reading: '日文假名', explain: '日语解说', translation: '中文意思' },
     zh2ja: { source: '中文原文', reading: '中文拼音', explain: '中文解说', translation: '日语意思' }
   };
+  var LABELS_JA = {
+    ja2zh: { source: '日本語原文', reading: '日本語の読み', explain: '日本語の解説', translation: '中国語の意味' },
+    zh2ja: { source: '中国語原文', reading: '中国語のピンイン', explain: '中国語の解説', translation: '日本語の意味' }
+  };
 
   var STATUS = {
     verified: '已核', dict_checked: '词典已核', likely: '较可信',
     ambiguous: '待确认', unverified: '未核', user_verified: '你选的'
   };
+  var STATUS_JA = {
+    verified: '確認済み', dict_checked: '辞書で確認', likely: '有力',
+    ambiguous: '要確認', unverified: '未確認', user_verified: 'あなたの選択'
+  };
+  function uiLang() { return (window.UI && window.UI.lang) ? window.UI.lang() : 'zh'; }
+  function T(zh, ja) { return uiLang() === 'ja' ? ja : zh; }
+  function labelsFor(dir) { return (uiLang() === 'ja' ? LABELS_JA : LABELS)[dir] || (uiLang() === 'ja' ? LABELS_JA.ja2zh : LABELS.ja2zh); }
 
   function aliasMap(dir) {
     var table = FIELD_ALIASES[dir] || FIELD_ALIASES.ja2zh;
@@ -192,7 +203,7 @@
   }
 
   function renderBlocks(container, parsed) {
-    var labels = LABELS[parsed.dir] || LABELS.ja2zh;
+    var labels = labelsFor(parsed.dir);
     container.textContent = '';
     container.className = (container.className ? container.className + ' ' : '') + 'rd-wrap';
     if (parsed.preamble) container.appendChild(el('p', 'rd-pre', parsed.preamble));
@@ -217,14 +228,17 @@
     return container;
   }
 
-  function statusLabel(s) { return STATUS[s] || STATUS.unverified; }
+  function statusLabel(s) {
+    return (uiLang() === 'ja' ? STATUS_JA : STATUS)[s] || T(STATUS.unverified, STATUS_JA.unverified);
+  }
 
   function sourcesText(arr) {
     if (!arr || !arr.length) return '';
     return arr.join('+');
   }
 
-  /* 核对结果挂到对应的 .rd-block 上；不自动改写原栏（enforce=0），由用户点「采用此读音」。 */
+  /* 核对结果挂到对应的 .rd-block 上；不自动改写原栏（enforce=0），由用户点「采用此读音」。
+     默认只展示一个推荐读法 + 状态徽章；其他读法折叠在 details 里。 */
   function applyVerify(container, res, opts) {
     var o = opts || {};
     if (!res || !res.ok || !res.blocks) return;
@@ -240,46 +254,52 @@
       box.dataset.status = rb.status || 'unverified';
       var top = el('div', 'rd-vtop');
       top.appendChild(el('span', 'rd-badge is-' + (rb.status || 'unverified'), statusLabel(rb.status)));
-      if (res.degraded) top.appendChild(el('span', 'rd-degd', '仅词典核对'));
-      else if (res.verifier) top.appendChild(el('span', 'rd-by', '核对：' + res.verifier));
-      if (res.cacheHit) top.appendChild(el('span', 'rd-by', '缓存'));
+      if (res.degraded) top.appendChild(el('span', 'rd-degd', T('仅词典核对', '辞書のみで確認')));
+      else if (res.verifier) top.appendChild(el('span', 'rd-by', T('核对：', '確認：') + res.verifier));
+      if (res.cacheHit) top.appendChild(el('span', 'rd-by', T('缓存', 'キャッシュ')));
       box.appendChild(top);
       if (rb.issues && rb.issues.length) {
         box.appendChild(el('p', 'rd-issue', rb.issues.join('；')));
       }
-      var optsArr = rb.options || [];
-      if (optsArr.length) {
-        var list = el('div', 'rd-opts');
-        optsArr.forEach(function (op, k) {
-          var lab = el('label', 'rd-opt' + (k === 0 ? ' is-default' : '') + (op.gated ? ' is-gated' : ''));
-          var input = document.createElement('input');
-          input.type = 'radio';
-          input.name = 'rdopt-' + (o.uid || 'b') + '-' + (rb.id || idx);
-          input.value = op.reading || '';
-          input.checked = !!op.default;
-          input.dataset.block = rb.id || String(idx + 1);
-          lab.appendChild(input);
-          var txt = el('span', 'rd-opt-t', (op.reading || '') + (op.reading ? ' ' : ''));
-          if (op.label) txt.appendChild(el('em', 'rd-opt-l', op.label));
-          if (op.sources && op.sources.length) txt.appendChild(el('small', 'rd-opt-s', sourcesText(op.sources)));
-          lab.appendChild(txt);
-          list.appendChild(lab);
-        });
-        box.appendChild(list);
-        var btn = el('button', 'rd-adopt', '采用此读音');
+      var optsArr = (rb.options || []).filter(function (op) { return op && op.reading; });
+      var rec = null;
+      optsArr.forEach(function (op) { if (!rec && op.default) rec = op; });
+      if (!rec && optsArr.length) rec = optsArr[0];
+      if (rec) {
+        var one = el('p', 'rd-one');
+        one.appendChild(el('span', 'rd-one-l', T('推荐读法', 'おすすめの読み')));
+        one.appendChild(document.createTextNode(rec.reading));
+        if (rec.label) one.appendChild(el('span', 'rd-one-note', rec.label));
+        box.appendChild(one);
+        var alts = optsArr.filter(function (op) { return op.reading !== rec.reading; });
+        if (alts.length) {
+          var det = el('details', 'rd-more');
+          det.appendChild(el('summary', null, T('其他读法 (', '他の読み (') + alts.length + ')'));
+          var body = el('div', 'rd-more-body');
+          var ul = el('ul', 'rd-alt');
+          alts.forEach(function (op) {
+            var li = el('li');
+            li.appendChild(document.createTextNode(op.reading));
+            if (op.label) li.appendChild(el('em', 'rd-alt-l', op.label));
+            if (op.sources && op.sources.length) li.appendChild(el('small', 'rd-alt-s', sourcesText(op.sources)));
+            ul.appendChild(li);
+          });
+          body.appendChild(ul);
+          det.appendChild(body);
+          box.appendChild(det);
+        }
+        var btn = el('button', 'rd-adopt', T('采用此读音', 'この読みを採用'));
         btn.type = 'button';
         btn.addEventListener('click', function () {
-          var checked = list.querySelector('input:checked');
-          if (!checked) return;
           box.dataset.status = 'user_verified';
           var badge = box.querySelector('.rd-badge');
           if (badge) { badge.textContent = statusLabel('user_verified'); badge.className = 'rd-badge is-user_verified'; }
-          if (typeof o.onChoose === 'function') o.onChoose(rb.id || String(idx + 1), checked.value);
+          if (typeof o.onChoose === 'function') o.onChoose(rb.id || String(idx + 1), rec.reading);
         });
         box.appendChild(btn);
       }
       if (rb.rejected && rb.rejected.length) {
-        box.appendChild(el('p', 'rd-rej', '原读法：' + rb.rejected.join(' / ')));
+        box.appendChild(el('p', 'rd-rej', T('原读法：', '元の読み：') + rb.rejected.join(' / ')));
       }
       card.appendChild(box);
     });

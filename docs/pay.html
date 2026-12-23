@@ -241,6 +241,12 @@
       var h = html[k].getAttribute('data-' + l + '-html');
       if (h != null) html[k].innerHTML = h;
     }
+    /* 旧页面沿用的简写属性：data-zh-aria / data-ja-aria → aria-label */
+    var ariaShort = document.querySelectorAll('[data-zh-aria], [data-ja-aria]');
+    for (var a2 = 0; a2 < ariaShort.length; a2++) {
+      var av = ariaShort[a2].getAttribute('data-' + l + '-aria');
+      if (av != null) ariaShort[a2].setAttribute('aria-label', av);
+    }
     // option / 动态按钮：两种语言都是属性，直接换文本
     var dual = document.querySelectorAll('[data-zh][data-ja]');
     for (var d = 0; d < dual.length; d++) {
@@ -459,8 +465,8 @@
         </tr>
         <tr>
           <td><span data-zh>打字练习</span><span data-ja>タイピング</span></td>
-          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>免费，不限次</span><span data-ja>無料・回数制限なし</span></td>
-          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>不单独卖（每天最多提交 2000 次，防刷上限）</span><span data-ja>単独販売なし（一日の送信は最大 2000 回）</span></td>
+          <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>游客 10 句/日；注册 / 试用 20 句/日</span><span data-ja>ゲスト 1 日 10 文；登録・試用は 1 日 20 文</span></td>
+          <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 1000 句/日</span><span data-ja>定期券 1 日 1000 文</span></td>
         </tr>
         <tr>
           <td><span data-zh>精听转写</span><span data-ja>精聴の転写</span></td>

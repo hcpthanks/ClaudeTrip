@@ -165,6 +165,12 @@
       var h = html[k].getAttribute('data-' + l + '-html');
       if (h != null) html[k].innerHTML = h;
     }
+    /* 旧页面沿用的简写属性：data-zh-aria / data-ja-aria → aria-label */
+    var ariaShort = document.querySelectorAll('[data-zh-aria], [data-ja-aria]');
+    for (var a2 = 0; a2 < ariaShort.length; a2++) {
+      var av = ariaShort[a2].getAttribute('data-' + l + '-aria');
+      if (av != null) ariaShort[a2].setAttribute('aria-label', av);
+    }
     // option / 动态按钮：两种语言都是属性，直接换文本
     var dual = document.querySelectorAll('[data-zh][data-ja]');
     for (var d = 0; d < dual.length; d++) {

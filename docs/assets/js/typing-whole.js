@@ -114,6 +114,16 @@
       return;
     }
     var exp = TE().splitGraphemes(TE().normalize(s.current.display, s.current.grading_config), "zh");
+    var input = $("tyInput");
+    if (s.lang === "zh" && s.wh) {
+      evaluateZh(input);
+      text = input.value;
+    }
+    if (s.lang === "zh" && s.wh && s.wh.badKey) {
+      host.setHint(T("这个字不对，退格改一下；改对才继续。", "この字が違います。消して直すと進めます。"), "warn");
+    } else if (s.lang === "zh") {
+      host.setHint(host.defaultHint ? host.defaultHint() : T("用中文输入法（拼音等）把整句打出来，再点「提交」或按 Enter。", "中国語 IME（ピンインなど）で文を打ち、「提出」か Enter。"), "normal");
+    }
     var typed = TE().splitGraphemes(TE().normalize(text || "", s.current.grading_config), "zh");
     $("tyZhCount").textContent = T("已输入 " + typed.length + " / " + exp.length + " 字",
       "入力済み " + typed.length + " / " + exp.length + " 文字");
@@ -130,7 +140,7 @@
     var typed = TE().splitGraphemes(TE().normalize(text || "", cfg), loc);
     var common = 0;
     while (common < typed.length && common < expected.length && typed[common] === expected[common]) common++;
-    var cursor = Math.min(typed.length, expected.length);
+    var mismatch = common < typed.length && common < expected.length;
     var py = s.current.pinyin || null;
     var showPy = !!py && host.hintOn() && s.lang === "zh";
     el.textContent = "";
@@ -144,8 +154,12 @@
       } else {
         var cls = "ty-ch";
         if (gi < common) cls += " is-done";
-        else if (gi === cursor) cls += " is-cur";
-        else if (gi < typed.length) cls += " is-bad";
+        else if (gi === common && common < expected.length) {
+          cls += " is-cur";
+          if (mismatch) cls += " is-bad";
+        } else if (gi === common && common === expected.length && typed.length > expected.length) {
+          cls += " is-bad";
+        }
         sp.className = cls;
         sp.textContent = ch;
         if (showPy) sp.setAttribute("data-py", py[idx] || "");
@@ -156,12 +170,59 @@
     host.fitTarget();
   }
 
+  /* 中文严格纠错：上屏后第一个错字处停住，多余字截掉；退格改对才继续。 */
+  function splitTyped(text, cfg) {
+    var raw = TE().splitGraphemes(String(text || ""), "zh");
+    var norm = [], idxOf = [];
+    raw.forEach(function (ch, i) {
+      TE().splitGraphemes(TE().normalize(ch, cfg), "zh").forEach(function (nc) {
+        if (nc) { norm.push(nc); idxOf.push(i); }
+      });
+    });
+    return { raw: raw, norm: norm, idxOf: idxOf };
+  }
+
+  function evaluateZh(input) {
+    var s = S();
+    if (!s.current) return;
+    var cfg = s.current.grading_config;
+    var expected = TE().splitGraphemes(TE().normalize(s.current.display, cfg), "zh");
+    var z = splitTyped(input.value, cfg);
+    var common = 0;
+    while (common < z.norm.length && common < expected.length && z.norm[common] === expected[common]) common++;
+    var extra = z.norm.length > expected.length;
+    var mismatch = (common < z.norm.length && common < expected.length) || extra;
+    if (!s.wh) s.wh = { errors: 0, badKey: "", badAt: -1 };
+    if (mismatch) {
+      var wrong = z.norm[common] || "";
+      var key = common + "|" + wrong;
+      if (s.wh.badKey !== key) {
+        s.wh.errors = (s.wh.errors || 0) + 1;
+        s.wh.badKey = key;
+      }
+      s.wh.badAt = common;
+      var rawIdx = (common < z.idxOf.length) ? z.idxOf[common] : (z.raw.length - 1);
+      var keep = rawIdx >= 0 ? z.raw.slice(0, rawIdx + 1).join("") : "";
+      if (input.value !== keep) input.value = keep;
+      if (host.flashWrong) host.flashWrong();
+      host.setHint(T("这个字不对，退格改一下；改对才继续。", "この字が違います。消して直すと進めます。"), "warn");
+    } else {
+      s.wh.badKey = "";
+      s.wh.badAt = -1;
+    }
+    return z;
+  }
+
   function submit() {
     var s = S();
     if (!s.current || s.done || !s.whole) return;
     var text = $("tyInput").value;
     if (!text.trim()) {
       host.setHint(T("先输入这句再提交", "文を入力してから提出してください"), "warn");
+      return;
+    }
+    if (s.lang === "zh" && s.wh && s.wh.badKey) {
+      host.setHint(T("这个字不对，退格改一下；改对才继续。", "この字が違います。消して直すと進めます。"), "warn");
       return;
     }
     s.done = true;
@@ -176,10 +237,14 @@
       };
     } else {
       var zs = TE().score(s.current.display, text, "zh", s.current.grading_config);
+      var strictN = (s.wh && s.wh.errors) || 0;
+      var errAll = zs.errors + strictN;
+      var totalAll = Math.max(zs.total || zs.matched || 0, 1);
+      var acc = Math.max(0, 1 - errAll / totalAll) * 100;
       res = {
-        accuracy: zs.accuracy, matched: zs.matched, errors: zs.errors,
+        accuracy: Math.round(acc * 100) / 100, matched: zs.matched, errors: errAll,
         cpm: Math.round(zs.matched / Math.max(ms / 60000, 1e-6)),
-        durationMs: ms, ops: zs.ops
+        durationMs: ms, ops: zs.ops, strictErrors: strictN
       };
     }
     host.showResult(res, text);

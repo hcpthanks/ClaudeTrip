@@ -119,6 +119,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .ty-topstats{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-soft);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .ty-sep{color:var(--muted)}
+.ty-quota{color:var(--muted);font-size:14px;white-space:nowrap}
 .ty-tabs{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:var(--paper);gap:1px}
 .ty-tab{border:0;background:transparent;color:var(--muted);padding:5px 10px;border-radius:7px;
   cursor:pointer;font-size:14px;font-family:inherit;min-height:30px;line-height:1.25}
@@ -353,7 +354,9 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   .ty-page{padding:16px 12px calc(48px + env(safe-area-inset-bottom))}
   .ty-crumbwrap{order:5;flex-basis:100%}
   .ty-top{gap:8px}
-  .ty-stage{padding:16px;border-radius:14px}
+  .ty-stage{padding:12px;border-radius:14px}
+  /* 手机：句子区紧挨输入区，长句区自己滚 */
+  .ty-sentence{max-height:34vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
   .ty-result{padding:18px 16px;border-radius:14px}
   .ty-target{font-size:21px}
   .ty-target.is-long{font-size:18px}
@@ -364,7 +367,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   .ty-themebtn{min-width:44px;min-height:44px}
   .ty-inputbar{position:sticky;bottom:0;z-index:5;background:var(--paper-2);
     padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:8px -4px -8px;border-radius:12px}
-  .ty-inputwrap{margin-top:8px}
+  .ty-inputwrap{margin-top:4px}
   .ty-kbd{display:none}
   /* W94 手写临摹：单列大格 */
   .ty-hand{--hand-cell:min(calc(100vw - 64px), 300px)}
@@ -656,6 +659,12 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       var h = html[k].getAttribute('data-' + l + '-html');
       if (h != null) html[k].innerHTML = h;
     }
+    /* 旧页面沿用的简写属性：data-zh-aria / data-ja-aria → aria-label */
+    var ariaShort = document.querySelectorAll('[data-zh-aria], [data-ja-aria]');
+    for (var a2 = 0; a2 < ariaShort.length; a2++) {
+      var av = ariaShort[a2].getAttribute('data-' + l + '-aria');
+      if (av != null) ariaShort[a2].setAttribute('aria-label', av);
+    }
     // option / 动态按钮：两种语言都是属性，直接换文本
     var dual = document.querySelectorAll('[data-zh][data-ja]');
     for (var d = 0; d < dual.length; d++) {
@@ -746,6 +755,8 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       <span id="tyTopCpm">— CPM</span>
       <span class="ty-sep" id="tyComboSep" aria-hidden="true" hidden>·</span>
       <span id="tyCombo" class="ty-combo" hidden></span>
+      <span class="ty-sep" id="tyQuotaSep" aria-hidden="true" hidden>·</span>
+      <span id="tyQuota" class="ty-quota" hidden></span>
     </div>
     <div class="ty-tabs" id="tyLang" role="group" aria-label="语言">
       <button type="button" class="ty-tab" data-lang="ja" aria-pressed="true" data-zh="日语" data-ja="日本語">日本語</button>
@@ -797,14 +808,13 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
     <section class="ty-stage" id="tyPractice" tabindex="0" hidden>
       <div class="ty-modes" id="tyModes" hidden>
         <span class="ty-modes-label" id="tyModesLabel" data-zh="方式" data-ja="方法">方式</span>
-        <div class="ty-seg" id="tyImSeg" role="group" aria-label="练习方式" hidden>
-          <button type="button" class="ty-tab" data-im="romaji" aria-pressed="true">ローマ字</button>
-          <button type="button" class="ty-tab" data-im="kana" aria-pressed="false">かな</button>
-          <button type="button" class="ty-tab" data-form="hand" aria-pressed="false" data-zh="手写临摹" data-ja="書き写し">手写临摹</button>
-        </div>
-        <div class="ty-seg" id="tyFormSeg" role="group" aria-label="练习方式" hidden>
+        <div class="ty-seg" id="tyFormSeg" role="group" aria-label="练习方式" data-zh-aria-label="练习方式" data-ja-aria-label="練習方法">
           <button type="button" class="ty-tab" data-form="type" aria-pressed="true" data-zh="输入" data-ja="入力">输入</button>
           <button type="button" class="ty-tab" data-form="hand" aria-pressed="false" data-zh="手写临摹" data-ja="書き写し">手写临摹</button>
+        </div>
+        <div class="ty-seg" id="tyImSeg" role="group" aria-label="日语输入方式" data-zh-aria-label="日语输入方式" data-ja-aria-label="日本語の入力方法" hidden>
+          <button type="button" class="ty-tab" data-im="romaji" aria-pressed="true">ローマ字</button>
+          <button type="button" class="ty-tab" data-im="kana" aria-pressed="false">かな</button>
         </div>
         <span class="ty-modes-tip" id="tyModesTip" hidden></span>
         <button type="button" class="ty-switch" id="tyHintToggle" aria-pressed="true">读音提示</button>

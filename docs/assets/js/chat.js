@@ -62,7 +62,7 @@
           history: opts.history || [],
           context: opts.context || {},
           format: opts.format || 'text',
-          gen: opts.gen || 'qwen',
+          gen: opts.gen || '',
           turnstileToken: ts
         })
       });
@@ -71,13 +71,14 @@
         if (res.ok && d && d.ok) {
           return {
             ok: true, reply: String(d.reply || ''), remaining: d.remaining,
-            gen: d.gen || 'qwen', fellBack: !!d.fellBack, format: d.format || opts.format || 'text'
+            gen: d.gen || 'qwen', fellBack: !!d.fellBack, format: d.format || opts.format || 'text',
+            mode: d.mode || '', requestedGen: d.requestedGen || ''
           };
         }
         var msg = (d && d.error) || '';
-        if (res.status === 401) msg = '登录已过期，请重新登录';
-        if (res.status === 429 && !msg) msg = '今天的提问次数用完了，明天再来';
-        return { ok: false, status: res.status, error: msg || ('HTTP ' + res.status) };
+        if (!msg && res.status === 401) msg = (window.UI && UI.t) ? UI.t('登录已过期，请重新登录', 'ログインの期限が切れました。再度ログインしてください') : '登录已过期，请重新登录';
+        if (res.status === 429 && !msg) msg = (window.UI && UI.t) ? UI.t('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日') : '今天的提问次数用完了，明天再来';
+        return { ok: false, status: res.status, error: msg || ('HTTP ' + res.status), code: (d && d.code) || '', gen: (d && d.gen) || '' };
       });
     }).catch(function () {
       return { ok: false, status: 0, error: '网络错误，请稍后再试' };

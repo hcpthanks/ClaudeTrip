@@ -25,8 +25,8 @@
     var wholeJa = ja && (adhoc || s.im === "kana");
     var form = s.form === "hand" ? "hand" : "type";
     var jaStatic = ja && !adhoc;
-    $("tyImSeg").hidden = !jaStatic;
-    $("tyFormSeg").hidden = jaStatic;
+    $("tyImSeg").hidden = !(jaStatic && form !== "hand");
+    $("tyFormSeg").hidden = false;
     var imBtns = document.querySelectorAll("#tyImSeg [data-im]");
     for (var i = 0; i < imBtns.length; i++) {
       var pressed = form !== "hand" && imBtns[i].getAttribute("data-im") === s.im;
