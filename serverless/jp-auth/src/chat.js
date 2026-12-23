@@ -84,7 +84,7 @@ export function buildChatRequest(body) {
     history: cleanChatHistory(b.history),
     context: cleanChatContext(b.context),
     format: b.format === 'blocks' ? 'blocks' : 'text',
-    gen: b.gen === 'doubao' ? 'doubao' : 'qwen'
+    gen: b.gen === 'doubao' ? 'doubao' : (b.gen === 'qwen' ? 'qwen' : '')
   };
 }
 
@@ -138,12 +138,18 @@ async function ipOverLimit(env, day, ipKey, tier, ai) {
 export async function handleChat(env, uid, body, cors, request, ai) {
   const req = buildChatRequest(body);
   if (req.error) return ai.json({ ok: false, error: req.error }, 400, cors);
+  const requestedGen = req.gen;
+  req.auto = !requestedGen;
+  req.requestedGen = requestedGen;
   if (req.format === 'blocks' && ai.loadFlags && ai.flagOn) {
     const flags = await ai.loadFlags(env);
     if (!ai.flagOn(flags['reading.block_format'])) req.format = 'text';
-    const g = String(flags['reading.gen'] || '').trim();
-    if ((g === 'doubao' || g === 'qwen') && !(body && body.gen)) req.gen = g;
+    if (req.auto) {
+      const g = String(flags['reading.gen'] || '').trim();
+      req.gen = (g === 'doubao') ? 'doubao' : 'qwen';
+    }
   }
+  if (!req.gen) req.gen = 'qwen';
   const ip = ai.aiClientIp(request);
   const ts = await verifyTurnstile(env, body && body.turnstileToken, ip);
   if (!ts.ok) return ai.json({ ok: false, error: ts.error }, ts.status || 403, cors);
@@ -173,12 +179,21 @@ async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
   const sys = buildChatSystem(req.context, req.format);
   const maxTokens = req.format === 'blocks' ? CHAT_BLOCKS_MAX_TOKENS : CHAT_MAX_TOKENS;
   let out = null;
-  let gen = 'qwen';
+  let gen = req.gen === 'doubao' ? 'doubao' : 'qwen';
   let fellBack = false;
   if (req.gen === 'doubao') {
     const ark = await tryDoubao(env, req, sys, maxTokens, ai);
-    if (ark.ok) { out = ark; gen = 'doubao'; }
-    else fellBack = true;
+    if (ark.ok) { out = ark; }
+    else if (req.auto) {
+      fellBack = true;
+      gen = 'qwen';
+    } else {
+      await ai.aiRelease(env, uid, day, 'chat');
+      return ai.json({
+        ok: false, error: '豆包暂时不可用，请改用自动或稍后再试', code: 'gen_unavailable',
+        gen: 'doubao', requestedGen: 'doubao', mode: 'manual', fellBack: false
+      }, 502, cors);
+    }
   }
   if (!out) {
     const cfg = await ai.modelFor(env, 'ai.chat', env.CHAT_MODEL || env.EXPLAIN_MODEL || ai.defaultModel);
@@ -186,7 +201,7 @@ async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
   }
   if (!out.ok) {
     await ai.aiRelease(env, uid, day, 'chat');
-    return ai.json({ ok: false, error: out.error }, out.status, cors);
+    return ai.json({ ok: false, error: out.error, code: 'gen_failed', gen: gen, mode: req.auto ? 'auto' : 'manual' }, out.status, cors);
   }
   const pt = out.pt || ai.estIn;
   const ct = out.ct || ai.estOut;
@@ -196,7 +211,8 @@ async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
   await ai.aiAfterSpend(env, day);
   return ai.json({
     ok: true, reply: out.reply, remaining: Math.max(0, max - used - 1),
-    gen: gen, fellBack: fellBack, format: req.format
+    gen: gen, requestedGen: req.auto ? '' : (req.requestedGen || gen),
+    mode: req.auto ? 'auto' : 'manual', fellBack: fellBack, format: req.format
   }, 200, cors);
 }
 

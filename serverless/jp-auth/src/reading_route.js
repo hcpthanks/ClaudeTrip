@@ -283,7 +283,13 @@ async function verifyCore(ctx, req, opts) {
   const flags = await deps.loadFlags(env);
   const flagMode = String((flags && flags['reading.mode']) || '').trim() || DEFAULT_MODE;
   const verifyOn = admin ? true : !!ctx.verifyOn;
-  const requestedMode = (o.mode && READING_MODES.includes(o.mode)) ? o.mode : (req.mode || flagMode);
+  const generator = req.blocks.some((b) => b.generator === 'doubao') ? 'doubao'
+    : (req.blocks.some((b) => b.generator === 'qwen') ? 'qwen' : '');
+  let requestedMode = (o.mode && READING_MODES.includes(o.mode)) ? o.mode : (req.mode || flagMode);
+  /* 手选生成方时，核对固定交给另一个模型（禁止同模型自核）；只有显式传 mode 的批测 / 管理请求才保留原 mode。 */
+  if (!o.mode && !req.mode && generator && ['qwen_gen_doubao_verify', 'doubao_gen_qwen_verify', 'dictionary_first', 'auto_escalate'].includes(flagMode)) {
+    requestedMode = generator === 'doubao' ? 'doubao_gen_qwen_verify' : 'qwen_gen_doubao_verify';
+  }
   let resolved = resolveMode(requestedMode, flagMode, verifyOn);
   const planned = planMode(resolved, categories, providers);
   resolved = planned.mode;
@@ -295,9 +301,10 @@ async function verifyCore(ctx, req, opts) {
     degraded = true;
     degradedReason = 'no_key';
   }
-  const generator = req.blocks.some((b) => b.generator === 'doubao') ? 'doubao'
-    : (req.blocks.some((b) => b.generator === 'qwen') ? 'qwen' : '');
-  const sameModel = plan.length === 1 && plan[0] === 'qwen' && generator !== 'doubao';
+  const sameModel = plan.length === 1 && (
+    (plan[0] === 'qwen' && generator === 'qwen') ||
+    (plan[0] === 'ark' && generator === 'doubao')
+  );
   const verifierTag = plan.length ? plan.join('+') : 'none';
   const modelTag = plan.map((p) => {
     const prov = p === 'ark' ? providers.ark : (p === 'qwen' ? providers.qwen : null);

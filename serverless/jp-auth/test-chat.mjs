@@ -179,7 +179,9 @@ test('buildChatRequest 透传 format / gen 白名单', () => {
   assert.equal(blocks.gen, 'doubao');
   const plain = buildChatRequest({ question: '问', format: 'evil', gen: 'gpt' });
   assert.equal(plain.format, 'text');
-  assert.equal(plain.gen, 'qwen');
+  assert.equal(plain.gen, '');
+  const auto = buildChatRequest({ question: '问' });
+  assert.equal(auto.gen, '');
 });
 
 test('handleChat blocks 用 1400 token；text 用 700', async () => {
@@ -190,11 +192,26 @@ test('handleChat blocks 用 1400 token；text 用 700', async () => {
   assert.equal(calls.chat.maxTokens, 700);
 });
 
-test('handleChat gen=doubao 无 ARK key 时回退 Qwen 并标 fellBack', async () => {
+test('handleChat 手动 gen=doubao 无 ARK key 返回 502，不静默回退', async () => {
   const { deps, calls } = fakeDeps();
   const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks', gen: 'doubao' }, '*', {}, deps);
+  assert.equal(res.status, 502);
+  assert.equal(res.obj.code, 'gen_unavailable');
+  assert.equal(res.obj.gen, 'doubao');
+  assert.equal(res.obj.mode, 'manual');
+  assert.equal(calls.release, 1);
+});
+
+test('handleChat 自动 + reading.gen=doubao 无 key 时回退 Qwen 并标 fellBack', async () => {
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'reading.block_format': '1', 'reading.gen': 'doubao' }),
+    flagOn: (v) => v === '1' || v === 'true'
+  });
+  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
   assert.equal(res.status, 200);
   assert.equal(res.obj.gen, 'qwen');
+  assert.equal(res.obj.requestedGen, '');
+  assert.equal(res.obj.mode, 'auto');
   assert.equal(res.obj.fellBack, true);
   assert.equal(res.obj.format, 'blocks');
   assert.equal(calls.chat.maxTokens, 1400);

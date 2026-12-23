@@ -25,11 +25,18 @@ const TE = globalThis.TypingEngine;
 const KN = globalThis.TypingKana;
 const LANGS = new Set(['ja', 'zh']);
 const MODES = new Set(['romaji', 'kana', 'direct']);
-const TYPING_DAILY_DEFAULT = 2000;
+export const TYPING_DAILY_ANON_DEFAULT = 10;
+export const TYPING_DAILY_REG_DEFAULT = 20;
+export const TYPING_DAILY_PASS_DEFAULT = 1000;
 const SNAPSHOT_TTL_MS = 120 * 1000;
 const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
 const DAY_MS = 86400 * 1000;
 const SNAPSHOT_CACHE = new Map();
+
+function envNum(v, fallback) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
 function clampNum(v, min, max) {
   const n = Number(v);
@@ -48,9 +55,14 @@ export function dayStartShanghai(ms) {
   return ms - ((ms + SHANGHAI_OFFSET_MS) % DAY_MS);
 }
 
-export function typingDailyLimit(env) {
-  const n = parseInt(env && env.TYPING_DAILY, 10);
-  return Number.isFinite(n) && n > 0 ? n : TYPING_DAILY_DEFAULT;
+export function typingDailyLimit(env, tier) {
+  if (tier === 'anon') return envNum(env && env.TYPING_DAILY_ANON, TYPING_DAILY_ANON_DEFAULT);
+  if (tier === 'paid' || tier === 'pass') return envNum(env && env.TYPING_DAILY_PASS, TYPING_DAILY_PASS_DEFAULT);
+  return envNum(env && env.TYPING_DAILY_REG, envNum(env && env.TYPING_DAILY, TYPING_DAILY_REG_DEFAULT));
+}
+
+export function typingDay(now) {
+  return new Date(now + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 export function resetTypingSnapshotCache() {
@@ -81,6 +93,11 @@ export function validateAttempt(body) {
   if (duration === null) return { error: '数值越界' };
   const version = b.item_version == null || b.item_version === '' ? 1 : clampNum(b.item_version, 1, 1000000);
   if (version === null || !Number.isInteger(version)) return { error: 'item_version 不合法' };
+  let strictErrors = 0;
+  if (b.strict_errors != null && b.strict_errors !== '') {
+    strictErrors = clampNum(b.strict_errors, 0, 200);
+    if (strictErrors === null || !Number.isInteger(strictErrors)) return { error: 'strict_errors 不合法' };
+  }
   return {
     ok: true,
     row: {
@@ -92,6 +109,7 @@ export function validateAttempt(body) {
       input_text: b.input_text,
       duration_ms: Math.round(duration),
       item_version: version,
+      strict_errors: strictErrors,
       idem_key: b.idem_key
     }
   };
@@ -163,9 +181,13 @@ export function gradeAttempt(item, row) {
     };
   }
   const s = TE.score(item.display, row.input_text, 'zh', item.grading_config);
+  const strict = Number(row.strict_errors) || 0;
+  const errors = s.errors + strict;
+  const total = Math.max(s.total || s.matched || 0, 1);
+  const accuracy = Math.max(0, 1 - errors / total) * 100;
   return {
-    accuracy: round2(s.accuracy),
-    errors: s.errors,
+    accuracy: round2(accuracy),
+    errors: errors,
     cpm: Math.round(s.matched / minutes),
     unit: s.matched
   };
@@ -184,29 +206,83 @@ function resolveItem(snap, row) {
   return fail(400, 'unknown_item', '题目不存在');
 }
 
-async function overRateLimit(env, uid, now) {
+async function overRateLimit(env, uid, now, tier) {
   const row = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM typing_attempts WHERE user_id = ? AND created_at >= ?'
   ).bind(uid, dayStartShanghai(now)).first();
-  return ((row && row.n) || 0) >= typingDailyLimit(env);
+  return ((row && row.n) || 0) >= typingDailyLimit(env, tier || 'registered');
+}
+
+async function sha256Hex(s) {
+  const buf = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s || '')));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function anonTypingKey(fp, ip) {
+  return sha256Hex(String(fp || '').trim() + '|' + String(ip || '').trim());
+}
+
+async function anonUsed(env, key, now) {
+  const row = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM typing_anon_attempts WHERE fp_key = ? AND day = ?'
+  ).bind(key, typingDay(now)).first();
+  return (row && row.n) || 0;
+}
+
+export async function typingQuota(env, opts) {
+  const o = opts || {};
+  const now = o.now ? o.now() : Date.now();
+  const anon = !o.uid;
+  const tier = anon ? 'anon' : (o.tier || 'registered');
+  const limit = typingDailyLimit(env, tier);
+  let used = 0;
+  try {
+    if (anon) {
+      if (!o.fp) return fail(400, 'device_required', '缺少设备标识');
+      const key = await anonTypingKey(o.fp, o.ip);
+      used = await anonUsed(env, key, now);
+    } else {
+      const row = await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM typing_attempts WHERE user_id = ? AND created_at >= ?'
+      ).bind(o.uid, dayStartShanghai(now)).first();
+      used = (row && row.n) || 0;
+    }
+  } catch (e) {
+    return fail(503, 'db_unavailable', '服务暂时不可用，稍后再试');
+  }
+  return { ok: true, tier: tier, used: used, limit: limit, left: Math.max(0, limit - used) };
 }
 
 export async function saveTypingAttempt(env, uid, body, deps) {
   const opts = deps || {};
+  const anon = !uid;
+  const tier = anon ? 'anon' : (opts.tier || 'registered');
   const v = validateAttempt(body);
   if (!v.ok) return fail(400, 'bad_request', v.error);
   const row = v.row;
   if (!modeAllowed(row.lang, row.mode)) return fail(400, 'bad_request', 'mode 不合法');
   const now = opts.now ? opts.now() : Date.now();
+  let akey = '';
+  if (anon) {
+    const fp = String(opts.fp || '').trim().slice(0, 120);
+    if (!fp) return fail(400, 'device_required', '缺少设备标识');
+    akey = await anonTypingKey(fp, opts.ip || '');
+  }
   let over = false;
+  let anonCount = 0;
   try {
-    over = await overRateLimit(env, uid, now);
+    if (anon) {
+      anonCount = await anonUsed(env, akey, now);
+      over = anonCount >= typingDailyLimit(env, tier);
+    } else {
+      over = await overRateLimit(env, uid, now, tier);
+    }
   } catch (e) {
     return fail(503, 'db_unavailable', '服务暂时不可用，稍后再试');
   }
   if (over) {
     const retryAfter = Math.max(1, Math.ceil((dayStartShanghai(now) + DAY_MS - now) / 1000));
-    return fail(429, 'rate_limited', '今天的打字记录够多了，明天再来吧', { retryAfter: retryAfter });
+    return fail(429, 'rate_limited', '今天的打字练习次数用完了，明天再来吧', { retryAfter: retryAfter });
   }
   let snap;
   try {
@@ -227,6 +303,24 @@ export async function saveTypingAttempt(env, uid, body, deps) {
     return fail(400, 'unknown_item', '题目不存在');
   }
   const g = gradeAttempt(item, row);
+  if (anon) {
+    let changes = 0;
+    try {
+      const res = await env.DB.prepare(
+        'INSERT OR IGNORE INTO typing_anon_attempts (idem_key, fp_key, day, created_at) VALUES (?, ?, ?, ?)'
+      ).bind(row.idem_key, akey, typingDay(now), now).run();
+      changes = res && res.meta ? (res.meta.changes || 0) : 0;
+      anonCount = await anonUsed(env, akey, now);
+    } catch (e) {
+      return fail(503, 'db_unavailable', '服务暂时不可用，稍后再试');
+    }
+    const lim = typingDailyLimit(env, tier);
+    return {
+      ok: true, saved: changes > 0, anon: true, tier: 'anon',
+      accuracy: g.accuracy, cpm: g.cpm, errors: g.errors, item_version: row.item_version,
+      quota: { used: anonCount, limit: lim, left: Math.max(0, lim - anonCount) }
+    };
+  }
   const res = await env.DB.prepare(
     'INSERT OR IGNORE INTO typing_attempts ' +
     '(user_id, item_id, sentence_id, skill, lang, mode, input_text, duration_ms, accuracy, cpm, errors, item_version, idem_key, created_at) ' +
@@ -236,10 +330,24 @@ export async function saveTypingAttempt(env, uid, body, deps) {
     row.duration_ms, g.accuracy, g.cpm, g.errors, row.item_version, row.idem_key, now
   ).run();
   const changes = res && res.meta ? (res.meta.changes || 0) : 0;
+  const lim = typingDailyLimit(env, tier);
+  const used = Math.min(lim, await countUserToday(env, uid, now));
   return {
-    ok: true, saved: changes > 0,
-    accuracy: g.accuracy, cpm: g.cpm, errors: g.errors, item_version: row.item_version
+    ok: true, saved: changes > 0, tier: tier,
+    accuracy: g.accuracy, cpm: g.cpm, errors: g.errors, item_version: row.item_version,
+    quota: { used: used, limit: lim, left: Math.max(0, lim - used) }
   };
+}
+
+async function countUserToday(env, uid, now) {
+  try {
+    const row = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM typing_attempts WHERE user_id = ? AND created_at >= ?'
+    ).bind(uid, dayStartShanghai(now)).first();
+    return (row && row.n) || 0;
+  } catch (e) {
+    return 0;
+  }
 }
 
 export async function typingProgress(env, uid, url) {

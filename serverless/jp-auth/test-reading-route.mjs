@@ -146,6 +146,23 @@ test('M1 正常：豆包盲读只拿原文与体裁，词典 + 模型一致 → 
   } finally { f.restore(); }
 });
 
+test('手选豆包生成时核对交给 Qwen（禁止同模型自核）', async () => {
+  const f = makeFetch({ 'compatible-mode': blindOk({ '1': GOOD_READING }) });
+  try {
+    const { deps } = makeDeps();
+    const res = await handleReadingVerify(ENV, 'u1', {
+      dir: 'ja2zh', blocks: [{ ...BAD_BLOCK, generator: 'doubao' }], context: { genre: '例句' }
+    }, '*', {}, deps);
+    assert.equal(res.status, 200);
+    assert.equal(res.obj.mode, 'doubao_gen_qwen_verify');
+    assert.equal(res.obj.verifier, 'qwen');
+    assert.equal(res.obj.blocks[0].status, 'verified');
+    assert.equal(f.calls.length, 1);
+    assert.ok(f.calls[0].url.includes('dashscope'));
+    assert.equal(f.calls[0].body.model, 'qwen-test');
+  } finally { f.restore(); }
+});
+
 test('M1 模型故障：aiRelease、不扣额度、返回词典降级 degraded', async () => {
   const f = makeFetch({ default: () => ({ __status: 500, text: 'boom' }) });
   try {

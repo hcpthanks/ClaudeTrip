@@ -394,3 +394,13 @@ CREATE TABLE IF NOT EXISTS feature_flag_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_feature_flag_events_created ON feature_flag_events (created_at DESC);
+
+-- W104：匿名打字每日次数（设备 + IP 指纹哈希 + 幂等键）。
+CREATE TABLE IF NOT EXISTS typing_anon_attempts (
+  idem_key   TEXT PRIMARY KEY,
+  fp_key     TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_typing_anon_day ON typing_anon_attempts (fp_key, day);

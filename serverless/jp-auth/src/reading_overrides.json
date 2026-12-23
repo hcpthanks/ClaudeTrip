@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "note": "读音 / 拼音人工补充表（真源）。build/reading_dict.py 与 sync 脚本把它拷到 serverless/jp-auth/src/reading_overrides.json。options 第一项为默认；gated=classical 只在古典 / 和歌语境默认。",
   "ja": {
     "phrases": {
@@ -11,6 +11,14 @@
           {"kana": "よるもねむれぬ", "label": "现代标准"},
           {"kana": "よもねむれぬ", "label": "古典·和歌", "gated": "classical", "note": "文语读法：夜（よ）+ も；只有古典 / 和歌 / 江户风语境才默认"}
         ]
+      },
+      "今日の夜も眠れぬ": {
+        "lang": "ja",
+        "options": [{"kana": "きょうのよるもねむれぬ", "label": "现代标准"}]
+      },
+      "絵を描く": {
+        "lang": "ja",
+        "options": [{"kana": "えをかく", "label": "常用读法"}]
       }
     },
     "words": {
@@ -39,7 +47,14 @@
       "東京": {"readings": ["とうきょう"]},
       "日本": {"readings": ["にほん", "にっぽん"]},
       "京都": {"readings": ["きょうと"]},
-      "今日は": {"options": [{"kana": "きょうは", "label": "现代标准"}, {"kana": "こんにちは", "label": "多读常见", "note": "问候语：你好"}]}
+      "今日は": {"options": [{"kana": "きょうは", "label": "现代标准"}, {"kana": "こんにちは", "label": "多读常见", "note": "问候语：你好"}]},
+      "肉身": {"readings": ["にくしん"]},
+      "三千代": {"readings": ["みちよ"]},
+      "門野": {"readings": ["かどの"]},
+      "夜もすがら": {"readings": ["よもすがら"]},
+      "出でて": {"readings": ["いでて"]},
+      "締って": {"readings": ["しまって"]},
+      "了念": {"readings": ["りょうねん"]}
     }
   },
   "zh": {
@@ -75,7 +90,7 @@
       "收藏": {"readings": ["shōu cáng"]},
       "西藏": {"readings": ["xī zàng"]},
       "看着": {"readings": ["kàn zhe"]},
-      "穿着": {"readings": ["chuān zhuó"]},
+      "穿着": {"readings": ["chuān zhe"]},
       "传记": {"readings": ["zhuàn jì"]},
       "传达": {"readings": ["chuán dá"]},
       "弹琴": {"readings": ["tán qín"]},
@@ -103,7 +118,12 @@
       "学生": {"readings": ["xué sheng"]},
       "名字": {"readings": ["míng zi"]},
       "漂亮": {"readings": ["piào liang"]},
-      "窗户": {"readings": ["chuāng hu"]}
+      "窗户": {"readings": ["chuāng hu"]},
+      "衣服": {"readings": ["yī fu"]},
+      "哪儿": {"readings": ["nǎr"]},
+      "一会儿": {"readings": ["yī huìr"]},
+      "一点儿": {"readings": ["yì diǎnr"]},
+      "花儿": {"readings": ["huār"]}
     }
   }
 }

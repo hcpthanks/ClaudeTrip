@@ -47,6 +47,7 @@ function snapshotFetch(over) {
 function fakeEnv(opts) {
   const o = opts || {};
   const rows = [];
+  const anonRows = [];
   const DB = {
     prepare(sql) {
       return {
@@ -61,12 +62,25 @@ function fakeEnv(opts) {
                   duration_ms, accuracy, cpm, errors, item_version, idem_key, created_at });
                 return { meta: { changes: 1 } };
               }
+              if (sql.startsWith('INSERT OR IGNORE INTO typing_anon_attempts')) {
+                const [idem_key, fp_key, day, created_at] = args;
+                if (anonRows.some((r) => r.idem_key === idem_key)) return { meta: { changes: 0 } };
+                anonRows.push({ idem_key, fp_key, day, created_at });
+                return { meta: { changes: 1 } };
+              }
               throw new Error('unexpected run: ' + sql);
             },
             async first() {
               if (sql.startsWith('SELECT COUNT(*) AS n FROM typing_attempts')) {
                 const [user_id, since] = args;
                 return { n: rows.filter((r) => r.user_id === user_id && r.created_at >= since).length };
+              }
+              if (sql.startsWith('SELECT COUNT(*) AS n FROM typing_anon_attempts')) {
+                const [fp_key, day] = args;
+                return { n: anonRows.filter((r) => r.fp_key === fp_key && r.day === day).length };
+              }
+              if (sql.startsWith('SELECT * FROM users WHERE id = ?')) {
+                return { id: args[0], access_until: 0, trial_ends_at: 0 };
               }
               throw new Error('unexpected first: ' + sql);
             },
@@ -91,7 +105,7 @@ function fakeEnv(opts) {
       };
     }
   };
-  return Object.assign({ DB, rows, SITE_URL: 'https://site.test' }, o.env || {});
+  return Object.assign({ DB, rows, anonRows, SITE_URL: 'https://site.test' }, o.env || {});
 }
 
 function setup(opts) {
@@ -289,7 +303,9 @@ test('同一个 idem_key 重放只落一条', async () => {
 test('每日限流：超限 429 带 retryAfter，上海自然日切日', async () => {
   const { env, deps } = setup({ env: { TYPING_DAILY: '2' } });
   assert.equal(typingDailyLimit(env), 2);
-  assert.equal(typingDailyLimit({}), 2000);
+  assert.equal(typingDailyLimit({}), 20);
+  assert.equal(typingDailyLimit({}, 'anon'), 10);
+  assert.equal(typingDailyLimit({}, 'paid'), 1000);
   await saveTypingAttempt(env, 'u1', { ...GOOD, idem_key: 'a' }, deps);
   await saveTypingAttempt(env, 'u1', { ...GOOD, idem_key: 'b' }, deps);
   const out = await saveTypingAttempt(env, 'u1', { ...GOOD, idem_key: 'c' }, deps);
@@ -320,14 +336,64 @@ function makeToken(uid, secret) {
   return payload + '.' + sig;
 }
 
-test('路由层：未登录 401，限流 429 带 Retry-After 与 code', async () => {
-  const env = fakeEnv({ env: { MAIL_MODE: 'dev', AUTH_SECRET: 'unit-test-secret-unit-test-secret', TYPING_DAILY: '1' } });
+test('匿名打字：按设备+IP计数，额度 10，缺设备 400', async () => {
+  const { env, deps } = setup({ env: { TYPING_DAILY_ANON: '2' } });
+  const noFp = await saveTypingAttempt(env, '', { ...GOOD, idem_key: 'anon-0' }, { ...deps, fp: '', ip: '1.2.3.4' });
+  assert.equal(noFp.status, 400);
+  assert.equal(noFp.code, 'device_required');
+  const a = await saveTypingAttempt(env, '', { ...GOOD, idem_key: 'anon-1' }, { ...deps, fp: 'dev-a', ip: '1.2.3.4' });
+  assert.equal(a.ok, true);
+  assert.equal(a.anon, true);
+  assert.equal(a.quota.used, 1);
+  assert.equal(a.quota.limit, 2);
+  const b = await saveTypingAttempt(env, '', { ...GOOD, idem_key: 'anon-2' }, { ...deps, fp: 'dev-a', ip: '1.2.3.4' });
+  assert.equal(b.ok, true);
+  assert.equal(b.quota.left, 0);
+  const c = await saveTypingAttempt(env, '', { ...GOOD, idem_key: 'anon-3' }, { ...deps, fp: 'dev-a', ip: '1.2.3.4' });
+  assert.equal(c.status, 429);
+  assert.equal(env.anonRows.length, 2);
+  const otherIp = await saveTypingAttempt(env, '', { ...GOOD, idem_key: 'anon-4' }, { ...deps, fp: 'dev-a', ip: '5.6.7.8' });
+  assert.equal(otherIp.ok, true);
+});
+
+test('中文 strict_errors 计入服务端错误与准确率', async () => {
+  const { env, deps } = setup();
+  const a = await saveTypingAttempt(env, 'u1', { ...GOOD_ZH, idem_key: 's-1', strict_errors: 1 }, deps);
+  assert.equal(a.ok, true);
+  assert.equal(a.errors, 1);
+  assert.ok(a.accuracy < 100);
+  const bad = await saveTypingAttempt(env, 'u1', { ...GOOD_ZH, idem_key: 's-2', strict_errors: 999 }, deps);
+  assert.equal(bad.status, 400);
+});
+
+test('路由层：未登录缺设备 400，匿名可提交，登录限流 429 带 Retry-After 与 code', async () => {
+  resetTypingSnapshotCache();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = snapshotFetch();
+  try {
+  const env = fakeEnv({ env: { MAIL_MODE: 'dev', AUTH_SECRET: 'unit-test-secret-unit-test-secret', TYPING_DAILY_REG: '1', TYPING_DAILY_ANON: '1' } });
   const req = new Request('https://api.test/typing/attempts', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(GOOD)
   });
   const res = await worker.fetch(req, env, {});
-  assert.equal(res.status, 401);
-  assert.equal((await res.json()).ok, false);
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).code, 'device_required');
+  const reqAnon = new Request('https://api.test/typing/attempts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '9.9.9.9' },
+    body: JSON.stringify({ ...GOOD, fp: 'route-dev', idem_key: 'k-anon' })
+  });
+  const resAnon = await worker.fetch(reqAnon, env, {});
+  assert.equal(resAnon.status, 200);
+  const anonBody = await resAnon.json();
+  assert.equal(anonBody.tier, 'anon');
+  assert.equal(anonBody.quota.limit, 1);
+  const reqQuota = new Request('https://api.test/typing/quota?fp=route-dev', {
+    headers: { 'CF-Connecting-IP': '9.9.9.9' }
+  });
+  const resQuota = await worker.fetch(reqQuota, env, {});
+  const quotaBody = await resQuota.json();
+  assert.equal(quotaBody.limit, 1);
+  assert.equal(quotaBody.left, 0);
 
   env.rows.push({
     user_id: 'u1', item_id: GOOD.item_id, sentence_id: GOOD.sentence_id, skill: 'write',
@@ -345,4 +411,7 @@ test('路由层：未登录 401，限流 429 带 Retry-After 与 code', async ()
   assert.ok(Number(res2.headers.get('Retry-After')) > 0);
   const body = await res2.json();
   assert.equal(body.code, 'rate_limited');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

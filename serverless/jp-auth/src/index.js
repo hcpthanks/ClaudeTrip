@@ -41,7 +41,7 @@ import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './fr
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
 import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
 import { listCards, saveCards } from './cards.js';
-import { saveTypingAttempt, typingProgress } from './typing.js';
+import { saveTypingAttempt, typingProgress, typingQuota } from './typing.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -1076,17 +1076,40 @@ export default {
         else out = { ok: false, code: 404, error: '没有这个接口' };
         return json(out, out.code || 200, cors);
       }
+      if (request.method === 'GET' && path === '/typing/quota') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        let user = null;
+        let tier = '';
+        if (uid) {
+          user = await loadUser(env, uid);
+          if (user) tier = aiTierOf(user, Date.now());
+        }
+        const fp = url.searchParams.get('fp') || '';
+        const ip = request.headers.get('CF-Connecting-IP') || '';
+        const out = await typingQuota(env, { uid: user ? uid : '', tier: tier, fp: fp, ip: ip });
+        if (out.error) return json({ ok: false, error: out.error, code: out.code || '' }, out.status || 400, cors);
+        return json(out, 200, cors);
+      }
       if (request.method === 'POST' && path === '/typing/attempts') {
         const uid = await readToken(env, request.headers.get('Authorization'));
-        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        const out = await saveTypingAttempt(env, uid, body);
+        let user = null;
+        let tier = '';
+        if (uid) {
+          user = await loadUser(env, uid);
+          if (!user) return json({ ok: false, error: '登录已过期' }, 401, cors);
+          tier = aiTierOf(user, Date.now());
+        }
+        const ip = request.headers.get('CF-Connecting-IP') || '';
+        const out = await saveTypingAttempt(env, user ? uid : '', body, {
+          tier: tier, fp: body && body.fp, ip: ip
+        });
         if (out.error) {
           const extra = out.status === 429
             ? Object.assign({ 'Retry-After': String(out.retryAfter || 3600) }, cors)
             : cors;
           return json({ ok: false, error: out.error, code: out.code || '' }, out.status || 400, extra);
         }
-        return json({ ok: true, saved: out.saved }, 200, cors);
+        return json(Object.assign({ ok: true }, out), 200, cors);
       }
       if (request.method === 'GET' && path === '/typing/progress') {
         const uid = await readToken(env, request.headers.get('Authorization'));
