@@ -130,18 +130,9 @@ export async function listCards(env, uid, url) {
   ).bind(...w.params).first();
   const cols = 'id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at, '
     + 'author, genre, lang, pinyin, explain, reading_meta';
-  let rows;
-  try {
-    rows = await env.DB.prepare(
-      'SELECT ' + cols + ' FROM user_cards WHERE ' + w.where + ' ORDER BY added DESC, updated_at DESC LIMIT ? OFFSET ?'
-    ).bind(...w.params, limit, offset).all();
-  } catch (e) {
-    // 迁移前的库没有新列：退回旧列
-    rows = await env.DB.prepare(
-      'SELECT id, text, orig, zh, ruby, src_kind, src_id, src_name, audio, at_ms, end_ms, added, updated_at '
-      + 'FROM user_cards WHERE ' + w.where + ' ORDER BY added DESC, updated_at DESC LIMIT ? OFFSET ?'
-    ).bind(...w.params, limit, offset).all();
-  }
+  const rows = await env.DB.prepare(
+    'SELECT ' + cols + ' FROM user_cards WHERE ' + w.where + ' ORDER BY added DESC, updated_at DESC LIMIT ? OFFSET ?'
+  ).bind(...w.params, limit, offset).all();
   const out = {
     items: (rows.results || []).map(mapRow),
     total: Number(countRow && countRow.n) || 0,

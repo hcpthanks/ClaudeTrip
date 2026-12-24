@@ -148,13 +148,11 @@
     <div class="adm-bar">
       <button class="adm-tab on" type="button" data-tab="orders">待处理订单</button>
       <button class="adm-tab" type="button" data-tab="stats">统计</button>
-      <button class="adm-tab" type="button" data-tab="songs">编曲请求</button>
       <span class="adm-spacer"></span>
       <button class="adm-btn ghost" type="button" id="admRefresh">刷新</button>
     </div>
     <div class="adm-list" id="admOrders"></div>
     <div class="adm-list" id="admStats" hidden></div>
-    <div class="adm-list" id="admSongs" hidden></div>
   </section>
 </main>
 <script>
@@ -174,7 +172,6 @@
   var panel = document.getElementById('admPanel');
   var ordersBox = document.getElementById('admOrders');
   var statsBox = document.getElementById('admStats');
-  var songsBox = document.getElementById('admSongs');
   var logout = document.getElementById('admLogout');
 
   function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -248,20 +245,6 @@
       + note
       + '<div class="adm-acts"><button class="adm-btn" type="button" data-act="done" data-id="' + o.id + '">已收到款，开通</button>'
       + '<button class="adm-btn danger" type="button" data-act="reject" data-id="' + o.id + '">驳回</button></div>'
-      + '</article>';
-  }
-
-  function songCard(s) {
-    var text = s.text ? '<p class="adm-text">' + esc(s.text) + '</p>' : '';
-    return '<article class="adm-card" data-id="' + s.id + '">'
-      + '<div class="adm-card-head"><b>#' + s.id + ' · ' + esc(s.book || '未知书') + '</b>'
-      + '<time title="' + esc(when(s.created_at)) + '">' + esc(ago(s.created_at)) + '</time></div>'
-      + '<div class="adm-kv"><span>段落 <b>' + esc(s.para || '—') + '</b></span>'
-      + '<span>句数 <b>' + esc(s.sentences || 0) + '</b></span>'
-      + '<span>' + esc(when(s.created_at)) + '</span></div>'
-      + text
-      + '<div class="adm-acts"><button class="adm-btn" type="button" data-act="done" data-id="' + s.id + '">完成</button>'
-      + '<button class="adm-btn danger" type="button" data-act="reject" data-id="' + s.id + '">驳回</button></div>'
       + '</article>';
   }
 
@@ -431,15 +414,10 @@
     if (tab === 'stats') { if (!silent) loadStats(); return; }
     var my = ++seq;
     if (!silent) msg('正在读…');
-    var job = tab === 'orders'
-      ? call('/pay-orders?status=pending').then(function (j) {
-          if (my !== seq) return;
-          ordersBox.innerHTML = j.items.length ? j.items.map(orderCard).join('') : empty('没有待处理订单。');
-        })
-      : call('/song-requests?status=pending').then(function (j) {
-          if (my !== seq) return;
-          songsBox.innerHTML = j.items.length ? j.items.map(songCard).join('') : empty('没有待处理的编曲请求。');
-        });
+    var job = call('/pay-orders?status=pending').then(function (j) {
+      if (my !== seq) return;
+      ordersBox.innerHTML = j.items.length ? j.items.map(orderCard).join('') : empty('没有待处理订单。');
+    });
     job.then(function () {
       if (my !== seq) return;
       if (!silent) msg('更新于 ' + when(Date.now()));
@@ -454,16 +432,15 @@
     });
   }
 
-  function act(kind, id, action) {
-    var path = kind === 'orders' ? '/pay-order-done' : '/song-request-done';
+  function act(id, action) {
     var body = { id: Number(id) };
     if (action === 'reject') body.status = 'rejected';
-    if (kind === 'orders' && action === 'done' && !confirm('确认已收到 #' + id + ' 的款，并开通通票？')) return;
+    if (action === 'done' && !confirm('确认已收到 #' + id + ' 的款，并开通通票？')) return;
     msg('处理中…');
-    call(path, body).then(function (j) {
-      msg(kind === 'orders' && action === 'done'
+    call('/pay-order-done', body).then(function (j) {
+      msg(action === 'done'
         ? '已开通 #' + id + (j.accessUntil ? '，有效至 ' + new Date(j.accessUntil).toLocaleDateString('zh-CN') : '')
-        : (action === 'reject' ? '已驳回 #' + id : '已完成 #' + id));
+        : '已驳回 #' + id);
       load(true);
     }).catch(function (e) { msg(e.message || '操作失败', 'err'); });
   }
@@ -483,7 +460,6 @@
       document.querySelectorAll('.adm-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
       ordersBox.hidden = tab !== 'orders';
       statsBox.hidden = tab !== 'stats';
-      songsBox.hidden = tab !== 'songs';
       load();
     });
   });
@@ -498,12 +474,7 @@
   ordersBox.addEventListener('click', function (ev) {
     var b = ev.target.closest('button[data-act]');
     if (!b) return;
-    act('orders', b.getAttribute('data-id'), b.getAttribute('data-act'));
-  });
-  songsBox.addEventListener('click', function (ev) {
-    var b = ev.target.closest('button[data-act]');
-    if (!b) return;
-    act('songs', b.getAttribute('data-id'), b.getAttribute('data-act'));
+    act(b.getAttribute('data-id'), b.getAttribute('data-act'));
   });
 
   document.getElementById('admRefresh').addEventListener('click', function () { load(); });

@@ -35,23 +35,6 @@ ARK_READING_PRICE_OUT = "2.7"
 ARK_CHAT_PRICE_IN = "3.0"
 ARK_CHAT_PRICE_OUT = "15.0"
 
-# 编曲（W15b）：off 关闭 / stub 本地假数据 / suno 真服务
-SING_MODE = "off"
-SING_DAILY = "1"
-SING_DAILY_PAID = "3"
-# 全站每天最多生成几首（防止被连续点爆积分），只对 suno 生效
-SING_GLOBAL_DAILY = "3"
-# stub 模式下的两首样片（站点静态文件）
-SING_STUB_AUDIO_A = "/assets/song-samples/ja-demo-a.mp3"
-SING_STUB_AUDIO_B = "/assets/song-samples/ja-demo-b.mp3"
-# Suno 单首报价上限（积分）；超过直接拒绝，不发确认单
-SING_MAX_POINTS = "20"
-SUNO_MODEL = "suno_v6"
-
-# 编曲 AI 助手（W16-1）：纯文本，走百炼；每人每天次数上限
-ASSIST_MODEL = "qwen-turbo"
-ASSIST_DAILY = "30"
-
 # AI 讲解 / 翻译（2026-12）
 # 熔断线按用户规模分档：<2000 用 20 / 2000–5000 用 50 / 5000–1万 用 100 / ≥1万 用 200
 # 后台统计页会对照当前注册人数给出建议值
@@ -104,7 +87,7 @@ READING_PASS_DAILY = "200"
 [triggers]
 crons = ["0 1 * * 1", "0 19 * * *"]
 
-# 成品音频 / 封面（Suno CDN 链接会过期，必须落到自己的存储）
+# R2 桶：精听上传的媒体（ingest/）、词典缓存（dict/）与旧编曲成品共用
 [[r2_buckets]]
 binding = "SONG_R2"
 bucket_name = "jp-songs"

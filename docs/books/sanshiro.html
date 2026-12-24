@@ -309,9 +309,9 @@ document.documentElement.classList.add('jp-full');
   <div class="dock-sep" aria-hidden="true"></div>
   <div class="dock-group dock-study" role="group" data-zh-aria-label="学习动作" data-ja-aria-label="学習">
     <button type="button" class="dock-act" id="rcTrans" aria-pressed="false" data-zh-title="显示 / 隐藏译文，并翻译当前段" data-ja-title="訳の表示・非表示と今の段落の翻訳"><span data-zh>译文</span><span data-ja>訳</span></button>
-    <button type="button" class="dock-act" id="rcStudy" aria-pressed="false" data-zh-title="精读这一句：译文、讲解、练句" data-ja-title="この文を精読：訳・解説・入力"><span data-zh>精读</span><span data-ja>精読</span></button>
-    <button type="button" class="dock-act" id="rcAssist" data-zh-title="双语助手：带上这一句去提问" data-ja-title="バイリンガルアシスタント：この文を持って質問"><span data-zh>助手</span><span data-ja>助手</span></button>
-    <button type="button" class="dock-act" id="rcType" data-zh-title="用这一句练打字" data-ja-title="この文でタイピング"><span data-zh>练句</span><span data-ja>入力</span></button>
+    <button type="button" class="dock-act" id="rcStudy" aria-pressed="false" data-zh-title="精读这一句：译文、讲解、练这句" data-ja-title="この文を精読：訳・解説・練習"><span data-zh>精读</span><span data-ja>精読</span></button>
+    <button type="button" class="dock-act" id="rcAssist" data-zh-title="双语助手：带上这一句去提问" data-ja-title="バイリンガルアシスタント：この文を持って質問"><span data-zh>助手</span><span data-ja>アシスタント</span></button>
+    <button type="button" class="dock-act" id="rcType" data-zh-title="用这一句练这句" data-ja-title="この文で練習"><span data-zh>练这句</span><span data-ja>この文を練習</span></button>
     <button type="button" class="dock-gear tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button>
   </div>
 </div>
@@ -472,10 +472,10 @@ document.documentElement.classList.add('jp-full');
       <div class="explain-body" id="explainBody"></div>
     </section>
     <section class="ask-handoff" id="studyHandoff" aria-labelledby="askTitle">
-      <div class="ask-head"><h3 id="askTitle"><span data-zh>还有没看懂的？</span><span data-ja>まだわからない？</span></h3><span class="ask-sub"><span data-zh>双语助手 · 每天 20 问 · 登录后可用</span><span data-ja>バイリンガルアシスタント・一日20問・ログイン後</span></span></div>
+      <div class="ask-head"><h3 id="askTitle"><span data-zh>还有没看懂的？</span><span data-ja>まだわからない？</span></h3><span class="ask-sub"><span data-zh>双语助手 · 免费 5 次/日 · 通票 100 次/日</span><span data-ja>バイリンガルアシスタント・無料1日5回・通票1日100回</span></span></div>
       <p class="ask-lead" id="askLead"><span data-zh>把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。</span><span data-ja>この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。</span></p>
       <div class="ask-acts-row">
-        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这一句 →</span><span data-ja>この文を聞く →</span></a>
+        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这句 →</span><span data-ja>この文を聞く →</span></a>
         <a class="ask-alt" id="askPara" href="./assistant.html"><span data-zh>问整段</span><span data-ja>段落ごと聞く</span></a>
       </div>
       <p class="ask-note"><span data-zh>助手只看到你带过去的内容，不检索整本书；回答一次给出整段。</span><span data-ja>アシスタントが見るのは持っていった内容だけ。本全体は検索しません。回答は一度にまとめて返ります。</span></p>
@@ -483,7 +483,7 @@ document.documentElement.classList.add('jp-full');
   </div>
   <footer class="panel-foot">
     <div class="foot-main">
-      <button type="button" class="cta-btn" id="panelType"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h6M17 14l3 3-3 3"/></svg><span data-zh>练这句 · 打字</span><span data-ja>この文を入力</span></button>
+      <button type="button" class="cta-btn" id="panelType"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h6M17 14l3 3-3 3"/></svg><span data-zh>练这句</span><span data-ja>この文を練習</span></button>
       <button type="button" class="foot-link" id="panelGlossary"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></button>
     </div>
     <p class="foot-quota" id="panelQuota"></p>
@@ -525,92 +525,6 @@ document.documentElement.classList.add('jp-full');
   </div>
 </section>
 <div class="study-toast" id="studyToast" role="status" aria-live="polite" hidden></div>
-<aside class="ai-panel song-panel" id="songPanel" role="dialog" data-zh-aria-label="编曲工作台" data-ja-aria-label="編曲ワークベンチ" aria-hidden="true">
-  <div class="ai-head">
-    <b><span data-zh>编曲工作台</span><span data-ja>編曲ワークベンチ</span></b>
-    <span class="ai-status" id="songStatus"></span>
-    <button class="ai-x" type="button" id="songClose" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-  </div>
-  <div class="song-body">
-    <div class="song-block">
-      <div class="song-label"><span data-zh>选段</span><span data-ja>選んだ文</span><span id="songMeta">—</span></div>
-      <p class="song-source" id="songSource"></p>
-    </div>
-    <div class="song-block">
-      <div class="song-label"><span data-zh>方式</span><span data-ja>作り方</span><span id="songLang"></span></div>
-      <div class="song-seg" id="songModes" role="group" data-zh-aria-label="创作方式" data-ja-aria-label="作り方">
-        <button type="button" data-mode="origin" class="on" data-zh="原文直唱" data-ja="原文のまま歌う"></button>
-        <button type="button" data-mode="draft" data-zh="Suno 写词" data-ja="Suno 作詞"></button>
-        <button type="button" data-mode="bgm" data-zh="纯音乐" data-ja="音楽のみ"></button>
-      </div>
-    </div>
-    <div class="song-block">
-      <div class="song-label"><span data-zh>篇幅</span><span data-ja>長さ</span><span id="songTierNote"></span></div>
-      <p class="song-hint" data-zh="最长 300 字、约 3 分钟，随 Suno 单曲上限。" data-ja="最長300字・約3分（Sunoの1曲は最長約8分）。"></p>
-    </div>
-    <div class="song-block">
-      <div class="song-label"><span data-zh>风格</span><span data-ja>曲調</span><span data-zh="可改" data-ja="変更可"></span></div>
-      <div class="song-styles" id="songStyles" role="group" data-zh-aria-label="曲风" data-ja-aria-label="曲調"></div>
-      <input id="songStyleFree" type="text" maxlength="80" data-zh-placeholder="还想更具体？写在这里（可留空）" data-ja-placeholder="もっと詳しく（空欄可）">
-      <div class="song-voice" id="songVoice" role="group" data-zh-aria-label="人声" data-ja-aria-label="声">
-        <button type="button" data-vocal="female" class="on" data-zh="女声" data-ja="女性"></button>
-        <button type="button" data-vocal="male" data-zh="男声" data-ja="男性"></button>
-      </div>
-    </div>
-    <div class="song-block">
-      <div class="song-label"><span data-zh>预计</span><span data-ja>目安</span><span id="songDur"></span></div>
-      <p class="song-hint" id="songCheck"></p>
-    </div>
-    <div class="song-block" id="songLyricsBlock">
-      <div class="song-label"><span data-zh>歌词</span><span data-ja>歌詞</span><span id="songCount"></span></div>
-      <textarea id="songLyrics" rows="8" spellcheck="false" data-zh-aria-label="歌词" data-ja-aria-label="歌詞" data-zh-placeholder="选段之后，这里会自动按短语断行。" data-ja-placeholder="範囲を選ぶと、フレーズごとに自動で改行します。"></textarea>
-      <div class="song-tools">
-        <button type="button" id="songBreak" data-zh="重新断行" data-ja="改行し直す"></button>
-        <button type="button" id="songVerse" data-zh="加主歌 [Verse]" data-ja="Aメロを追加 [Verse]"></button>
-        <button type="button" id="songChorus" data-zh="加副歌 [Chorus]" data-ja="サビを追加 [Chorus]"></button>
-      </div>
-      <p class="song-hint" data-zh="主歌＝歌曲前半段（Verse・Aメロ）；副歌＝反复唱的高潮段（Chorus・サビ）。" data-ja="Aメロ＝曲の前半（Verse）。サビ＝くり返し歌う盛り上がり（Chorus）。"></p>
-      <p class="song-hint" id="songLineHint"></p>
-    </div>
-    <div class="song-block" id="songAiBlock">
-      <div class="song-label"><span data-zh>AI 助手</span><span data-ja>AIアシスタント</span><span id="songAiNote"></span></div>
-      <div class="song-tools">
-        <button type="button" id="songAiStyle" data-zh="推荐曲风" data-ja="曲調提案"></button>
-        <button type="button" id="songAiLyrics" data-zh="帮写歌词" data-ja="歌詞づくり"></button>
-        <button type="button" id="songAiStructure" data-zh="排结构" data-ja="構成"></button>
-      </div>
-      <p class="song-hint" data-zh="只改文字，不消耗编曲积分。" data-ja="テキストのみ・編曲ポイントは使いません。"></p>
-      <div class="song-ai-out" id="songAiOut" hidden>
-        <p class="song-ai-text" id="songAiText"></p>
-        <div class="song-tools">
-          <button type="button" id="songAiApply" hidden data-zh="应用" data-ja="適用"></button>
-          <button type="button" id="songAiClose" data-zh="收起" data-ja="閉じる"></button>
-        </div>
-      </div>
-    </div>
-    <div class="song-block" id="songHistBlock" hidden>
-      <div class="song-label"><span data-zh>这一段做过的</span><span data-ja>この段落の履歴</span></div>
-      <div class="song-hist" id="songHist"></div>
-    </div>
-    <div id="songResult"></div>
-  </div>
-  <div class="jp-player" id="jpPlayer" role="group" data-zh-aria-label="编曲播放器" data-ja-aria-label="編曲プレイヤー">
-    <div class="jp-player-progress" aria-hidden="true"><i id="jpPlayerFill"></i></div>
-    <div class="jp-player-row">
-      <button type="button" id="jpPlayerPrev" data-zh-aria-label="上一句" data-ja-aria-label="前の文" data-zh-title="上一句" data-ja-title="前の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM18 6.8v10.4L9 12z"/></svg></button>
-      <button type="button" class="jp-main" id="jpPlayerPlay" data-zh-aria-label="播放" data-ja-aria-label="再生" data-zh-title="播放 / 暂停" data-ja-title="再生 / 一時停止" aria-pressed="false"><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-      <button type="button" id="jpPlayerNext" data-zh-aria-label="下一句" data-ja-aria-label="次の文" data-zh-title="下一句" data-ja-title="次の文"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 6.8v10.4L15 12z"/></svg></button>
-      <span class="jp-player-text" id="jpPlayerText" aria-live="off"></span>
-      <button type="button" class="jp-exit" id="jpPlayerStop" data-zh-aria-label="停止" data-ja-aria-label="停止" data-zh-title="停止" data-ja-title="停止"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
-      <button type="button" class="jp-exit" id="jpPlayerExit" data-zh-aria-label="收起编曲工作台" data-ja-aria-label="編曲ワークベンチを閉じる" data-zh-title="收起" data-ja-title="閉じる">×</button>
-    </div>
-  </div>
-  <audio id="songAudio" preload="none" hidden></audio>
-  <div class="ai-foot">
-    <button type="button" id="songSubmit" data-zh="提交编曲" data-ja="編曲する"></button>
-    <span class="song-foot-note" id="songSubmitNote"></span>
-  </div>
-</aside>
 
 <script>window.JP_TERMS="术语（原文=译文）：\n三四郎=三四郎\n京都=京都\n九州=九州\n山陽線=山阳线\n京大阪=京阪\n三輪田のお光さん=三轮田阿光\n広島=广岛\n蛸薬師=蛸药师\n呉=吴市\n海軍=海军\n旅順=旅顺\n大連=大连\nヘリオトロープ=天芥菜\n迷羊=迷羊\n美禰子=美祢子\n丹青会=丹青会\n森の女=森林之女\n広田先生=广田老师\n野々宮さん=野野宫\n与次郎=与次郎\n佐々木=佐佐木\n里見さん=里见";</script>
 <main role="main">
@@ -812,7 +726,7 @@ document.documentElement.classList.add('jp-full');
       <li data-zh="两年之内，全站的书都一样" data-ja="二年間、すべての本が同じように"></li>
     </ul>
     <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay" data-zh="去开通通票" data-ja="定期券を開通する"></a>
-    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，开精读工作台" data-ja="まだ登録していない？まず登録で精読ワークベンチ"></button>
+    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，开精读" data-ja="まだ登録していない？まず登録で精読"></button>
     <button class="gate-alt" type="button" id="jpGateLater" data-zh="今天先算了" data-ja="今日はやめておく"></button>
     <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声は含みません。"></p>
   </div>
@@ -833,8 +747,8 @@ document.documentElement.classList.add('jp-full');
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
     <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
     <p class="gate-kicker" data-zh="登记" data-ja="登録"></p>
-    <h2 id="jpAuthTitle" data-zh="登记之后，精读工作台就开出来了。" data-ja="登録すると、精読ワークベンチが使えます。"></h2>
-    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登记只是多一张精读的桌子。" data-ja="無料です。朗読も読書も時間制限なし。登録は、精読のための机がひとつ増えるだけ。"></p>
+    <h2 id="jpAuthTitle" data-zh="登记之后，精读就开出来了。" data-ja="登録すると、精読が使えます。"></h2>
+    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登记只是多一个精读。" data-ja="無料です。朗読も読書も時間制限なし。登録は、精読がひとつ増えるだけ。"></p>
     <p class="gate-lead gate-expired" id="jpAuthExpired" hidden data-zh="今日的额度已耗尽，唯有书卷，仍可相伴。" data-ja="今日の枠は尽きました。書物だけは、そばに残ります。"></p>
     <div class="auth-field">
       <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>

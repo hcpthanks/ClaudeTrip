@@ -1,4 +1,4 @@
-/* 打字页交互（W81 / S2；W87 体验改造）：读题 / 输入 / 判分 / 记录 / 错题本 / 方式条。
+/* 练习台交互（W81 / S2；W87 体验改造）：读题 / 输入 / 判分 / 记录 / 错题 / 方式条。
    DOM id 与存储键沿用 W80；判分函数在 typing-engine.js（window.TypingEngine），
    选题弹层 typing_picker.js、屏幕键盘 typing_keyboard.js、かな整句 typing_kana.js、
    本机临时题 typing_adhoc.js。 */
@@ -34,9 +34,8 @@
     quota: { loaded: false, used: 0, limit: 0, left: 0 },
     cloud: { loaded: false, wrong: {}, last: null }
   };
-  /* W83：常驻「问」入口在 typing_ask.js（单独文件），这里暴露它需要的状态与工具 */
+  /* 暴露当前状态与工具，供自动化测试读取 */
   window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T };
-  function refreshAsk() { if (window.TypingAsk && window.TypingAsk.refresh) window.TypingAsk.refresh(); }
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return UI && UI.t ? UI.t(zh, ja) : zh; }
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
@@ -167,7 +166,6 @@
     $("tyModes").hidden = true;
     S.last = null;
     if (WR) WR.resetCloud();
-    refreshAsk();
     setCombo(0);
     if (KB) KB.update();
     $("tyMeta").textContent = T("正在翻题库……", "問題を読み込み中……");
@@ -200,7 +198,6 @@
     S.items.forEach(function (it) { S.byId[it.id] = it; });
     renderMeta();
     WR.render();
-    if (RV) RV.render();
     WR.refreshProgress();
     if (opts.item) {
       if (S.byId[opts.item]) { startItem(S.byId[opts.item]); return; }
@@ -291,7 +288,6 @@
     S.last = null; S.combo = 0; S.compEndedAt = -1e9;
     S.wh = { errors: 0, badKey: "", badAt: -1 };
     S.whole = S.lang === "zh" || !!it.adhoc || (S.lang === "ja" && S.im === "kana");
-    refreshAsk();
     $("tyResult").hidden = true;
     $("tyPractice").hidden = false;
     $("tyPractice").classList.remove("is-wrong");
@@ -547,11 +543,9 @@
   function onKeyDown(e) {
     if (e.key === "Escape" || e.key === "Esc") {
       if (e.isComposing || S.composing) return;
-      if (window.TypingAsk && window.TypingAsk.handleKey && window.TypingAsk.handleKey(e)) return;
       if (S.pickerOpen) { e.preventDefault(); closePicker(); return; }
       if (S.current) { e.preventDefault(); startItem(S.current, !!S.queue); return; }
     }
-    if (window.TypingAsk && window.TypingAsk.isOpen && window.TypingAsk.isOpen()) return;
     if (S.pickerOpen) return;
     if (S.form === "hand") return;
     if (S.lang === "ja" && !S.whole) onJaKey(e);
@@ -559,7 +553,7 @@
   }
   function onCompStart(e) {
     if (S.pickerOpen || !S.current || S.done || S.form === "hand") return;
-    if (e.target === $("tySearch") || (e.target && e.target.id === "tyAskInput")) return;
+    if (e.target === $("tySearch")) return;
     if (S.lang === "ja" && !S.whole) {
       S.composing = true;
       setHint(imeHint(), "warn");
@@ -636,13 +630,7 @@
     for (var k = 0; k < cards.length; k++) {
       (function (card) {
         card.addEventListener("click", function () {
-          var src = card.getAttribute("data-src");
-          if (src === "review") {
-            var due = RV ? RV.entries(S.lang).length : 0;
-            openPickerTab(due > 0 ? "review" : "wrong");
-          } else {
-            openPickerTab(src);
-          }
+          openPickerTab(card.getAttribute("data-src"));
         });
       })(cards[k]);
     }
@@ -727,7 +715,6 @@
       }
     }
     WR.render();
-    if (RV) RV.render();
     setCombo(S.combo);
     if (S.quota.loaded) setQuota(S.quota);
     updateWelcome();
@@ -748,7 +735,7 @@
       readJSON: readJSON, writeJSON: writeJSON, key: WRONG_KEY, adhoc: AD,
       hintOn: hintOn, fitTarget: fitTarget, setHint: setHint, setTopStats: setTopStats, flashWrong: flashWrong,
       defaultHint: defaultHint,
-      now: now, refreshAsk: refreshAsk, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
+      now: now, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
       openPickerTab: openPickerTab, startSet: startSet, updateWelcome: updateWelcome,
       wrongCount: function () { return WR.entries(S.lang).length; },
       record: function (item, res, text, wrong) { WR.record(item, res, text, wrong); },
@@ -761,7 +748,7 @@
     if (SB) SB.mount({ state: function () { return S; }, api: function () { return API; }, token: getToken, t: T,
       readJSON: readJSON, writeJSON: writeJSON, setQuota: setQuota, quotaExhausted: quotaExhausted });
     if (RV) RV.mount(host); if (HW) HW.mount(host);
-    if (TS) TS.mount(Object.assign({}, host, { refreshAsk: refreshAsk, setHint: setHint }));
+    if (TS) TS.mount(Object.assign({}, host, { setHint: setHint }));
     WH.mount(host);
     MD.mount({
       state: function () { return S; }, t: T, kb: KB,
@@ -775,7 +762,6 @@
     if (KB) KB.mount({ state: function () { return S; }, t: T });
     if (HM) HM.mount({
       state: function () { return S; }, t: T, setTopStats: setTopStats, setHint: setHint,
-      refreshAsk: refreshAsk,
       pickerRefresh: function () { if (PK && PK.isOpen && PK.isOpen() && PK.refresh) PK.refresh(); }
     });
     bindTop();

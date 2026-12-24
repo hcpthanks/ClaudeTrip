@@ -33,10 +33,6 @@ export const MAX_OPTIONS = 3;
 export const STATUS_RANK = Object.freeze({
   verified: 0, dict_checked: 1, likely: 2, ambiguous: 3, unverified: 4
 });
-export const STATUS_LABEL = Object.freeze({
-  verified: '已核', dict_checked: '词典已核', likely: '较可信',
-  ambiguous: '待确认', unverified: '未核', user_verified: '你选的'
-});
 
 const JA_MAP = (READING_MAP && READING_MAP.ja) || {};
 const ZH_MAP = (READING_MAP && READING_MAP.zh) || {};
@@ -78,9 +74,6 @@ function lettersOnly(s) {
 
 export function normJaReading(s) {
   return lettersOnly(toHiragana(nfkc(s)));
-}
-export function normJaSurface(s) {
-  return lettersOnly(nfkc(s));
 }
 export function normPinyin(s) {
   const v = nfkc(s).toLowerCase().replace(/u:/g, 'ü').replace(/\b([a-z]+)v/g, '$1ü');

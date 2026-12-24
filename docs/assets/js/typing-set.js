@@ -2,7 +2,7 @@
    一组一种语言，≤100 句；本组逐条解析成题库原题（浅拷贝，照常 POST 成绩）或整句临时题（只记本机）。
    队列 S.queue = {kind:'set', setId, set, items, kinds, entries, pos, results, skipped}；
    末句「看本组结果 →」进 #tySetSummary，可只练错的 / 再练一遍。
-   依赖 host：state / t / engine / adhoc / startItem / setHint / refreshAsk。 */
+   依赖 host：state / t / engine / adhoc / startItem / setHint。 */
 (function (root) {
   "use strict";
   var host = null;
@@ -99,7 +99,7 @@
     hintSkipped(set);
   }
 
-  /* 结果页 / 跳过调用：只记本组队列（错题本与错题复习照旧走 WR.record）。 */
+  /* 结果页 / 跳过调用：只记本组队列（错题照旧走 WR.record）。 */
   function record(item, wrong) {
     var q = S().queue;
     if (!q || q.kind !== "set" || !item) return;
@@ -143,18 +143,17 @@
     $("tySetSkipN").textContent = String(t.skip);
     var nb = 0, na = 0;
     (q.kinds || []).forEach(function (k) { if (k === "bank") nb++; else na++; });
-    var parts = [T("原题 " + nb + " 句 · 临时 " + na + " 句", "問題集 " + nb + " 文・臨時 " + na + " 文")];
+    var parts = [T("题库 " + nb + " 句 · 临时题 " + na + " 句", "問題集 " + nb + " 文・臨時 " + na + " 文")];
     var long = Number((q.skipped && q.skipped.long) || 0);
     if (long) parts.push(T("入组时跳过超长 " + long + " 句", "長すぎる " + long + " 文をスキップ"));
     $("tySetNote").textContent = parts.join(" · ");
     var wo = $("tySetWrongOnly");
     wo.hidden = t.wrong === 0;
-    wo.textContent = T("只练错的 (" + t.wrong + ")", "間違いだけ (" + t.wrong + ")");
-    $("tySetAgain").textContent = T("再练一遍 (" + t.total + ")", "もう一度 (" + t.total + ")");
-    $("tyMeta").textContent = T("练习组 · 本组结果", "練習セット · 結果");
+    wo.textContent = T("只练本组错题 (" + t.wrong + ")", "このセットの間違いだけ (" + t.wrong + ")");
+    $("tySetAgain").textContent = T("再练本组 (" + t.total + ")", "このセットをもう一度 (" + t.total + ")");
+    $("tyMeta").textContent = T("本组 · 结果", "このセット · 結果");
     $("tyBar").style.width = "100%";
     host.setHint(T("本组练完了。", "セットが終わりました。"), "normal");
-    if (host.refreshAsk) host.refreshAsk();
     try { sum.focus(); } catch (e) {}
   }
 

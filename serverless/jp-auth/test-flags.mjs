@@ -61,7 +61,7 @@ await test('D1 读取失败时回安全默认值（cache.v2=0）', async () => {
   const env = { DB: { prepare() { throw new Error('no table'); } } };
   const flags = await loadFlags(env, { fresh: true });
   assert.equal(flags['cache.v2'], '0');
-  assert.equal(flags['gate4.enforce'], '0');
+  assert.equal(flags['reading.block_format'], '1');
   assert.equal(flags['gate3.retry'], '1');
   assert.equal(await getFlag(env, 'cache.v2', { fresh: true }), '0');
 });

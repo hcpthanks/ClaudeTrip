@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {
   checkNumbers, checkEntities, checkPolarity, checkRegister, checkLength,
-  checkRoundtrip, parseJudge, parseTwoJudge, combineVerdict, ruleChips, worstVerdict, numbersIn
+  checkRoundtrip, parseTwoJudge, combineVerdict, ruleChips, worstVerdict, numbersIn
 } from './src/verify.js';
 
 let passed = 0;
@@ -120,38 +120,6 @@ test('总入口：硬规则失败 → bad', () => {
   assert.ok(r.hard.some(x => x.code === 'H2'));
 });
 
-test('judge 解析：合法 JSON 通过', () => {
-  const p = parseJudge('{"missing":["雨"],"added":[],"changed":[],"teaching":[]}');
-  assert.equal(p.ok, true);
-  assert.deepEqual(p.data.missing, ['雨']);
-});
-
-test('judge 解析：带 Markdown 围栏也能取到 JSON', () => {
-  const p = parseJudge('```json\n{"missing":[],"added":[],"changed":[],"teaching":["省略主语"]}\n```');
-  assert.equal(p.ok, true);
-  assert.deepEqual(p.data.teaching, ['省略主语']);
-});
-
-test('judge 解析：对象条目转成可读文字并保留原始 JSON', () => {
-  const raw = '{"missing":[],"added":[],"changed":[{"type":"changed","detail":"程度副词变化：原句「ちっとも」在回译中变为「少しも」"}],"teaching":[]}';
-  const p = parseJudge(raw);
-  assert.equal(p.ok, true);
-  assert.equal(p.data.changed[0], '程度副词变化：原句「ちっとも」在回译中变为「少しも」');
-  assert.equal(p.data.changed[0].indexOf('{'), -1);
-  assert.equal(p.raw.changed[0].type, 'changed');
-  const v = combineVerdict({ verdict: 'ok', issues: [], hard: [], soft: [] }, p);
-  assert.equal(v.verdict, 'bad');
-  assert.equal(v.issues[0].detail, '语义改变：程度副词变化：原句「ちっとも」在回译中变为「少しも」');
-  assert.equal(v.issues[0].detail.indexOf('{"type"'), -1);
-  assert.equal(v.judgeRaw.changed[0].detail.indexOf('程度副词变化') >= 0, true);
-});
-
-test('judge 解析：非 JSON / 缺字段 / 非数组判失败', () => {
-  assert.equal(parseJudge('这句一致。').ok, false);
-  assert.equal(parseJudge('{"note":"x"}').ok, false);
-  assert.equal(parseJudge('{"missing":"雨","added":[],"changed":[]}').ok, false);
-});
-
 test('合成：硬规则 bad 保持 bad，不依赖 judge', () => {
   const hard = checkRoundtrip({
     src: '田中さんは3時に来ます。', back: '佐藤さんは4時に来ます。',
@@ -167,8 +135,8 @@ test('合成：judge 不可解析 → unknown', () => {
     src: '今日はいい天気ですね。', back: '今日はいい天気ですね。',
     translation: '今天天气真好。', from: 'ja', genre: 'speech'
   });
-  assert.equal(combineVerdict(hard, parseJudge('不是 JSON')).verdict, 'unknown');
-  assert.equal(combineVerdict(hard, parseJudge('{"note":"x"}')).verdict, 'unknown');
+  assert.equal(combineVerdict(hard, { ok: false }).verdict, 'unknown');
+  assert.equal(combineVerdict(hard, null).verdict, 'unknown');
 });
 
 test('合成：judge 有 missing / added / changed → bad', () => {
@@ -176,7 +144,7 @@ test('合成：judge 有 missing / added / changed → bad', () => {
     src: '今日はいい天気ですね。', back: '今日はいい天気ですね。',
     translation: '今天天气真好。', from: 'ja', genre: 'speech'
   });
-  const v = combineVerdict(hard, parseJudge('{"missing":["天気"],"added":[],"changed":[],"teaching":[]}'));
+  const v = combineVerdict(hard, { ok: true, data: { missing: ['天気'], added: [], changed: [], teaching: [] } });
   assert.equal(v.verdict, 'bad');
   assert.ok(v.issues.some(x => x.code === 'J1'));
 });
@@ -186,7 +154,7 @@ test('合成：只有 teaching → partial', () => {
     src: '今日はいい天気ですね。', back: '今日はいい天気ですね。',
     translation: '今天天气真好。', from: 'ja', genre: 'speech'
   });
-  const v = combineVerdict(hard, parseJudge('{"missing":[],"added":[],"changed":[],"teaching":["省略主语"]}'));
+  const v = combineVerdict(hard, { ok: true, data: { missing: [], added: [], changed: [], teaching: ['省略主语'] } });
   assert.equal(v.verdict, 'partial');
   assert.ok(v.issues.some(x => x.code === 'J4'));
 });
@@ -196,7 +164,7 @@ test('合成：全空 → ok', () => {
     src: '今日はいい天気ですね。', back: '今日はいい天気ですね。',
     translation: '今天天气真好。', from: 'ja', genre: 'speech'
   });
-  const v = combineVerdict(hard, parseJudge('{"missing":[],"added":[],"changed":[],"teaching":[]}'));
+  const v = combineVerdict(hard, { ok: true, data: { missing: [], added: [], changed: [], teaching: [] } });
   assert.equal(v.verdict, 'ok');
 });
 
@@ -223,7 +191,7 @@ test('合成判定：取两份里最差的一份', () => {
 
 test('parseTwoJudge：解析 A / B 与 both / single', () => {
   const raw = JSON.stringify({
-    a: { missing: ['野を越え'], added: ['x'], changed: [], teaching: [] },
+    a: { missing: ['野を越え'], added: ['x'], changed: [{ type: 'changed', detail: '程度变化' }], teaching: [] },
     b: { missing: [], added: [], changed: [], teaching: ['省略主语'] },
     both: [{ type: '教学提示', text: '「翻山越岭」合并了动作，两份回译都还原出来了。' }],
     single: [{ type: '漏译', text: '「此の」在 B 里没有出现。', which: 'B' }, { type: '漏译', text: '没说哪份', which: 'C' }]
@@ -231,6 +199,7 @@ test('parseTwoJudge：解析 A / B 与 both / single', () => {
   const p = parseTwoJudge('```json\n' + raw + '\n```');
   assert.equal(p.ok, true);
   assert.deepEqual(p.data.a.missing, ['野を越え']);
+  assert.equal(p.data.a.changed[0], '程度变化');
   assert.deepEqual(p.data.b.teaching, ['省略主语']);
   assert.equal(p.data.both.length, 1);
   assert.equal(p.data.both[0].which, 'both');

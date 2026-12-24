@@ -244,27 +244,6 @@ export function judgeItemText(x) {
   }).filter(Boolean).join('；').trim();
 }
 
-export function parseJudge(reply) {
-  const text = String(reply || '').trim();
-  if (!text) return { ok: false };
-  const a = text.indexOf('{');
-  const b = text.lastIndexOf('}');
-  if (a < 0 || b <= a) return { ok: false };
-  let data;
-  try { data = JSON.parse(text.slice(a, b + 1)); } catch (e) { return { ok: false }; }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false };
-  const keys = ['missing', 'added', 'changed', 'teaching'];
-  const out = {};
-  for (const k of keys) {
-    const v = data[k];
-    if (v == null) { out[k] = []; continue; }
-    if (!Array.isArray(v)) return { ok: false };
-    out[k] = v.map(judgeItemText).filter(Boolean).slice(0, 12);
-  }
-  if (!('missing' in data) && !('added' in data) && !('changed' in data)) return { ok: false };
-  return { ok: true, data: out, raw: data };
-}
-
 /* 两份回译对比（W86）的 judge 输出：
    { a:{missing,added,changed,teaching}, b:{...}, both:[{type,text}], single:[{type,text,which}] }
    解析失败返回 { ok:false }，调用方按「无可解释」处理，绝不猜。 */

@@ -22,14 +22,6 @@ export async function aiCachePut(env, key, kind, model, body, src) {
       + "src = CASE WHEN excluded.src != '' THEN excluded.src ELSE ai_cache.src END"
     ).bind(key, kind, model, AI_PROMPT_VERSION, body, Date.now(), source).run();
   } catch (e) {
-    /* 迁移前的表没有 src 列：退回旧写入，不让缓存写失败影响返回 */
-    try {
-      await env.DB.prepare(
-        'INSERT INTO ai_cache (hash, kind, model, prompt_ver, body, created_at) VALUES (?, ?, ?, ?, ?, ?) '
-        + 'ON CONFLICT(hash) DO UPDATE SET body = excluded.body'
-      ).bind(key, kind, model, AI_PROMPT_VERSION, body, Date.now()).run();
-    } catch (e2) {
-      // 缓存写失败不影响本次返回
-    }
+    // 缓存写失败不影响本次返回
   }
 }

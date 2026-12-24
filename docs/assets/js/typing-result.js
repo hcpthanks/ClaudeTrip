@@ -1,5 +1,5 @@
 /* W87 打字页结果区：准确率 / 用时 / CPM / 错处、同句上次对比、读音与 diff、播报（T5）。
-   依赖 host：state / t / record / refreshAsk / wrongCount / setTopStats / setHint。 */
+   依赖 host：state / t / record / wrongCount / setTopStats / setHint。 */
 (function (root) {
   "use strict";
   var host = null;
@@ -78,10 +78,10 @@
     if (note) {
       note.hidden = !wrong;
       if (wrong) $("tyResultNoteText").textContent =
-        T("错了 " + res.errors + " 处，已记入错题本。", "誤り " + res.errors + " か所、間違い帳に記録しました。");
+        T("错了 " + res.errors + " 处，已记入错题。", "誤り " + res.errors + " か所、間違いに記録しました。");
     }
     var flag = $("tyResultFlag");
-    flag.textContent = wrong ? T("已记入错题本", "間違い帳に記録しました") : T("这句过了", "この文は合格");
+    flag.textContent = wrong ? T("已记入错题", "間違いに記録しました") : T("这句过了", "この文は合格");
     flag.classList.toggle("is-ok", !wrong);
     var prev = lastOf(s.current);
     if (prev && typeof prev.acc === "number") {
@@ -98,7 +98,6 @@
     s.last = { itemId: s.current ? s.current.id : "", typed: String(typedText || "").slice(0, 400),
       errors: res.errors, accuracy: Math.round(res.accuracy) };
     saveLast(s.current, res);
-    host.refreshAsk();
     host.record(s.current, res, typedText, wrong);
     if (s.queue && s.queue.kind === "set" && root.TypingSet) root.TypingSet.record(s.current, wrong);
     $("tyWrongOnly").hidden = !host.wrongCount();

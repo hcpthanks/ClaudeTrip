@@ -8,7 +8,7 @@ const src = fs.readFileSync(new URL('./src/index.js', import.meta.url), 'utf8');
 const mod = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 const { ttsVoices, providerVoiceFor, resetVoiceCache, resetModelCache } = mod;
 
-function envWith({ model = 'm1', fallback = '', voices = null, throwVoices = false } = {}) {
+function envWith({ model = 'm1', fallback = '', voices = null } = {}) {
   return {
     TTS_MODEL: 'env-model',
     DB: {
@@ -22,7 +22,6 @@ function envWith({ model = 'm1', fallback = '', voices = null, throwVoices = fal
               },
               async all() {
                 if (sql.includes('voice_config')) {
-                  if (throwVoices) throw new Error('no table');
                   return { results: voices || [] };
                 }
                 return { results: [] };
@@ -69,12 +68,10 @@ test('音色支持的语言不含请求语言时视为不支持', async () => {
   assert.equal(await providerVoiceFor(env, 'm1', 'huan', 'zh'), 'longanhuan_v3.1');
 });
 
-test('注册表不存在时退回代码内音色表', async () => {
+test('注册表为空时返回空列表，不回退代码内音色表', async () => {
   resetVoiceCache(); resetModelCache();
-  const env = envWith({ model: 'm1', throwVoices: true });
+  const env = envWith({ model: 'm1', voices: [] });
   const out = await ttsVoices(env, new URL('https://x/tts/voices?lang=ja'), {});
-  assert.deepEqual(out.voices.map(v => v.id), ['huan', 'lingxin', 'fengyue', 'nanchuan', 'nagi']);
-  assert.equal(out.voices[0].labelJa, '龍安歓・女性');
-  assert.equal(await providerVoiceFor(env, 'm1', 'nagi'), 'qwen-audio-3.1-tts-flash-nagi_ja');
-  assert.equal(await providerVoiceFor(env, 'm1', 'no-such'), '');
+  assert.deepEqual(out.voices, []);
+  assert.equal(await providerVoiceFor(env, 'm1', 'huan'), '');
 });

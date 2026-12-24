@@ -35,8 +35,8 @@
     "gate3": {
       "name": "仲裁与展示",
       "artifact": ["src/reading.js arbitrateSentence / arbitrateBlock", "assets/js/reading.js", "assistant.html 候选 UI"],
-      "release_conditions": ["verified 需词典候选 + 至少一方模型读数一致；仅词典叫 dict_checked", "1–3 个带标签选项，默认项首位；reading.enforce=0 不自动改写", "block.status = worst(span)；用户点选后 user_verified 不再被覆盖"],
-      "rollback_switch": "reading.enforce / reading.block_format"
+      "release_conditions": ["verified 需词典候选 + 至少一方模型读数一致；仅词典叫 dict_checked", "1–3 个带标签选项，默认项首位", "block.status = worst(span)；用户点选后 user_verified 不再被覆盖"],
+      "rollback_switch": "reading.block_format"
     },
     "gate4": {
       "name": "黄金集回测",

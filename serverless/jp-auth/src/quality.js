@@ -778,7 +778,6 @@ export function validateTranslations(texts, outs, direction, terms) {
    - cue_error：源 cue 自身的切句 / 词轴问题，重试不收敛，转人工或重切；
    - human：低置信 / 语言冲突，不能靠重试解决，直接进 needs_review。 */
 export const TRANSLATION_RETRY_BUDGET = 1;
-export const TRANSLATION_FAILURE_CLASSES = ['retryable', 'cue_error', 'human'];
 
 export function classifyTranslationIssues(issues, flags) {
   const list = Array.isArray(issues) ? issues : [];

@@ -38,7 +38,7 @@
 .jpchat-send[disabled]{opacity:.55;cursor:default}
 .jpchat-hint{font-size:14px;line-height:1.6;color:var(--muted,#777);margin:6px 0 0}
 .jpchat-hint a{color:var(--accent,#b8433a)}
-/* 阅读页「理解」面板里的追问区：限高，别把上方讲解正文挤没 */
+/* 精读面板里的追问区：限高，别把上方讲解正文挤没 */
 .ai-chat{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;max-height:48%;
   padding:10px 12px 8px;border-top:1px solid var(--line,#ddd)}
 .ai-chat[hidden]{display:none}
@@ -708,7 +708,7 @@
 </script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" aria-current="page" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>练习台</span><span data-ja>練習台</span></a><a href="./assistant.html" aria-current="page" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
@@ -736,8 +736,8 @@
         <h2 data-zh="没有带上下文" data-ja="文脈がありません">没有带上下文</h2>
         <p data-zh="可以直接在右边贴一段日文或中文来问。" data-ja="右側に日本語か中国語の文を貼ってそのまま聞けます。">可以直接在右边贴一段日文或中文来问。</p>
         <ol>
-          <li data-zh="在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」" data-ja="読書ページの「アシスタント」、または精読パネルの「この文を聞く / 段落を聞く」から">在阅读页点控制台的「助手」，或精读面板的「问这一句 / 问整段」</li>
-          <li data-zh="在精听页点「助手」或「问这条字幕」" data-ja="精聴ページの「アシスタント」か「この字幕を聞く」から">在精听页点「助手」或「问这条字幕」</li>
+          <li data-zh="在阅读页点底栏的「助手」，或精读面板的「问这句 / 问整段」" data-ja="読書ページの「アシスタント」、または精読パネルの「この文を聞く / 段落を聞く」から">在阅读页点底栏的「助手」，或精读面板的「问这句 / 问整段」</li>
+          <li data-zh="在精听页点「助手」或「问这句」" data-ja="精聴ページの「アシスタント」か「この文を聞く」から">在精听页点「助手」或「问这句」</li>
           <li data-zh="句子、段落、选区、字幕会一起带到这里" data-ja="文・段落・選択範囲・字幕がまとめてここに届きます">句子、段落、选区、字幕会一起带到这里</li>
         </ol>
       </div>
@@ -788,7 +788,7 @@
 <dialog class="as-dlg" id="asSaveDlg" aria-labelledby="asSaveTitle">
   <div class="as-dlg-in" id="asSaveForm">
     <header class="as-dlg-head">
-      <h2 id="asSaveTitle" data-zh="存到我的句子" data-ja="マイ文庫に保存">存到我的句子</h2>
+      <h2 id="asSaveTitle" data-zh="收进我的句子" data-ja="マイ文庫に収める">收进我的句子</h2>
       <button type="button" class="as-dlg-x" id="asSaveClose" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">✕</button>
     </header>
     <div class="as-dlg-tabs" role="tablist" aria-label="要存的句子" data-zh-aria-label="要存的句子" data-ja-aria-label="保存する文">
@@ -810,7 +810,7 @@
     <footer class="as-dlg-foot">
       <span class="as-dlg-n" id="asSaveCount"></span>
       <button type="button" class="as-dlg-btn" id="asSaveCancel" data-zh="取消" data-ja="キャンセル">取消</button>
-      <button type="button" class="as-dlg-btn pri" id="asSaveGo" data-zh="存到我的句子" data-ja="マイ文庫に保存">存到我的句子</button>
+      <button type="button" class="as-dlg-btn pri" id="asSaveGo" data-zh="收进我的句子" data-ja="マイ文庫に収める">收进我的句子</button>
     </footer>
   </div>
 </dialog>
@@ -891,7 +891,7 @@
       row1k: ['能做什么', 'できること'],
       row1: ['讲语法、辨语气、比较译法、把句子改自然、给例句。日文中文都行；贴原句，说清想问哪一点更准。', '文法・ニュアンス・訳の比較・自然な言い換え・例文。日本語も中国語も。文を貼り、聞きたい点をはっきり言うと正確です。'],
       row2k: ['边界与收藏', '範囲と保存'],
-      row2: ['只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答底部点「存到我的句子」，存进资料池的「我的句子」。', '貼った文や添えた文脈だけを見ます。本全体は検索せず、前の会話も覚えません。回答の下の「マイ文庫に保存」から資料庫の「マイ文庫」に保存できます。']
+      row2: ['只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答底部点「收」，收进资料池的「我的句子」。', '貼った文や添えた文脈だけを見ます。本全体は検索せず、前の会話も覚えません。回答の下の「マイ文庫に保存」から資料庫の「マイ文庫」に保存できます。']
     },
     provDetail: {
       doubao: ['手动选择豆包：只改变生成方。核对改由 Qwen 盲读 + 本地词典完成，避免同一个模型自己核自己；豆包生成失败不会静默换模型。配额与计费不变。',
@@ -988,7 +988,8 @@
     if (href) {
       var a = document.createElement('a');
       a.href = href;
-      a.textContent = T('去看看 →', '見に行く →');
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = T('去看看（新开一页）→', '見に行く（新しいタブ）→');
       t.appendChild(a);
     }
     t.hidden = false;
@@ -1302,7 +1303,7 @@
     if (!btn) return;
     btn.disabled = true;
     btn.classList.add('is-saved');
-    btn.textContent = T('已收藏 ✓', '保存済み ✓');
+    btn.textContent = T('已收 ✓', '収めた ✓');
   }
   function savedHref() {
     var c = state.ctx || {};
@@ -1324,16 +1325,16 @@
       if (res && res.ok) {
         markSaved(btn);
         toast(res.local ? T('已存到这台设备，登录后跟账号同步；在资料池「我的句子」里', 'この端末に保存しました。ログインするとアカウントと同期します')
-          : T('已收藏到「我的句子」，在资料池里可以看到', '「マイ文庫」に保存しました'), 5000, savedHref());
+          : T('已收进「我的句子」，在资料池里可以看到', '「マイ文庫」に収めました'), 5000, savedHref());
       } else if (res && res.failed) {
         markSaved(btn);
         toast(T('已存到这台设备，联网后会自动同步；在资料池「我的句子」里', 'この端末に保存しました。オンラインで自動同期します'), 5000, savedHref());
       } else {
-        if (btn) { btn.disabled = false; btn.textContent = oldText || T('收藏这句', 'この文を保存'); }
+        if (btn) { btn.disabled = false; btn.textContent = oldText || T('收', '収める'); }
         toast((res && res.error) || T('没存下来，稍后再试', '保存できませんでした。後でもう一度'));
       }
     }).catch(function () {
-      if (btn) { btn.disabled = false; btn.textContent = oldText || T('收藏这句', 'この文を保存'); }
+      if (btn) { btn.disabled = false; btn.textContent = oldText || T('收', '収める'); }
       toast(T('没存下来，稍后再试', '保存できませんでした。後でもう一度'));
     });
   }
@@ -1460,7 +1461,7 @@
     var acts = [];
     var s = targetSentence();
     if (s) acts.push({ label: T('练这句', 'この文を練習'), onClick: function () { goType(s); } });
-    acts.push({ label: T('存到我的句子', 'マイ文庫に保存'), onClick: function () { openSave(turn); } });
+    acts.push({ label: T('收', '収める'), onClick: function () { openSave(turn); } });
     var href = state.ctx ? openHref(state.ctx) : '';
     if (href) acts.push({ label: T('回原文', '原文へ戻る'), onClick: function () { location.href = href; } });
     return acts;
@@ -1739,7 +1740,7 @@
   renderQuota();
   loadQuota();
 })();
-/* W98：助手「存到我的句子」弹层（assistant.html 内联）。
+/* W98：助手「收进我的句子」弹层（assistant.html 内联）。
  * 四栏块优先拆句，无块时按标点切句；读音只在已核 / 词典已核 / 用户确认后写入卡片。 */
 (function () {
   'use strict';
@@ -2011,7 +2012,7 @@
   function paintCount() {
     var n = checkedRows().length;
     var go = $('#asSaveGo');
-    if (go) go.textContent = n ? T('存到我的句子 (', 'マイ文庫に保存 (') + n + ')' : T('存到我的句子', 'マイ文庫に保存');
+    if (go) go.textContent = n ? T('收进我的句子 (', 'マイ文庫に収める (') + n + ')' : T('收进我的句子', 'マイ文庫に収める');
     var c = $('#asSaveCount');
     if (c) c.textContent = T('已选 ', '選択済み ') + n + T(' 句', ' 文');
   }
@@ -2218,11 +2219,13 @@
       ? T('已存到这台设备，联网后会自动同步。', 'この端末に保存しました。オンラインで自動同期します。')
       : (mode === 'local'
         ? T('已存到这台设备，登录后跟账号同步。', 'この端末に保存しました。ログインするとアカウントと同期します。')
-        : T('已存到我的句子', 'マイ文庫に保存しました') + (n ? T('（', '（') + n + T(' 句）', ' 文）') : '') + '。');
+        : T('已收进我的句子', 'マイ文庫に収めました') + (n ? T('（', '（') + n + T(' 句）', ' 文）') : '') + '。');
     t.appendChild(document.createTextNode(head));
     var a = document.createElement('a');
     a.href = href || './pool.html#mine';
-    a.textContent = T('去看看 →', '見に行く →');
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = T('去看看（新开一页）→', '見に行く（新しいタブ）→');
     t.appendChild(a);
     t.hidden = false;
     t.classList.add('show', 'has-action');

@@ -1,13 +1,13 @@
 /* W101 打字页统一来源选择器（替代 W87 选题弹层）：顶部来源 tab
-   bank 题库 / mine 我的句子 / wrong 错题本 / review 错题复习 / set 本组。
+   bank 题库 / mine 我的句子 / wrong 错题 / set 本组。
    题库分批渲染 + 搜索；我的句子勾选后建练习组（JPCards.buildSet + saveSet）；
-   错题本 / 错题复习列表由 TypingWrong / TypingReview 渲染。
+   错题列表由 TypingWrong 渲染（TypingReview 的表只决定「该重练」排序）。
    依赖 host：state / t / engine / startItem / startSet / setHint / PAGE。 */
 (function (root) {
   "use strict";
   var host = null;
-  var TABS = ["bank", "mine", "wrong", "review", "set"];
-  var PANES = { bank: "tyPaneBank", mine: "tyPaneMine", wrong: "tyPaneWrong", review: "tyPaneReview", set: "tyPaneSet" };
+  var TABS = ["bank", "mine", "wrong", "set"];
+  var PANES = { bank: "tyPaneBank", mine: "tyPaneMine", wrong: "tyPaneWrong", set: "tyPaneSet" };
   var mine = { sel: {}, remote: [], loaded: false, loading: false };
 
   function S() { return host.state(); }
@@ -273,8 +273,7 @@
         T(n + " 句", n + " 文");
     }
     if (tab === "mine") return T("我的句子 · 勾选后一起练；改标签和导出去资料池", "マイ文庫 · 選んでまとめて練習。ラベルと書き出しは資料庫で");
-    if (tab === "wrong") return T("错题本 · 打错的句子，按错次排", "間違い帳 · 間違えた文を回数順");
-    if (tab === "review") return T("今日复习 · 按 1 · 3 · 7 天到期", "今日の復習 · 1・3・7 日で期限");
+    if (tab === "wrong") return T("错题 · 打错的句子都在这里，该重练的排最前", "間違い · 間違えた文はここ。復習どきの文が上に来ます");
     var set = TS() ? TS().load() : null;
     return set ? T("练习组 · " + set.items.length + " 句", "練習セット · " + set.items.length + " 文") : "";
   }
@@ -282,7 +281,6 @@
     if (tab === "bank") return renderBank(true);
     if (tab === "mine") return renderMine();
     if (tab === "wrong") { if (root.TypingWrong) root.TypingWrong.render(); return; }
-    if (tab === "review") { if (root.TypingReview) root.TypingReview.render(); return; }
     renderSet();
   }
   function showTab(tab) {

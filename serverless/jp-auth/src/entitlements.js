@@ -18,7 +18,6 @@ export const DAY_MS = 86400000;
 export const FREE_DEFAULTS = { totalMb: 3072, fileMb: 3072, asrMin: 60, keepDays: 7, windowDays: 30 };
 export const LEGACY_DEFAULTS = { totalMb: 10240, fileMb: 3072, asrMin: 600, days: 365 };
 export const STORAGE_GRACE_DAYS = 30;
-export const SUBTITLE_KEEP_DAYS = 180;
 export const STORE_PLAN_DAYS = 365;
 
 export const STORE_PLANS = {
@@ -208,11 +207,9 @@ export async function grantStorageOrder(env, uid, sku, now) {
     ).bind(tier, quota, fileBytes, expiresAt, graceUntil, now, uid).run();
   }
   /* 续费 / 新购：现有未删任务保留期顺延到新到期日 + 宽限 */
-  try {
-    await env.DB.prepare(
-      'UPDATE ingest_jobs SET keep_until = ? WHERE user_id = ? AND deleted_at IS NULL AND (keep_until IS NULL OR keep_until < ?)'
-    ).bind(graceUntil, uid, graceUntil).run();
-  } catch (e) { /* 老库还没加 keep_until 列时忽略 */ }
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET keep_until = ? WHERE user_id = ? AND deleted_at IS NULL AND (keep_until IS NULL OR keep_until < ?)'
+  ).bind(graceUntil, uid, graceUntil).run();
   await asrWalletGrant(env, uid, def.asrMin * 60, graceUntil, now, 'plan:' + sku, null);
   return { tier, quotaBytes: quota, expiresAt, graceUntil };
 }

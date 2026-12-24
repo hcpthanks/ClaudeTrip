@@ -321,7 +321,7 @@
 </script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>打字</span><span data-ja>タイピング</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>练习台</span><span data-ja>練習台</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
@@ -358,7 +358,7 @@
       </button>
       <button type="button" class="pay-cat" data-cat="bundle" role="tab" aria-selected="false">
         <span class="pay-cat-top"><span class="pay-cat-name"><span data-zh>整包</span><span data-ja>セット</span></span><span class="pay-cat-flag"><span data-zh>筹备中</span><span data-ja>準備中</span></span></span>
-        <span class="pay-cat-desc"><span data-zh>阅读 · 精听 · 助手 · 打字 · 人声</span><span data-ja>読書・精聴・助手・タイピング・音声</span></span>
+        <span class="pay-cat-desc"><span data-zh>阅读 · 精听 · 助手 · 练习台 · 人声</span><span data-ja>読書・精聴・助手・練習台・音声</span></span>
         <span class="pay-cat-price"><span data-zh>待定</span><span data-ja>未定</span></span>
       </button>
     </div>
@@ -379,8 +379,8 @@
     </ul>
     <div class="pay-wait" id="payWait" hidden>
       <b><span data-zh>整包还没开放购买</span><span data-ja>セットはまだ販売していません</span></b>
-      <span data-zh>整包打算把阅读、精听、助手、打字、AI 人声放在一起，每一项的用量和成本还在核算，价格和开通方式定下来再开放。现在想读或想听，上面直接选「阅读通票」或「精听」就能付款；下面也把每个功能现在怎么收费列清楚了。</span>
-      <span data-ja>セットは読書・精聴・アシスタント・タイピング・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格と開通方法が決まってから販売します。今は上の「読書定期券」か「精聴」を選んで支払えます。下に各機能の現在の料金も書いています。</span>
+      <span data-zh>整包打算把阅读、精听、助手、练习台、AI 人声放在一起，每一项的用量和成本还在核算，价格和开通方式定下来再开放。现在想读或想听，上面直接选「阅读通票」或「精听」就能付款；下面也把每个功能现在怎么收费列清楚了。</span>
+      <span data-ja>セットは読書・精聴・アシスタント・練習台・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格と開通方法が決まってから販売します。今は上の「読書定期券」か「精聴」を選んで支払えます。下に各機能の現在の料金も書いています。</span>
     </div>
 
     <div class="pay-tabs" role="tablist">
@@ -464,7 +464,7 @@
           <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 100 次/日</span><span data-ja>定期券 一日 100 回</span></td>
         </tr>
         <tr>
-          <td><span data-zh>打字练习</span><span data-ja>タイピング</span></td>
+          <td><span data-zh>练习台</span><span data-ja>練習台</span></td>
           <td><span class="pay-td-lbl" data-zh>免费</span><span class="pay-td-lbl" data-ja>無料</span><span data-zh>游客 10 句/日；注册 / 试用 20 句/日</span><span data-ja>ゲスト 1 日 10 文；登録・試用は 1 日 20 文</span></td>
           <td><span class="pay-td-lbl" data-zh>付费</span><span class="pay-td-lbl" data-ja>有料</span><span data-zh>通票 1000 句/日</span><span data-ja>定期券 1 日 1000 文</span></td>
         </tr>
@@ -689,10 +689,10 @@
       subJa: '準備中・内容と価格は未定<br>現在は購入できません',
       wxZh: '', wxJa: '', pp: '', ppZh: '', ppJa: '',
       headZh: '整包还在算账。', headJa: 'セットはまだ準備中です。',
-      leadZh: '阅读、精听、助手、打字、AI 人声都打算放进整包，每一项的用量和成本还在核算，价格定下来再开放。现在可以先单独买阅读通票或精听。',
-      leadJa: '読書・精聴・アシスタント・タイピング・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格が決まってから販売します。今は定期券か精聴を単独で買えます。',
-      listZh: ['阅读：AI 讲解、翻译、读音核对', '精听：转写分钟、存储空间', '双语助手、打字练习、AI 人声', '每一项现在免费多少、怎么收费，见本页下方表', '整包价格和开通方式待定，开放前先单独买'],
-      listJa: ['読書：AI 解説・翻訳・読み確認', '精聴：転写分数・ストレージ', 'バイリンガル助手・タイピング・AIボイス', '各機能の無料枠と料金は下の表を参照', '価格と開通方法は未定。開始前は単独で購入を'],
+      leadZh: '阅读、精听、助手、练习台、AI 人声都打算放进整包，每一项的用量和成本还在核算，价格定下来再开放。现在可以先单独买阅读通票或精听。',
+      leadJa: '読書・精聴・アシスタント・練習台・AIボイスをまとめる予定です。それぞれの使用量とコストを計算中で、価格が決まってから販売します。今は定期券か精聴を単独で買えます。',
+      listZh: ['阅读：AI 讲解、翻译、读音核对', '精听：转写分钟、存储空间', '双语助手、练习台、AI 人声', '每一项现在免费多少、怎么收费，见本页下方表', '整包价格和开通方式待定，开放前先单独买'],
+      listJa: ['読書：AI 解説・翻訳・読み確認', '精聴：転写分数・ストレージ', 'バイリンガル助手・練習台・AIボイス', '各機能の無料枠と料金は下の表を参照', '価格と開通方法は未定。開始前は単独で購入を'],
       stepZh: '', stepJa: ''
     }
   };

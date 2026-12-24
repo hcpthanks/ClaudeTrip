@@ -68,23 +68,6 @@ const PING_STEP_SEC = 15;
 const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
 
-/* 编曲开关：off 关闭；stub 本地假数据；suno 真服务。
-   线上默认 off，要开只改环境变量，不改代码。 */
-function singOpen(env) {
-  return env.SING_MODE === 'stub' || env.SING_MODE === 'suno';
-}
-
-/* 编曲权益（W15c）：credits 按首预付费；until_ms 是订阅截止时间。
-   订阅期内不扣 credits；两者都没有就是没开通。 */
-async function loadSingWallet(env, uid) {
-  const row = await env.DB.prepare('SELECT * FROM sing_wallet WHERE user_id = ?').bind(uid).first();
-  return row || { user_id: uid, credits: 0, until_ms: 0 };
-}
-
-function singEntitled(wallet, now) {
-  return !!(wallet && ((wallet.credits || 0) > 0 || (wallet.until_ms || 0) > now));
-}
-
 const ALLOWED_ORIGINS = new Set([
   'https://hcpthanks.com',
   'https://www.hcpthanks.com',
@@ -208,9 +191,7 @@ async function snapshot(env, userId) {
   const verdict = decide(user, today, now);
   const wallet = await ensureTtsTrial(env, userId, await loadWallet(env, userId));
   const ttsChars = (wallet && wallet.chars_balance) || 0;
-  const singWallet = await loadSingWallet(env, userId);
-  const singCredits = (singWallet && singWallet.credits) || 0;
-  const singUntil = (singWallet && singWallet.until_ms) || 0;
+
   // tier 是身份，full 是当前这段时间有没有基础功能。
   // 未注册用户没有 token，不走到这里，前端按游客规则算。
   const tier = verdict.state === 'paid' ? 'paid'
@@ -228,12 +209,9 @@ async function snapshot(env, userId) {
     ttsMinutes: Math.round(ttsChars / TTS_CHARS_PER_MIN * 10) / 10,
     ttsChars,
     ttsTrialGranted: !!(wallet && wallet.trial_granted_at),
-    singCredits,
-    singUntil,
     // 升级功能只由服务端开；前端不自行判断额度
     features: {
-      aiVoice: ttsChars > 0,
-      sing: singOpen(env) && singEntitled(singWallet, now)
+      aiVoice: ttsChars > 0
     },
     day
   });
@@ -876,17 +854,6 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return json(await ttsWallet(env, uid), 200, cors);
       }
-      if (request.method === 'POST' && path === '/song-request') {
-        const uid = await readToken(env, request.headers.get('Authorization'));
-        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return json(await songRequest(env, uid, body), 200, cors);
-      }
-      if (request.method === 'GET' && path === '/song-status') {
-        const uid = await readToken(env, request.headers.get('Authorization'));
-        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        const id = parseInt(url.searchParams.get('id'), 10) || 0;
-        return json(await songStatus(env, uid, id), 200, cors);
-      }
       if ((request.method === 'GET' || request.method === 'HEAD') && path.indexOf('/song-audio/') === 0) {
         const key = decodeURIComponent(path.slice('/song-audio/'.length));
         /* W78：ingest/ 下的用户文件要带签名（?e=&s=）或管理员密钥；其他前缀仍公开 */
@@ -918,18 +885,6 @@ export default {
         }
         if (file.total) headers.set('Content-Length', String(file.total));
         return new Response(isHead ? null : file.body, { status: 200, headers });
-      }
-      if (request.method === 'GET' && path === '/song-requests') {
-        if (!isAdmin(env, request)) {
-          return json({ ok: false, error: '没有权限' }, 403, cors);
-        }
-        return json(await listSongRequests(env, url.searchParams.get('status') || 'pending'), 200, cors);
-      }
-      if (request.method === 'POST' && path === '/song-request-done') {
-        if (!isAdmin(env, request)) {
-          return json({ ok: false, error: '没有权限' }, 403, cors);
-        }
-        return json(await markSongRequest(env, body), 200, cors);
       }
       if (request.method === 'GET' && path === '/messages') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -968,11 +923,6 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await tts(env, uid, body, cors);
-      }
-      if (request.method === 'POST' && path === '/song-assist') {
-        const uid = await readToken(env, request.headers.get('Authorization'));
-        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
-        return await songAssist(env, uid, body, cors);
       }
       if (request.method === 'POST' && path === '/explain') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -1069,7 +1019,6 @@ export default {
         const action = parts[1] || '';
         let out;
         if (!action && request.method === 'PUT') out = await setModel(env, key, body, 'admin');
-        else if (!action && request.method === 'GET') out = await listModels(env);
         else if (action === 'test' && request.method === 'POST') out = await testModel(env, key, body, 'admin');
         else if (action === 'promote' && request.method === 'POST') out = await promoteModel(env, key, body, 'admin');
         else if (action === 'rollback' && request.method === 'POST') out = await rollbackModel(env, key, body, 'admin');
@@ -1129,337 +1078,6 @@ async function withCors(res, cors) {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(cors)) headers.set(k, v);
   return new Response(res.body, { status: res.status, headers });
-}
-
-/* ---------- 编曲请求 / 任务（W15b） ----------
- * 请求只登记，任务单独排队；前端拿 job id 轮询 /song-status。
- * 服务商解耦：stub（本地假数据）→ suno（W15b2 接 MCP）。
- * 音频不存 D1：成品落到 R2，result 里只放自己的 /song-audio/<key>。
- */
-const REQ_DAILY_MAX = 100;
-const REQ_WEEKLY_MAX = 300;
-const SING_STUB_MS = 2500;
-const SING_POLL_MS = 1800;
-
-function shDay(now) {
-  return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
-}
-
-function isoWeek(now) {
-  const d = new Date(now + 8 * 3600 * 1000);
-  const dow = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - dow + 3);
-  const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  const fdow = (first.getUTCDay() + 6) % 7;
-  first.setUTCDate(first.getUTCDate() - fdow + 3);
-  const week = 1 + Math.round((d - first) / (7 * 24 * 3600 * 1000));
-  return d.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
-}
-
-async function hashText(s) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
-}
-
-function safeJson(s) {
-  try { return JSON.parse(s || 'null'); } catch (e) { return null; }
-}
-
-function singProvider(env) {
-  return env.SING_MODE === 'suno' ? 'suno' : 'stub';
-}
-
-/* 每日按次限额：注册 1 次，通票 3 次；环境变量可调。 */
-function singLimit(env, user, now) {
-  const paid = !!(user && user.access_until && user.access_until > now);
-  const raw = parseInt(paid ? env.SING_DAILY_PAID : env.SING_DAILY, 10);
-  const fallback = paid ? 3 : 1;
-  return raw > 0 ? raw : fallback;
-}
-
-function cleanPayload(body) {
-  const mode = ['origin', 'draft', 'bgm'].indexOf(body.mode) >= 0 ? body.mode : 'origin';
-  return {
-    mode,
-    style: String(body.style || '').slice(0, 300),
-    vocal: body.vocal === 'male' ? 'male' : 'female',
-    instrumental: mode === 'bgm' || body.instrumental === true,
-    lang: body.lang === 'zh' ? 'zh' : 'ja',
-    lyrics: String(body.lyrics || '').slice(0, 1200),
-    text: String(body.text || '').slice(0, 600)
-  };
-}
-
-async function songJobForRequest(env, requestId) {
-  const row = await env.DB.prepare(
-    'SELECT id, status FROM song_jobs WHERE request_id = ? ORDER BY id DESC LIMIT 1'
-  ).bind(requestId).first();
-  return row || null;
-}
-
-async function songRequest(env, uid, body) {
-  if (!singOpen(env)) return { ok: false, error: '编曲还没有开通' };
-  const user = await loadUser(env, uid);
-  if (!user) return { ok: false, error: '账号不存在' };
-  const now = Date.now();
-  const singWallet = await loadSingWallet(env, uid);
-  if (!singEntitled(singWallet, now)) return { ok: false, error: '编曲还没有开通' };
-  const singByPass = (singWallet.until_ms || 0) > now;
-  const book = String(body.book || '').slice(0, 120);
-  const para = String(body.para || '').slice(0, 32);
-  const text = String(body.text || '').trim().slice(0, 600);
-  if (!book || !para || !text) return { ok: false, error: '缺少选段内容' };
-  const sentences = Math.max(1, Math.min(8, parseInt(body.sentences, 10) || 1));
-  const hash = await hashText(book + '|' + para + '|' + text);
-  const day = shDay(now);
-  const week = isoWeek(now);
-
-  const dup = await env.DB.prepare(
-    "SELECT id, status FROM song_requests WHERE hash = ? AND user_id = ? AND status IN ('pending','done') LIMIT 1"
-  ).bind(hash, uid).first();
-  if (dup) {
-    const job = await songJobForRequest(env, dup.id);
-    return {
-      ok: true, id: dup.id, job: job ? job.id : 0, dup: true,
-      status: job ? job.status : dup.status
-    };
-  }
-
-  // 每日按次限额（不是按句）
-  const dayStart = startOfShanghaiDay(now);
-  if (singProvider(env) === 'suno') {
-    const g = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM song_jobs WHERE provider = 'suno' AND created_at >= ? AND status <> 'failed'"
-    ).bind(dayStart).first();
-    const cap = parseInt(env.SING_GLOBAL_DAILY, 10) || 3;
-    if (((g && g.n) || 0) >= cap) {
-      return { ok: false, error: '今天的编曲名额用完了，明天再来' };
-    }
-  }
-  const used = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM song_jobs WHERE user_id = ? AND created_at >= ? AND status <> 'failed'"
-  ).bind(uid, dayStart).first();
-  const usedN = (used && used.n) || 0;
-  const limit = singLimit(env, user, now);
-  if (usedN >= limit) {
-    return { ok: false, error: '今天的编曲次数用完了，明天再来' };
-  }
-
-  const dSum = await env.DB.prepare(
-    'SELECT COALESCE(SUM(sentences),0) AS n FROM song_requests WHERE user_id = ? AND day = ?'
-  ).bind(uid, day).first();
-  const wSum = await env.DB.prepare(
-    'SELECT COALESCE(SUM(sentences),0) AS n FROM song_requests WHERE user_id = ? AND week = ?'
-  ).bind(uid, week).first();
-  const dn = (dSum && dSum.n) || 0;
-  const wn = (wSum && wSum.n) || 0;
-  if (dn + sentences > REQ_DAILY_MAX) {
-    return { ok: false, error: '今天已登记 ' + dn + ' 句，上限 ' + REQ_DAILY_MAX + ' 句' };
-  }
-  if (wn + sentences > REQ_WEEKLY_MAX) {
-    return { ok: false, error: '本周已登记 ' + wn + ' 句，上限 ' + REQ_WEEKLY_MAX + ' 句' };
-  }
-
-  const ins = await env.DB.prepare(
-    'INSERT INTO song_requests (user_id, book, para, text, sentences, hash, day, week, created_at) VALUES (?,?,?,?,?,?,?,?,?)'
-  ).bind(uid, book, para, text, sentences, hash, day, week, now).run();
-  const requestId = ins.meta && ins.meta.last_row_id;
-
-  const payload = cleanPayload(body);
-  const job = await env.DB.prepare(
-    'INSERT INTO song_jobs (request_id, user_id, provider, status, progress, payload, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)'
-  ).bind(requestId, uid, singProvider(env), 'queued', 0, JSON.stringify(payload), now, now).run();
-  const jobId = job.meta && job.meta.last_row_id;
-
-  /* 订阅期内不扣首数；按首付费的用户提交一次扣一首。
-     并发时用 credits > 0 的条件更新兜底，扣不到就把这张单标为失败。 */
-  let credits = singWallet.credits || 0;
-  if (!singByPass) {
-    const dec = await env.DB.prepare(
-      'UPDATE sing_wallet SET credits = credits - 1, updated_at = ? WHERE user_id = ? AND credits > 0'
-    ).bind(now, uid).run();
-    if (!dec.meta || !dec.meta.changes) {
-      await env.DB.prepare(
-        "UPDATE song_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?"
-      ).bind('编曲次数用完了', now, jobId).run();
-      await env.DB.prepare(
-        "UPDATE song_requests SET status = 'failed' WHERE id = ?"
-      ).bind(requestId).run();
-      return { ok: false, error: '编曲次数用完了' };
-    }
-    credits = Math.max(0, credits - 1);
-  }
-
-  return {
-    ok: true,
-    id: requestId,
-    job: jobId,
-    status: 'queued',
-    day_left: Math.max(0, limit - usedN - 1),
-    singCredits: credits,
-    singUntil: singWallet.until_ms || 0
-  };
-}
-
-function stubResult(env, payload) {
-  const a = env.SING_STUB_AUDIO_A || '/assets/song-samples/ja-demo-a.mp3';
-  const b = env.SING_STUB_AUDIO_B || '/assets/song-samples/ja-demo-b.mp3';
-  return {
-    demo: true,
-    tracks: [
-      { key: 'a', url: a, cover: '', duration: 37 },
-      { key: 'b', url: b, cover: '', duration: 32 }
-    ],
-    lyrics: payload.lyrics || payload.text || '',
-    timings: []
-  };
-}
-
-async function failJob(env, job, now, error) {
-  await env.DB.prepare(
-    'UPDATE song_jobs SET status = ?, error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-  ).bind('failed', error, now, now, job.id).run();
-  // 失败的单不再挡住下一次：请求层标成 rejected，去重只认 pending / done
-  await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
-    .bind('rejected', job.request_id).run();
-}
-
-async function advanceStub(env, job, now) {
-  const elapsed = now - (job.created_at || now);
-  if (elapsed >= SING_STUB_MS) {
-    const payload = safeJson(job.payload) || {};
-    const result = stubResult(env, payload);
-    await env.DB.prepare(
-      'UPDATE song_jobs SET status = ?, progress = ?, result = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-    ).bind('done', 100, JSON.stringify(result), now, now, job.id).run();
-    await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
-      .bind('done', job.request_id).run();
-    return;
-  }
-  const progress = Math.max(0, Math.min(90, Math.round(elapsed / SING_STUB_MS * 90)));
-  await env.DB.prepare(
-    'UPDATE song_jobs SET status = ?, progress = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-  ).bind('running', progress, now, now, job.id).run();
-}
-
-/* ---------- Suno MCP 适配器（W15b2） ----------
- * prepare（报价）→ budget → confirm（唯一扣费闸门）→ poll → 下载 → R2。
- * 确认单提交后如果结果不确定，绝不自动重试，也不把请求标成 rejected。
- */
-const SUNO_MCP = 'https://agent.suno.cn/mcp/v1';
-const SUNO_TOKEN_URL = 'https://agent.suno.cn/oauth/token';
-const SUNO_AUDIO_MAX = 25 * 1024 * 1024;
-let sunoTokenCache = { token: '', exp: 0 };
-let mcpSession = '';
-
-async function secretValue(env, key) {
-  try {
-    const row = await env.DB.prepare('SELECT value FROM app_secrets WHERE key = ?').bind(key).first();
-    if (row && row.value) return row.value;
-  } catch (e) { }
-  return env[key] || '';
-}
-
-async function storeSecret(env, key, value) {
-  try {
-    await env.DB.prepare(
-      'INSERT INTO app_secrets (key, value, updated_at) VALUES (?, ?, ?) ' +
-      'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
-    ).bind(key, value, Date.now()).run();
-  } catch (e) { }
-}
-
-async function sunoAccessToken(env) {
-  const now = Date.now();
-  if (sunoTokenCache.token && sunoTokenCache.exp > now + 60000) return sunoTokenCache.token;
-  const refresh = await secretValue(env, 'SUNO_REFRESH_TOKEN');
-  if (!refresh) throw new Error('编曲授权还没配置');
-  const body = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: refresh
-  });
-  const res = await fetch(SUNO_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body
-  });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok || !j.access_token) throw new Error('编曲授权失效，需要重新授权');
-  sunoTokenCache = { token: j.access_token, exp: now + (j.expires_in || 3600) * 1000 };
-  if (j.refresh_token && j.refresh_token !== refresh) {
-    await storeSecret(env, 'SUNO_REFRESH_TOKEN', j.refresh_token);
-  }
-  return j.access_token;
-}
-
-function parseMcpBody(text) {
-  const t = (text || '').trim();
-  if (!t) return {};
-  try { return JSON.parse(t); } catch (e) { }
-  const lines = t.split('\n').filter(l => l.indexOf('data:') === 0);
-  for (let i = lines.length - 1; i >= 0; i--) {
-    try { return JSON.parse(lines[i].slice(5).trim()); } catch (e) { }
-  }
-  return {};
-}
-
-async function mcpRpc(env, method, params, id) {
-  const token = await sunoAccessToken(env);
-  const headers = {
-    'Authorization': 'Bearer ' + token,
-    'Content-Type': 'application/json',
-    'Accept': 'application/json, text/event-stream'
-  };
-  if (mcpSession) headers['Mcp-Session-Id'] = mcpSession;
-  const res = await fetch(SUNO_MCP, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ jsonrpc: '2.0', id: id || 1, method, params })
-  });
-  const sid = res.headers.get('Mcp-Session-Id');
-  if (sid) mcpSession = sid;
-  const raw = await res.text();
-  if (!res.ok) throw new Error('编曲服务 ' + res.status);
-  const j = parseMcpBody(raw);
-  if (j.error) throw new Error(j.error.message || '编曲服务返回错误');
-  return j;
-}
-
-async function mcpTool(env, name, args) {
-  async function call() {
-    if (!mcpSession) {
-      await mcpRpc(env, 'initialize', {
-        protocolVersion: '2025-03-26',
-        capabilities: {},
-        clientInfo: { name: 'jp-reader-worker', version: '1.0.0' }
-      }, 1);
-    }
-    const j = await mcpRpc(env, 'tools/call', { name, arguments: args }, 3);
-    const sc = (j.result && j.result.structuredContent) || {};
-    if (sc.status === 'authorization_required') throw new Error('编曲授权失效，需要重新授权');
-    return sc;
-  }
-  try {
-    return await call();
-  } catch (e) {
-    // 只在安全工具上重开一次 MCP 会话；确认扣费的单子绝不重放
-    if (name !== 'suno_confirm_action' && /session|initialize|初始化/i.test((e && e.message) || '')) {
-      mcpSession = '';
-      return await call();
-    }
-    throw e;
-  }
-}
-
-async function putSongFile(env, key, bytes, contentType) {
-  if (env.SONG_R2) {
-    await env.SONG_R2.put(key, bytes, { httpMetadata: { contentType } });
-    return;
-  }
-  // 没绑 R2 时先放 Cache API，够本地联调；线上应绑 R2。
-  await caches.default.put(new Request('https://song-cache.local/' + key), new Response(bytes, {
-    headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000' }
-  }));
 }
 
 /* 媒体响应头：只内联音视频和常见位图；其它类型（尤其 text/html、svg）
@@ -1794,14 +1412,6 @@ async function ingestDone(env, uid, body, cors) {
     'UPDATE ingest_jobs SET status = ?, bytes = ?, updated_at = ? WHERE id = ?'
   ).bind('uploaded', head.size, Date.now(), id).run();
   return json({ ok: true, key: row.object_key, size: head.size }, 200, cors);
-}
-
-async function fetchSongBytes(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('音频下载失败 ' + res.status);
-  const len = Number(res.headers.get('Content-Length') || 0);
-  if (len > SUNO_AUDIO_MAX) throw new Error('音频太大');
-  return { bytes: await res.arrayBuffer(), contentType: res.headers.get('Content-Type') || 'application/octet-stream' };
 }
 
 /* ---------- 媒体转写（fun-asr filetrans，异步任务轮询） ---------- */
@@ -2432,197 +2042,6 @@ async function ingestTermsSet(env, uid, body, cors) {
 }
 
 
-async function stopJob(env, job, now, error, keepRequest) {
-  await env.DB.prepare(
-    'UPDATE song_jobs SET status = ?, error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-  ).bind('failed', error, now, now, job.id).run();
-  if (!keepRequest) {
-    await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
-      .bind('rejected', job.request_id).run();
-  }
-}
-
-async function storeTrack(env, job, song, index) {
-  const id = String(song.songId || (job.id + '-' + index));
-  const audioKey = 'songs/' + job.id + '/' + id + '.mp3';
-  const audio = await fetchSongBytes(song.audioUrl);
-  await putSongFile(env, audioKey, audio.bytes, audio.contentType);
-  let cover = '';
-  if (song.coverUrl) {
-    try {
-      const img = await fetchSongBytes(song.coverUrl);
-      const ext = /png/i.test(img.contentType) ? '.png' : '.jpg';
-      const coverKey = 'songs/' + job.id + '/' + id + ext;
-      await putSongFile(env, coverKey, img.bytes, img.contentType);
-      cover = '/song-audio/' + coverKey;
-    } catch (e) { }
-  }
-  return { key: id, url: '/song-audio/' + audioKey, cover, duration: song.durationSec || 0 };
-}
-
-async function finishSuno(env, job, st, now) {
-  const songs = (st.songs || (st.toolResult && st.toolResult.songs) || [])
-    .filter(s => s && s.audioUrl);
-  if (!songs.length) {
-    await stopJob(env, job, now, '生成成功但没有音频', true);
-    return;
-  }
-  const tracks = [];
-  for (let i = 0; i < Math.min(2, songs.length); i++) {
-    try { tracks.push(await storeTrack(env, job, songs[i], i)); } catch (e) { }
-  }
-  // 任务通常只回第一首，第二首去作品库找同标题的另一首
-  if (tracks.length < 2) {
-    try {
-      const list = await mcpTool(env, 'music_list_works', { limit: 10, page: 1 });
-      const items = (list.items || []).filter(x => x && x.audioUrl && x.status === 'succeeded');
-      const used = new Set(songs.map(s => String(s.songId)));
-      const same = items.find(x => String(x.songId) !== String(songs[0].songId) &&
-        x.title && songs[0].title && x.title === songs[0].title);
-      const pick = same || items.find(x => !used.has(String(x.songId)));
-      if (pick) tracks.push(await storeTrack(env, job, pick, 1));
-    } catch (e) { }
-  }
-  const payload = safeJson(job.payload) || {};
-  const result = {
-    tracks,
-    lyrics: payload.lyrics || payload.text || '',
-    timings: []
-  };
-  await env.DB.prepare(
-    'UPDATE song_jobs SET status = ?, progress = ?, result = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-  ).bind('done', 100, JSON.stringify(result), now, now, job.id).run();
-  await env.DB.prepare('UPDATE song_requests SET status = ? WHERE id = ?')
-    .bind('done', job.request_id).run();
-}
-
-async function advanceSuno(env, job, now) {
-  try {
-    if (!job.task_id) {
-      const p = safeJson(job.payload) || {};
-      const args = {
-        mode: 'custom',
-        title: '读物选段 ' + job.request_id,
-        styleTags: p.style || '',
-        instrumental: !!p.instrumental,
-        model: env.SUNO_MODEL || 'suno_v6'
-      };
-      if (p.instrumental) {
-        args.mode = 'inspiration';
-        args.prompt = '纯音乐配乐，' + (p.style || '') + '，' + (p.text || '').slice(0, 200);
-      } else {
-        args.lyrics = p.lyrics || p.text || '';
-      }
-      const quote = await mcpTool(env, 'music_prepare_song', args);
-      const points = Number(quote.quotePoints || quote.points || 0);
-      const max = parseInt(env.SING_MAX_POINTS, 10) || 20;
-      if (points > max) {
-        await failJob(env, job, now, '报价 ' + points + ' 积分，超过单首上限');
-        return;
-      }
-      const cid = quote.confirmationId;
-      if (!cid) {
-        await failJob(env, job, now, '没有拿到报价单');
-        return;
-      }
-      let conf;
-      try {
-        conf = await mcpTool(env, 'suno_confirm_action', { confirmationId: cid });
-      } catch (e) {
-        // 扣费闸门的结果不确定：保持 pending，不允许重试
-        await stopJob(env, job, now, '提交结果不确定，先别重试；已保留请求', true);
-        return;
-      }
-      const taskId = conf.taskId || conf.task_id || (conf.task && conf.task.id);
-      if (!taskId) {
-        await stopJob(env, job, now, '提交后没有拿到任务号', true);
-        return;
-      }
-      await env.DB.prepare(
-        'UPDATE song_jobs SET status = ?, progress = ?, task_id = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-      ).bind('running', 5, String(taskId), now, now, job.id).run();
-      return;
-    }
-
-    let st;
-    try {
-      st = await mcpTool(env, 'music_get_task_status', { taskId: job.task_id, taskKind: 'music' });
-    } catch (e) {
-      // 已有任务号：不判失败，下一轮继续问
-      await env.DB.prepare(
-        'UPDATE song_jobs SET error = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-      ).bind((e && e.message) || '查询失败', now, now, job.id).run();
-      return;
-    }
-    const status = st.status || st.state;
-    if (status === 'succeeded' || status === 'success') {
-      await finishSuno(env, job, st, now);
-      return;
-    }
-    if (status === 'failed' || status === 'error' || status === 'canceled') {
-      await stopJob(env, job, now, st.error || '生成失败', true);
-      return;
-    }
-    const progress = Math.max(5, Math.min(95, Number(st.progress) || (job.progress || 5) + 5));
-    await env.DB.prepare(
-      'UPDATE song_jobs SET status = ?, progress = ?, updated_at = ?, last_poll_at = ? WHERE id = ?'
-    ).bind('running', progress, now, now, job.id).run();
-  } catch (e) {
-    await failJob(env, job, now, (e && e.message) || '编曲服务出错');
-  }
-}
-
-function jobView(job) {
-  const result = safeJson(job.result) || {};
-  return {
-    ok: true,
-    id: job.id,
-    status: job.status,
-    progress: job.progress || 0,
-    demo: result.demo === true,
-    tracks: result.tracks || [],
-    lyrics: result.lyrics || '',
-    timings: result.timings || [],
-    error: job.error || ''
-  };
-}
-
-async function songStatus(env, uid, id) {
-  if (!singOpen(env)) return { ok: false, error: '编曲还没有开通' };
-  if (!id) return { ok: false, error: '缺少任务号' };
-  let job = await env.DB.prepare(
-    'SELECT * FROM song_jobs WHERE id = ? AND user_id = ?'
-  ).bind(id, uid).first();
-  if (!job) return { ok: false, error: '没有这个任务' };
-
-  const now = Date.now();
-  if (job.status === 'queued' || job.status === 'running') {
-    if (now - (job.last_poll_at || 0) >= SING_POLL_MS) {
-      if (job.provider === 'suno') await advanceSuno(env, job, now);
-      else await advanceStub(env, job, now);
-      job = await env.DB.prepare('SELECT * FROM song_jobs WHERE id = ?').bind(id).first();
-    }
-  }
-  return jobView(job);
-}
-
-async function listSongRequests(env, status) {
-  const rows = await env.DB.prepare(
-    'SELECT id, user_id, book, para, text, sentences, created_at, status FROM song_requests WHERE status = ? ORDER BY created_at LIMIT 200'
-  ).bind(status).all();
-  return { ok: true, items: rows.results || [] };
-}
-
-async function markSongRequest(env, body) {
-  const id = parseInt(body.id, 10);
-  if (!id) return { ok: false, error: '缺少 id' };
-  const songKey = String(body.song_key || '').slice(0, 64) || null;
-  const status = body.status === 'rejected' ? 'rejected' : 'done';
-  await env.DB.prepare('UPDATE song_requests SET status = ?, song_key = ? WHERE id = ?')
-    .bind(status, songKey, id).run();
-  return { ok: true };
-}
-
 /* ---------- 站内消息 ---------- */
 
 async function listMessages(env, uid) {
@@ -2658,15 +2077,6 @@ const TTS_CHARS_PER_MIN = 300;
 const TTS_MAX_CHARS = 800;        // 单句上限，防止一次刷掉整本
 const TTS_DEFAULT_MODEL = 'qwen-audio-3.1-tts-flash';
 const TTS_ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer';
-/* 前端用短 id；这里映射到百炼的真实 voice 参数。
-   旧四个音色（Chelsie/Cherry/Ethan/Nofish）属于 qwen3-tts-flash，2026-12-02 起停用。 */
-const TTS_VOICES = new Map([
-  ['huan', 'longanhuan_v3.1'],
-  ['lingxin', 'longanlingxin_v3.1'],
-  ['fengyue', 'longanfengyue_v3.1'],
-  ['nanchuan', 'xunanchuan_v3.1'],
-  ['nagi', 'qwen-audio-3.1-tts-flash-nagi_ja']
-]);
 const TTS_LONG_JA = 60;  // 超过这个长度才在读点后插停顿
 const TTS_LONG_ZH = 40;
 const TTS_BREAK_MS = 200;
@@ -2702,37 +2112,22 @@ async function modelFor(env, key, envModel) {
 function resetModelCache() { MODEL_CFG_CACHE.clear(); }
 
 /* ---------- 音色注册表（W26） ----------
-   voice_config + voice_model 决定「当前模型下有哪些音色、映射到哪个百炼音色」。
-   表还没建的库回退到 TTS_VOICES / FALLBACK_VOICES，行为与 W25 一致。 */
+   voice_config + voice_model 决定「当前模型下有哪些音色、映射到哪个百炼音色」。 */
 const VOICE_CFG_TTL_MS = 60 * 1000;
 const VOICE_CFG_CACHE = new Map();
-
-// 表不存在时的兜底文案：[中文, 日文, 支持语言]
-const FALLBACK_VOICES = {
-  huan: ['龙安欢 · 女声', '龍安歓・女性', ['ja', 'zh']],
-  lingxin: ['龙安灵心 · 女声', '龍安霊心・女性', ['ja', 'zh']],
-  fengyue: ['龙安风悦 · 女声', '龍安風悦・女性', ['ja', 'zh']],
-  nanchuan: ['许南川 · 男声', '許南川・男性', ['ja', 'zh']],
-  nagi: ['凪 · 男声', '凪・男性', ['ja']]
-};
 
 async function voiceRegistry(env, model) {
   const key = 'm:' + model;
   const hit = VOICE_CFG_CACHE.get(key);
   if (hit && Date.now() - hit.at < VOICE_CFG_TTL_MS) return hit.rows;
-  let rows = null;
-  try {
-    const rs = await env.DB.prepare(
-      'SELECT v.id, v.label_zh, v.label_ja, v.lang, v.tier, v.enabled, v.sort, '
-      + 'm.provider_voice, m.sample_url '
-      + 'FROM voice_config v LEFT JOIN voice_model m '
-      + 'ON m.voice_id = v.id AND m.model = ? '
-      + 'WHERE v.enabled = 1 ORDER BY v.sort'
-    ).bind(model).all();
-    rows = (rs && rs.results) || [];
-  } catch (e) {
-    rows = null; // 迁移还没执行
-  }
+  const rs = await env.DB.prepare(
+    'SELECT v.id, v.label_zh, v.label_ja, v.lang, v.tier, v.enabled, v.sort, '
+    + 'm.provider_voice, m.sample_url '
+    + 'FROM voice_config v LEFT JOIN voice_model m '
+    + 'ON m.voice_id = v.id AND m.model = ? '
+    + 'WHERE v.enabled = 1 ORDER BY v.sort'
+  ).bind(model).all();
+  const rows = (rs && rs.results) || [];
   VOICE_CFG_CACHE.set(key, { at: Date.now(), rows });
   return rows;
 }
@@ -2741,16 +2136,13 @@ function resetVoiceCache() { VOICE_CFG_CACHE.clear(); }
 
 async function providerVoiceFor(env, model, voiceId, lang) {
   const rows = await voiceRegistry(env, model);
-  if (rows) {
-    const row = rows.find(r => r.id === voiceId);
-    if (!row || !row.provider_voice) return '';
-    if (lang) {
-      const langs = String(row.lang || 'ja').split(',').map(s => s.trim());
-      if (langs.indexOf(lang) < 0) return '';
-    }
-    return row.provider_voice;
+  const row = rows.find(r => r.id === voiceId);
+  if (!row || !row.provider_voice) return '';
+  if (lang) {
+    const langs = String(row.lang || 'ja').split(',').map(s => s.trim());
+    if (langs.indexOf(lang) < 0) return '';
   }
-  return TTS_VOICES.get(voiceId) || '';
+  return row.provider_voice;
 }
 
 /* 样本地址带一个模型短哈希做缓存版本：换模型不吃旧缓存，又不把上游模型名
@@ -2765,34 +2157,21 @@ async function ttsVoices(env, url, cors) {
   const sampleVer = (await sha256Hex('tts-voices|' + model)).slice(0, 8);
   const want = String(url.searchParams.get('lang') || '').toLowerCase();
   const rows = await voiceRegistry(env, model);
-  let list;
-  if (rows) {
-    list = rows.map(r => {
-      const langs = String(r.lang || 'ja').split(',').map(s => s.trim()).filter(Boolean);
-      const samples = {};
-      for (const l of langs) samples[l] = r.sample_url || sampleUrlFor(r.id, l, sampleVer);
-      return {
-        id: r.id,
-        labelZh: r.label_zh,
-        labelJa: r.label_ja,
-        lang: langs[0] || 'ja',
-        langs,
-        tier: r.tier || 'standard',
-        samples,
-        supported: !!r.provider_voice
-      };
-    });
-  } else {
-    list = Object.keys(FALLBACK_VOICES).map(id => {
-      const meta = FALLBACK_VOICES[id];
-      const samples = {};
-      for (const l of meta[2]) samples[l] = sampleUrlFor(id, l, sampleVer);
-      return {
-        id, labelZh: meta[0], labelJa: meta[1], lang: meta[2][0], langs: meta[2],
-        tier: 'standard', samples, supported: TTS_VOICES.has(id)
-      };
-    });
-  }
+  let list = rows.map(r => {
+    const langs = String(r.lang || 'ja').split(',').map(s => s.trim()).filter(Boolean);
+    const samples = {};
+    for (const l of langs) samples[l] = r.sample_url || sampleUrlFor(r.id, l, sampleVer);
+    return {
+      id: r.id,
+      labelZh: r.label_zh,
+      labelJa: r.label_ja,
+      lang: langs[0] || 'ja',
+      langs,
+      tier: r.tier || 'standard',
+      samples,
+      supported: !!r.provider_voice
+    };
+  });
   if (want) list = list.filter(v => v.langs.indexOf(want) >= 0);
   return { ok: true, voices: list };
 }
@@ -2961,7 +2340,7 @@ async function testModel(env, key, body, actor) {
   const limitRaw = parseInt((body && body.limit), 10);
   const limit = Math.max(1, Math.min(TTS_TEST_TEXTS.length, limitRaw > 0 ? limitRaw : TTS_TEST_TEXTS.length));
   const voiceId = String((body && body.voice) || 'huan');
-  const voice = (await providerVoiceFor(env, model, voiceId, 'ja')) || TTS_VOICES.get(voiceId);
+  const voice = await providerVoiceFor(env, model, voiceId, 'ja');
   if (!voice) return { ok: false, code: 400, error: '没有这个音色' };
 
   const items = [];
@@ -3220,7 +2599,7 @@ async function tts(env, uid, body, cors) {
 
   const walletAfter = await loadWallet(env, uid);
   const remaining = Math.max(0, (walletAfter && walletAfter.chars_balance) || 0);
-  // 迁移前的库没有 model 列 / 新表：退回旧写法，不能因为记账失败让合成白做
+  // 记账失败不影响播放
   try {
     const day = dayInShanghai(now);
     await env.DB.prepare(
@@ -3231,14 +2610,7 @@ async function tts(env, uid, body, cors) {
       'INSERT INTO tts_model_usage (user_id, day, model, chars) VALUES (?, ?, ?, ?) '
       + 'ON CONFLICT(user_id, day, model) DO UPDATE SET chars = chars + excluded.chars'
     ).bind(uid, day, usedModel, text.length).run();
-  } catch (e) {
-    try {
-      await env.DB.prepare(
-        'INSERT INTO tts_usage (user_id, day, chars) VALUES (?, ?, ?) '
-        + 'ON CONFLICT(user_id, day) DO UPDATE SET chars = chars + excluded.chars'
-      ).bind(uid, dayInShanghai(now), text.length).run();
-    } catch (e2) { /* 记账失败不影响播放 */ }
-  }
+  } catch (e) { /* 记账失败不影响播放 */ }
 
   const cacheResp = new Response(buf.slice(0), {
     status: 200,
@@ -3247,122 +2619,6 @@ async function tts(env, uid, body, cors) {
   await cachePutTts(cacheKey, cacheResp);
 
   return audioResponse(buf, cors, remaining, 'api', usedModel);
-}
-
-/* ---------- 编曲 AI 助手（W16-1）：纯文本，不调用 Suno ---------- */
-
-const ASSIST_TASKS = new Set(['style', 'lyrics', 'structure']);
-const ASSIST_STYLE_IDS = ['folk', 'piano', 'citypop', 'electro', 'rock', 'healing'];
-const ASSIST_TEXT_MAX = 600;
-
-function assistPrompt(task, body) {
-  const text = String(body.text || '').trim();
-  const lang = body.lang === 'zh' ? '中文' : '日文';
-  const tier = [100, 200, 300].includes(Number(body.tier)) ? Number(body.tier) : 100;
-  if (task === 'style') {
-    return {
-      json: true,
-      system: 'You are a song style assistant for Chinese and Japanese lyrics. '
-        + 'Choose 1-2 styles from: folk (和风民谣), piano (钢琴叙事), citypop (城市流行), '
-        + 'electro (电子), rock (摇滚), healing (治愈). Reply with JSON only: '
-        + '{"styles":["id"],"vocal":"female"|"male","why":"中文一句，不超过40字","tip":"中文一句，不超过40字"}',
-      user: '选段文字（' + lang + '）：\n' + text
-    };
-  }
-  if (task === 'lyrics') {
-    return {
-      json: false,
-      system: 'You are a lyric assistant. Rewrite the given passage into singable lyrics in the same language. '
-        + 'Keep the meaning, adjust order and omit what does not sing. '
-        + 'Japanese: at most about 16 mora per line. Chinese: at most about 12 characters per line. '
-        + 'Use [Verse] and [Chorus] sections (at least one Chorus). Output only the lyrics, no explanation.',
-      user: '原文：\n' + text + '\n目标篇幅：约 ' + tier + ' 字（每行短一点，方便唱）'
-    };
-  }
-  return {
-    json: false,
-    system: 'You are a song structure assistant. Suggest a Verse/Chorus/Bridge layout for the lyrics. '
-      + 'Answer in Chinese, with Japanese terms in brackets (Aメロ/サビ/ブリッジ). Max 120 Chinese characters. '
-      + 'Do not rewrite the lyrics.',
-    user: '歌词：\n' + String(body.lyrics || text)
-  };
-}
-
-function parseAssistStyle(reply) {
-  const s = String(reply || '').replace(/```json|```/g, '').trim();
-  const i = s.indexOf('{');
-  const j = s.lastIndexOf('}');
-  if (i < 0 || j <= i) return null;
-  try {
-    const o = JSON.parse(s.slice(i, j + 1));
-    const styles = (Array.isArray(o.styles) ? o.styles : [])
-      .map(x => String(x)).filter(x => ASSIST_STYLE_IDS.includes(x));
-    if (!styles.length) return null;
-    return {
-      styles: styles.slice(0, 2),
-      vocal: o.vocal === 'male' ? 'male' : 'female',
-      why: String(o.why || '').slice(0, 120),
-      tip: String(o.tip || '').slice(0, 120)
-    };
-  } catch (e) {
-    return null;
-  }
-}
-
-async function songAssist(env, uid, body, cors) {
-  const task = String((body && body.task) || '');
-  if (!ASSIST_TASKS.has(task)) return json({ ok: false, error: '没有这个任务' }, 400, cors);
-  const text = String((body && body.text) || '').trim();
-  const lyrics = String((body && body.lyrics) || '').trim();
-  if (!text && !lyrics) return json({ ok: false, error: '没有要处理的文字' }, 400, cors);
-  if (text.length + lyrics.length > ASSIST_TEXT_MAX * 2) {
-    return json({ ok: false, error: '文字太长了' }, 400, cors);
-  }
-  const apiKey = env.DASHSCOPE_API_KEY;
-  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
-
-  const now = Date.now();
-  const day = dayInShanghai(now);
-  const max = parseInt(env.ASSIST_DAILY, 10) || 30;
-  const row = await env.DB.prepare(
-    'SELECT n FROM assist_usage WHERE user_id = ? AND day = ?'
-  ).bind(uid, day).first();
-  const used = (row && row.n) || 0;
-  if (used >= max) return withCors(rateLimited('今天的 AI 助手次数用完了', 3600), cors);
-
-  const p = assistPrompt(task, body);
-  const model = env.ASSIST_MODEL || 'qwen-turbo';
-  const assistUrl = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-  const upstream = await fetch(assistUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
-      temperature: 0.7,
-      max_tokens: 600
-    })
-  });
-  if (!upstream.ok) {
-    console.error('assist upstream', upstream.status, (await upstream.text()).slice(0, 300));
-    return json({ ok: false, error: 'AI 助手暂时不可用' }, 502, cors);
-  }
-  const data = await upstream.json();
-  const reply = data && data.choices && data.choices[0] && data.choices[0].message
-    ? String(data.choices[0].message.content || '').trim() : '';
-  if (!reply) return json({ ok: false, error: 'AI 助手没有返回内容' }, 502, cors);
-
-  await env.DB.prepare(
-    'INSERT INTO assist_usage (user_id, day, n) VALUES (?, ?, 1) '
-    + 'ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1'
-  ).bind(uid, day).run();
-
-  const result = { ok: true, task, reply, remaining: Math.max(0, max - used - 1) };
-  if (task === 'style') {
-    const parsed = parseAssistStyle(reply);
-    if (parsed) result.style = parsed;
-  }
-  return json(result, 200, cors);
 }
 
 /* ---------- AI 讲解 / 翻译（2026-12-06） ----------
@@ -3583,13 +2839,7 @@ async function aiBump(env, uid, day, kind, opt) {
     ).bind(uid, day, kind, hit ? 0 : n, hit, pt, ct, cost, tier).run();
     return true;
   } catch (e) {
-    // 迁移前的库没有新列：退回旧写法，不因为记账失败挡住用户
-    try {
-      await env.DB.prepare(
-        'INSERT INTO ai_usage (user_id, day, kind, n) VALUES (?, ?, ?, ?) '
-        + 'ON CONFLICT(user_id, day, kind) DO UPDATE SET n = n + excluded.n'
-      ).bind(uid, day, kind, hit ? 0 : n).run();
-    } catch (e2) { /* 记账失败不影响返回 */ }
+    // 记账失败不挡住用户
     return false;
   }
 }
@@ -4876,13 +4126,7 @@ async function recordNeedsReview(env, task, genre, remaining) {
       await env.DB.prepare(
         'INSERT INTO needs_review (task, genre, issues, snippet, failure_class, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       ).bind(task, genre || '', issues, text, cls, now).run();
-    } catch (e) {
-      try {
-        await env.DB.prepare(
-          'INSERT INTO needs_review (task, genre, issues, snippet, created_at) VALUES (?, ?, ?, ?, ?)'
-        ).bind(task, genre || '', issues, text, now).run();
-      } catch (e2) { /* 记录失败不影响主流程 */ }
-    }
+    } catch (e) { /* 记录失败不影响主流程 */ }
   }
 }
 
@@ -5126,7 +4370,7 @@ async function adminStats(env, days) {
   };
 
   const [orderAgg, orderDaily, recent, userAgg, userDaily, ingestAgg, ingestDaily,
-    stored, ttsAgg, ttsByModel, readAgg, assistAgg,
+    stored, ttsAgg, ttsByModel, readAgg,
     aiAgg, aiDaily, aiByTier, aiTop, aiQuotaRows] = await Promise.all([
     all('SELECT status, channel, currency, sku, COUNT(*) AS n, COALESCE(SUM(amount),0) AS amt ' +
       'FROM pay_orders WHERE created_at >= ? GROUP BY status, channel, currency, sku', since),
@@ -5155,7 +4399,6 @@ async function adminStats(env, days) {
     all('SELECT model, COALESCE(SUM(chars),0) AS chars FROM tts_model_usage WHERE day >= ? ' +
       'GROUP BY model ORDER BY chars DESC LIMIT 8', daySince),
     first('SELECT COALESCE(SUM(seconds),0) AS secs, COUNT(DISTINCT user_id) AS users FROM daily WHERE day >= ?', daySince),
-    first('SELECT COALESCE(SUM(n),0) AS n FROM assist_usage WHERE day >= ?', daySince),
     first('SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits, COUNT(DISTINCT user_id) AS users FROM ai_usage '
       + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading')", daySince),
@@ -5342,7 +4585,6 @@ async function adminStats(env, days) {
       seconds: Number(readAgg && readAgg.secs) || 0,
       users: Number(readAgg && readAgg.users) || 0
     },
-    assist: { n: Number(assistAgg && assistAgg.n) || 0 },
     daily: Object.keys(daily).sort().reverse().map(k => daily[k]),
     cost: {
       ratePerHour: rate,

@@ -86,20 +86,47 @@
     });
     return out;
   }
+  function dueMap(lang, now) {
+    var m = {};
+    if (root.TypingReview && root.TypingReview.entries) {
+      root.TypingReview.entries(lang, now).forEach(function (e) { m[e.id] = e.rec; });
+    }
+    return m;
+  }
   function entries(lang) {
+    var now = Date.now();
+    var due = dueMap(lang, now);
     var local = localEntries(lang);
     var cloud = cloudMap();
     var seen = {};
-    local.forEach(function (e) { seen[e.id] = true; });
+    local.forEach(function (e) { seen[e.id] = true; e.due = due[e.id] || null; });
     var extra = [];
     Object.keys(cloud).forEach(function (id) {
       if (seen[id]) return;
+      seen[id] = true;
       var it = itemForId(id, null);
       if (!it) return;
-      extra.push({ id: id, rec: { n: 0, cloudN: cloud[id] || 0 }, item: it, cloud: true });
+      extra.push({ id: id, rec: { n: 0, cloudN: cloud[id] || 0 }, item: it, cloud: true, due: due[id] || null });
     });
     extra.sort(function (a, b) { return (b.rec.cloudN || 0) - (a.rec.cloudN || 0); });
-    return local.concat(extra);
+    var all = local.concat(extra);
+    Object.keys(due).forEach(function (id) {
+      if (seen[id]) return;
+      var it = itemForId(id, due[id]);
+      if (!it) return;
+      all.push({ id: id, rec: { n: 0, cloudN: 0 }, item: it, due: due[id], dueOnly: true });
+    });
+    /* 该重练的排最前面（按到期时间），其余按错次 / 最近时间。 */
+    all.sort(function (a, b) {
+      if (a.due || b.due) {
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return (a.due.dueAt || 0) - (b.due.dueAt || 0);
+      }
+      return ((b.rec.n || 0) - (a.rec.n || 0)) || ((b.rec.cloudN || 0) - (a.rec.cloudN || 0)) ||
+        ((b.rec.last || 0) - (a.rec.last || 0));
+    });
+    return all;
   }
   function cloudCount() {
     var cloud = cloudMap();
@@ -127,13 +154,15 @@
       var it = e.item;
       var row = document.createElement("button");
       row.type = "button";
-      row.className = "ty-item ty-wrong-row" + (e.cloud ? " is-cloud" : "");
+      row.className = "ty-item ty-wrong-row" + (e.cloud ? " is-cloud" : "") + (e.due ? " is-due" : "");
       var t = document.createElement("span");
       t.className = "ty-item-t";
       t.textContent = it.display;
       var meta = document.createElement("span");
       meta.className = "ty-wrong-meta";
-      if (e.cloud) {
+      if (e.due) {
+        meta.textContent = T("该重练 · 盒 " + (e.due.box || 1), "復習どき · 箱 " + (e.due.box || 1));
+      } else if (e.cloud) {
         meta.textContent = T("云端 · 错 " + (e.rec.cloudN || 0) + " 次", "クラウド · 誤 " + (e.rec.cloudN || 0) + " 回");
       } else {
         var when = e.rec.last ? fmtDate(e.rec.last) : "";
@@ -159,6 +188,10 @@
         "端末 " + localN + " · クラウド " + cloudN);
     } else {
       $("tyWrongMeta").textContent = allRows.length ? T(allRows.length + " 句", allRows.length + " 文") : "";
+    }
+    var dueN = allRows.filter(function (e) { return !!e.due; }).length;
+    if (dueN && $("tyWrongMeta").textContent) {
+      $("tyWrongMeta").textContent += T(" · 该重练 " + dueN, " · 復習どき " + dueN);
     }
     if (host.updateWelcome) host.updateWelcome();
   }

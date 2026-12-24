@@ -1,6 +1,6 @@
-/* W101 打字页欢迎页（无参数进入）与顶栏进度文案：四张来源卡计数、队列 meta、
+/* W101 练习台欢迎页（无参数进入）与顶栏进度文案：三张来源卡计数、队列 meta、
    「看本组结果 →」按钮文案。从 typing_page.js 拆出（控在 800 行内）。
-   依赖 host：state / t / setTopStats / setHint / refreshAsk / pickerRefresh。 */
+   依赖 host：state / t / setTopStats / setHint / pickerRefresh。 */
 (function (root) {
   "use strict";
   var host = null;
@@ -8,9 +8,8 @@
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return host.t(zh, ja); }
   function queueLabel(q) {
-    if (q.kind === "set") return T("练习组", "練習セット");
-    if (q.kind === "wrong") return T("错题本", "間違い帳");
-    if (q.kind === "review") return T("今日复习", "今日の復習");
+    if (q.kind === "set") return T("本组", "このセット");
+    if (q.kind === "wrong") return T("错题", "間違い");
     if (q.kind === "mine") return T("我的句子", "マイ文庫");
     return "";
   }
@@ -41,7 +40,6 @@
     setCount("tySrcBankN", s.items.length);
     setCount("tySrcMineN", nMine);
     setCount("tySrcWrongN", root.TypingWrong ? root.TypingWrong.entries(s.lang).length : 0);
-    setCount("tySrcReviewN", root.TypingReview ? root.TypingReview.entries(s.lang).length : 0);
   }
   function setWelcomeMode(on) {
     var page = document.querySelector(".ty-page");
@@ -63,7 +61,6 @@
     host.setHint("", "normal");
     setNextLabel(null, 0);
     update();
-    if (host.refreshAsk) host.refreshAsk();
     if (host.pickerRefresh) host.pickerRefresh();
   }
   function meta() {

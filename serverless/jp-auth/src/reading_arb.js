@@ -348,14 +348,6 @@ function mergeSources(list) {
   return out.length ? out : ['词典'];
 }
 
-export function worstStatus(statuses) {
-  let worst = 'verified';
-  for (const s of statuses) {
-    if (STATUS_RANK[s] != null && STATUS_RANK[s] > STATUS_RANK[worst]) worst = s;
-  }
-  return worst;
-}
-
 /* ---------- 盲读 / 互评的输入与解析 ---------- */
 export function buildBlindPayload(dir, items, genre) {
   const lines = [];

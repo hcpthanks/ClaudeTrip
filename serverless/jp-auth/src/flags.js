@@ -4,23 +4,14 @@
    读取失败或表未建时回安全默认值；内存缓存 TTL 30 秒，写后立即失效。 */
 
 export const FLAG_DEFAULTS = Object.freeze({
-  'gate0.enforce': '1',
-  'gate1.normalize': '1',
-  'gate2.prompt_version': '',
   'gate3.retry': '1',
-  'gate3.term_consistency': '0',
-  'gate4.enforce': '0',
   'cache.v2': '0',
-  'rollout.shadow': '0',
   /* W98 读音核对（/reading/verify）：总闸默认 0，先影子回测再开 */
   'reading.enabled': '0',
   'reading.mode': 'qwen_gen_doubao_verify',
   'reading.gen': '',
   'reading.verify': '1',
-  'reading.block_format': '1',
-  'reading.enforce': '0',
-  'reading.max_options': '3',
-  'reading.shadow_pct': '0'
+  'reading.block_format': '1'
 });
 
 const FLAG_TTL_MS = 30000;
