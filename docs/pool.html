@@ -1377,7 +1377,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   }
 
   var OUT = {
-    API: API, T: T, BYS: BYS, state: state, tok: tok,
+    API: API, T: T, BYS: BYS, state: state, tok: tok, norm: norm,
     sentAll: sentAll, all: sentAll, play: playSentence, sentSave: sentSave, sentWhen: sentWhen, sentDayLabel: sentDayLabel,
     sentSrcKind: sentSrcKind, sentSrcId: sentSrcId, sourceKey: sourceKey,
     sentSrcName: sentSrcName, sourceLabel: sourceLabel, sentLocalAll: sentLocalAll,
@@ -1405,7 +1405,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   var sentSrcName = S.sentSrcName, sourceLabel = S.sourceLabel;
   var facetList = S.facetList, facetLabel = S.facetLabel, facetValue = S.facetValue;
   var sentLocalAll = S.sentLocalAll, sentFlash = S.sentFlash, sentDelete = S.sentDelete;
-  var sourceUrl = S.sourceUrl, miniStartFor = S.miniStartFor;
+  var sourceUrl = S.sourceUrl, miniStartFor = S.miniStartFor, norm = S.norm;
   var writeHash = S.writeHash, sentLoad = S.sentLoad, sentLoadMore = S.sentLoadMore;
   function tok() { return S.tok(); }
   function $(id) { return document.getElementById(id); }
@@ -2023,7 +2023,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   }
   window.addEventListener('hashchange', function () {
     var h = String(location.hash || '').replace(/^#/, '');
-    if (h === 'mine' || h.indexOf('mine?') === 0) applyHash(false);
+    if (h === 'mine' || h.indexOf('mine?') === 0) S.applyHash(false);
   });
 
 
