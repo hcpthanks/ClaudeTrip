@@ -370,3 +370,17 @@ html.theme-dark .ls-imp-box{background:var(--paper-2)}
   .ty-key{min-width:44px!important;min-height:44px!important}
 }
 
+
+/* W106 首页练习区（日文书库 index.html / 中文书库 cn.html 共用，对齐 units-head 节奏） */
+.practice-home{padding:clamp(20px,2.6vw,30px) 0 clamp(18px,2.4vw,26px);border-bottom:1px solid var(--line)}
+.ph-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 12px}
+.ph-head h2{margin:0;font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.3}
+.ph-more{margin-left:auto;font-size:14px;color:var(--accent);text-decoration:none;white-space:nowrap}
+.ph-more:hover{text-decoration:underline}
+@media (pointer:coarse),(max-width:720px){.ph-more{display:inline-flex;align-items:center;min-height:44px}}
+.ph-card{border:1px solid var(--line);border-radius:18px;background:var(--paper-2);padding:6px 8px 8px}
+.ph-frame{width:100%;border:0;display:block;background:transparent;min-height:150px}
+@media (max-width:720px){
+  .ph-head h2{font-size:22px}
+  .practice-home{padding:18px 0 20px}
+}

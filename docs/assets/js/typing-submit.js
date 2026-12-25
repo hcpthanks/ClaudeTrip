@@ -85,21 +85,23 @@
       });
     });
   }
-  function submit(item, res, typedText) {
+  function submit(item, res, typedText, opts) {
     if (!item || item.adhoc) return;
     var tok = host.token();
     var st = S();
-    var mode = st.lang === "ja" ? (st.whole ? "kana" : "romaji") : "direct";
+    var mode = (opts && opts.mode) || (st.lang === "ja" ? (st.whole ? "kana" : "romaji") : "direct");
+    var inputText = opts && opts.input != null ? opts.input : typedText;
+    var strictErr = opts && opts.strictErrors != null ? opts.strictErrors : res.strictErrors;
     var payload = {
       item_id: item.id,
       sentence_id: item.sentence_id,
       skill: "write",
       lang: st.lang,
       mode: mode,
-      input_text: String(typedText || "").slice(0, 2000),
+      input_text: String(inputText || "").slice(0, 2000),
       duration_ms: Math.max(1, Math.round(res.durationMs)),
       item_version: Number(item.item_version) || 1,
-      strict_errors: Math.max(0, Math.round(Number(res.strictErrors) || 0)),
+      strict_errors: Math.max(0, Math.round(Number(strictErr) || 0)),
       fp: deviceFp(),
       idem_key: uuid()
     };

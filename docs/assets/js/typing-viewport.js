@@ -8,14 +8,18 @@
   function $(id) { return document.getElementById(id); }
   function S() { return host && host.state ? host.state() : {}; }
   function vv() { return window.visualViewport || null; }
+  function activeInput() {
+    var ae = document.activeElement;
+    if (!ae) return null;
+    return (ae.id === "tyInput" || ae.id === "pvWholeInput") ? ae : null;
+  }
   function active() {
     var s = S();
     if (!s.current || s.done) return false;
     if (s.form === "hand") return false;
-    var p = $("tyPractice"), r = $("tyResult");
-    if ((p && p.hidden) || (r && !r.hidden)) return false;
-    var ae = document.activeElement;
-    return !!(ae && ae.id === "tyInput");
+    var p = $("tyPractice"), r = $("tyResult"), r2 = $("pvWholeResult");
+    if ((p && p.hidden) || (r && !r.hidden) || (r2 && !r2.hidden)) return false;
+    return !!activeInput();
   }
   function setRows(opened) {
     var input = $("tyInput");
@@ -27,7 +31,7 @@
     if (!open) return;
     var box = $("tySentence");
     if (!box) return;
-    var cur = box.querySelector(".ty-ch.is-cur, .ty-reading .is-cur");
+    var cur = box.querySelector(".ty-ch.is-cur, .ty-reading .is-cur, .pv-whole-ch.is-cur, .pv-whole-unit.is-cur");
     if (!cur) return;
     var br = box.getBoundingClientRect(), cr = cur.getBoundingClientRect();
     if (cr.top < br.top || cr.bottom > br.bottom) {
@@ -85,6 +89,19 @@
       });
     }
     document.addEventListener("click", function () { if (open) scheduleScroll(); });
+    document.addEventListener("focusin", function (ev) {
+      var t = ev.target;
+      if (!t || t.id !== "pvWholeInput") return;
+      setTimeout(apply, 80); setTimeout(apply, 280);
+    }, true);
+    document.addEventListener("focusout", function (ev) {
+      var t = ev.target;
+      if (!t || t.id !== "pvWholeInput") return;
+      setTimeout(apply, 80);
+    }, true);
+    document.addEventListener("input", function (ev) {
+      if (open && ev.target && ev.target.id === "pvWholeInput") scheduleScroll();
+    }, true);
   }
   function mount(h) {
     host = h;

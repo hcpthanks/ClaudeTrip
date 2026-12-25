@@ -195,7 +195,7 @@
     }
     if (host.updateWelcome) host.updateWelcome();
   }
-  function record(item, res, typedText, wrong) {
+  function record(item, res, typedText, wrong, opts) {
     if (!item) return;
     var s = S();
     var store = host.readJSON(host.key, {});
@@ -213,7 +213,7 @@
     if (root.TypingReview) root.TypingReview.update(item, res, wrong);
     render();
     if (host.updateWelcome) host.updateWelcome();
-    host.submitAttempt(item, res, typedText);
+    host.submitAttempt(item, res, typedText, opts);
   }
   function startPractice() {
     var rows = entries(S().lang);

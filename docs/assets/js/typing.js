@@ -35,7 +35,11 @@
     cloud: { loaded: false, wrong: {}, last: null }
   };
   /* 暴露当前状态与工具，供自动化测试读取 */
-  window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T };
+  window.__typingHost = { state: function () { return S; }, api: function () { return API; }, token: getToken, t: T, goNext: goNext,
+    record: function (item, res, text, wrong, opts) {
+      if (WR) WR.record(item, res, text, wrong, opts);
+      if (S.queue && S.queue.kind === "set" && TS) TS.record(item, wrong);
+    } };
   function $(id) { return document.getElementById(id); }
   function T(zh, ja) { return UI && UI.t ? UI.t(zh, ja) : zh; }
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
@@ -504,7 +508,7 @@
     goNext();
   }
   /* ---------- 提交成绩（typing_submit.js） ---------- */
-  function submitAttempt(item, res, typedText) { if (SB) SB.submit(item, res, typedText); }
+  function submitAttempt(item, res, typedText, opts) { if (SB) SB.submit(item, res, typedText, opts); }
   function flushPending() { if (SB) SB.flush(); }
   /* ---------- 键盘 ---------- */
   function typingTarget(el) {
@@ -738,7 +742,7 @@
       now: now, startItem: startItem, submitAttempt: submitAttempt, goNext: goNext,
       openPickerTab: openPickerTab, startSet: startSet, updateWelcome: updateWelcome,
       wrongCount: function () { return WR.entries(S.lang).length; },
-      record: function (item, res, text, wrong) { WR.record(item, res, text, wrong); },
+      record: function (item, res, text, wrong, opts) { WR.record(item, res, text, wrong, opts); },
       showResult: function (res, text) { RS.show(res, text); }
     };
     RS.mount(host);
