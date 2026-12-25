@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-zh="双语助手 — 读书" data-ja="アシスタント — 読書">双语助手 — 读书</title>
+<title data-zh="双语助手 — 读书" data-ja="バイリンガルアシスタント — 読書">双语助手 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -49,6 +49,9 @@
 /* W84 双语助手独立页：与原型 v5 同一套布局，颜色走站点变量 */
 :root { --bg: var(--paper); --surface: #fff; --surface-2: var(--paper-2);
   --fg: var(--ink); --accent-strong: #8e352d; --accent-weak: var(--accent-soft); --nav-h: 60px; }
+/* 中文界面先用中文衬线；日文句子单独用日文字体，避免简体字混进日文字形 */
+html[lang="zh-CN"] { --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif; }
+.ctx-sentence, .as-prose .as-jp { font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", "MS Mincho", serif; }
 [hidden] { display: none !important; }
 .as-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); max-width: 1360px; margin: 0 auto;
   height: calc(100dvh - var(--nav-h)); min-height: 460px; }
@@ -163,6 +166,13 @@
   padding: 10px 22px; font-size: 15px; font-weight: 600; line-height: 1.4; cursor: pointer; min-height: 44px; }
 .as-send:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .as-send[disabled] { opacity: .5; cursor: default; }
+.as-mic { display: none; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink-soft);
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; padding: 0; }
+.as-mic svg { width: 20px; height: 20px; }
+.as-mic:hover { border-color: var(--accent); color: var(--accent); }
+.as-mic.is-rec { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (pointer:coarse), (max-width: 720px) { .as-mic { display: inline-flex; } }
 .as-hint { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 2px 0;
   font-size:14px; line-height: 1.6; color: var(--muted); }
 
@@ -402,8 +412,8 @@
 .as-thread { gap: 26px; padding: 28px 44px 16px; }
 #thread .jpchat-row.is-bot { width: min(92%, 880px); max-width: 92%; gap: 10px; }
 #thread .jpchat-row.is-bot .jpchat-bubble { width: 100%; }
-#thread .jpchat-row.is-user .jpchat-bubble { max-width: min(78%, 660px); padding: 14px 20px; font-size: 16px;
-  line-height: 1.85; border-radius: 18px 18px 6px 18px; }
+#thread .jpchat-row.is-user .jpchat-bubble { max-width: min(100%, 860px); padding: 14px 20px; font-size: 16px;
+  line-height: 1.7; border-radius: 18px 18px 6px 18px; }
 #thread .jpchat-row.is-bot::before { padding-left: 0; font-size: 14px; }
 #thread .jpchat-bubble { padding: 18px 24px; border-radius: 18px 18px 18px 6px; font-size: 16px; line-height: 1.92; }
 #thread .jpchat-acts { margin-top: 0; gap: 10px; }
@@ -428,23 +438,40 @@
 .as-save-one:hover { background: var(--accent-soft); border-color: var(--accent); }
 .as-save-one.is-saved { color: var(--muted); border-color: var(--line); background: transparent; cursor: default; }
 
-/* 纯文本回答：按段落与编号列表排版，底部一组操作（不再每句挂收藏） */
+/* 自由回答：按 Markdown 段落 / 列表 / 表格 / 代码块排版，底部一组操作 */
 #thread .jpchat-bubble.as-plain { padding: 18px 24px; white-space: normal; font-family: var(--sans); }
 .as-prose p { margin: 0 0 12px; font-size: 16px; line-height: 1.92; }
 .as-prose p:last-child { margin-bottom: 0; }
-.as-prose ol { margin: 8px 0 14px; padding-left: 1.55em; }
+.as-prose h1, .as-prose h2, .as-prose h3, .as-prose h4 { margin: 16px 0 8px; font-family: var(--serif);
+  font-weight: 600; line-height: 1.45; color: var(--fg); }
+.as-prose h1 { font-size: 21px; } .as-prose h2 { font-size: 19px; } .as-prose h3 { font-size: 17.5px; } .as-prose h4 { font-size: 16.5px; }
+.as-prose h1:first-child, .as-prose h2:first-child, .as-prose h3:first-child, .as-prose h4:first-child { margin-top: 0; }
+.as-prose ol, .as-prose ul { margin: 8px 0 14px; padding-left: 1.55em; }
+.as-prose ul { list-style: disc; }
 .as-prose li { margin: 8px 0; padding-left: 3px; font-size: 16px; line-height: 1.88; }
 .as-prose li::marker { color: var(--accent); font-family: var(--serif); font-weight: 600; }
-.as-prose .as-jp { font-family: var(--serif); font-size: 17px; }
+.as-prose .as-jp { font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", "MS Mincho", serif; font-size: 17px; }
 .as-prose .as-note { margin: 14px 0 0; padding: 9px 12px; border-left: 2px solid var(--line-strong);
   color: var(--ink-soft); font-size: 14.5px; line-height: 1.8; background: var(--paper); border-radius: 0 8px 8px 0; }
+.as-prose code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em;
+  background: var(--paper-2, var(--paper)); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+.as-prose pre { margin: 10px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); overflow-x: auto; white-space: pre; font-size: 14px; line-height: 1.7; }
+.as-prose pre code { border: 0; background: transparent; padding: 0; font-size: inherit; white-space: pre; }
+.as-prose blockquote { margin: 10px 0 14px; padding: 4px 14px; border-left: 3px solid var(--line-strong); color: var(--ink-soft); }
+.as-prose hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.as-table-wrap { margin: 10px 0 14px; overflow-x: auto; }
+.as-prose table { border-collapse: collapse; min-width: 60%; font-size: 15px; line-height: 1.7; }
+.as-prose th, .as-prose td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.as-prose th { background: var(--paper-2, var(--paper)); font-weight: 600; }
+.as-prose .as-b { font-weight: 600; }
 .as-save-one { display: none !important; }
 
 @media (min-width: 601px) and (max-width: 900px) {
   .as-guide-row { grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 10px 12px; font-size: 14px; }
   .as-empty { max-width: none; }
   #thread .jpchat-row.is-bot { width: min(92%, 880px); max-width: 92%; }
-  #thread .jpchat-row.is-user .jpchat-bubble { max-width: min(78%, 660px); padding: 14px 20px; }
+  #thread .jpchat-row.is-user .jpchat-bubble { max-width: min(100%, 860px); padding: 14px 20px; }
   #thread .jpchat-bubble { padding: 18px 24px; font-size: 16px; }
   #thread .jpchat-bubble.as-plain { padding: 18px 24px; }
   .rd-fields, .rd-field { grid-template-columns: 5.6em minmax(0, 1fr) !important; gap: 10px; }
@@ -458,7 +485,7 @@
   .as-guide-row { grid-template-columns: 4.6em minmax(0, 1fr); gap: 10px; padding: 10px 12px; font-size: 14px; }
   .as-empty { max-width: none; }
   #thread .jpchat-row.is-bot { width: 100%; max-width: 100%; }
-  #thread .jpchat-row.is-user .jpchat-bubble { max-width: 88%; padding: 12px 15px; font-size: 15px; }
+  #thread .jpchat-row.is-user .jpchat-bubble { max-width: 94%; padding: 12px 15px; font-size: 15px; line-height: 1.65; }
   #thread .jpchat-bubble { padding: 15px 16px; font-size: 15.5px; }
   #thread .jpchat-bubble.as-plain { padding: 16px; }
   .as-prose p, .as-prose li { font-size: 15.5px; }
@@ -736,8 +763,8 @@
         <h2 data-zh="没有带上下文" data-ja="文脈がありません">没有带上下文</h2>
         <p data-zh="可以直接在右边贴一段日文或中文来问。" data-ja="右側に日本語か中国語の文を貼ってそのまま聞けます。">可以直接在右边贴一段日文或中文来问。</p>
         <ol>
-          <li data-zh="在阅读页点底栏的「助手」，或精读面板的「问这句 / 问整段」" data-ja="読書ページの「アシスタント」、または精読パネルの「この文を聞く / 段落を聞く」から">在阅读页点底栏的「助手」，或精读面板的「问这句 / 问整段」</li>
-          <li data-zh="在精听页点「助手」或「问这句」" data-ja="精聴ページの「アシスタント」か「この文を聞く」から">在精听页点「助手」或「问这句」</li>
+          <li data-zh="在阅读页点底栏的「助手」，或精读面板的「问这句」" data-ja="読書ページの「助手」、または精読パネルの「この文について聞く」から">在阅读页点底栏的「助手」，或精读面板的「问这句」</li>
+          <li data-zh="在精听页点「助手」或「问这句」" data-ja="精聴ページの「助手」か「この文について聞く」から">在精听页点「助手」或「问这句」</li>
           <li data-zh="句子、段落、选区、字幕会一起带到这里" data-ja="文・段落・選択範囲・字幕がまとめてここに届きます">句子、段落、选区、字幕会一起带到这里</li>
         </ol>
       </div>
@@ -747,15 +774,10 @@
   <section class="as-main" id="asMain" aria-label="双语助手" data-zh-aria-label="双语助手" data-ja-aria-label="バイリンガル助手">
     <header class="as-head">
       <div class="as-title">
-        <h1 data-zh="双语助手" data-ja="バイリンガル助手">双语助手</h1>
+        <h1 data-zh="双语助手" data-ja="バイリンガルアシスタント">双语助手</h1>
         <p data-zh="问语法、语气、译法。中文问，日本語で聞いても。" data-ja="文法・ニュアンス・訳し方を聞く。中文でも日本語でも。">问语法、语气、译法。中文问，日本語で聞いても。</p>
       </div>
       <div class="as-head-right">
-        <label class="as-model" for="asModel"><span data-zh="模型" data-ja="モデル">模型</span><select id="asModel">
-          <option value="auto" data-zh="自动（推荐）" data-ja="自動（おすすめ）">自动（推荐）</option>
-          <option value="qwen" data-zh="Qwen" data-ja="Qwen">Qwen</option>
-          <option value="doubao" data-zh="豆包" data-ja="豆包">豆包</option>
-        </select></label>
         <span class="as-quota" id="quotaText" title="免费 5 次/日，通票 100 次/日" data-zh-title="免费 5 次/日，通票 100 次/日" data-ja-title="無料は 1 日 5 回、定期券は 1 日 100 回" data-zh="今日提问 —/5" data-ja="今日の質問 —/5">今日提问 —/5</span>
         <button type="button" class="as-new" id="asNew" hidden title="清空当前对话，重新开始" data-zh-title="清空当前对话，重新开始" data-ja-title="会話を消して最初から" data-zh="清空对话" data-ja="会話を消す">清空对话</button>
       </div>
@@ -764,10 +786,11 @@
     <footer class="as-compose" id="composer">
       <div class="as-chips" id="chips" hidden></div>
       <form class="as-form" id="chatForm">
-        <textarea class="as-input" id="chatInput" rows="1" maxlength="1000" placeholder="贴一句日文或中文，或者直接问…" data-zh-placeholder="贴一句日文或中文，或者直接问…" data-ja-placeholder="日本語か中国語の文を貼るか、そのまま質問…" aria-label="问双语助手" data-zh-aria-label="问双语助手" data-ja-aria-label="バイリンガル助手に質問"></textarea>
+        <textarea class="as-input" id="chatInput" rows="1" maxlength="1000" placeholder="想问什么就问：语法、语气、译法，或直接贴一段文字…" data-zh-placeholder="想问什么就问：语法、语气、译法，或直接贴一段文字…" data-ja-placeholder="文法・ニュアンス・訳し方など、何でも聞いてください。文を貼ってもいいです…" aria-label="问双语助手" data-zh-aria-label="问双语助手" data-ja-aria-label="バイリンガルアシスタントに質問"></textarea>
+        <button type="button" class="as-mic" id="chatMic" aria-pressed="false" aria-label="按住说话" data-zh-aria-label="按住说话" data-ja-aria-label="押したまま話す" title="按住说话" data-zh-title="按住说话" data-ja-title="押したまま話す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg></button>
         <button type="submit" class="as-send" id="chatSend" data-zh="发送" data-ja="送信">发送</button>
       </form>
-      <p class="as-hint"><span id="asHintKey" data-zh="Enter 发送 · Shift+Enter 换行 · 回答一次给出整段" data-ja="Enter で送信 · Shift+Enter で改行 · 回答は一度にまとめて">Enter 发送 · Shift+Enter 换行 · 回答一次给出整段</span><span data-zh="每次提问计 1 次，失败不扣" data-ja="1 回の質問で 1 回分。失敗は減りません">每次提问计 1 次，失败不扣</span></p>
+      <p class="as-hint"><span id="asHintKey" data-zh="Enter 发送 · Shift+Enter 换行" data-ja="Enter で送信 · Shift+Enter で改行">Enter 发送 · Shift+Enter 换行</span><span data-zh="每次提问计 1 次，失败不扣" data-ja="1 回の質問で 1 回分。失敗は減りません">每次提问计 1 次，失败不扣</span></p>
     </footer>
   </section>
 </main>
@@ -775,7 +798,7 @@
 <section class="as-gate" id="asGate" hidden aria-labelledby="gateTitle">
   <div class="as-gate-card">
     <p class="as-kicker" data-zh="双语助手" data-ja="バイリンガル助手">双语助手</p>
-    <h1 id="gateTitle" data-zh="登录后使用双语助手" data-ja="ログインしてバイリンガル助手を使う">登录后使用双语助手</h1>
+    <h1 id="gateTitle" data-zh="登录后使用双语助手" data-ja="ログインしてバイリンガルアシスタントを使う">登录后使用双语助手</h1>
     <p data-zh="助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。" data-ja="助手はログインした方だけが使えます。質問ごとに不正利用防止の確認を行い、日ごとに回数を数えます。無料は 1 日 5 回、定期券は 1 日 100 回。回答に失敗した回は減りません。">助手只对登录用户开放：每次提问过防刷校验、按日计次数——免费 5 次/日，通票 100 次/日；回答失败不扣次数。</p>
     <p data-zh="登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。" data-ja="ログインすると、読書ページの今の文・選択範囲・段落や、精聴ページの字幕を持ってきて続けて質問できます。">登录后，可以把阅读页的当前句、选区、整段，或精听页的字幕带过来接着问。</p>
     <div class="as-gate-actions">
@@ -820,7 +843,7 @@
 <script src="assets/js/reading.js"></script>
 <script src="assets/js/chat.js"></script>
 <script>
-/* W104 助手页文案数据（中/日成对），由 assistant_page.py 内联在 assistant_page.js 之前。 */
+/* W107 助手页文案数据（中/日成对），由 assistant_page.py 内联在 assistant_page.js 之前。 */
 (function (root) {
   "use strict";
   var COPY = {
@@ -859,7 +882,7 @@
       none: {
         kicker: ['自由提问', '自由な質問'],
         h2: ['贴一句，或者直接问。', '一文を貼るか、そのまま聞く。'],
-        lead: ['日文、中文都行。贴原句、贴段落，或者只问一个语法点。', '日本語でも中国語でも。文を貼る、段落を貼る、文法ポイントだけ聞く。'],
+        lead: ['日文、中文都行。贴原句、贴段落，或者想到什么就问什么。', '日本語でも中国語でも。文を貼る、段落を貼る、何でも聞いてください。'],
         foot: ['每次提问计 1 次，回答失败不扣。免费 5 次/日，通票 100 次/日。', '1 回の質問で 1 回分。失敗は減りません。無料は 1 日 5 回、定期券は 1 日 100 回。']
       },
       cue: {
@@ -872,68 +895,207 @@
         kicker: ['围绕这一段', 'この段落について'],
         h2: ['从这一段开始问。', 'この段落から聞く。'],
         lead: ['整段已经带在左边。可以问结构、难点，也可以挑一句细问。', '段落全体は左にあります。構成や難点、一文だけの質問もできます。'],
-        foot: ['助手只看到这一段和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントはこの段落と添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+        foot: ['助手只看到这一段和带上的讲解，不检索整本书；回答由模型自己组织。', 'アシスタントはこの段落と添えた解説だけを見ます。本全体は検索しません。回答はモデルが自由に組み立てます。']
       },
       sel: {
         kicker: ['围绕选区', '選択範囲について'],
         h2: ['关于选中的这几个字。', '選んだこの部分について。'],
         lead: ['选中的文字已经带在左边，连同它所在的句子和上面的讲解。', '選んだ文字は、含まれる文と解説と一緒に左にあります。'],
-        foot: ['助手只看到选区、所在句和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントは選択範囲・含まれる文・添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+        foot: ['助手只看到选区、所在句和带上的讲解，不检索整本书；回答由模型自己组织。', 'アシスタントは選択範囲・含まれる文・添えた解説だけを見ます。本全体は検索しません。回答はモデルが自由に組み立てます。']
       },
       sent: {
         kicker: ['围绕当前句', 'この文について'],
         h2: ['从这一句开始问。', 'この一文から聞く。'],
         lead: ['这一句、前后句和上面的讲解都带在左边了。点一个常见问法，或在下面自己问。', 'この文・前後の文・解説は左にあります。よくある聞き方を選ぶか、下で自由に。'],
-        foot: ['助手只看到这一句、前后句和带上的讲解，不检索整本书；回答一次给出整段。', 'アシスタントはこの文・前後の文・添えた解説だけを見ます。本全体は検索せず、回答は一度にまとめて。']
+        foot: ['助手只看到这一句、前后句和带上的讲解，不检索整本书；回答由模型自己组织。', 'アシスタントはこの文・前後の文・添えた解説だけを見ます。本全体は検索しません。回答はモデルが自由に組み立てます。']
       }
     },
     guide: {
       row1k: ['能做什么', 'できること'],
-      row1: ['讲语法、辨语气、比较译法、把句子改自然、给例句。日文中文都行；贴原句，说清想问哪一点更准。', '文法・ニュアンス・訳の比較・自然な言い換え・例文。日本語も中国語も。文を貼り、聞きたい点をはっきり言うと正確です。'],
-      row2k: ['边界与收藏', '範囲と保存'],
-      row2: ['只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答底部点「收」，收进资料池的「我的句子」。', '貼った文や添えた文脈だけを見ます。本全体は検索せず、前の会話も覚えません。回答の下の「マイ文庫に保存」から資料庫の「マイ文庫」に保存できます。']
-    },
-    provDetail: {
-      doubao: ['手动选择豆包：只改变生成方。核对改由 Qwen 盲读 + 本地词典完成，避免同一个模型自己核自己；豆包生成失败不会静默换模型。配额与计费不变。',
-        '手動で 豆包 を選択：生成側だけが変わります。確認は Qwen の目隠し読み + ローカル辞書に切り替え、同じモデルでの自己確認を避けます。生成に失敗しても黙って切り替えません。回数と料金は変わりません。'],
-      qwen: ['手动选择 Qwen：只改变生成方。核对仍由豆包盲读 + 本地词典完成。配额与计费不变。',
-        '手動で Qwen を選択：生成側だけが変わります。確認は 豆包 の目隠し読み + ローカル辞書のままです。回数と料金は変わりません。'],
-      auto: ['自动模式：按测试后的默认分工，由 Qwen 生成、豆包核对读音；生成失败可按后台配置回退，并在来源行标出。配额与计费不变。',
-        '自動モード：テスト後の既定分担で、Qwen が生成し 豆包 が読みを確認します。生成失敗時は設定に従って戻り、出典行に表示します。回数と料金は変わりません。']
+      row1: ['想问什么问什么：讲语法、辨语气、比较译法、改自然、给例句，也可以直接贴一段文字让我解释或翻译。', '何でも聞いてください：文法・ニュアンス・訳の比較・自然な言い換え・例文。文を貼って解説や翻訳を頼むこともできます。'],
+      row2k: ['范围与保存', '範囲と保存'],
+      row2: ['只看到你贴的文字或带来的上下文，不翻整本书，不记上次对话。回答底部点「收」，收进资料池的「我的句子」。', '貼った文や添えた文脈だけを見ます。本全体は検索せず、前の会話も覚えません。回答の下の「収める」から資料庫の「マイ文庫」に保存できます。']
     }
   };
   root.JPAssistantCopy = COPY;
 })(typeof window !== "undefined" ? window : globalThis);
-/* W104 助手页纯文本回答渲染（段落 + 编号列表 + 提示段），由 assistant_page.py 内联。 */
+/* W107 助手页自由回答渲染：安全 DOM 解析（段落 / 标题 / 列表 / 表格 / 代码块 / 引用），不把回复当 HTML。 */
 (function (root) {
   "use strict";
   var NOTE_RE = /^(?:補足|补足|补充|提示|注意|Note)\s*[:：]/;
-  var NUM_RE = /^(?:[-*•]\s*)?(\d{1,2})\s*[.、．)]\s+(.*)$/;
-  function fillProse(bubble, text) {
-    var prose = document.createElement('div');
-    prose.className = 'as-prose';
-    var raw = String(text || '').replace(/\r\n?/g, '\n');
-    var lines = raw.split('\n').map(function (s) { return s.trim(); });
-    var ol = null;
-    lines.forEach(function (ln) {
-      if (!ln) { ol = null; return; }
-      var nm = NUM_RE.exec(ln);
-      if (nm) {
-        if (!ol) { ol = document.createElement('ol'); prose.appendChild(ol); }
-        var li = document.createElement('li');
-        li.textContent = nm[2];
-        ol.appendChild(li);
-        return;
+  var HEAD_RE = /^(#{1,4})\s+(.+)$/;
+  var UL_RE = /^\s*[-*+•]\s+(.*)$/;
+  var OL_RE = /^\s*(\d{1,2})\s*[.、．)]\s+(.*)$/;
+  var HR_RE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+  var TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/;
+
+  function isCjk(ch) {
+    return /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(ch || "");
+  }
+  function joinSoft(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    var x = a.slice(-1), y = b.charAt(0);
+    return (isCjk(x) || isCjk(y)) ? a + b : a + " " + b;
+  }
+  function inline(el, text) {
+    var s = String(text == null ? "" : text);
+    var re = /(\*\*[^*]+\*\*|`[^`]+`)/g, last = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) el.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tok = m[0];
+      if (tok.charAt(0) === "`") {
+        var code = document.createElement("code");
+        code.textContent = tok.slice(1, -1);
+        el.appendChild(code);
+      } else {
+        var b = document.createElement("strong");
+        b.className = "as-b";
+        b.textContent = tok.slice(2, -2);
+        el.appendChild(b);
       }
-      ol = null;
-      var p = document.createElement('p');
-      if (NOTE_RE.test(ln)) p.className = 'as-note';
-      p.textContent = ln;
-      prose.appendChild(p);
+      last = m.index + tok.length;
+    }
+    if (last < s.length) el.appendChild(document.createTextNode(s.slice(last)));
+    return el;
+  }
+  function splitRow(ln) {
+    var t = ln.trim();
+    if (t.charAt(0) === "|") t = t.slice(1);
+    if (t.slice(-1) === "|") t = t.slice(0, -1);
+    return t.split("|").map(function (x) { return x.trim(); });
+  }
+  function renderTable(lines, i, prose) {
+    var rows = [];
+    while (i < lines.length && lines[i].trim() && lines[i].indexOf("|") >= 0) {
+      rows.push(lines[i]); i++;
+    }
+    if (rows.length < 2) return i - rows.length;
+    var wrap = document.createElement("div");
+    wrap.className = "as-table-wrap";
+    var table = document.createElement("table");
+    var head = splitRow(rows[0]);
+    var thead = document.createElement("thead"), tr = document.createElement("tr");
+    head.forEach(function (h) {
+      var th = document.createElement("th");
+      inline(th, h);
+      tr.appendChild(th);
     });
+    thead.appendChild(tr); table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    rows.slice(2).forEach(function (r) {
+      var cells = splitRow(r), rt = document.createElement("tr");
+      for (var k = 0; k < head.length; k++) {
+        var td = document.createElement("td");
+        inline(td, cells[k] || "");
+        rt.appendChild(td);
+      }
+      tbody.appendChild(rt);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    prose.appendChild(wrap);
+    return i;
+  }
+  function fillProse(bubble, text) {
+    var prose = document.createElement("div");
+    prose.className = "as-prose";
+    var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+    var i = 0, para = [];
+    function flushPara() {
+      if (!para.length) return;
+      var txt = "";
+      para.forEach(function (ln) { txt = joinSoft(txt, ln.trim()); });
+      var p = document.createElement("p");
+      if (NOTE_RE.test(txt)) p.className = "as-note";
+      inline(p, txt);
+      prose.appendChild(p);
+      para = [];
+    }
+    while (i < lines.length) {
+      var ln = lines[i], t = ln.trim();
+      if (!t) { flushPara(); i++; continue; }
+      if (/^```/.test(t)) {
+        flushPara();
+        var codeLines = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i].trim())) {
+          codeLines.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++;
+        var pre = document.createElement("pre"), cd = document.createElement("code");
+        cd.textContent = codeLines.join("\n");
+        pre.appendChild(cd);
+        prose.appendChild(pre);
+        continue;
+      }
+      var hm = HEAD_RE.exec(t);
+      if (hm) {
+        flushPara();
+        var h = document.createElement("h" + hm[1].length);
+        inline(h, hm[2]);
+        prose.appendChild(h);
+        i++;
+        continue;
+      }
+      if (HR_RE.test(t)) {
+        flushPara();
+        prose.appendChild(document.createElement("hr"));
+        i++;
+        continue;
+      }
+      if (t.indexOf("|") >= 0 && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1])) {
+        flushPara();
+        i = renderTable(lines, i, prose);
+        continue;
+      }
+      if (t.charAt(0) === ">") {
+        flushPara();
+        var q = [], j = i;
+        while (j < lines.length && lines[j].trim().charAt(0) === ">") {
+          q.push(lines[j].trim().replace(/^>\s?/, ""));
+          j++;
+        }
+        var bq = document.createElement("blockquote");
+        var bp = document.createElement("p");
+        inline(bp, q.join(" "));
+        bq.appendChild(bp);
+        prose.appendChild(bq);
+        i = j;
+        continue;
+      }
+      if (UL_RE.test(ln)) {
+        flushPara();
+        var ul = document.createElement("ul");
+        while (i < lines.length && UL_RE.test(lines[i])) {
+          var li = document.createElement("li");
+          inline(li, UL_RE.exec(lines[i])[1]);
+          ul.appendChild(li);
+          i++;
+        }
+        prose.appendChild(ul);
+        continue;
+      }
+      if (OL_RE.test(ln)) {
+        flushPara();
+        var ol = document.createElement("ol");
+        while (i < lines.length && OL_RE.test(lines[i])) {
+          var oli = document.createElement("li");
+          inline(oli, OL_RE.exec(lines[i])[2]);
+          ol.appendChild(oli);
+          i++;
+        }
+        prose.appendChild(ol);
+        continue;
+      }
+      para.push(t);
+      i++;
+    }
+    flushPara();
     if (!prose.childNodes.length) {
-      var p0 = document.createElement('p');
-      p0.textContent = raw;
+      var p0 = document.createElement("p");
+      p0.textContent = String(text || "");
       prose.appendChild(p0);
     }
     bubble.appendChild(prose);
@@ -947,23 +1109,14 @@
   var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   if (localish) API = 'http://127.0.0.1:8787';
   var STORE_KEY = 'jp-assistant-ctx';
-  var MODEL_KEY = 'jp-assistant-model';
   var UI = window.UI;
   var COPY = window.JPAssistantCopy || {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var RD = window.JPReading || null;
-  var verifySeq = 0;
   var token = function () { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } };
   function T(zh, ja) { return (UI && UI.t) ? UI.t(zh, ja) : zh; }
   function pair(p) { return T(p[0], p[1]); }
-  function readModel() {
-    var v = '';
-    try { v = localStorage.getItem(MODEL_KEY) || ''; } catch (e) { }
-    return (v === 'qwen' || v === 'doubao') ? v : 'auto';
-  }
-  function writeModel(v) { try { localStorage.setItem(MODEL_KEY, v); } catch (e) { } }
   var state = { ctx: null, scope: 'none', msgs: [], history: [], busy: false, seq: 0,
-                used: 0, max: 5, loaded: false, turns: [], model: readModel() };
+                used: 0, max: 5, loaded: false, turns: [] };
   window.__asBridge = { api: function () { return API; }, token: token, ctx: function () { return state.ctx; } };
 
   function esc(s) {
@@ -1313,7 +1466,7 @@
   function quickSave(btn, text, opts) {
     text = String(text || '').trim();
     var JC = window.JPCards;
-    if (!text || !JC) { toast(T('收藏脚本没加载，刷新再试', '保存スクリプトが読み込めません。更新して再試行')); return; }
+    if (!text || !JC) { toast(T('我的句子脚本没加载，刷新再试', 'マイ文庫のスクリプトが読み込めません。更新して再試行')); return; }
     if (JC.findLiveByText && JC.findLiveByText(text)) {
       markSaved(btn);
       toast(T('这句已经在「我的句子」里了', 'この文はもう「マイ文庫」にあります'), 3200, savedHref());
@@ -1350,76 +1503,6 @@
     });
     row.appendChild(bar);
   }
-  function provText(turn, verifyRes) {
-    var r = turn || {};
-    var requested = r.model || (r.requestedGen === 'doubao' ? 'doubao' : (r.requestedGen === 'qwen' ? 'qwen' : 'auto'));
-    var gen = r.gen === 'doubao' ? 'doubao' : 'qwen';
-    var genName = gen === 'doubao' ? T('豆包', '豆包') : 'Qwen';
-    var head;
-    if (requested === 'doubao') head = T('手动：豆包生成', '手動：豆包生成');
-    else if (requested === 'qwen') head = T('手动：Qwen 生成', '手動：Qwen 生成');
-    else if (r.fellBack) head = T('自动：豆包不可用，已回退 Qwen 生成', '自動：豆包が使えず Qwen 生成に戻りました');
-    else head = T('自动：', '自動：') + genName + T(' 生成', ' 生成');
-    var expectVerify = gen === 'doubao' ? 'Qwen' : T('豆包', '豆包');
-    var verify;
-    if (verifyRes) {
-      verify = verifyRes.degraded
-        ? T('仅词典核对', '辞書のみで確認')
-        : ((String(verifyRes.verifier || '').indexOf('qwen') >= 0 ? 'Qwen' : T('豆包', '豆包')) + T(' + 词典', ' + 辞書'));
-    } else {
-      verify = expectVerify + T(' + 词典', ' + 辞書');
-    }
-    return head + T(' · 核对：', ' · 確認：') + verify;
-  }
-  function provDetail(turn) {
-    var r = turn || {};
-    var requested = r.model || 'auto';
-    var d = COPY.provDetail || {};
-    return pair(d[requested] || d.auto || ['', '']);
-  }
-  function appendProv(row, turn) {
-    var box = document.createElement('div');
-    box.className = 'msg-prov';
-    var line = document.createElement('span');
-    line.className = 'prov-line';
-    var txt = document.createElement('span');
-    txt.className = 'prov-text';
-    txt.textContent = provText(turn, turn.parsed && turn.parsed.verify);
-    line.appendChild(txt);
-    var det = document.createElement('details');
-    var sm = document.createElement('summary');
-    sm.textContent = T('本次怎么生成', '今回の生成方法');
-    var body = document.createElement('div');
-    body.className = 'msg-prov-body';
-    body.textContent = provDetail(turn);
-    det.appendChild(sm); det.appendChild(body);
-    line.appendChild(det);
-    box.appendChild(line);
-    row.appendChild(box);
-    return box;
-  }
-  function updateProv(row, turn, verifyRes) {
-    var txt = row && row.querySelector('.msg-prov .prov-text');
-    if (txt) txt.textContent = provText(turn, verifyRes);
-  }
-  function appendBlockReply(parsed, turn) {
-    var thread = $('#thread');
-    var empty = thread.querySelector('.as-empty');
-    if (empty) empty.remove();
-    var row = document.createElement('div');
-    row.className = 'jpchat-row is-bot';
-    var bubble = document.createElement('div');
-    bubble.className = 'jpchat-bubble rd-bubble';
-    RD.renderBlocks(bubble, parsed);
-    row.appendChild(bubble);
-    if (turn) {
-      buildActs(row, replyActions(turn));
-      appendProv(row, turn);
-    }
-    thread.appendChild(row);
-    scrollThread();
-    return { row: row, bubble: bubble };
-  }
   function appendPlainReply(text, turn) {
     var thread = $('#thread');
     var empty = thread.querySelector('.as-empty');
@@ -1429,30 +1512,12 @@
     var bubble = document.createElement('div');
     bubble.className = 'jpchat-bubble as-plain';
     if (window.JPAsRender) window.JPAsRender.fillProse(bubble, text);
+    else bubble.textContent = String(text || '');
     row.appendChild(bubble);
-    if (turn) {
-      buildActs(row, replyActions(turn));
-      appendProv(row, turn);
-    }
+    if (turn) buildActs(row, replyActions(turn));
     thread.appendChild(row);
     scrollThread();
     return row;
-  }
-  function runVerify(row, bubble, parsed, r, turn) {
-    if (!RD || !RD.verifyBlocks || !token()) return;
-    var seq = ++verifySeq;
-    var blocks = parsed.blocks.map(function (b) {
-      return { id: b.id, source: b.source, reading: b.reading, generator: r.gen === 'doubao' ? 'doubao' : 'qwen' };
-    });
-    var genre = (state.ctx && state.ctx.genre) || '';
-    RD.verifyBlocks(API, token(), parsed.dir, blocks, { genre: genre }).then(function (res) {
-      if (!row.parentNode || seq !== verifySeq) return;
-      if (!res || !res.ok) return;
-      parsed.verify = res;
-      parsed.chosen = parsed.chosen || {};
-      RD.applyVerify(bubble, res, { uid: 'm' + seq, onChoose: function (id, reading) { parsed.chosen[id] = reading; } });
-      updateProv(row, turn || {}, res);
-    });
   }
   function openSave(turn) {
     if (window.JPAsSave && window.JPAsSave.open) window.JPAsSave.open(turn || {});
@@ -1463,7 +1528,7 @@
     if (s) acts.push({ label: T('练这句', 'この文を練習'), onClick: function () { goType(s); } });
     acts.push({ label: T('收', '収める'), onClick: function () { openSave(turn); } });
     var href = state.ctx ? openHref(state.ctx) : '';
-    if (href) acts.push({ label: T('回原文', '原文へ戻る'), onClick: function () { location.href = href; } });
+    if (href) acts.push({ label: T('回原处', '元の場所へ'), onClick: function () { location.href = href; } });
     return acts;
   }
   function goType(text) {
@@ -1524,7 +1589,7 @@
     if (sendBtn) sendBtn.disabled = full || state.busy;
     var hint = $('#asHintKey');
     if (hint) hint.textContent = full ? T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')
-      : T('Enter 发送 · Shift+Enter 换行 · 回答一次给出整段', 'Enter で送信 · Shift+Enter で改行 · 回答は一度にまとめて');
+      : T('Enter 发送 · Shift+Enter 换行', 'Enter で送信 · Shift+Enter で改行');
   }
   function loadQuota() {
     if (!token()) return;
@@ -1560,41 +1625,14 @@
     var thread = $('#thread');
     if (!state.turns.length) { showEmpty(); return; }
     thread.textContent = '';
-    state.turns.forEach(function (turn, i) {
+    state.turns.forEach(function (turn) {
       appendMsg('user', turn.q);
-      if (turn.parsed) {
-        var ref = appendBlockReply(turn.parsed, turn);
-        if (turn.parsed.verify) {
-          RD.applyVerify(ref.bubble, turn.parsed.verify, {
-            uid: 're' + i, onChoose: function (id, reading) {
-              turn.parsed.chosen = turn.parsed.chosen || {};
-              turn.parsed.chosen[id] = reading;
-            }
-          });
-        }
-      } else {
-        appendPlainReply(turn.reply, turn);
-      }
+      appendPlainReply(turn.reply, turn);
     });
   }
-  function appendError(r, q, model) {
+  function appendError(r) {
     var msg = T('提问失败：', '質問に失敗：') + ((r && r.error) || '');
-    var acts = [];
-    if (model === 'doubao') {
-      msg = T('豆包没有返回结果，已停止（不会静默换成别的模型）。可以改用自动再问一次。',
-        '豆包から応答がありませんでした（黙って別モデルに切り替えません）。自動に戻してもう一度聞けます。');
-      acts.push({
-        label: T('改用自动', '自動に切り替える'),
-        onClick: function () {
-          state.model = 'auto';
-          writeModel('auto');
-          var sel = $('#asModel'); if (sel) sel.value = 'auto';
-          toast(T('已切到自动，正在重新提问', '自動に切り替え、もう一度質問します'));
-          send(q);
-        }
-      });
-    }
-    appendMsg('bot', msg, acts);
+    appendMsg('bot', msg, null);
   }
   function send(q) {
     q = String(q || '').trim();
@@ -1613,10 +1651,8 @@
     renderChips();
     renderQuota();
     var ctx = buildChatContext();
-    var model = state.model === 'qwen' || state.model === 'doubao' ? state.model : 'auto';
     JPChat.ask({
-      apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx,
-      format: 'blocks', gen: model === 'auto' ? '' : model
+      apiBase: API, token: token(), question: q, history: state.history.slice(-12), context: ctx
     })
       .then(function (r) {
         if (my !== state.seq) return;
@@ -1625,7 +1661,7 @@
         if (!r.ok) {
           if (r.status === 401) { clearToken(); showGate(); return; }
           if (r.status === 429) state.used = state.max;
-          appendError(r, q, model);
+          appendError(r);
           renderChips();
           renderQuota();
           return;
@@ -1635,20 +1671,9 @@
         if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
         else state.used = Math.min(state.max, state.used + 1);
         state.loaded = true;
-        var parsed = RD ? RD.parseFourFieldBlocks(r.reply, { dir: RD.detectDir(r.reply) }) : null;
-        var turn = {
-          q: q, reply: r.reply, ctx: state.ctx, model: model,
-          requestedGen: model === 'auto' ? '' : model,
-          gen: r.gen === 'doubao' ? 'doubao' : 'qwen', fellBack: !!r.fellBack,
-          parsed: parsed && parsed.complete && parsed.blocks.length ? parsed : null
-        };
+        var turn = { q: q, reply: r.reply, ctx: state.ctx, parsed: null };
         state.turns.push(turn);
-        if (turn.parsed) {
-          var ref = appendBlockReply(parsed, turn);
-          runVerify(ref.row, ref.bubble, parsed, r, turn);
-        } else {
-          appendPlainReply(r.reply, turn);
-        }
+        appendPlainReply(r.reply, turn);
         renderChips();
         renderQuota();
         scrollThread();
@@ -1679,17 +1704,77 @@
   }
 
   /* ---------- 绑定 ---------- */
-  function bind() {
-    var sel = $('#asModel');
-    if (sel) {
-      sel.value = state.model;
-      sel.addEventListener('change', function () {
-        var v = sel.value === 'qwen' || sel.value === 'doubao' ? sel.value : 'auto';
-        state.model = v;
-        writeModel(v);
-        toast(T('后续提问使用：', 'これからの質問：') + (v === 'auto' ? T('自动', '自動') : (v === 'qwen' ? 'Qwen' : T('豆包', '豆包'))));
-      });
+  /* W107 手机按住说话：浏览器语音识别优先，识别结果回填输入框，不自动发送。 */
+  function initVoice() {
+    var mic = $('#chatMic');
+    if (!mic) return;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec = null, baseText = '', active = false;
+    function stopRec() {
+      if (rec) { try { rec.stop(); } catch (e) { } }
+      active = false;
+      mic.classList.remove('is-rec');
+      mic.setAttribute('aria-pressed', 'false');
     }
+    function unsupported() {
+      toast(T('这个浏览器不支持语音输入，请直接打字。', 'このブラウザは音声入力に対応していません。文字で入力してください。'));
+    }
+    function startRec(ev) {
+      if (ev) ev.preventDefault();
+      if (active || state.busy || state.used >= state.max) return;
+      if (!SR) { unsupported(); return; }
+      var ta = $('#chatInput');
+      baseText = ta ? ta.value : '';
+      try {
+        rec = new SR();
+        rec.lang = (UI && UI.lang && UI.lang() === 'ja') ? 'ja-JP' : 'zh-CN';
+        rec.interimResults = true;
+        rec.continuous = true;
+        rec.maxAlternatives = 1;
+        rec.onresult = function (e) {
+          var txt = '';
+          for (var i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+          var v = baseText + txt;
+          if (ta) { ta.value = v; autoGrow(); }
+        };
+        rec.onerror = function (e) {
+          var code = (e && e.error) || '';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            toast(T('麦克风没有权限，请在浏览器设置里允许。', 'マイクが許可されていません。ブラウザの設定で許可してください。'));
+          } else if (code === 'no-speech') {
+            toast(T('没有听到声音，再按住说一次。', '音声が聞こえませんでした。もう一度押したまま話してください。'));
+          } else {
+            toast(T('语音识别失败了，请再试一次或直接打字。', '音声認識に失敗しました。もう一度試すか文字で入力してください。'));
+          }
+          active = false;
+          mic.classList.remove('is-rec');
+          mic.setAttribute('aria-pressed', 'false');
+        };
+        rec.onend = function () {
+          active = false;
+          mic.classList.remove('is-rec');
+          mic.setAttribute('aria-pressed', 'false');
+        };
+        rec.start();
+        active = true;
+        mic.classList.add('is-rec');
+        mic.setAttribute('aria-pressed', 'true');
+      } catch (e) { active = false; unsupported(); }
+    }
+    mic.addEventListener('pointerdown', startRec);
+    mic.addEventListener('pointerup', function (ev) { ev.preventDefault(); if (active) stopRec(); });
+    mic.addEventListener('pointercancel', function () { if (active) stopRec(); });
+    mic.addEventListener('pointerleave', function () { if (active) stopRec(); });
+    mic.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+    mic.addEventListener('keydown', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter') startRec(ev);
+    });
+    mic.addEventListener('keyup', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (active) stopRec(); }
+    });
+  }
+  function bind() {
+    initVoice();
     $('#chatForm').addEventListener('submit', function (ev) { ev.preventDefault(); send($('#chatInput').value); });
     $('#chatInput').addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('#chatInput').value); }

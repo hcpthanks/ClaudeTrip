@@ -234,7 +234,7 @@
     });
   }
 
-  /* ---------- 练习组（先收藏 → 批量打字） ---------- */
+  /* ---------- 本组（先收 → 批量打字） ---------- */
   function buildSet(cards, opts) {
     opts = opts || {};
     var lang = opts.lang === 'zh' ? 'zh' : 'ja';

@@ -228,6 +228,8 @@ footer{max-width:1080px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;
   .nav .brand, .nav nav a{display:inline-flex;align-items:center;min-height:44px!important}
   .nav .ui-switch button, .nav-theme{min-width:44px!important;min-height:44px!important}
   .nav nav{gap:4px 12px}
+}
+@media (max-width:720px) and (pointer:coarse){
   .nav .brand{padding-right:140px}
 }
 
@@ -355,7 +357,7 @@ html.theme-dark .ls-imp-box{background:var(--paper-2)}
 
 /* W103 触控：剩下的文字型链接 / 图标按钮在手机与触屏上也至少 44×44 */
 @media (pointer:coarse), (max-width:720px){
-  .nav nav a{min-width:44px;justify-content:center}
+  .nav nav a{min-width:44px;justify-content:center;flex:none}
   .units-more,.units-nav a,.pay-back,.im-back,.up-back,.auth-back,.pool-back,.set-link,.fd-back,
   .pattern-ja,.pf-sent-row-actions a,.pf-sent-row-actions button,.pool-tile,
   .ls-ibtn,.x-btn,.link-btn-2,.nav-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px}

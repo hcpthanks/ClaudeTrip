@@ -56,7 +56,13 @@
     de.setProperty("--ty-kb", kb + "px");
     de.setProperty("--ty-vv-top", Math.round(top) + "px");
     de.setProperty("--ty-vv-h", Math.round(h) + "px");
-    var nowOpen = active() && (kb > 80 || shrink > 80);
+    /* 只有触屏设备才把可视区缩小当作软键盘：桌面窗口 / 首页 iframe 高度变化不算 */
+    var coarse = false;
+    try {
+      coarse = !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches ||
+        (navigator && navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches)));
+    } catch (e) { coarse = false; }
+    var nowOpen = active() && coarse && (kb > 80 || shrink > 80);
     if (nowOpen === open) { if (open) scheduleScroll(); return; }
     open = nowOpen;
     document.body.classList.toggle("ty-kb-open", open);
@@ -108,5 +114,17 @@
     bindEvents();
     apply();
   }
-  root.TypingViewport = { mount: mount, refresh: refresh };
+  function compactInput() {
+    try {
+      return !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches ||
+        window.matchMedia('(max-width: 720px)').matches));
+    } catch (e) { return false; }
+  }
+  function growWh(ta) {
+    if (!ta || ta.hidden) return;
+    if (!compactInput()) { ta.style.height = ''; return; }
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(44, Math.min(104, ta.scrollHeight || 44)) + 'px';
+  }
+  root.TypingViewport = { mount: mount, refresh: refresh, compactInput: compactInput, growWh: growWh };
 })(typeof window !== "undefined" ? window : globalThis);

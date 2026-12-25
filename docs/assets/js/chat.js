@@ -61,8 +61,6 @@
           question: opts.question,
           history: opts.history || [],
           context: opts.context || {},
-          format: opts.format || 'text',
-          gen: opts.gen || '',
           turnstileToken: ts
         })
       });

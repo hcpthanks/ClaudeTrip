@@ -1,5 +1,5 @@
-/* W101 打字页练习组（先收藏 → 批量打字）：协议 jp-typing-set-v1（JPCards.buildSet / saveSet / loadSet）。
-   一组一种语言，≤100 句；本组逐条解析成题库原题（浅拷贝，照常 POST 成绩）或整句临时题（只记本机）。
+/* W101 打字页本组（先收 → 批量打字）：协议 jp-typing-set-v1（JPCards.buildSet / saveSet / loadSet）。
+   一组一种语言，≤100 句；本组逐条解析成书上的原题（浅拷贝，照常 POST 成绩）或整句临时题（只记本机）。
    队列 S.queue = {kind:'set', setId, set, items, kinds, entries, pos, results, skipped}；
    末句「看本组结果 →」进 #tySetSummary，可只练错的 / 再练一遍。
    依赖 host：state / t / engine / adhoc / startItem / setHint。 */
@@ -38,7 +38,7 @@
     return hit;
   }
 
-  /* 一条收藏 → 题目：优先精确匹配当前题库（浅拷贝，不改原件），否则整句临时题。 */
+  /* 一条收藏 → 题目：优先精确匹配当前书（浅拷贝，不改原件），否则整句临时题。 */
   function itemFor(lang, entry) {
     var text = String((entry && entry.text) || "").replace(/\s+/g, " ").trim();
     if (!text || text.length > 300) return null;
@@ -123,7 +123,7 @@
   }
 
   function hideStages() {
-    ["tyWelcome", "tyEmpty", "tyPractice", "tyResult"].forEach(function (id) {
+    ["tyEmpty", "tyPractice", "tyResult"].forEach(function (id) {
       var el = $(id);
       if (el) el.hidden = true;
     });
@@ -143,7 +143,7 @@
     $("tySetSkipN").textContent = String(t.skip);
     var nb = 0, na = 0;
     (q.kinds || []).forEach(function (k) { if (k === "bank") nb++; else na++; });
-    var parts = [T("题库 " + nb + " 句 · 临时题 " + na + " 句", "問題集 " + nb + " 文・臨時 " + na + " 文")];
+    var parts = [T("书 " + nb + " 句 · 临时题 " + na + " 句", "本 " + nb + " 文・臨時 " + na + " 文")];
     var long = Number((q.skipped && q.skipped.long) || 0);
     if (long) parts.push(T("入组时跳过超长 " + long + " 句", "長すぎる " + long + " 文をスキップ"));
     $("tySetNote").textContent = parts.join(" · ");

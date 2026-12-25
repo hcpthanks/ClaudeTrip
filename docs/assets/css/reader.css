@@ -1226,6 +1226,34 @@ html.jp-limited .dock-study, html.jp-limited .study-panel { display: none !impor
 html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcAssist, html[data-reader-lang="zh"] #rcStudy {
   display: none !important;
 }
+
+/* W107 核对读音（精读面板句子级按钮，单独额度） */
+.rc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-2px 0 10px}
+.rc-quota{font-size:14px;color:var(--muted)}
+.rc-box{flex:1 0 100%;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 12px;
+  display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.7;color:var(--ink-soft)}
+.rc-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rc-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:14px;line-height:1.5;
+  border:1px solid var(--line);color:var(--ink-soft)}
+.rc-badge.is-ok{border-color:#4c7a52;color:#3c6643;background:#eef5ee}
+.rc-badge.is-warn{border-color:#b08a3c;color:#7a5d1f;background:#fbf4e3}
+.rc-by{font-size:14px;color:var(--muted)}
+.rc-one{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-family:var(--serif);font-size:17px;color:var(--ink)}
+.rc-one-l{font-family:var(--sans);font-size:14px;color:var(--muted)}
+.rc-one-note{font-family:var(--sans);font-size:14px;color:var(--muted)}
+.rc-issue,.rc-msg{margin:0;font-size:14px;color:var(--ink-soft)}
+.rc-more summary{cursor:pointer;font-size:14px;color:var(--muted)}
+.rc-alt{margin:6px 0 0;padding-left:18px}
+.rc-alt li{margin:2px 0}
+.rc-alt-l{margin-left:6px;font-style:normal;font-size:14px;color:var(--muted)}
+.rc-alt-s{margin-left:6px;font-size:14px;color:var(--muted)}
+.rc-adopt,.rc-retry{align-self:flex-start;border:1px solid var(--line);background:transparent;color:var(--ink-soft);
+  border-radius:9px;padding:5px 10px;font-size:14px;cursor:pointer}
+.rc-adopt:hover,.rc-retry:hover{border-color:var(--accent);color:var(--accent)}
+html.theme-dark .rc-badge.is-ok{background:#243328;color:#9cc7a2;border-color:#3f6346}
+html.theme-dark .rc-badge.is-warn{background:#38301f;color:#e0c27e;border-color:#6d5b31}
+@media (prefers-color-scheme: dark){html:not(.theme-light) .rc-badge.is-ok{background:#243328;color:#9cc7a2;border-color:#3f6346}
+html:not(.theme-light) .rc-badge.is-warn{background:#38301f;color:#e0c27e;border-color:#6d5b31}}
 /* ---------- W84 双语助手交接（纸签本体样式在 study_panel.py 的 STUDY_CSS） ---------- */
 .ls-ico-assist { font-size: 14px; font-weight: 600; line-height: 1; pointer-events: none; }
 body.is-embed #lsAssist, body.is-embed #lsHandoff { display: none !important; }

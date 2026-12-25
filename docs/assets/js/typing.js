@@ -127,24 +127,16 @@
     }
     applySavedTheme();
   }
-  /* ---------- 顶栏 / 题库 ---------- */
+  /* ---------- 顶栏 / 书 ---------- */
   function setActiveTab() {
-    var tabs = document.querySelectorAll("#tyLang .ty-tab");
+    var tabs = document.querySelectorAll("#tyLang .ty-tab, #tyPickLang .ty-tab");
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].setAttribute("aria-pressed", tabs[i].getAttribute("data-lang") === S.lang ? "true" : "false");
     }
   }
   function renderMeta() { if (HM) HM.meta(); }
-  function updateWelcome() { if (HM) HM.update(); }
-  function showWelcome() { if (HM) HM.show(); }
-  function setWelcomeMode(on) {
-    var page = document.querySelector(".ty-page");
-    if (page) page.classList.toggle("is-welcome", !!on);
-  }
+  function updateWelcome() { if (HM && HM.update) HM.update(); }
   function showEmpty(text, withPick) {
-    S.welcome = false;
-    setWelcomeMode(false);
-    $("tyWelcome").hidden = true;
     $("tySetSummary").hidden = true;
     $("tyEmpty").hidden = false; $("tyEmptyText").textContent = text; $("tyEmptyPick").hidden = !withPick;
     $("tyPractice").hidden = true; $("tyResult").hidden = true;
@@ -159,9 +151,6 @@
     setActiveTab();
     closePicker();
     hideEmpty();
-    S.welcome = false;
-    setWelcomeMode(false);
-    if ($("tyWelcome")) $("tyWelcome").hidden = true;
     if ($("tySetSummary")) $("tySetSummary").hidden = true;
     $("tyPractice").hidden = true;
     $("tyResult").hidden = true;
@@ -172,10 +161,10 @@
     if (WR) WR.resetCloud();
     setCombo(0);
     if (KB) KB.update();
-    $("tyMeta").textContent = T("正在翻题库……", "問題を読み込み中……");
+    $("tyMeta").textContent = T("正在翻书……", "本を読み込み中……");
     $("tyBar").style.width = "0%";
     setTopStats(0, null, null);
-    setHint(T("正在翻题库……", "問題を読み込み中……"), "normal");
+    setHint(T("正在翻书……", "本を読み込み中……"), "normal");
     var token = (S.loadToken = S.loadToken + 1);
     fetch("assets/typing/items_" + lang + ".json").then(function (r) {
       if (!r.ok) throw new Error("load");
@@ -185,9 +174,9 @@
       onLoaded(data, opts);
     }).catch(function () {
       if (token !== S.loadToken) return;
-      $("tyMeta").textContent = T("题库没加载出来，刷新一下再试。", "問題集を読み込めませんでした。更新してからもう一度。");
+      $("tyMeta").textContent = T("书没加载出来，刷新一下再试。", "本を読み込めませんでした。更新してからもう一度。");
       setHint("", "normal");
-      showEmpty(T("题库没加载出来，刷新一下再试。", "問題集を読み込めませんでした。更新してからもう一度。"), false);
+      showEmpty(T("书没加载出来，刷新一下再试。", "本を読み込めませんでした。更新してからもう一度。"), false);
     });
   }
   function findRef(ref) {
@@ -231,13 +220,12 @@
         return;
       }
       var msg = T("这组练习不在这台设备上。回我的句子重新选一次。",
-        "この練習セットはこの端末にありません。マイ文庫で選び直してください。");
+        "このセットはこの端末にありません。マイ文庫で選び直してください。");
       setHint(msg, "warn");
       showEmpty(msg, true);
       return;
     }
-    if (opts.openBank) { openPickerTab("bank"); return; }
-    showWelcome();
+    openPickerTab(opts.openTab || "bank");
   }
   function unmatchedText() {
     var msg = T("这句还没有打字题。点「选练习」挑一句。", "この文にはまだ問題がありません。「練習を選ぶ」から選んでください。");
@@ -281,9 +269,6 @@
     if (fromQueue !== true) S.queue = null;
     closePicker();
     hideEmpty();
-    S.welcome = false;
-    setWelcomeMode(false);
-    if ($("tyWelcome")) $("tyWelcome").hidden = true;
     if ($("tySetSummary")) $("tySetSummary").hidden = true;
     if (it.lang) S.lang = it.lang;
     S.current = it;
@@ -616,28 +601,20 @@
   }
   /* ---------- 绑定 ---------- */
   function bindTop() {
-    var tabs = document.querySelectorAll("#tyLang .ty-tab");
+    var tabs = document.querySelectorAll("#tyLang .ty-tab, #tyPickLang .ty-tab");
     for (var i = 0; i < tabs.length; i++) {
       (function (tab) {
         tab.addEventListener("click", function () {
           var lang = tab.getAttribute("data-lang") === "zh" ? "zh" : "ja";
-          var wasWelcome = !!S.welcome;
+          var keepTab = S.pickerOpen ? (S.pickerTab || "bank") : "bank";
           try { history.replaceState(null, "", location.pathname + "?lang=" + lang); } catch (e) {}
-          loadLang(lang, wasWelcome ? {} : { openBank: true });
+          loadLang(lang, { openTab: keepTab });
         });
       })(tabs[i]);
     }
     $("tyPickBtn").addEventListener("click", openPicker);
     $("tyEmptyPick").addEventListener("click", openPicker);
     if ($("tyOpenWrong")) $("tyOpenWrong").addEventListener("click", function () { openPickerTab("wrong"); });
-    var cards = document.querySelectorAll("#tyWelcome .ty-src-card");
-    for (var k = 0; k < cards.length; k++) {
-      (function (card) {
-        card.addEventListener("click", function () {
-          openPickerTab(card.getAttribute("data-src"));
-        });
-      })(cards[k]);
-    }
     $("tyTheme").addEventListener("click", toggleTheme);
     $("tyCont").addEventListener("change", function () { S.cont = !!$("tyCont").checked; });
   }
@@ -761,7 +738,8 @@
     PK.mount({
       state: function () { return S; }, t: T, engine: function () { return TE; },
       startItem: startItem, readJSON: readJSON, setHint: setHint, WRONG_KEY: WRONG_KEY, PAGE: PAGE,
-      startSet: startSet
+      startSet: startSet,
+      emptyOnClose: function () { if (!S.current) showEmpty(T("选一句开始。", "一文を選んでください。"), true); }
     });
     if (KB) KB.mount({ state: function () { return S; }, t: T });
     if (HM) HM.mount({

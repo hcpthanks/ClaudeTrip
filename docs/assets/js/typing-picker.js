@@ -1,6 +1,6 @@
 /* W101 打字页统一来源选择器（替代 W87 选题弹层）：顶部来源 tab
-   bank 题库 / mine 我的句子 / wrong 错题 / set 本组。
-   题库分批渲染 + 搜索；我的句子勾选后建练习组（JPCards.buildSet + saveSet）；
+   bank 书 / mine 我的句子 / wrong 错题 / set 本组。
+   书分批渲染 + 搜索；我的句子勾选后建本组（JPCards.buildSet + saveSet）；
    错题列表由 TypingWrong 渲染（TypingReview 的表只决定「该重练」排序）。
    依赖 host：state / t / engine / startItem / startSet / setHint / PAGE。 */
 (function (root) {
@@ -61,7 +61,7 @@
       }).catch(function () { mine.loading = false; });
   }
 
-  /* ---------- 题库 ---------- */
+  /* ---------- 书 ---------- */
   function bankFiltered() {
     var s = S();
     var raw = String(s.query || "").trim();
@@ -156,7 +156,7 @@
     var go = document.createElement("button");
     go.type = "button";
     go.className = "ty-btn ty-mine-go";
-    go.textContent = T("练这句", "この文を練る");
+    go.textContent = T("练这句", "この文を練習");
     go.addEventListener("click", function () { startOne(c); });
     row.appendChild(lab);
     row.appendChild(go);
@@ -237,7 +237,7 @@
     }
     empty.hidden = true;
     startBtn.hidden = false;
-    $("tySetMeta").textContent = T("练习组 · " + set.items.length + " 句", "練習セット · " + set.items.length + " 文")
+    $("tySetMeta").textContent = T("本组 · " + set.items.length + " 句", "このセット · " + set.items.length + " 文")
       + (set.title ? " · " + set.title : "");
     var q = norm(S().query || "");
     var raw = String(S().query || "").trim();
@@ -275,7 +275,7 @@
     if (tab === "mine") return T("我的句子 · 勾选后一起练；改标签和导出去资料池", "マイ文庫 · 選んでまとめて練習。ラベルと書き出しは資料庫で");
     if (tab === "wrong") return T("错题 · 打错的句子都在这里，该重练的排最前", "間違い · 間違えた文はここ。復習どきの文が上に来ます");
     var set = TS() ? TS().load() : null;
-    return set ? T("练习组 · " + set.items.length + " 句", "練習セット · " + set.items.length + " 文") : "";
+    return set ? T("本组 · " + set.items.length + " 句", "このセット · " + set.items.length + " 文") : "";
   }
   function renderTab(tab) {
     if (tab === "bank") return renderBank(true);
@@ -329,8 +329,9 @@
   }
 
   function bind() {
-    $("tyPickClose").addEventListener("click", close);
-    $("tyMask").addEventListener("click", close);
+    function userClose() { close(); if (host.emptyOnClose) host.emptyOnClose(); }
+    $("tyPickClose").addEventListener("click", userClose);
+    $("tyMask").addEventListener("click", userClose);
     $("tySearch").addEventListener("input", function () {
       S().query = $("tySearch").value || "";
       renderTab(S().pickerTab);

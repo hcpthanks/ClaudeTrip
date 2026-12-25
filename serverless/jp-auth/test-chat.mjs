@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHAT_DAILY_DEFAULT, CHAT_PASS_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX,
+  CHAT_DAILY_DEFAULT, CHAT_PASS_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_QUESTION_MAX, CHAT_MAX_TOKENS,
   buildChatRequest, buildChatSystem, chatDailyBase, chatPassDaily, cleanChatContext, cleanChatHistory, handleChat
 } from './src/chat.js';
-import { CHAT_SYS, CHAT_TEXT_ONLY_RULE } from './src/prompts.js';
+import { CHAT_SYS } from './src/prompts.js';
 
 test('chatDailyBase 读 CHAT_DAILY，非法值回落 5；chatPassDaily 读 CHAT_PASS_DAILY，回落 100', () => {
   assert.equal(CHAT_DAILY_DEFAULT, 5);
@@ -57,13 +57,12 @@ test('cleanChatContext 只收白名单字段并按上限截断', () => {
   assert.equal(cleanChatContext({ stage: 'other' }).stage, 'reader');
 });
 
-test('buildChatSystem 没上下文只用 CHAT_SYS（blocks）/ 文本模式附加短答规则', () => {
-  assert.equal(buildChatSystem(cleanChatContext({}), 'blocks'), CHAT_SYS);
-  assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS + CHAT_TEXT_ONLY_RULE);
+test('buildChatSystem 没上下文只用 CHAT_SYS；有上下文拼【当前内容】', () => {
+  assert.equal(buildChatSystem(cleanChatContext({})), CHAT_SYS);
   const sys = buildChatSystem(cleanChatContext({
     stage: 'typing', book: '走れメロス（太宰治）', progress: '第 3 / 262 句',
     sentence: '親譲りの無鉄砲で', before: '前句', after: '后句', typed: 'oyayuzuri', errors: '1 错'
-  }), 'blocks');
+  }));
   assert.ok(sys.startsWith(CHAT_SYS));
   assert.ok(sys.includes('书名：走れメロス（太宰治）'));
   assert.ok(sys.includes('练习进度：第 3 / 262 句'));
@@ -71,9 +70,11 @@ test('buildChatSystem 没上下文只用 CHAT_SYS（blocks）/ 文本模式附�
   assert.ok(sys.includes('前一句：前句'));
   assert.ok(sys.includes('后一句：后句'));
   assert.ok(sys.includes('用户打字输入：oyayuzuri'));
+  assert.ok(!CHAT_SYS.includes('四栏'));
+  assert.ok(!CHAT_SYS.includes('只回答语言学习'));
   const reader = buildChatSystem(cleanChatContext({ book: '坊っちゃん', sentence: '親譲りの無鉄砲で' }));
   assert.ok(!reader.includes('练习进度：'));
-  assert.ok(reader.includes(CHAT_TEXT_ONLY_RULE));
+  assert.ok(reader.includes('当前句：親譲りの無鉄砲で'));
 });
 
 test('cleanChatContext 支持 listen / 选区 / 整段 与译文', () => {
@@ -173,59 +174,28 @@ test('handleChat 正常流程：占位、带历史调用、结算、返回剩余
   assert.ok(calls.chat.sys.includes('当前句：親譲りの無鉄砲で'));
 });
 
-test('buildChatRequest 透传 format / gen 白名单', () => {
-  const blocks = buildChatRequest({ question: '给几句表白的话', format: 'blocks', gen: 'doubao' });
-  assert.equal(blocks.format, 'blocks');
-  assert.equal(blocks.gen, 'doubao');
-  const plain = buildChatRequest({ question: '问', format: 'evil', gen: 'gpt' });
-  assert.equal(plain.format, 'text');
-  assert.equal(plain.gen, '');
-  const auto = buildChatRequest({ question: '问' });
-  assert.equal(auto.gen, '');
+test('buildChatRequest 忽略旧 format / gen 字段，只留问题、历史与上下文', () => {
+  const req = buildChatRequest({ question: '给几句例句', format: 'blocks', gen: 'doubao' });
+  assert.equal(req.question, '给几句例句');
+  assert.equal('format' in req, false);
+  assert.equal('gen' in req, false);
 });
 
-test('handleChat blocks 用 1400 token；text 用 700', async () => {
+test('handleChat 统一自由回答，max_tokens 固定为 1000', async () => {
   const { deps, calls } = fakeDeps();
-  await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
-  assert.equal(calls.chat.maxTokens, 1400);
-  await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
-  assert.equal(calls.chat.maxTokens, 700);
+  await handleChat({}, 'u1', { question: '给例句', format: 'blocks', gen: 'doubao' }, '*', {}, deps);
+  assert.equal(calls.chat.maxTokens, CHAT_MAX_TOKENS);
+  assert.equal(CHAT_MAX_TOKENS, 1000);
+  assert.equal(calls.chat.key, 'ai.chat');
 });
 
-test('handleChat 手动 gen=doubao 无 ARK key 返回 502，不静默回退', async () => {
+test('handleChat 忽略手动 doubao 选择，始终走 ai.chat（Qwen）', async () => {
   const { deps, calls } = fakeDeps();
-  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks', gen: 'doubao' }, '*', {}, deps);
-  assert.equal(res.status, 502);
-  assert.equal(res.obj.code, 'gen_unavailable');
-  assert.equal(res.obj.gen, 'doubao');
-  assert.equal(res.obj.mode, 'manual');
-  assert.equal(calls.release, 1);
-});
-
-test('handleChat 自动 + reading.gen=doubao 无 key 时回退 Qwen 并标 fellBack', async () => {
-  const { deps, calls } = fakeDeps({
-    loadFlags: async () => ({ 'reading.block_format': '1', 'reading.gen': 'doubao' }),
-    flagOn: (v) => v === '1' || v === 'true'
-  });
-  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
+  const res = await handleChat({}, 'u1', { question: '给例句', gen: 'doubao' }, '*', {}, deps);
   assert.equal(res.status, 200);
   assert.equal(res.obj.gen, 'qwen');
-  assert.equal(res.obj.requestedGen, '');
   assert.equal(res.obj.mode, 'auto');
-  assert.equal(res.obj.fellBack, true);
-  assert.equal(res.obj.format, 'blocks');
-  assert.equal(calls.chat.maxTokens, 1400);
-});
-
-test('handleChat reading.block_format=0 时 blocks 退回 text', async () => {
-  const { deps, calls } = fakeDeps({
-    loadFlags: async () => ({ 'reading.block_format': '0', 'reading.gen': '' }),
-    flagOn: (v) => v === '1' || v === 'true'
-  });
-  const res = await handleChat({}, 'u1', { question: '给例句', format: 'blocks' }, '*', {}, deps);
-  assert.equal(res.status, 200);
-  assert.equal(res.obj.format, 'text');
-  assert.equal(calls.chat.maxTokens, 700);
+  assert.equal(calls.chat.key, 'ai.chat');
 });
 
 test('handleChat 通票按 100 次/日算剩余', async () => {

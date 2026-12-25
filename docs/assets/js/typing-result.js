@@ -100,7 +100,9 @@
     saveLast(s.current, res);
     host.record(s.current, res, typedText, wrong);
     if (s.queue && s.queue.kind === "set" && root.TypingSet) root.TypingSet.record(s.current, wrong);
-    $("tyWrongOnly").hidden = !host.wrongCount();
+    var wc = host.wrongCount();
+    $("tyWrongOnly").hidden = !wc;
+    $("tyWrongOnly").textContent = T("练错题 (" + wc + ")", "間違いを練習 (" + wc + ")");
     try { (s.cont ? $("tyNext") : $("tyResult")).focus(); } catch (e) {}
   }
 

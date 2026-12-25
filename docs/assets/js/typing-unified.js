@@ -10,6 +10,7 @@
   if (EMBED) { page.classList.add("ty-embed-home"); document.body.classList.add("ty-embed-home"); }
 
   var $ = function (id) { return document.getElementById(id); };
+  var TV = window.TypingViewport || {};
   var LS_IDX = "jp-typing-uni-idx";
   var MODE_KEY = "jp-typing-uni-mode-";
   var HOME_KEY = "jp-home-typing-v1", HOME_LIMIT = 3;
@@ -210,9 +211,8 @@
       }
     }
     var now = Date.now();
-    var pk = $("tyPicker"), welcome = $("tyWelcome");
+    var pk = $("tyPicker");
     var pickerOpen = !!(pk && !pk.hidden);
-    var welcomeShown = !!(welcome && !welcome.hidden);
     if (auto.busy) {
       if (now - auto.t < 320) return;
       auto.t = now;
@@ -231,9 +231,9 @@
       return;
     }
     if (pickerOpen) { auto.busy = true; auto.t = 0; auto.step = 0; return; }
-    if (welcomeShown || !S.current) {
-      var card = welcome && welcome.querySelector('.ty-src-card[data-src="bank"]');
-      if (card) { auto.busy = true; auto.t = now; auto.step = 0; card.click(); }
+    if (!S.current) {
+      var pkBtn = $("tyPickBtn");
+      if (pkBtn) { auto.busy = true; auto.t = now; auto.step = 0; pkBtn.click(); }
     }
   }
   /* ---------- 统一逐字校验输入（拼音 / 假名 / 中文打字） ---------- */
@@ -242,7 +242,6 @@
     err: null, entries: [], units: [], target: "", jp: null, lang: "ja", startedAt: 0, recorded: false
   };
   var PUNCT_RE = /[\s\p{P}\p{S}\u2460-\u24ff]/u;
-
   function whGraphemes(it, lg) {
     var te = window.TypingEngine;
     var text = String(it.display || "");
@@ -488,7 +487,6 @@
     }
     syncRomajiLine(hostState(), curItem());
   }
-
   function ensureWhUI() {
     var sent = $("tySentence");
     if (sent && !$("pvWholeLine")) {
@@ -501,13 +499,14 @@
     var wrap = $("tyInputWrap");
     if (wrap && !$("pvWholeInput")) {
       var ta = document.createElement("textarea");
-      ta.id = "pvWholeInput"; ta.className = "ty-input pv-whole-input"; ta.rows = 2;
+      ta.id = "pvWholeInput"; ta.className = "ty-input pv-whole-input"; ta.rows = TV.compactInput && TV.compactInput() ? 1 : 2;
       ta.setAttribute("autocomplete", "off"); ta.setAttribute("autocorrect", "off");
       ta.setAttribute("autocapitalize", "off"); ta.setAttribute("spellcheck", "false");
       ta.setAttribute("enterkeyhint", "done");
       ta.hidden = true;
       wrap.appendChild(ta);
       bindWhInput(ta);
+      TV.growWh && TV.growWh(ta);
     }
     ensureHintLine();
     var work = $("tyPractice");
@@ -534,10 +533,11 @@
     if (ta.__bound) return;
     ta.__bound = true;
     ta.addEventListener("compositionstart", function () { WH.composing = true; });
-    ta.addEventListener("compositionend", function () { WH.composing = false; onWhInput(); });
+    ta.addEventListener("compositionend", function () { WH.composing = false; onWhInput(); TV.growWh && TV.growWh(ta); });
     ta.addEventListener("input", function (ev) {
       if (ev && ev.isComposing) return;
       if (WH.composing) return;
+      TV.growWh && TV.growWh(ta);
       onWhInput();
     });
     ta.addEventListener("keydown", function (ev) {
@@ -590,7 +590,7 @@
     page.classList.remove("pv-whole-done");
     var res = $("pvWholeResult"); if (res) res.hidden = true;
     var ta = $("pvWholeInput");
-    if (ta) { ta.value = ""; ta.classList.remove("is-bad"); }
+    if (ta) { ta.value = ""; ta.classList.remove("is-bad"); TV.growWh && TV.growWh(ta); }
     renderWh();
     if (ta && !isCoarse()) { try { ta.focus(); } catch (e) { } }
   }
@@ -629,6 +629,7 @@
       ta.setAttribute("placeholder", whPlaceholder());
       ta.setAttribute("inputmode", "text");
       ta.setAttribute("aria-label", WH.lang === "zh" ? T("中文输入", "中国語入力") : T("日语输入", "日本語入力"));
+      TV.growWh && TV.growWh(ta);
     }
     renderWh();
     if (ta && !isCoarse()) { try { ta.focus(); } catch (e) { } }
@@ -643,7 +644,7 @@
     WH.on = false; WH.done = false; WH.err = null; WH.jp = null;
     page.classList.remove.apply(page.classList, cls);
     var ta = $("pvWholeInput");
-    if (ta) { ta.hidden = true; ta.value = ""; ta.classList.remove("is-bad"); }
+    if (ta) { ta.hidden = true; ta.value = ""; ta.classList.remove("is-bad"); ta.style.height = ""; }
     var line = $("pvWholeLine"); if (line) { line.hidden = true; line.innerHTML = ""; }
     var res = $("pvWholeResult"); if (res) res.hidden = true;
     var rd = $("tyReading"); if (rd) rd.hidden = false;
@@ -732,6 +733,7 @@
     }
   }
 
+  window.addEventListener("resize", function () { TV.growWh && TV.growWh($("pvWholeInput")); });
   /* 控制器模式下，聚焦始终留在自己的输入框（避免按键落到原生罗马音引擎） */
   document.addEventListener("click", function (ev) {
     if (!WH.on || WH.done) return;

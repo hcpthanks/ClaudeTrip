@@ -1,17 +1,16 @@
 'use strict';
 
-/* W83 / W96：阅读页「理解」追问 / 打字页「问」入口的对话接口 POST /chat。
+/* W83 / W96 / W107：双语助手的自由问答接口 POST /chat。
  * 额度 kind = 'chat'（免费 5 次/日、通票 100 次/日），和讲解共用 aiReserve 原子占位。
- * 不写回答缓存：对话带上下文，复读同一句也应当按新问题回答。 */
+ * 回答由模型自由组织，不再要求四栏块，也不自动触发 /reading/verify；
+ * 读音核对走独立接口与独立的 reading 额度。不写回答缓存，不跨会话记忆。 */
 
-import { CHAT_SYS, CHAT_TEXT_ONLY_RULE } from './prompts.js';
+import { CHAT_SYS } from './prompts.js';
 import { verifyTurnstile } from './turnstile.js';
-import { arkChat, arkCostMicro } from './ark.js';
 
 export const CHAT_DAILY_DEFAULT = 5;
 export const CHAT_PASS_DAILY_DEFAULT = 100;
-export const CHAT_MAX_TOKENS = 700;
-export const CHAT_BLOCKS_MAX_TOKENS = 1400;
+export const CHAT_MAX_TOKENS = 1000;
 export const CHAT_HISTORY_MAX = 12;
 export const CHAT_HISTORY_CHARS = 6000;
 export const CHAT_MSG_CHARS = 1500;
@@ -82,16 +81,13 @@ export function buildChatRequest(body) {
   return {
     question,
     history: cleanChatHistory(b.history),
-    context: cleanChatContext(b.context),
-    format: b.format === 'blocks' ? 'blocks' : 'text',
-    gen: b.gen === 'doubao' ? 'doubao' : (b.gen === 'qwen' ? 'qwen' : '')
+    context: cleanChatContext(b.context)
   };
 }
 
 /* 上下文块拼在系统提示词后面；没有上下文就只用基础提示词。
-   阅读页按范围分「当前句 / 整段 / 选区」，精听页是「当前字幕 + 译文 + 前后条」。
-   format='blocks' 允许四栏双语块（W98）；其余入口追加只用短答的规则。 */
-export function buildChatSystem(ctx, format) {
+   阅读页按范围分「当前句 / 整段 / 选区」，精听页是「当前字幕 + 译文 + 前后条」。 */
+export function buildChatSystem(ctx) {
   const c = ctx || {};
   const lines = [];
   const add = (label, v) => { if (v) lines.push(label + '：' + v); };
@@ -123,9 +119,8 @@ export function buildChatSystem(ctx, format) {
   if (c.explanation) lines.push('【已有讲解】\n' + c.explanation);
   add('用户打字输入', c.typed);
   add('打字结果', c.errors);
-  const base = format === 'blocks' ? CHAT_SYS : (CHAT_SYS + CHAT_TEXT_ONLY_RULE);
-  if (!lines.length) return base;
-  return base + '\n\n【当前内容】（用户正在看或正在练的材料，只用它理解问题，不要复述整段）\n' + lines.join('\n');
+  if (!lines.length) return CHAT_SYS;
+  return CHAT_SYS + '\n\n【当前内容】（用户正在看或正在练的材料，只用它理解问题，不要复述整段）\n' + lines.join('\n');
 }
 
 async function ipOverLimit(env, day, ipKey, tier, ai) {
@@ -138,18 +133,6 @@ async function ipOverLimit(env, day, ipKey, tier, ai) {
 export async function handleChat(env, uid, body, cors, request, ai) {
   const req = buildChatRequest(body);
   if (req.error) return ai.json({ ok: false, error: req.error }, 400, cors);
-  const requestedGen = req.gen;
-  req.auto = !requestedGen;
-  req.requestedGen = requestedGen;
-  if (req.format === 'blocks' && ai.loadFlags && ai.flagOn) {
-    const flags = await ai.loadFlags(env);
-    if (!ai.flagOn(flags['reading.block_format'])) req.format = 'text';
-    if (req.auto) {
-      const g = String(flags['reading.gen'] || '').trim();
-      req.gen = (g === 'doubao') ? 'doubao' : 'qwen';
-    }
-  }
-  if (!req.gen) req.gen = 'qwen';
   const ip = ai.aiClientIp(request);
   const ts = await verifyTurnstile(env, body && body.turnstileToken, ip);
   if (!ts.ok) return ai.json({ ok: false, error: ts.error }, ts.status || 403, cors);
@@ -176,61 +159,21 @@ export async function handleChat(env, uid, body, cors, request, ai) {
 }
 
 async function callChat(env, uid, day, max, used, ipKey, req, cors, ai) {
-  const sys = buildChatSystem(req.context, req.format);
-  const maxTokens = req.format === 'blocks' ? CHAT_BLOCKS_MAX_TOKENS : CHAT_MAX_TOKENS;
-  let out = null;
-  let gen = req.gen === 'doubao' ? 'doubao' : 'qwen';
-  let fellBack = false;
-  if (req.gen === 'doubao') {
-    const ark = await tryDoubao(env, req, sys, maxTokens, ai);
-    if (ark.ok) { out = ark; }
-    else if (req.auto) {
-      fellBack = true;
-      gen = 'qwen';
-    } else {
-      await ai.aiRelease(env, uid, day, 'chat');
-      return ai.json({
-        ok: false, error: '豆包暂时不可用，请改用自动或稍后再试', code: 'gen_unavailable',
-        gen: 'doubao', requestedGen: 'doubao', mode: 'manual', fellBack: false
-      }, 502, cors);
-    }
-  }
-  if (!out) {
-    const cfg = await ai.modelFor(env, 'ai.chat', env.CHAT_MODEL || env.EXPLAIN_MODEL || ai.defaultModel);
-    out = await ai.aiChat(env, 'ai.chat', cfg, sys, req.question, maxTokens, req.history);
-  }
+  const sys = buildChatSystem(req.context);
+  const cfg = await ai.modelFor(env, 'ai.chat', env.CHAT_MODEL || env.EXPLAIN_MODEL || ai.defaultModel);
+  const out = await ai.aiChat(env, 'ai.chat', cfg, sys, req.question, CHAT_MAX_TOKENS, req.history);
   if (!out.ok) {
     await ai.aiRelease(env, uid, day, 'chat');
-    return ai.json({ ok: false, error: out.error, code: 'gen_failed', gen: gen, mode: req.auto ? 'auto' : 'manual' }, out.status, cors);
+    return ai.json({ ok: false, error: out.error, code: 'gen_failed', mode: 'auto' }, out.status, cors);
   }
   const pt = out.pt || ai.estIn;
   const ct = out.ct || ai.estOut;
-  const cost = gen === 'doubao' ? arkCostMicro(env, pt, ct, 'chat') : ai.aiCostMicro(env, pt, ct);
+  const cost = ai.aiCostMicro(env, pt, ct);
   await ai.aiSettle(env, uid, day, 'chat', { pt: pt, ct: ct, cost: cost });
   if (ipKey) await ai.aiBump(env, ipKey, day, 'chat_ip', {});
   await ai.aiAfterSpend(env, day);
   return ai.json({
     ok: true, reply: out.reply, remaining: Math.max(0, max - used - 1),
-    gen: gen, requestedGen: req.auto ? '' : (req.requestedGen || gen),
-    mode: req.auto ? 'auto' : 'manual', fellBack: fellBack, format: req.format
+    gen: 'qwen', mode: 'auto', fellBack: !!out.fellBack
   }, 200, cors);
-}
-
-/* 生成侧切豆包（M2 / gen='doubao'）：模型来自 D1 角色 ai.chat.doubao 或 env；
-   失败不报错，由调用方回退 Qwen 并标 fellBack。 */
-async function tryDoubao(env, req, sys, maxTokens, ai) {
-  if (!env.ARK_API_KEY) return { ok: false, code: 'no_key' };
-  let model = '';
-  try {
-    const cfg = await ai.modelFor(env, 'ai.chat.doubao', env.ARK_CHAT_MODEL || env.ARK_READING_MODEL || '');
-    model = String((cfg && cfg.model) || '').trim();
-  } catch (e) {
-    model = String(env.ARK_CHAT_MODEL || '').trim();
-  }
-  if (!model) return { ok: false, code: 'no_model' };
-  const msgs = [{ role: 'system', content: sys }]
-    .concat(Array.isArray(req.history) ? req.history : [])
-    .concat([{ role: 'user', content: req.question }]);
-  const r = await arkChat(env, { model: model, messages: msgs, maxTokens: maxTokens, temperature: 0.3, timeoutMs: 20000 });
-  return r.ok ? r : { ok: false, code: r.code || 'error' };
 }

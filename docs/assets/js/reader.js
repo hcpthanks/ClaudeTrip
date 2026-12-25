@@ -2686,6 +2686,194 @@ window.JPStudyUI = (function () {
     });
   }
 
+  /* ---------- 核对读音（W107）：句子上独立按钮，走 /reading/verify 与 reading 额度 ---------- */
+  var rc = { seq: 0, text: '', busy: false, quotaLoaded: false, limit: 0, used: 0 };
+  var RC_STATUS = {
+    verified: ['已核', '確認済み'], dict_checked: ['词典已核', '辞書で確認'],
+    likely: ['较可信', '有力'], ambiguous: ['待确认', '要確認'],
+    unverified: ['未核', '未確認'], user_verified: ['已采用', '採用済み']
+  };
+  function rcBase() {
+    var a = (typeof window.JP_API !== 'undefined' && window.JP_API) ? window.JP_API
+      : (typeof API !== 'undefined' && API ? API : '');
+    return a ? String(a).replace(/\/+$/, '') : '';
+  }
+  function rcToken() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function rcDir(text) {
+    if (/[\u3040-\u30ff]/.test(text)) return 'ja2zh';
+    if (typeof trackLang !== 'undefined' && trackLang === 'zh') return 'zh2ja';
+    var lang = String(document.documentElement.getAttribute('lang') || '');
+    return lang.indexOf('zh') === 0 ? 'zh2ja' : 'ja2zh';
+  }
+  function rcShowQuota() {
+    var q = $('panelReadQ'); if (!q) return;
+    q.textContent = rc.limit ? T('读音核对 ' + Math.min(rc.limit, rc.used) + '/' + rc.limit,
+      '読み確認 ' + Math.min(rc.limit, rc.used) + '/' + rc.limit) : '';
+  }
+  function rcLoadQuota() {
+    if (rc.quotaLoaded || !rcToken()) return;
+    rc.quotaLoaded = true;
+    fetch(rcBase() + '/ai-quota', { headers: { Authorization: 'Bearer ' + rcToken() } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.reading) return;
+        rc.limit = Number(d.reading.limit) || 0;
+        rc.used = Number(d.reading.used) || 0;
+        rcShowQuota();
+      }).catch(function () { });
+  }
+  function rcBadge(st) {
+    var m = RC_STATUS[st] || RC_STATUS.unverified;
+    var ok = st === 'verified' || st === 'dict_checked';
+    var sp = document.createElement('span');
+    sp.className = 'rc-badge ' + (ok ? 'is-ok' : 'is-warn');
+    sp.textContent = T(m[0], m[1]);
+    return sp;
+  }
+  function rcPickGet(text) {
+    try { return (JSON.parse(localStorage.getItem('jp-reading-pick-v1') || '{}'))[text] || ''; }
+    catch (e) { return ''; }
+  }
+  function rcPickSet(text, reading) {
+    try {
+      var m = JSON.parse(localStorage.getItem('jp-reading-pick-v1') || '{}');
+      m[text] = reading;
+      localStorage.setItem('jp-reading-pick-v1', JSON.stringify(m));
+    } catch (e) { }
+  }
+  function rcRenderIdle() {
+    var box = $('panelReadBox'), btn = $('panelReadBtn');
+    if (btn) btn.disabled = !rc.text;
+    if (!box) return;
+    box.textContent = '';
+    var pick = rc.text ? rcPickGet(rc.text) : '';
+    if (!pick) { box.hidden = true; return; }
+    box.hidden = false;
+    var head = document.createElement('div'); head.className = 'rc-head';
+    head.appendChild(rcBadge('user_verified'));
+    box.appendChild(head);
+    var p = document.createElement('p'); p.className = 'rc-one';
+    var l = document.createElement('span'); l.className = 'rc-one-l'; l.textContent = T('已采用', '採用済み');
+    p.appendChild(l); p.appendChild(document.createTextNode(pick));
+    box.appendChild(p);
+  }
+  function rcMsg(text, retry) {
+    var box = $('panelReadBox'); if (!box) return;
+    box.hidden = false; box.textContent = '';
+    var p = document.createElement('p'); p.className = 'rc-msg'; p.textContent = text;
+    box.appendChild(p);
+    if (retry) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'rc-retry';
+      b.textContent = T('重试', '再試行'); b.addEventListener('click', runRc);
+      box.appendChild(b);
+    }
+  }
+  function rcAltList(opts, rec) {
+    var alts = opts.filter(function (o) { return o.reading !== rec.reading; });
+    if (!alts.length) return null;
+    var det = document.createElement('details'); det.className = 'rc-more';
+    var sm = document.createElement('summary');
+    sm.textContent = T('其他读法 (', '他の読み (') + alts.length + ')';
+    det.appendChild(sm);
+    var ul = document.createElement('ul'); ul.className = 'rc-alt';
+    alts.forEach(function (o) {
+      var li = document.createElement('li');
+      li.appendChild(document.createTextNode(o.reading));
+      if (o.label) { var em = document.createElement('em'); em.className = 'rc-alt-l'; em.textContent = o.label; li.appendChild(em); }
+      if (o.sources && o.sources.length) {
+        var small = document.createElement('small'); small.className = 'rc-alt-s'; small.textContent = o.sources.join('/');
+        li.appendChild(small);
+      }
+      ul.appendChild(li);
+    });
+    det.appendChild(ul);
+    return det;
+  }
+  function rcRenderResult(d, text) {
+    var box = $('panelReadBox'); if (!box) return;
+    var rb = (d.blocks && d.blocks[0]) || {};
+    box.hidden = false; box.textContent = '';
+    var head = document.createElement('div'); head.className = 'rc-head';
+    head.appendChild(rcBadge(rb.status));
+    var by = d.cacheHit ? T('缓存', 'キャッシュ')
+      : (d.verifier ? T('核对：', '確認：') + d.verifier : (d.degraded ? T('仅词典核对', '辞書のみ') : ''));
+    if (by) { var sp = document.createElement('span'); sp.className = 'rc-by'; sp.textContent = by; head.appendChild(sp); }
+    box.appendChild(head);
+    if (rb.issues && rb.issues.length) {
+      var ip = document.createElement('p'); ip.className = 'rc-issue'; ip.textContent = rb.issues.join('；');
+      box.appendChild(ip);
+    }
+    var opts = (rb.options || []).filter(function (o) { return o && o.reading; });
+    var rec = null;
+    opts.forEach(function (o) { if (!rec && o.default) rec = o; });
+    if (!rec && opts.length) rec = opts[0];
+    if (!rec) {
+      var np = document.createElement('p'); np.className = 'rc-msg';
+      np.textContent = T('没有查到读音。', '読みが見つかりませんでした。');
+      box.appendChild(np); return;
+    }
+    var one = document.createElement('p'); one.className = 'rc-one';
+    var l = document.createElement('span'); l.className = 'rc-one-l'; l.textContent = T('推荐读法', 'おすすめの読み');
+    one.appendChild(l); one.appendChild(document.createTextNode(rec.reading));
+    if (rec.label) { var nl = document.createElement('span'); nl.className = 'rc-one-note'; nl.textContent = rec.label; one.appendChild(nl); }
+    box.appendChild(one);
+    var det = rcAltList(opts, rec); if (det) box.appendChild(det);
+    var act = document.createElement('button'); act.type = 'button'; act.className = 'rc-adopt';
+    act.textContent = T('采用此读音', 'この読みを採用');
+    act.addEventListener('click', function () { rcPickSet(text, rec.reading); rcRenderIdle(); });
+    box.appendChild(act);
+  }
+  function runRc() {
+    var text = rc.text;
+    if (!text || rc.busy) return;
+    var tok = rcToken();
+    if (!tok) { rcMsg(T('登录后可以核对读音。', 'ログインすると読みを確認できます。'), false); return; }
+    rcLoadQuota();
+    var base = rcBase();
+    if (!base) { rcMsg(T('连接设置不可用。', '接続内容がありません。'), true); return; }
+    var my = ++rc.seq; rc.busy = true;
+    var btn = $('panelReadBtn'); if (btn) btn.disabled = true;
+    rcMsg(T('核对中…', '確認中…'), false);
+    fetch(base + '/reading/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+      body: JSON.stringify({ dir: rcDir(text), blocks: [{ id: '1', source: text.slice(0, 1000), reading: '', generator: '' }], context: { genre: '' } })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d || {} }; });
+    }).then(function (res) {
+      if (my !== rc.seq) return;
+      rc.busy = false; if (btn) btn.disabled = !rc.text;
+      var d = res.d;
+      if (!(res.ok && d.ok)) {
+        if (res.status === 429) {
+          if (rc.limit) { rc.used = rc.limit; rcShowQuota(); }
+          rcMsg(T('今天的读音核对次数用完了，明天再来。', '今日の読み確認回数を使い切りました。'), false); return;
+        }
+        if (res.status === 401) { rcMsg(T('登录已过期，请重新登录。', 'ログインの期限が切れました。'), false); return; }
+        rcMsg(T('核对失败：', '確認に失敗：') + (d.error || ('HTTP ' + res.status)), true);
+        return;
+      }
+      if (typeof d.remaining === 'number' && rc.limit) { rc.used = Math.max(0, rc.limit - d.remaining); rcShowQuota(); }
+      rcRenderResult(d, text);
+    }).catch(function () {
+      if (my !== rc.seq) return;
+      rc.busy = false; if (btn) btn.disabled = !rc.text;
+      rcMsg(T('网络错误，请稍后再试。', 'ネットワークエラーです。'), true);
+    });
+  }
+  function readingCheckReset(text) {
+    rc.seq++; rc.busy = false; rc.text = String(text || '').trim();
+    rcRenderIdle();
+    if (rc.text) rcLoadQuota();
+  }
+  function bindReadingCheck() {
+    var btn = $('panelReadBtn');
+    if (!btn) return;
+    btn.addEventListener('click', runRc);
+    var ps = $('panelSentence');
+    readingCheckReset(ps ? ps.textContent : '');
+  }
+
   function bindCommon() {
     var ov = $('studyOverlay');
     if (ov) ov.addEventListener('click', closeDialogs);
@@ -2697,6 +2885,7 @@ window.JPStudyUI = (function () {
     }, true);
     bindRewrite();
     bindGlossary();
+    bindReadingCheck();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCommon);
   else bindCommon();
@@ -2704,7 +2893,8 @@ window.JPStudyUI = (function () {
   return {
     T: T, esc: esc, renderExplain: renderExplain, toast: toast,
     openDialog: openDialog, closeDialogs: closeDialogs, anyDialogOpen: anyDialogOpen,
-    openRewrite: openRewrite, openGlossary: openGlossary
+    openRewrite: openRewrite, openGlossary: openGlossary,
+    readingCheckReset: readingCheckReset
   };
 })();
 
@@ -3038,7 +3228,7 @@ const EXPLAIN = (() => {
       ctrl = new AbortController();
       setBusy(true);
       ui.body.textContent = '';
-      setStatus('正在解析…');
+      setStatus('讲解生成中…');
       try {
         const res = await fetch(apiBase() + '/explain', {
           method: 'POST',
@@ -3058,12 +3248,12 @@ const EXPLAIN = (() => {
         if (!data.degraded) cachePut(cacheKey, data.reply);
         if (!data.cached && qState) { qState.explain.used++; paintQuota(); }
         setRetry(!!data.degraded);
-        setStatus(data.degraded ? '降级结果 · 可点「重试」' : (data.cached ? '缓存结果' : '解析完成 · 今天还剩 ' + data.remaining + ' 次'));
+        setStatus(data.degraded ? '降级结果 · 可点「重试」' : (data.cached ? '缓存结果' : '讲解 · 今天还剩 ' + data.remaining + ' 次'));
       } catch (e) {
         if (e && e.name === 'AbortError') { setStatus('已停止'); return; }
         lastResult = '';
         setRetry(true);
-        paintPlain('解析失败：' + (e && e.message ? e.message : e));
+        paintPlain('讲解失败：' + (e && e.message ? e.message : e));
         setStatus('失败');
       } finally {
         if (mine === gen) setBusy(false);
@@ -3099,7 +3289,7 @@ const EXPLAIN = (() => {
         const msg = (await res.text()).slice(0, 300);
         throw new Error('HTTP ' + res.status + ' ' + msg);
       }
-      setStatus('解析中…');
+      setStatus('讲解生成中…');
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -3143,12 +3333,12 @@ const EXPLAIN = (() => {
       setRetry(true);
       const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(base());
       paintPlain(local
-        ? '解析失败：' + e.message + '\n\n检查清单：\n' +
+        ? '讲解失败：' + e.message + '\n\n检查清单：\n' +
           '1. Ollama 是否在运行（托盘有羊驼图标，或终端执行 ollama list）\n' +
           '2. 模型是否已下载：ollama list 里要有 ' + model() + '\n' +
           '3. 是否允许网页访问：启动 Ollama 前设置 OLLAMA_ORIGINS=*\n' +
           '4. 地址是否正确：' + base()
-        : '解析失败：' + e.message + '\n\n检查清单：\n' +
+        : '讲解失败：' + e.message + '\n\n检查清单：\n' +
           '1. API Key 是否正确（到阅读设置里的「连接设置」重新填写；401/403 多半是这个）\n' +
           '2. 浏览器直连是否被服务商拦截（CORS）：DeepSeek、通义等常见，需要 Worker 反代，或改用「复制给外部 AI」\n' +
           '3. 地址和模型名是否正确：' + base() + ' / ' + model() + '\n' +
@@ -4029,6 +4219,7 @@ const STUDY = (() => {
     renderChips();
     var ps = $('panelSentence');
     if (ps) ps.textContent = s;
+    if (window.JPStudyUI && JPStudyUI.readingCheckReset) JPStudyUI.readingCheckReset(s);
     var trInfo = renderTranslation();
     current = { sentence: s, before: prev, after: next, block: blockEl && blockEl.id ? blockEl.id : '', trInfo: trInfo };
     if (window.__readerAssist && window.__readerAssist.updateHandoff) window.__readerAssist.updateHandoff();
@@ -4285,15 +4476,10 @@ const STUDY = (() => {
     var ask = $('panelTrAsk'); if (ask) ask.addEventListener('click', translateCurrent);
     var rw = $('panelTrRewrite'); if (rw) rw.addEventListener('click', rewriteCurrent);
     var vf = $('panelTrVerify'); if (vf) vf.addEventListener('click', function () { verifyCurrent(vf); });
-    var pt = $('panelType'); if (pt) pt.addEventListener('click', goType);
     var pg = $('panelGlossary'); if (pg) pg.addEventListener('click', openGlossary);
     var aGo = $('askGo'); if (aGo) aGo.addEventListener('click', function (ev) {
       ev.preventDefault();
       if (window.__readerAssist) window.__readerAssist.go('auto');
-    });
-    var aPara = $('askPara'); if (aPara) aPara.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      if (window.__readerAssist) window.__readerAssist.go('para');
     });
     var rcStudy = $('rcStudy');
     if (rcStudy) {
@@ -4631,7 +4817,7 @@ window.STUDY = STUDY;
   document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(); });
 })();
 
-/* W84 双语助手交接：阅读页（#rcAssist / 讲解面板 #askGo / #askPara）与精听页（#lsAssist / #askGo） */
+/* W84 双语助手交接：阅读页（#rcAssist / 讲解面板 #askGo）与精听页（#lsAssist / #askGo） */
 (function () {
   'use strict';
   var STORE_KEY = 'jp-assistant-ctx';
@@ -4859,15 +5045,10 @@ window.STUDY = STUDY;
         ? '選んだ文字と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
         : '把选中的文字和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
     } else {
-      go.textContent = uiJa() ? 'この文を聞く →' : '问这句 →';
+      go.textContent = uiJa() ? 'この文について聞く →' : '问这句 →';
       if (lead) lead.textContent = uiJa()
         ? 'この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
         : '把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
-    }
-    var para = document.getElementById('askPara');
-    if (para) {
-      var items = blockItems(pickBlock({ sel: sel, block: inf.block, sentence: inf.sentence }));
-      para.hidden = !(items.length > 1);
     }
   }
 

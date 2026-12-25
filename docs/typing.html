@@ -306,6 +306,8 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   box-shadow:0 12px 40px color-mix(in oklab,var(--ink) 22%,transparent)}
 .ty-pickhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .ty-pickhead h2{margin:0;font-family:var(--serif);font-size:19px;font-weight:600;color:var(--ink)}
+.ty-pickhead-r{display:flex;align-items:center;gap:8px;margin-left:auto}
+.ty-picklang .ty-tab{padding:4px 9px;font-size:14px}
 .ty-x{min-width:36px;padding:4px 10px;font-size:17px;line-height:1}
 .ty-pickbook{margin:0 0 10px;font-size:14px;color:var(--muted)}
 .ty-picktools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -339,10 +341,19 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   .ty-reading{font-size:17px}
   .ty-btn{min-height:44px;padding:10px 18px;font-size:15px}
   .ty-tab{min-height:40px;padding:6px 14px}
+  .ty-picklang .ty-tab{min-height:44px;padding:6px 11px}
   .ty-chip{min-height:40px;padding:7px 14px}
   .ty-themebtn{min-width:44px;min-height:44px}
-  .ty-inputbar{position:sticky;bottom:0;z-index:5;background:var(--paper-2);
+  .ty-inputbar{background:var(--paper-2);
     padding:8px 4px calc(8px + env(safe-area-inset-bottom));margin:8px -4px -8px;border-radius:12px}
+  .ty-cont{position:relative;padding-left:46px;min-height:44px}
+  .ty-cont input{position:absolute;left:0;top:50%;transform:translateY(-50%);width:44px;height:44px;
+    margin:0;opacity:0;cursor:pointer;z-index:1}
+  .ty-cont span{position:relative}
+  .ty-cont span::before{content:"";position:absolute;left:-22px;top:50%;width:15px;height:15px;
+    transform:translateY(-50%);border:1px solid var(--line-strong);border-radius:3px;background:var(--paper)}
+  .ty-cont input:checked + span::before{background:var(--accent);border-color:var(--accent);
+    box-shadow:inset 0 0 0 2px var(--paper)}
   .ty-inputwrap{margin-top:4px}
   .ty-kbd{display:none}
   /* W94 手写临摹：单列大格 */
@@ -350,29 +361,31 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
   .ty-hand-layout{grid-template-columns:1fr;grid-template-areas:"head" "board" "foot";gap:8px}
   .ty-hand-chip{min-width:34px;height:40px}
   .ty-hand-nav .ty-btn{min-height:40px}
-  /* W94 软键盘弹出时：句子固定在可视区顶部，输入栏压紧贴键盘上方，互不遮挡 */
-  body.ty-kb-open .ty-page::before{content:"";position:fixed;left:0;right:0;top:0;bottom:var(--ty-kb,0px);
-    background:var(--paper);z-index:29;pointer-events:none}
-  body.ty-kb-open .ty-sentence{position:fixed;left:0;right:0;top:var(--ty-vv-top,0px);z-index:31;
-    background:var(--paper-2);border-bottom:1px solid var(--line-strong);
-    max-height:calc(var(--ty-vv-h,100vh) * .4);overflow:auto;padding:8px 12px 6px;
-    -webkit-overflow-scrolling:touch}
-  body.ty-kb-open .ty-sentence .ty-target{font-size:20px;line-height:1.55}
-  body.ty-kb-open .ty-sentence .ty-target.is-long{font-size:18px}
-  body.ty-kb-open .ty-sentence .ty-reading{font-size:17px}
-  body.ty-kb-open .ty-inputbar{position:fixed;left:0;right:0;bottom:var(--ty-kb,0px);z-index:32;
-    background:var(--paper-2);border-top:1px solid var(--line);border-radius:0;margin:0;
-    padding:6px 12px;max-height:calc(var(--ty-vv-h,100vh) * .32);overflow:auto;
-    -webkit-overflow-scrolling:touch;
-    box-shadow:0 -6px 18px color-mix(in oklab,var(--ink) 14%,transparent)}
-  body.ty-kb-open .ty-inputwrap{margin-top:0}
-  body.ty-kb-open .ty-units{padding-bottom:2px}
-  body.ty-kb-open .ty-unit{padding:2px 5px;min-width:32px;font-size:14px}
-  body.ty-kb-open .ty-alias{font-size:14px;margin:0 0 2px}
-  body.ty-kb-open .ty-input{min-height:0;padding:6px 10px;font-size:16px;line-height:1.6}
-  body.ty-kb-open .ty-actions{margin-top:4px;gap:8px}
-  body.ty-kb-open .ty-btn{min-height:40px;padding:6px 14px;font-size:14px}
-  body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
+}
+@media (pointer:coarse),(max-width:720px){
+/* W94 软键盘弹出时：句子固定在可视区顶部，输入栏压紧贴键盘上方，互不遮挡 */
+body.ty-kb-open .ty-page::before{content:"";position:fixed;left:0;right:0;top:0;bottom:var(--ty-kb,0px);
+  background:var(--paper);z-index:29;pointer-events:none}
+body.ty-kb-open .ty-sentence{position:fixed;left:0;right:0;top:var(--ty-vv-top,0px);z-index:31;
+  background:var(--paper-2);border-bottom:1px solid var(--line-strong);
+  max-height:calc(var(--ty-vv-h,100vh) * .4);overflow:auto;padding:8px 12px 6px;
+  -webkit-overflow-scrolling:touch}
+body.ty-kb-open .ty-sentence .ty-target{font-size:20px;line-height:1.55}
+body.ty-kb-open .ty-sentence .ty-target.is-long{font-size:18px}
+body.ty-kb-open .ty-sentence .ty-reading{font-size:17px}
+body.ty-kb-open .ty-inputbar{position:fixed;left:0;right:0;bottom:var(--ty-kb,0px);z-index:32;
+  background:var(--paper-2);border-top:1px solid var(--line);border-radius:0;margin:0;
+  padding:6px 12px;max-height:calc(var(--ty-vv-h,100vh) * .32);overflow:auto;
+  -webkit-overflow-scrolling:touch;
+  box-shadow:0 -6px 18px color-mix(in oklab,var(--ink) 14%,transparent)}
+body.ty-kb-open .ty-inputwrap{margin-top:0}
+body.ty-kb-open .ty-units{padding-bottom:2px}
+body.ty-kb-open .ty-unit{padding:2px 5px;min-width:32px;font-size:14px}
+body.ty-kb-open .ty-alias{font-size:14px;margin:0 0 2px}
+body.ty-kb-open .ty-input{min-height:0;padding:6px 10px;font-size:16px;line-height:1.6}
+body.ty-kb-open .ty-actions{margin-top:4px;gap:8px}
+body.ty-kb-open .ty-btn{min-height:40px;padding:6px 14px;font-size:14px}
+body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 }
 @media (prefers-reduced-motion:reduce){
   .ty-stage.is-wrong{animation:none;border-color:var(--accent)}
@@ -583,6 +596,15 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
 .pv-hg-lang .pv-mini{min-height:34px;padding:0 12px;font-size:14px;border-radius:999px}
 .pv-hg-lang .pv-mini.is-on{background:var(--accent-soft,#f3e3de);border-color:var(--accent,#a8443a);color:var(--accent,#a8443a)}
 @media (pointer:coarse){.pv-hg-lang .pv-mini{min-height:44px}}
+
+/* W107：手机 / iPad 输入框更紧凑（初始约一行高，输入时自动长到两行多）、嵌入卡片留边 */
+@media (pointer:coarse),(max-width:720px){
+  .ty-inputwrap textarea.pv-whole-input{font-size:16px;line-height:1.5;min-height:44px;padding:7px 10px;border-radius:9px}
+  body.ty-kb-open .ty-inputwrap textarea.pv-whole-input{padding:7px 10px}
+}
+@media (pointer:coarse),(max-width:720px){
+  body.ty-embed-home .ty-stage{padding-left:10px!important;padding-right:10px!important}
+}
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
@@ -844,39 +866,6 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
   </header>
 
   <div class="ty-work">
-    <section class="ty-welcome" id="tyWelcome" hidden>
-      <h1 class="ty-welcome-h" data-zh="练习台" data-ja="練習台">练习台</h1>
-      <p class="ty-welcome-lead" data-zh="选一个来源开始。" data-ja="どれから始めるか選んでください。">选一个来源开始。</p>
-      <div class="ty-start">
-        <button type="button" class="ty-src-card is-primary" data-src="bank">
-          <span class="ty-src-body">
-            <strong class="ty-src-t" data-zh="题库" data-ja="問題集">题库</strong>
-            <span class="ty-src-d" data-zh="按书里的顺序练，或者挑一句。" data-ja="本の順に練習するか、一文を選んで。">按书里的顺序练，或者挑一句。</span>
-          </span>
-          <span class="ty-src-side">
-            <span class="ty-src-n" id="tySrcBankN">—</span>
-            <span class="ty-src-go"><span data-zh="开始" data-ja="始める">开始</span> →</span>
-          </span>
-        </button>
-      </div>
-      <div class="ty-src-grid">
-        <button type="button" class="ty-src-card" data-src="mine">
-          <span class="ty-src-top">
-            <strong class="ty-src-t" data-zh="我的句子" data-ja="マイ文庫">我的句子</strong>
-            <span class="ty-src-n" id="tySrcMineN">—</span>
-          </span>
-          <span class="ty-src-d" data-zh="精听收的、助手里存的句子。" data-ja="精聴やアシスタントで集めた文。">精听收的、助手里存的句子。</span>
-        </button>
-        <button type="button" class="ty-src-card" data-src="wrong">
-          <span class="ty-src-top">
-            <strong class="ty-src-t" data-zh="错题" data-ja="間違い">错题</strong>
-            <span class="ty-src-n" id="tySrcWrongN">—</span>
-          </span>
-          <span class="ty-src-d" data-zh="打错的句子自动进来，该重练的排最前面。" data-ja="間違えた文が自動で入り、復習どきの文が上に来ます。">打错的句子自动进来，该重练的排最前面。</span>
-        </button>
-      </div>
-    </section>
-
     <div class="ty-empty" id="tyEmpty" hidden>
       <p id="tyEmptyText"></p>
       <button type="button" id="tyEmptyPick" class="ty-btn" data-zh="选练习" data-ja="選ぶ">选练习</button>
@@ -964,7 +953,7 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
       <div class="ty-actions">
         <button type="button" id="tyNext" class="ty-btn ty-btn-primary" data-zh="下一句 →" data-ja="次の文 →">下一句 →</button>
         <button type="button" id="tyRetry" class="ty-btn" data-zh="重做这句" data-ja="もう一度">重做这句</button>
-        <button type="button" id="tyWrongOnly" class="ty-btn" hidden data-zh="只练错题" data-ja="間違いだけ練習">只练错题</button>
+        <button type="button" id="tyWrongOnly" class="ty-btn" hidden data-zh="练错题" data-ja="間違いを練習">练错题</button>
       </div>
     </section>
 
@@ -994,13 +983,19 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
     <section class="ty-pickcard" role="dialog" aria-modal="true" aria-labelledby="tyPickTitle">
       <header class="ty-pickhead">
         <h2 id="tyPickTitle" data-zh="选练习" data-ja="練習を選ぶ">选练习</h2>
-        <button type="button" id="tyPickClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+        <div class="ty-pickhead-r">
+          <div class="ty-tabs ty-picklang" id="tyPickLang" role="group" aria-label="语言" data-zh-aria-label="语言" data-ja-aria-label="言語">
+            <button type="button" class="ty-tab" data-lang="ja" aria-pressed="true">日本語</button>
+            <button type="button" class="ty-tab" data-lang="zh" aria-pressed="false">中文</button>
+          </div>
+          <button type="button" id="tyPickClose" class="ty-btn ty-x" aria-label="关闭" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+        </div>
       </header>
       <p class="ty-pickbook" id="tyPickBook"></p>
       <div class="ty-picktools">
         <input type="search" id="tySearch" placeholder="搜汉字或假名" data-zh-placeholder="搜汉字或假名" data-ja-placeholder="漢字・かなで検索" autocomplete="off">
         <div class="ty-chips" id="tyFilter" role="group" aria-label="来源">
-          <button type="button" class="ty-chip" data-f="bank" aria-pressed="true" data-zh="题库" data-ja="問題集">题库</button>
+          <button type="button" class="ty-chip" data-f="bank" aria-pressed="true" data-zh="书" data-ja="本">书</button>
           <button type="button" class="ty-chip" data-f="mine" aria-pressed="false" data-zh="我的句子" data-ja="マイ文庫">我的句子</button>
           <button type="button" class="ty-chip" data-f="wrong" aria-pressed="false" data-zh="错题" data-ja="間違い">错题</button>
           <button type="button" class="ty-chip" data-f="set" aria-pressed="false" hidden data-zh="本组" data-ja="このセット">本组</button>

@@ -457,6 +457,11 @@ document.documentElement.classList.add('jp-full');
     </div>
     <div class="sent-chips" id="sentChips" role="tablist" aria-label="句子导航" data-zh-aria="句子导航" data-ja-aria="文の移動"></div>
     <p class="target-sentence" id="panelSentence"></p>
+    <div class="rc-row" id="panelRead">
+      <button type="button" class="link-btn-2" id="panelReadBtn"><span data-zh>核对读音</span><span data-ja>読みを確認</span></button>
+      <span class="rc-quota" id="panelReadQ" aria-live="polite"></span>
+      <div class="rc-box" id="panelReadBox" hidden aria-live="polite"></div>
+    </div>
     <div class="tr-card" id="panelTrCard">
       <div class="tr-card-head"><span class="tr-card-lbl"><span data-zh>译文</span><span data-ja>訳</span></span><span class="tr-badge" id="panelTrMine" hidden><span data-zh>我的</span><span data-ja>自分</span></span></div>
       <p class="tr-card-text" id="panelTrText"></p>
@@ -482,15 +487,13 @@ document.documentElement.classList.add('jp-full');
       <div class="ask-head"><h3 id="askTitle"><span data-zh>还有没看懂的？</span><span data-ja>まだわからない？</span></h3><span class="ask-sub"><span data-zh>双语助手 · 免费 5 次/日 · 通票 100 次/日</span><span data-ja>バイリンガルアシスタント・無料1日5回・通票1日100回</span></span></div>
       <p class="ask-lead" id="askLead"><span data-zh>把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。</span><span data-ja>この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。</span></p>
       <div class="ask-acts-row">
-        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这句 →</span><span data-ja>この文を聞く →</span></a>
-        <a class="ask-alt" id="askPara" href="./assistant.html"><span data-zh>问整段</span><span data-ja>段落ごと聞く</span></a>
+        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这句 →</span><span data-ja>この文について聞く →</span></a>
       </div>
-      <p class="ask-note"><span data-zh>助手只看到你带过去的内容，不检索整本书；回答一次给出整段。</span><span data-ja>アシスタントが見るのは持っていった内容だけ。本全体は検索しません。回答は一度にまとめて返ります。</span></p>
+      <p class="ask-note"><span data-zh>助手只看到你带过去的内容，不检索整本书。</span><span data-ja>アシスタントが見るのは持っていった内容だけ。本全体は検索しません。</span></p>
     </section>
   </div>
   <footer class="panel-foot">
     <div class="foot-main">
-      <button type="button" class="cta-btn" id="panelType"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h6M17 14l3 3-3 3"/></svg><span data-zh>练这句</span><span data-ja>この文を練習</span></button>
       <button type="button" class="foot-link" id="panelGlossary"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></button>
     </div>
     <p class="foot-quota" id="panelQuota"></p>

@@ -244,6 +244,8 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pf-review-text { font-family: var(--serif); font-size: clamp(19px, 2.6vw, 23px); line-height: 1.7; margin: 0 0 14px; }
 .pf-review-ans { margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--paper-2); color: var(--ink-soft); font-size: 14px; line-height: 1.8; }
 .pf-review-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.pf-rev-zh { margin: 0; }
+.pf-rev-read { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .pf-review-acts button { height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; background: transparent; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
 .pf-review-acts button:hover { border-color: var(--accent); color: var(--accent); }
 .pf-review-msg { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
@@ -521,12 +523,13 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       <p class="pf-review-text" id="pfRvText"></p>
       <p class="pf-review-stage" id="pfRvStage"></p>
       <button class="pf-btn primary" id="pfRvReveal" type="button" data-zh="显示答案" data-ja="答えを見る"></button>
-      <div class="pf-review-ans" id="pfRvAns" hidden></div>
+      <div class="pf-review-ans" id="pfRvAns" hidden><p class="pf-rev-zh" id="pfRvZh"></p><p class="pf-rev-read" id="pfRvRead" hidden></p></div>
       <div class="pf-review-acts" id="pfRvActs" hidden>
         <button type="button" data-q="0" data-zh="忘记" data-ja="忘れた"></button>
         <button type="button" data-q="1" data-zh="模糊" data-ja="あやふや"></button>
         <button type="button" data-q="2" data-zh="记得" data-ja="覚えた"></button>
         <button type="button" id="pfRvPlay" hidden data-zh="听一遍" data-ja="もう一度聴く"></button>
+        <button type="button" id="pfRvDrill" data-zh="练这句" data-ja="この文を練習"></button>
       </div>
       <p class="pf-review-msg" id="pfRvMsg"></p>
       <p class="pf-rev-hint" data-zh="忘记 → 明天再见；模糊 → 往后一档；记得 → 往后两档。这是自评回忆：每天最多十张，到期先来；自己挑的不限张数。" data-ja="忘れた → 明日また；あやふや → 一つ先へ；覚えた → 二つ先へ。自己採点の思い出し復習です。一日十枚まで、期限が先です。選んだ文は枚数制限なし。"></p>
@@ -534,7 +537,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 </section><section class="pool-view" id="viewMine" hidden><button class="pool-back" type="button" data-view="hub"><span data-zh="← 资料池" data-ja="← 資料庫">← 资料池</span></button>
   <div class="sent-book">
     <h2 data-zh="我的句子" data-ja="マイ文庫"></h2>
-    <p class="pf-note" data-zh="精听页点「收」、助手里点「收」的句子都会到这里，跟着账号走。可以按作者、来源、体裁分组找，也可以挑几句去回忆复习或练习台。这里的「媒体文件」指你上传的音视频：免费档保留 7 天、精听包 365 天；到期后文件会删，「听这句」失效，句子、译文和收藏日期都还在。" data-ja="精聴ページやアシスタントで「収める」を押した文がここに来ます。アカウントについてきます。著者・出典・ジャンルで分けて探せます。ここでの「メディア」はアップロードした音声・動画のことです。無料は 7 日、精聴パックは 365 日保存され、期限が切れると「この文を聴く」だけ使えなくなります。文と訳は残ります。"></p>
+    <p class="pf-note" data-zh="精听页点「收」、助手里点「收」的句子都会到这里，跟着账号走。可以按作者、来源、体裁分组找，也可以挑几句去回忆复习或练习台。这里的「媒体文件」指你上传的音视频：免费档保留 7 天、精听包 365 天；到期后文件会删，「听这句」失效，句子、译文和收入日期都还在。" data-ja="精聴ページやアシスタントで「収める」を押した文がここに来ます。アカウントについてきます。著者・出典・ジャンルで分けて探せます。ここでの「メディア」はアップロードした音声・動画のことです。無料は 7 日、精聴パックは 365 日保存され、期限が切れると「この文を聴く」だけ使えなくなります。文と訳は残ります。"></p>
     <div class="pf-sent-bar">
       <input id="pfSentSearch" type="search" autocomplete="off" data-zh-placeholder="搜句子、译文、作者…" data-ja-placeholder="文・訳・著者で検索…" placeholder="搜句子、译文、作者…" aria-label="搜索我的句子" data-zh-aria="搜索我的句子" data-ja-aria="文庫を検索">
       <button class="pf-btn primary" id="pfSentReviewStart" type="button" data-zh="回忆复习 · 今天十张" data-ja="思い出し復習・今日の十枚"></button>
@@ -685,7 +688,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   function paintMine(n) {
     if (n != null) lastMineN = n;
     var el = document.getElementById('tileMine');
-    if (el && lastMineN != null) el.textContent = PT('已收藏 ' + lastMineN + ' 句', '保存済み ' + lastMineN + ' 文');
+    if (el && lastMineN != null) el.textContent = PT('已收 ' + lastMineN + ' 句', '収めた ' + lastMineN + ' 文');
   }
   (function(){
     var n = 0;
@@ -711,7 +714,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
 <script>
 /* W98：我的句子（资料池 #mine）列表脚本。
  * 本机 jp-cards-v1 + 服务端 /cards；分组（日期 / 作者 / 来源 / 体裁）、分面、筛选、
- * 改标签、挑选、导出、练这几句（练习组）。复习与数据层共用方在 sentence_book.py。 */
+ * 改标签、挑选、导出、练这几句（本组）。复习与数据层共用方在 sentence_book.py。 */
 (function () {
   'use strict';
   var API = 'https://api.hcpthanks.ccwu.cc';
@@ -1439,7 +1442,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     var n = state.items.filter(function (x) { return !x.deleted; }).length;
     var total = state.total || n;
     if (state.q) return T('搜索「' + state.q + '」· ' + total + ' 句', '「' + state.q + '」の検索 · ' + total + ' 文');
-    return T('已收藏 ' + total + ' 句 · 已加载 ' + n + ' 句', '保存 ' + total + ' 文 · 表示中 ' + n + ' 文')
+    return T('已收 ' + total + ' 句 · 已加载 ' + n + ' 句', '収めた ' + total + ' 文 · 表示中 ' + n + ' 文')
       + (state.facetsApprox ? T(' · 分面按已加载统计', ' · 分類は読み込み済みのみ') : '');
   }
   function readingInfo(it) {
@@ -1786,7 +1789,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     });
   }
 
-  /* ---------- 挑选 / 练习组 / 导出 ---------- */
+  /* ---------- 挑选 / 本组 / 导出 ---------- */
   function findCard(id) {
     var hit = null;
     state.items.forEach(function (x) { if (x && x.id === id) hit = x; });
@@ -1808,13 +1811,13 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     });
     if (!cards.length) { sentFlash(T('还没有选句子。', '文が選ばれていません。')); return; }
     if (cards.length > 100) { sentFlash(T('一次最多练 100 句，少选一些。', '一度に練習できるのは 100 文までです。')); return; }
-    if (!JC()) { sentFlash(T('收藏脚本没加载，刷新后再试。', 'スクリプトを読み込めませんでした。')); return; }
+    if (!JC()) { sentFlash(T('我的句子脚本没加载，刷新后再试。', 'スクリプトを読み込めませんでした。')); return; }
     var set = JC().buildSet(cards, { lang: lang });
     if (!set.items.length) {
       sentFlash(T('没有可以练的句子（超过 300 字的会跳过）。', '練習できる文がありません（300 字を超える文は飛ばします）。'));
       return;
     }
-    if (!JC().saveSet(set)) { sentFlash(T('练习组没写进浏览器，存储可能满了。', '保存できませんでした。')); return; }
+    if (!JC().saveSet(set)) { sentFlash(T('本组没写进浏览器，存储可能满了。', '保存できませんでした。')); return; }
     location.href = './typing.html?lang=' + lang + '&src=sentencebook&set=' + encodeURIComponent(set.id) + '&i=0';
   }
   function pickDelGo() {
@@ -1906,7 +1909,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       $('pfEditSave').disabled = false;
       if (!res || (res.ok === false && res.code && res.code !== '')) {
         $('pfEditNote').textContent = res && res.code === 'cards_full'
-          ? T('账号句子本已满，暂时改不了。', 'アカウントの文庫がいっぱいです。')
+          ? T('账号里的我的句子已满，暂时改不了。', 'アカウントのマイ文庫がいっぱいです。')
           : T('没保存下来，稍后再试。', '保存できませんでした。');
         if (res && res.code === 'cards_full') return;
       }
@@ -2047,6 +2050,7 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   var RV_LS = 'jp-review-v1';
   var rvPanel = $('pfSentReview'), rvProg = $('pfRvProg'), rvType = $('pfRvType'), rvText = $('pfRvText');
   var rvReveal = $('pfRvReveal'), rvAns = $('pfRvAns'), rvActs = $('pfRvActs'), rvPlay = $('pfRvPlay');
+  var rvZh = $('pfRvZh'), rvRead = $('pfRvRead'), rvDrill = $('pfRvDrill');
   var rvMsg = $('pfRvMsg'), rvStats = $('pfRvStats'), rvCurve = $('pfRvCurve'), rvStage = $('pfRvStage');
   var rvState = { queue: [], idx: 0, cur: null };
   function rvData() {
@@ -2075,7 +2079,12 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
       rvState.idx + 1 + ' / ' + rvState.queue.length + ' 文');
     rvType.textContent = rvState.cur.src && rvState.cur.src.name ? rvState.cur.src.name : T('我的句子', 'マイ文庫');
     rvText.textContent = rvState.cur.text || '';
-    rvAns.textContent = rvState.cur.zh || T('这一句还没有译文，回原页点「译」就能看到中文。', 'この文はまだ訳がありません。元のページで「訳」を押すと中国語が出ます。');
+    if (rvZh) rvZh.textContent = rvState.cur.zh || T('这一句还没有译文，回原页点「译」就能看到中文。', 'この文はまだ訳がありません。元のページで「訳」を押すと中国語が出ます。');
+    var rd = rvState.cur.ruby || rvState.cur.pinyin || (rvState.cur.readingMeta && (rvState.cur.readingMeta.kana || rvState.cur.readingMeta.pinyin)) || '';
+    if (rvRead) {
+      rvRead.hidden = !rd;
+      rvRead.textContent = rd ? T('读音：', '読み：') + rd : '';
+    }
     rvAns.hidden = true;
     rvActs.hidden = true;
     rvReveal.hidden = false;
@@ -2212,6 +2221,12 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   });
   if (rvPlay) rvPlay.addEventListener('click', function () {
     if (rvState.cur) S.play(rvState.cur, function (m) { message(m, 'err'); });
+  });
+  if (rvDrill) rvDrill.addEventListener('click', function () {
+    if (!rvState.cur) return;
+    var lang = rvState.cur.lang === 'zh' ? 'zh' : 'ja';
+    var text = String(rvState.cur.text || '').slice(0, 300);
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=mybook';
   });
   var rvClose = $('pfRvClose');
   if (rvClose) rvClose.addEventListener('click', function () { rvPanel.hidden = true; });
