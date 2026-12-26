@@ -103,10 +103,10 @@ function json(body, status, extra) {
   });
 }
 
-/* 429 一律带 Retry-After，告诉客户端多久后可以再试（秒） */
-function rateLimited(message, retryAfter) {
+/* 429 一律带 Retry-After，告诉客户端多久后可以再试（秒）；extra 合并进 JSON 体（如 reason） */
+function rateLimited(message, retryAfter, extra) {
   const headers = { 'Retry-After': String(retryAfter || 3600) };
-  return json({ ok: false, error: message }, 429, headers);
+  return json(Object.assign({ ok: false, error: message }, extra || {}), 429, headers);
 }
 
 function dayInShanghai(ms) {
@@ -3061,9 +3061,11 @@ async function scheduled(event, env, ctx) {
   else await run;
 }
 
-async function aiCallMessages(env, model, messages, maxTokens) {
+async function aiCallMessages(env, model, messages, maxTokens, opts) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const temperature = typeof o.temperature === 'number' ? o.temperature : 0.3;
   const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
   let res;
   try {
@@ -3073,7 +3075,7 @@ async function aiCallMessages(env, model, messages, maxTokens) {
       body: JSON.stringify({
         model,
         messages,
-        temperature: 0.3,
+        temperature: temperature,
         max_tokens: maxTokens,
         // qwen3.8-flash 默认带思考，讲解这种任务不需要；关掉能省一半以上的输出 token
         enable_thinking: false
@@ -3088,16 +3090,19 @@ async function aiCallMessages(env, model, messages, maxTokens) {
     return { ok: false, status: res.status, error: 'AI 服务暂时不可用' };
   }
   const data = await res.json();
-  const reply = data && data.choices && data.choices[0] && data.choices[0].message
-    ? String(data.choices[0].message.content || '').trim() : '';
+  const choice = data && data.choices && data.choices[0];
+  const reply = choice && choice.message ? String(choice.message.content || '').trim() : '';
   if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
   const usage = (data && data.usage) || {};
+  const finishReason = choice && choice.finish_reason != null ? String(choice.finish_reason) : '';
   return {
     ok: true,
     reply,
     model,
     pt: Number(usage.prompt_tokens) || 0,
-    ct: Number(usage.completion_tokens) || 0
+    ct: Number(usage.completion_tokens) || 0,
+    finishReason: finishReason,
+    truncated: finishReason === 'length'
   };
 }
 
@@ -3106,21 +3111,21 @@ async function aiCall(env, model, system, user, maxTokens) {
 }
 
 /* 主模型「不存在 / 无权限 / 已下线」时用备用模型补一次，并给站长发信。
-   5xx 不回退，避免把临时故障放大。history 只在对话接口（/chat）里传。 */
-async function aiChat(env, key, cfg, system, user, maxTokens, history) {
+   5xx 不回退，避免把临时故障放大。history / opts 只在对话接口（/chat）里传。 */
+async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
   const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
   const fallback = (cfg && cfg.fallback)
     || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
   const msgs = [{ role: 'system', content: system }]
     .concat(Array.isArray(history) ? history : [])
     .concat([{ role: 'user', content: user }]);
-  const out = await aiCallMessages(env, primary, msgs, maxTokens);
+  const out = await aiCallMessages(env, primary, msgs, maxTokens, opts);
   if (out.ok) return out;
   const canFallback = fallback && fallback !== primary
     && (out.status === 400 || out.status === 403 || out.status === 404);
   if (!canFallback) return out;
   console.error('ai model fallback', primary, fallback, out.status);
-  const second = await aiCallMessages(env, fallback, msgs, maxTokens);
+  const second = await aiCallMessages(env, fallback, msgs, maxTokens, opts);
   if (!second.ok) return out;
   second.fellBack = true;
   await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));

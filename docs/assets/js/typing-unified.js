@@ -1,19 +1,14 @@
 /* 练习台统一输入（W106）：日语 / 中文只有「打字 / 手写临摹」两档；同一个输入框收罗马音 + 假名 / 拼音 + 汉字。
-   手写临摹沿用原生 #tyHand；首页嵌入（?embed=home）由 typing-unified-home.js 接管。 */
+   手写临摹沿用原生 #tyHand；W108 起首页嵌入（?embed=home）已撤，只服务独立练习台。 */
 (function () {
   "use strict";
   var page = document.querySelector(".ty-page");
   if (!page) return;
   page.classList.add("ty-simple");
-  var EMBED = new URLSearchParams(location.search).get("embed") === "home" ||
-    document.documentElement.classList.contains("pv-embed-early");
-  if (EMBED) { page.classList.add("ty-embed-home"); document.body.classList.add("ty-embed-home"); }
 
   var $ = function (id) { return document.getElementById(id); };
   var TV = window.TypingViewport || {};
-  var LS_IDX = "jp-typing-uni-idx";
   var MODE_KEY = "jp-typing-uni-mode-";
-  var HOME_KEY = "jp-home-typing-v1", HOME_LIMIT = 3;
   var UIObj = window.UI || null;
   function T(zh, ja) { return UIObj && UIObj.t ? UIObj.t(zh, ja) : zh; }
   function uiLang() {
@@ -48,12 +43,9 @@
     return MODES[lg].some(function (m) { return m.id === v; }) ? v : d;
   }
   function storeMode(lg, m) { try { localStorage.setItem(MODE_KEY + lg, m); } catch (e) { } }
-  function idxKey(lg) { return LS_IDX + (lg === "zh" ? "-zh" : ""); }
-  function savedIdxFor(lg) { try { var v = parseInt(localStorage.getItem(idxKey(lg)), 10); return isFinite(v) && v >= 0 ? v : 0; } catch (e) { return 0; } }
-  function storeIdxFor(lg, n) { try { localStorage.setItem(LS_IDX, String(n)); localStorage.setItem(idxKey(lg), String(n)); } catch (e) { } }
   function refreshLabels() {
     var jp = uiLang() === "ja";
-    var nodes = document.querySelectorAll(".pv-ty-home,.pv-ty-login,.pv-modes .pv-mbtn,.pv-ty-embed .pv-mini");
+    var nodes = document.querySelectorAll(".pv-modes .pv-mbtn");
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i], z = n.getAttribute("data-zh"), j = n.getAttribute("data-ja");
       if (z != null) n.textContent = jp ? (j || z) : z;
@@ -65,8 +57,8 @@
     }
     var sk = $("tySkip");
     if (sk) {
-      if (sk.getAttribute("data-zh") !== "换一句") { sk.setAttribute("data-zh", "换一句"); sk.setAttribute("data-ja", "別の文"); }
-      sk.textContent = jp ? "別の文" : "换一句";
+      if (sk.getAttribute("data-zh") !== "跳过") { sk.setAttribute("data-zh", "跳过"); sk.setAttribute("data-ja", "スキップ"); }
+      sk.textContent = jp ? "スキップ" : "跳过";
     }
     if (WH.on) {
       var ta = $("pvWholeInput");
@@ -127,7 +119,6 @@
         b.addEventListener("click", function (ev) { ev.stopPropagation(); setPvMode(lg, m.id); });
         bar.appendChild(b);
       });
-      if (EMBED && window.__tyUniHome) window.__tyUniHome.addControls(bar);
     }
     updateModesOn(lg);
   }
@@ -191,50 +182,6 @@
       activateWhole("uni");
     }
     updateModesOn(lg);
-  }
-  /* ---------- 自动进舞台：默认两本书，按语言取一本 ---------- */
-  var NO_AUTO = (function () {
-    var q = new URLSearchParams(location.search);
-    return !!(q.get("item") || q.get("text") || q.get("ref") || q.get("set"));
-  })();
-  var auto = { busy: false, t: 0, step: 0 };
-  function ensureStarted(S) {
-    if (!EMBED || NO_AUTO) return;
-    var hlg = S.lang === "zh" ? "zh" : "ja";
-    var H = window.__tyUniHome;
-    if (H) {
-      if (H.isGateOn()) {
-        if (H.exhausted(hlg)) { H.show(hlg); return; }
-        H.hide();
-      } else if (!S.current && H.exhausted(hlg)) {
-        H.show(hlg); return;
-      }
-    }
-    var now = Date.now();
-    var pk = $("tyPicker");
-    var pickerOpen = !!(pk && !pk.hidden);
-    if (auto.busy) {
-      if (now - auto.t < 320) return;
-      auto.t = now;
-      auto.step++;
-      if (pickerOpen) {
-        var rows = document.querySelectorAll("#tyList .ty-item");
-        if (rows.length) {
-          var lg = S.lang === "zh" ? "zh" : "ja";
-          var idx = Math.min(savedIdxFor(lg), rows.length - 1);
-          rows[idx].click();
-          storeIdxFor(lg, idx);
-        }
-      }
-      var stillOpen = $("tyPicker") && !$("tyPicker").hidden;
-      if ((!stillOpen && S.current) || auto.step > 12) auto.busy = false;
-      return;
-    }
-    if (pickerOpen) { auto.busy = true; auto.t = 0; auto.step = 0; return; }
-    if (!S.current) {
-      var pkBtn = $("tyPickBtn");
-      if (pkBtn) { auto.busy = true; auto.t = now; auto.step = 0; pkBtn.click(); }
-    }
   }
   /* ---------- 统一逐字校验输入（拼音 / 假名 / 中文打字） ---------- */
   var WH = {
@@ -552,20 +499,20 @@
     WH.done = true;
     WH.err = null;
     var it0 = curItem();
-    if (EMBED && window.__tyUniHome) window.__tyUniHome.mark(WH.lang, it0);
     page.classList.add("pv-whole-done");
     setHintLine("", false);
     ensureWhUI();
-    if (!EMBED && !WH.recorded && it0 && window.__typingHost && window.__typingHost.record) {
+    if (!WH.recorded && it0 && window.__typingHost && window.__typingHost.record) {
       WH.recorded = true;
       var raw = WH.typed || "", ms = Math.max(1, Date.now() - (WH.startedAt || Date.now()));
       var total = Math.max(1, WH.units.length ? WH.units[WH.units.length - 1].end : 1);
       var acc = Math.max(0, Math.min(100, (1 - WH.errors / total) * 100));
       var res0 = { accuracy: Math.round(acc * 100) / 100, matched: WH.units.length, errors: WH.errors,
         cpm: Math.round(WH.units.length / Math.max(ms / 60000, 1e-6)), durationMs: ms, strictErrors: WH.errors, ops: null };
+      /* R3：打错又改对后，input_text 只剩改对后的文本；把错键次数随 strictErrors 交给 Worker 计入 errors */
       var opts = WH.lang === "zh" ? { mode: "direct", input: it0.display || WH.target, strictErrors: WH.errors }
-        : /[\u3040-\u30ff]/.test(raw) ? { mode: "kana", input: /[a-z]/.test(raw) ? WH.target : raw }
-        : { mode: "romaji", input: raw };
+        : /[\u3040-\u30ff]/.test(raw) ? { mode: "kana", input: /[a-z]/.test(raw) ? WH.target : raw, strictErrors: WH.errors }
+        : { mode: "romaji", input: raw, strictErrors: WH.errors };
       try { window.__typingHost.record(it0, res0, opts.input, WH.errors > 0, opts); } catch (e) { }
     }
     var res = $("pvWholeResult");
@@ -759,11 +706,10 @@
     try { ta.focus(); } catch (e) { }
   }, true);
   /* ---------- 主循环 ---------- */
-  var lastUILang = null, lastKey = null, lastIdxStore = "";
+  var lastUILang = null, lastKey = null;
   function tick() {
     var S = hostState();
     if (!S) return;
-    ensureStarted(S);
     var lg = S.lang === "zh" ? "zh" : "ja";
     if (uiLang() !== lastUILang) {
       lastUILang = uiLang();
@@ -773,18 +719,12 @@
     var it = S.current;
     var key = it ? ((it.id || it.display) + "|" + lg) : "";
     if (key && key !== lastKey) onItem(S, lg, key);
-    if (EMBED && it && S.index >= 0 && S.items && S.items[S.index] === it) {
-      var ik = lg + ":" + S.index;
-      if (ik !== lastIdxStore) { lastIdxStore = ik; storeIdxFor(lg, S.index); }
-    }
     syncUi();
     if (window.__tyUniHw) window.__tyUniHw.sync(S, it);
     syncRomajiLine(S, it);
-    if (EMBED && window.__tyUniHome) window.__tyUniHome.syncLang();
   }
 
   ensureModeBar();
-  if (EMBED && window.__tyUniHome) window.__tyUniHome.init();
   if (UIObj && UIObj.onChange) {
     try {
       UIObj.onChange(function () {

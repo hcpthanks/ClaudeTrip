@@ -90,7 +90,7 @@
     if (!set || !set.items || !set.items.length) return;
     var res = resolve(set);
     if (!res.items.length) {
-      host.setHint(T("这组里没有能练的句子。", "このセットに練習できる文がありません。"), "warn");
+      host.setHint(T("本组里没有能练的句子。", "このセットに練習できる文がありません。"), "warn");
       return;
     }
     var q = queueFor(set, res, pos);

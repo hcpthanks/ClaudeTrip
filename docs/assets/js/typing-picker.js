@@ -272,7 +272,7 @@
       return s.meta.title + (s.meta.author ? " · " + s.meta.author : "") + " · " +
         T(n + " 句", n + " 文");
     }
-    if (tab === "mine") return T("我的句子 · 勾选后一起练；改标签和导出去资料池", "マイ文庫 · 選んでまとめて練習。ラベルと書き出しは資料庫で");
+    if (tab === "mine") return T("我的句子 · 勾选后一起练；改标签和导出回资料池", "マイ文庫 · 選んでまとめて練習。ラベルと書き出しは資料庫で");
     if (tab === "wrong") return T("错题 · 打错的句子都在这里，该重练的排最前", "間違い · 間違えた文はここ。復習どきの文が上に来ます");
     var set = TS() ? TS().load() : null;
     return set ? T("本组 · " + set.items.length + " 句", "このセット · " + set.items.length + " 文") : "";

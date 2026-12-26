@@ -235,7 +235,10 @@ export function arbitrateSentence(input) {
   return arbitrateFree(base);
 }
 
-/* 整块（2–3 句）：逐句仲裁，block.status = worst(span)，备选最多 3 条。 */
+/* 整块（2–3 句）：逐句仲裁，block.status = worst(span)，备选最多 3 条。
+   claimed 为空（客户端只发原文）时按原文逐句对齐，claimed 每句记空串，不算 parse_align_failed；
+   只有非空 claimed 的句数与原文不一致才走 fallback 并标 parse_align_failed。
+   核对模型的读数仍按句数对齐，句数不一致的整条忽略。 */
 export function arbitrateBlock(input) {
   const lang = input.lang === 'zh' ? 'zh' : 'ja';
   const dir = input.dir || (lang === 'zh' ? 'zh2ja' : 'ja2zh');
@@ -244,14 +247,15 @@ export function arbitrateBlock(input) {
   const maxOptions = clampMax(input.maxOptions);
   const genreClassical = isClassicalGenre(input.genre);
   const srcSents = splitSentences(source);
-  const claimSents = splitSentences(claimed);
+  const claimedEmpty = !claimed.trim();
+  const claimSents = claimedEmpty ? srcSents.map(() => '') : splitSentences(claimed);
   const rawVerifiers = (input.verifiers || []).map((v) => String(v == null ? '' : v));
   const ver = rawVerifiers.map((v) => splitSentences(v));
   const issues = [];
   if (!srcSents.length) {
     return { id: input.id || '', source: source, claimed: claimed, reading: '', status: 'unverified', options: [], sentences: [], rejected: [], issues: ['空原文'] };
   }
-  if (claimSents.length !== srcSents.length) {
+  if (!claimedEmpty && claimSents.length !== srcSents.length) {
     const res = arbitrateBlockFallback(lang, source, claimed, rawVerifiers, input, genreClassical, maxOptions);
     res.issues = ['parse_align_failed'].concat(res.issues || []);
     return res;
@@ -303,10 +307,10 @@ function arbitrateBlockFallback(lang, source, claimed, rawVerifiers, input, genr
     lang: lang, source: source, claimed: claimed, verifiers: rawVerifiers, dict: dict,
     genreClassical: genreClassical, maxOptions: maxOptions, sameModel: !!input.sameModel
   });
-  const covered = dict.covered && s.status !== 'unverified';
+  /* 词典未收录时也保留模型给出的选项，不再清空（清空会让面板只剩「没查到」）。 */
   return {
     id: input.id || '', source: source, claimed: claimed, reading: s.reading, status: s.status,
-    options: covered ? s.options : [], sentences: [s], rejected: s.rejected || [], issues: s.issues || []
+    options: s.options || [], sentences: [s], rejected: s.rejected || [], issues: s.issues || []
   };
 }
 

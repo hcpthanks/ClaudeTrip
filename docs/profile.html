@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-zh="我的账户 — 读书" data-ja="マイページ — 読書">我的账户 — 读书</title>
+<title data-zh="个人中心 — 读书" data-ja="マイページ — 読書">个人中心 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/site.css">
 <style>
@@ -66,7 +66,7 @@
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -304,9 +304,9 @@
 </div></span></nav></header>
 <main class="pf-main" role="main">
   <section class="pf-head">
-    <p class="eyebrow" data-zh="账户" data-ja="アカウント"></p>
-    <h1 id="pfEmail" data-zh="正在读你的登记…" data-ja="登録を読んでいます…"></h1>
-    <p class="pf-id"><span data-zh>账户 ID</span><span data-ja>アカウントID</span> <b id="pfUid">—</b></p>
+    <p class="eyebrow" data-zh="个人中心" data-ja="マイページ"></p>
+    <h1 id="pfEmail" data-zh="正在读取你的账号…" data-ja="アカウントを読み込んでいます…"></h1>
+    <p class="pf-id"><span data-zh>账号 ID</span><span data-ja>アカウントID</span> <b id="pfUid">—</b></p>
   </section>
 
   <section class="pf-card">
@@ -317,16 +317,16 @@
 
   <section class="pf-card">
     <h2 data-zh="通票" data-ja="定期券"></h2>
-    <p class="pf-note" data-zh="两年 ¥100：讲解每天一百次，翻译每天六百次。朗读本来就不限时。AI 音色按分钟另开通。" data-ja="二年 ¥100：解説は一日百回、翻訳は一日六百回。朗読はもともと時間制限なし。AI音声は分単位で別途です。"></p>
+    <p class="pf-note" data-zh="两年 ¥100：讲解每天 100 次、翻译每天 600 次、读音核对每天 200 次、助手每天 100 次、练习台每天 1000 句，另送 60 分钟精听转写。朗读本来就不限时。AI 人声按分钟另开通。" data-ja="二年 ¥100：解説 一日 100 回、翻訳 一日 600 回、読み確認 一日 200 回、アシスタント 一日 100 回、練習台 一日 1000 文、精聴の転写 60 分付き。朗読はもともと時間制限なし。AIボイスは分単位で別途です。">两年 ¥100：讲解每天 100 次、翻译每天 600 次、读音核对每天 200 次、助手每天 100 次、练习台每天 1000 句，另送 60 分钟精听转写。朗读本来就不限时。AI 人声按分钟另开通。</p>
     <a class="pf-link" href="./pay.html" data-zh="开通 / 续费 →" data-ja="開通 / 更新 →"></a>
   </section>
 
   <section class="pf-card">
-    <h2 data-zh="我的书架" data-ja="マイ本棚"></h2>
-    <p class="pf-note" data-zh="书存在这台设备上。换一台电脑，书架会空着；清理浏览器数据，书也就没了。" data-ja="本はこの端末に保存されます。別のパソコンでは本棚は空です。ブラウザのデータを消すと、本も消えます。"></p>
+    <h2 data-zh="我的书" data-ja="マイ本棚"></h2>
+    <p class="pf-note" data-zh="书存在这台设备上。换一台电脑，书会空着；清理浏览器数据，书也就没了。" data-ja="本はこの端末に保存されます。別のパソコンでは本棚は空です。ブラウザのデータを消すと、本も消えます。"></p>
     <div id="pfShelfJp"></div>
     <div id="pfShelfCn"></div>
-    <p class="pf-empty" id="pfShelfEmpty" hidden data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
+    <p class="pf-empty" id="pfShelfEmpty" hidden data-zh="书还是空的。" data-ja="本棚はまだ空です。"></p>
     <a class="pf-link" href="./upload-any.html" data-zh="放一本书进来 →" data-ja="本を一冊入れる →"></a>
   </section>
 
@@ -431,7 +431,7 @@
   function renderStatus(s) {
     lastSnap = s;
     var rows = [];
-    if (s.registeredAt) rows.push([T('注册', '登録'), fmtDay(s.registeredAt)]);
+    if (s.registeredAt) rows.push([T('注册时间', '登録日'), fmtDay(s.registeredAt)]);
     if (s.state === 'paid') {
       rows.push([T('通票', '定期券'), T('有效至 ', '有効期限 ') + fmtDay(s.accessUntil)]);
     } else if (s.state === 'member' || s.unlimited) {
@@ -736,7 +736,7 @@
 
   loadMessages();
 
-  // 切界面语言只重画状态、书架、消息，已缓存的数据不丢
+  // 切界面语言只重画状态、我的书、消息，已缓存的数据不丢
   if (window.UI) UI.onChange(function () {
     if (lastSnap) renderStatus(lastSnap);
     if (lastMsgs) renderMessages(lastMsgs);

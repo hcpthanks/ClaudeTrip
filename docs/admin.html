@@ -55,7 +55,7 @@
 </style>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -127,7 +127,7 @@
 <header class="nav">
   <a class="brand" href="./index.html">読<em>書</em></a>
   <nav>
-    <a href="./index.html">回书库</a>
+    <a href="./index.html">← 回书库</a>
     <a href="#" id="admLogout">退出密钥</a>
     <button type="button" class="nav-theme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-zh-aria-label="切换深色浅色" title="深色 / 浅色">◐</button>
   </nav>
@@ -286,7 +286,7 @@
       + '<tr><td>存储占用</td><td class="n">' + gb(ig.storedBytes) + '</td><td class="n">' + fmt(ig.storedFiles) + ' 个文件</td></tr>'
       + '<tr><td>去重 / 重试</td><td class="n">' + fmt(ig.cacheHits || 0) + ' 次命中</td><td class="n">' + fmt(ig.retries || 0) + ' 次重试</td></tr>'
       + '<tr><td>AI 人声合成</td><td class="n">' + fmt(t.chars) + ' 字符</td><td class="n">' + fmt(t.users) + ' 人 · 浏览器朗读不计</td></tr>'
-      + '<tr><td>阅读时长（登记用户）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人 · 游客不计</td></tr>'
+      + '<tr><td>阅读时长（已登录用户）</td><td class="n">' + mins(r.seconds) + ' 分钟</td><td class="n">' + fmt(r.users) + ' 人 · 游客不计</td></tr>'
       + '</tbody></table>';
 
     var ic = ig.cost || {};
@@ -310,7 +310,7 @@
       + '</div>';
 
     if ((a.byTier || []).length) {
-      h += '<table class="adm-table"><thead><tr><th>用户档（trial 并入登记）</th><th>用途</th><th class="n">调用</th><th class="n">花费</th></tr></thead><tbody>';
+      h += '<table class="adm-table"><thead><tr><th>用户档（trial 并入已登录）</th><th>用途</th><th class="n">调用</th><th class="n">花费</th></tr></thead><tbody>';
       a.byTier.forEach(function (r) {
         h += '<tr><td>' + esc(r.tier || '未标记') + '</td><td>' + esc(r.kind === 'translate' ? '翻译' : '讲解')
           + '</td><td class="n">' + fmt(r.calls) + '</td><td class="n">¥' + fmt(r.costCny) + '</td></tr>';

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><script>try{if(/(?:^|[?&])embed=home(?:&|$)/.test(location.search))document.documentElement.classList.add("pv-embed-early")}catch(e){}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>练习台 — 日语精读</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>"><link rel="stylesheet" href="assets/css/site.css"><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>练习台 — 读书</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>"><link rel="stylesheet" href="assets/css/site.css"><style>
 .pool-page{padding:clamp(28px,4vw,46px) 0 40px}
 .pool-h1{margin:0 0 6px;font-family:var(--serif);font-weight:600;
   font-size:clamp(26px,3.6vw,40px);line-height:1.3}
@@ -470,20 +470,14 @@ body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 .ty-page.pv-whole-on #tyReading{display:none !important}
 .ty-page.pv-whole-done #tyPractice{display:none !important}
 
-/* 方式条（打字 / 手写临摹 + 嵌入时的语言切换 / 换一句） */
-.pv-mini{border:1px solid var(--line-strong,#cfc3ab);background:transparent;color:var(--accent,#a8443a);
-  border-radius:999px;padding:2px 9px;font:13px/1.4 var(--sans,sans-serif);cursor:pointer}
-.pv-mini:hover{border-color:var(--accent,#a8443a)}
+/* 方式条（打字 / 手写临摹） */
 .pv-modes{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .pv-modes .pv-mbtn{appearance:none;border:1px solid var(--line-strong,#cfc3ab);background:var(--paper-2,#fbf8f1);
   color:var(--ink-soft,#4b4337);border-radius:999px;padding:7px 14px;font:14px/1.2 var(--sans,sans-serif);cursor:pointer;min-height:34px}
 .pv-modes .pv-mbtn:hover{border-color:var(--accent,#a8443a);color:var(--accent,#a8443a)}
 .pv-modes .pv-mbtn.is-on{background:var(--accent,#a8443a);border-color:var(--accent,#a8443a);color:#fff}
-.pv-modes .pv-embed-lang{display:inline-flex;gap:6px;margin-left:auto}
-.pv-modes .pv-mini{min-height:34px;padding:0 12px;font-size:14px;border-radius:999px}
-.pv-modes .pv-embed-lang .pv-mini.is-on{background:var(--accent-soft,#f3e3de);border-color:var(--accent,#a8443a);color:var(--accent,#a8443a)}
 @media (pointer:coarse){
-  .pv-modes .pv-mbtn,.pv-modes .pv-mini{min-height:44px}
+  .pv-modes .pv-mbtn{min-height:44px}
 }
 
 /* 统一输入框 + 提示行 + 读音行 */
@@ -502,7 +496,7 @@ body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 .pv-whole-line .pv-whole-unit,.pv-romaji-line .pv-romaji-unit{border-bottom:2px solid transparent;padding:0 1px}
 .pv-whole-line .pv-whole-unit.is-cur,.pv-romaji-line .pv-romaji-unit.is-cur{color:var(--accent,#a8443a);border-bottom-color:var(--accent,#a8443a);font-weight:600}
 .pv-whole-line .pv-whole-unit.is-done,.pv-romaji-line .pv-romaji-unit.is-done{opacity:.45}
-.pv-whole-line .pv-whole-unit.is-bad{color:#c0392b;text-decoration:underline wavy #c0392b}
+.pv-whole-line .pv-whole-unit.is-bad,.pv-romaji-line .pv-romaji-unit.is-bad{color:#c0392b;text-decoration:underline wavy #c0392b}
 #tyTarget .pv-whole-ch.is-cur{color:var(--accent,#a8443a);border-bottom:2px solid var(--accent,#a8443a)}
 #tyTarget .pv-whole-ch.is-done{opacity:.5}
 #tyTarget .pv-whole-ch.is-bad{color:#c0392b;text-decoration:underline wavy #c0392b}
@@ -516,64 +510,6 @@ body.ty-kb-open .ty-page{padding-bottom:calc(var(--ty-kb,0px) + 230px)}
 .pv-hw-read-big{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;margin:0;padding:1px 8px;border-radius:8px;background:var(--paper,#faf6ee);font:16px/1.3 var(--sans,sans-serif);color:var(--accent,#a8443a);text-align:center;letter-spacing:.04em;white-space:nowrap}
 .pv-hw-read-big[hidden]{display:none !important}
 
-/* ---------- 首页嵌入（?embed=home）：去掉站点导航 / 页脚 / 欢迎页塞进首页卡片 ---------- */
-html.pv-embed-early,html.pv-embed-early body{background:transparent !important}
-html.pv-embed-early header.nav,html.pv-embed-early footer,html.pv-embed-early .ty-top,
-html.pv-embed-early #tyWelcome,html.pv-embed-early #tyPicker,html.pv-embed-early #tyMask,
-html.pv-embed-early #tyPickBtn,html.pv-embed-early #tyCont,html.pv-embed-early #tySetSummary{display:none !important}
-html.pv-embed-early main{padding:0 !important;margin:0 !important}
-html.pv-embed-early .ty-page{padding:0 !important;margin:0 !important;max-width:none !important;width:auto !important}
-body.ty-embed-home{background:transparent !important}
-body.ty-embed-home header.nav,body.ty-embed-home footer,body.ty-embed-home .ty-top,body.ty-embed-home #tyWelcome{display:none !important}
-body.ty-embed-home main{padding:0 !important;margin:0 !important}
-body.ty-embed-home .ty-page{padding:0 !important;margin:0 !important;max-width:none !important;width:auto !important}
-body.ty-embed-home .ty-stage{border:0 !important;box-shadow:none !important;border-radius:0 !important;background:transparent !important;padding:4px 2px 0 !important}
-body.ty-embed-home .ty-inputbar{margin-top:12px}
-body.ty-embed-home .ty-page.ty-simple #tyStatus{display:none !important}
-body.ty-embed-home .ty-page.ty-simple .ty-topstats{display:none}
-body.ty-embed-home .ty-page.ty-simple .ty-cont{display:none}
-body.ty-embed-home .ty-page.ty-simple .ty-skipbtn{display:none}
-body.ty-embed-home .ty-page.ty-simple .ty-note{display:none}
-body.ty-embed-home .ty-page.ty-simple .ty-kbd-tip,body.ty-embed-home .ty-page.ty-simple .ty-hint{font-size:14px}
-body.ty-embed-home .ty-page.ty-simple .ty-top{flex-wrap:wrap;gap:10px}
-body.ty-embed-home .ty-page.ty-simple .ty-pickbtn{font-size:14px}
-body.ty-embed-home .ty-page.ty-simple #tyPickBtn{order:0}
-body.ty-embed-home .ty-page.ty-simple .ty-crumbwrap{flex:1 1 200px}
-body.ty-embed-home .ty-page.ty-simple .ty-stage{padding:clamp(18px,3vw,30px) clamp(16px,3vw,30px)}
-body.ty-embed-home .ty-page.ty-simple .ty-target{font-size:clamp(22px,2.8vw,34px);line-height:1.9}
-body.ty-embed-home .ty-page.ty-simple .ty-reading{font-size:15px;margin-top:6px}
-body.ty-embed-home .ty-page.ty-simple .ty-inputbar{margin-top:14px}
-body.ty-embed-home .ty-page.ty-simple .ty-result .ty-stats{opacity:.75;font-size:14px;gap:14px}
-body.ty-embed-home .ty-page.ty-simple .ty-result .ty-stats em{font-size:14px}
-body.ty-embed-home .ty-page.ty-simple .ty-diff{font-size:15px}
-body.ty-embed-home .ty-page.ty-simple .ty-actions{gap:8px}
-body.ty-embed-home .ty-page.ty-simple .ty-wrong .ty-item-t{font-size:16px}
-body.ty-embed-home .ty-page.ty-simple .ty-wrong-meta{display:none}
-body.ty-embed-home .ty-page.ty-simple .ty-wrong-row .ty-wrong-ask{margin-left:auto;font-size:14px}
-body.ty-embed-home .ty-page.ty-simple .ty-result .ty-actions .ty-btn{font-size:15px}
-body.ty-embed-home .ty-page.ty-simple #tyPickBtn,body.ty-embed-home .ty-page.ty-simple #tyCont,
-body.ty-embed-home .ty-page.ty-simple #tyWelcome,body.ty-embed-home .ty-page.ty-simple #tyPicker,
-body.ty-embed-home .ty-page.ty-simple #tyMask,body.ty-embed-home .ty-page.ty-simple #tySetSummary,
-body.ty-embed-home .ty-page.ty-simple #tyCloudLast{display:none !important}
-body.ty-embed-home .ty-page.ty-simple .ty-src-card{display:none}
-body.ty-embed-home .ty-page.ty-simple #tyResult .ty-stats,
-body.ty-embed-home .ty-page.ty-simple #tyResult .ty-note,
-body.ty-embed-home .ty-page.ty-simple #tyResult #tyDiff,
-body.ty-embed-home .ty-page.ty-simple #tyResult #tyResReading,
-body.ty-embed-home .ty-page.ty-simple #tyResult #tyTr,
-body.ty-embed-home .ty-page.ty-simple #tyResult #tyResultNote,
-body.ty-embed-home .ty-page.ty-simple #tyResult #tyWrongOnly{display:none !important}
-body.ty-embed-home .ty-page.ty-simple #tyResult .ty-actions{justify-content:center}
-body.ty-embed-home .ty-page.ty-simple #tyResult{text-align:center}
-body.ty-embed-home .ty-page.ty-simple #tyResult .ty-result-flag{margin-left:auto;margin-right:auto}
-body.ty-embed-home .pv-type-box{background:var(--paper-2,#fbf8f1)}
-body.ty-embed-home #tyTarget{font-size:clamp(22px,2.4vw,30px)!important;line-height:1.95!important;white-space:normal!important;overflow-wrap:anywhere}
-body.ty-embed-home #tySentence{padding-top:2px}
-body.ty-embed-home .ty-stage{padding-top:12px!important;padding-bottom:12px!important}
-body.ty-embed-home .pv-modes{margin-bottom:8px}
-body.ty-embed-home .ty-inputbar{margin-top:10px}
-body.ty-embed-home #pvWholeResult{padding-top:2px}
-
 /* 罗马音档旧输入框（沿用统一提示行时保留） */
 .pv-type-box{margin:6px 0 2px;padding:9px 12px;min-height:44px;box-sizing:border-box;border:1px solid var(--line-strong,#cfc3ab);
   border-radius:10px;background:var(--paper,#faf6ee);color:var(--ink,#241f18);font:16px/1.6 var(--sans,sans-serif);letter-spacing:.03em;cursor:text;
@@ -585,29 +521,14 @@ body.ty-embed-home #pvWholeResult{padding-top:2px}
 @keyframes pv-blink{50%{opacity:0}}
 .ty-page.ty-simple #tyPractice:focus .pv-type-box{border-color:var(--accent,#a8443a)}
 
-/* ---------- 首页 3 句试练结束卡 ---------- */
-body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){display:none !important}
-.pv-home-gate{padding:26px 12px 22px;text-align:center;max-width:640px;margin:0 auto}
-.pv-home-gate[hidden]{display:none !important}
-.pv-hg-title{margin:0 0 10px;font-family:var(--serif,serif);font-size:22px;font-weight:600;line-height:1.4;color:var(--ink,#241f18)}
-.pv-hg-text{margin:0 0 16px;font:14px/1.75 var(--sans,sans-serif);color:var(--muted,#776d5e)}
-.pv-hg-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-.pv-hg-lang{display:inline-flex;gap:6px;margin-left:0}
-.pv-hg-lang .pv-mini{min-height:34px;padding:0 12px;font-size:14px;border-radius:999px}
-.pv-hg-lang .pv-mini.is-on{background:var(--accent-soft,#f3e3de);border-color:var(--accent,#a8443a);color:var(--accent,#a8443a)}
-@media (pointer:coarse){.pv-hg-lang .pv-mini{min-height:44px}}
-
-/* W107：手机 / iPad 输入框更紧凑（初始约一行高，输入时自动长到两行多）、嵌入卡片留边 */
+/* W107：手机 / iPad 输入框更紧凑（初始约一行高，输入时自动长到两行多） */
 @media (pointer:coarse),(max-width:720px){
   .ty-inputwrap textarea.pv-whole-input{font-size:16px;line-height:1.5;min-height:44px;padding:7px 10px;border-radius:9px}
   body.ty-kb-open .ty-inputwrap textarea.pv-whole-input{padding:7px 10px}
 }
-@media (pointer:coarse),(max-width:720px){
-  body.ty-embed-home .ty-stage{padding-left:10px!important;padding-right:10px!important}
-}
 </style><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -931,7 +852,7 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
         </div>
         <div class="ty-actions">
           <button type="button" id="tySubmit" class="ty-btn ty-btn-primary" hidden data-zh="提交" data-ja="提出">提交</button>
-          <button type="button" id="tySkip" class="ty-btn ty-skipbtn" data-zh="跳过这句" data-ja="スキップ">跳过这句</button>
+          <button type="button" id="tySkip" class="ty-btn ty-skipbtn" data-zh="跳过" data-ja="スキップ">跳过</button>
         </div>
       </div>
       <div class="ty-kbd" id="tyKeyboard" hidden></div>
@@ -1057,7 +978,6 @@ body.ty-embed-home .ty-page.pv-home-gate-on .ty-work > *:not(#pvHomeGate){displa
   <script src="assets/js/typing-picker.js"></script>
   <script src="assets/js/typing-viewport.js"></script>
   <script src="assets/js/typing.js"></script>
-  <script src="assets/js/typing-unified-home.js"></script>
   <script src="assets/js/typing-unified-hw.js"></script>
   <script src="assets/js/typing-unified.js"></script>
 </section>

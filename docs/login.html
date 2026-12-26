@@ -35,7 +35,7 @@
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -273,9 +273,9 @@
 </div></span></nav></header>
 <main class="auth-main" role="main">
   <div class="auth-card">
-    <p class="eyebrow" data-zh="登记" data-ja="登録"></p>
+    <p class="eyebrow" data-zh="登录" data-ja="ログイン"></p>
     <h1 data-zh="留个邮箱，多一张书桌。" data-ja="メールをひとつ。机がひとつ。"></h1>
-    <p class="auth-lead" data-zh="十分钟内验证码可用，无密码之忧。登记后开放精读，讲解每天十次、翻译每天六十次；基础朗读一直不限时。" data-ja="認証コードは十分間。パスワードの心配はいりません。登録すると精読が開き、解説は一日十回、翻訳は一日六十回。朗読はずっと時間制限なしです。"></p>
+    <p class="auth-lead" data-zh="十分钟内验证码可用，无密码之忧。登录后开放精读，讲解每天十次、翻译每天六十次；基础朗读一直不限时。" data-ja="認証コードは十分間。パスワードの心配はいりません。ログインすると精読が開き、解説は一日十回、翻訳は一日六十回。朗読はずっと時間制限なしです。"></p>
 
     <div id="authForm">
       <label class="auth-label" for="email" data-zh="邮箱" data-ja="メール"></label>
@@ -292,7 +292,7 @@
     </div>
 
     <div id="authDone" hidden>
-      <p class="auth-lead"><span data-zh>已经登记：</span><span data-ja>登録済み：</span><b id="who"></b></p>
+      <p class="auth-lead"><span data-zh>已经登录：</span><span data-ja>ログイン済み：</span><b id="who"></b></p>
       <p class="auth-tip" id="authExp"></p>
       <a class="auth-btn" href="./profile.html" data-zh="进入个人中心" data-ja="マイページへ"></a>
       <a class="auth-back" href="./index.html#books">← <span data-zh>先去读书</span><span data-ja>先に本を読む</span></a>

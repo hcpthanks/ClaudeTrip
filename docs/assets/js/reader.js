@@ -300,11 +300,6 @@ function toggleTheme() {
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && document.body.classList.contains('tools-open')) closeSheet();
   });
-  const glossaryBtn = document.getElementById('setGlossary');
-  if (glossaryBtn) glossaryBtn.addEventListener('click', function () {
-    closeSheet();
-    if (window.STUDY && window.STUDY.openGlossary) window.STUDY.openGlossary();
-  });
   const connBtn = document.getElementById('aiConnBtn');
   if (connBtn) {
     const connMode = document.getElementById('aiConnMode');
@@ -601,7 +596,7 @@ const TTS = (() => {
       }
     } catch (e) { }
   })();
-  // 线上 AI 音色：短 id 由 Worker 映射；列表由 /tts/voices 下发（W26）。
+  // 线上 AI 人声：短 id 由 Worker 映射；列表由 /tts/voices 下发（W26）。
   // 这里只是拿不到接口时的兜底，字段与接口一致：labelZh / labelJa / sample / supported
   const AI_VOICES = {
     ja: [
@@ -679,7 +674,7 @@ const TTS = (() => {
   const AI_PREFIX = 'ai:';
   const auditionAudio = new Audio();
   let browserVoiceURI = '';
-  // AI 音色运行态：失败一次就整场回落到浏览器语音，不打断阅读
+  // AI 人声运行态：失败一次就整场回落到浏览器语音，不打断阅读
   let aiFailed = false;
   let aiAudio = null;
   let aiAudioUrl = '';
@@ -1108,7 +1103,7 @@ const TTS = (() => {
         cleanupAiAudio();
         aiFailed = true;
         syncVoiceNote();
-        voiceNote.textContent = UI.t('AI 音色中断，已切回浏览器语音。', 'AI音声が途切れたため、ブラウザ音声に戻します。');
+        voiceNote.textContent = UI.t('AI 人声中断，已切回浏览器语音。', 'AIボイスが途切れたため、ブラウザ音声に戻します。');
         voiceNote.classList.add('warn');
         if (g === gen) browserSpeak(text, g, onend, onerror);
       };
@@ -1133,7 +1128,7 @@ const TTS = (() => {
         aiFailed = true;
         aiRemain = 0;
         syncVoiceNote();
-        voiceNote.textContent = UI.t('AI 音色用完了，已切回浏览器语音。', 'AI音色を使い切りました。ブラウザ音声に戻します。');
+        voiceNote.textContent = UI.t('AI 人声用完了，已切回浏览器语音。', 'AIボイスを使い切りました。ブラウザ音声に戻します。');
         voiceNote.classList.add('warn');
       } else if (err && /tts 401/.test(String(err.message))) {
         aiFailed = true;
@@ -1795,15 +1790,15 @@ const TTS = (() => {
       return;
     }
     if (aiFailed) {
-      voiceNote.textContent = UI.t('AI 音色暂时不可用，已切回浏览器语音。', 'AI音色は一時的に使えません。ブラウザ音声に戻しました。');
+      voiceNote.textContent = UI.t('AI 人声暂时不可用，已切回浏览器语音。', 'AIボイスは一時的に使えません。ブラウザ音声に戻しました。');
     } else if (!hasToken()) {
-      voiceNote.textContent = UI.t('AI 音色需要先登记。', 'AI音色は登録が必要です。');
+      voiceNote.textContent = UI.t('AI 人声需要先登录。', 'AIボイスはログインが必要です。');
     } else if (aiRemain != null && aiRemain > 0) {
-      voiceNote.textContent = UI.t('AI 音色 · 剩余 ' + aiRemain + ' 分钟', 'AI音色・残り' + aiRemain + '分');
+      voiceNote.textContent = UI.t('AI 人声 · 剩余 ' + aiRemain + ' 分钟', 'AIボイス・残り' + aiRemain + '分');
     } else if (aiRemain === 0) {
-      voiceNote.textContent = UI.t('AI 音色还没有开通。', 'AI音色はまだ開通していません。');
+      voiceNote.textContent = UI.t('AI 人声还没有开通。', 'AIボイスはまだ開通していません。');
     } else {
-      voiceNote.textContent = UI.t('AI 音色：按剩余时长计费，从下一句开始生效。', 'AI音色は残り時間で課金、次の文から有効です。');
+      voiceNote.textContent = UI.t('AI 人声：按剩余时长计费，从下一句开始生效。', 'AIボイスは残り時間で課金、次の文から有効です。');
     }
   }
 
@@ -1829,7 +1824,7 @@ const TTS = (() => {
     }
     voiceSel.appendChild(browserGroup);
     const aiGroup = document.createElement('optgroup');
-    aiGroup.label = UI.t('AI 音色 · 更自然', 'AI音色・より自然');
+    aiGroup.label = UI.t('AI 人声 · 更自然', 'AIボイス・より自然');
     for (const v of aiList()) {
       const o = document.createElement('option');
       o.value = AI_PREFIX + v.id;
@@ -2346,7 +2341,7 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
       '<div class="jpv-card-body">' + esc(o.text || '') + '</div>';
     if (typeof o.onPlay === 'function' || typeof o.onFix === 'function') {
       html += '<div class="jpv-tools">';
-      if (typeof o.onPlay === 'function') html += '<button type="button" class="jpv-b jpv-play">▶ ' + T('听原句', '原文を聴く') + '</button>';
+      if (typeof o.onPlay === 'function') html += '<button type="button" class="jpv-b jpv-play">▶ ' + T('听这句', '原文を聴く') + '</button>';
       if (typeof o.onFix === 'function') html += '<button type="button" class="jpv-b jpv-fix">' + T('原句听错了，改原句', '原文が違うなら直す') + '</button>';
       html += '</div><p class="jpv-note">' + T('核对只查译文是否忠于原句，不查原句是否听对；先听原声确认原句。', '照合は訳文が原文に忠実かだけを見ます。原文が正しいかは音声で確かめてください。') + '</p>';
     }
@@ -2559,10 +2554,10 @@ window.JPStudyUI = (function () {
 
   /* ---------- 弹层通用开关 ---------- */
   function anyDialogOpen() {
-    return ['dlgRewrite', 'dlgGlossary'].some(function (id) { var d = $(id); return d && !d.hidden; });
+    var d = $('dlgRewrite'); return !!(d && !d.hidden);
   }
   function closeDialogs() {
-    ['dlgRewrite', 'dlgGlossary'].forEach(function (id) { var d = $(id); if (d) d.hidden = true; });
+    var d = $('dlgRewrite'); if (d) d.hidden = true;
     var ov = $('studyOverlay');
     if (ov) ov.hidden = true;
   }
@@ -2604,95 +2599,10 @@ window.JPStudyUI = (function () {
     });
   }
 
-  /* ---------- 译名表 ---------- */
-  var gCtx = null, gRows = [];
-  function parseTerms(text) {
-    var out = [];
-    String(text || '').split(/\r?\n/).forEach(function (line) {
-      var raw = line.trim();
-      if (!raw) return;
-      var from = raw, to = '';
-      if (raw.indexOf('=') >= 0) {
-        var k = raw.indexOf('=');
-        from = raw.slice(0, k).trim(); to = raw.slice(k + 1).trim();
-      } else if (raw.indexOf('|') >= 0) {
-        var p = raw.split('|');
-        from = (p[0] || '').trim(); to = p.slice(1).join('|').trim();
-      }
-      out.push({ from: from, to: to, raw: raw, dirty: false, split: raw.indexOf('=') >= 0 || raw.indexOf('|') >= 0 });
-    });
-    return out;
-  }
-  function renderGlossary() {
-    var box = $('glossaryRows');
-    if (!box) return;
-    box.textContent = '';
-    gRows.forEach(function (row, i) {
-      var r = document.createElement('div'); r.className = 'gloss-row';
-      var f = document.createElement('input'); f.value = row.from; f.placeholder = T('原文词', '原文の語');
-      f.setAttribute('aria-label', T('原文词', '原文の語'));
-      var t = document.createElement('input'); t.value = row.to; t.placeholder = T('译名', '訳名');
-      t.setAttribute('aria-label', T('译名', '訳名'));
-      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'rm'; rm.textContent = '×';
-      rm.setAttribute('aria-label', T('删除这一行', 'この行を削除'));
-      f.addEventListener('input', function () { row.from = f.value; row.dirty = true; });
-      t.addEventListener('input', function () { row.to = t.value; row.dirty = true; });
-      rm.addEventListener('click', function () { gRows.splice(i, 1); renderGlossary(); });
-      r.appendChild(f); r.appendChild(t); r.appendChild(rm); box.appendChild(r);
-    });
-  }
-  function openGlossary(cfg) {
-    if (!cfg || !$('dlgGlossary')) return;
-    gCtx = cfg;
-    var sub = $('glossarySub');
-    if (sub) sub.textContent = cfg.sub || '';
-    var rows = $('glossaryRows');
-    if (rows) {
-      gRows = parseTerms(cfg.get ? cfg.get() : '');
-      renderGlossary();
-    }
-    var st = $('glossaryStatus');
-    if (st) st.textContent = '';
-    openDialog('dlgGlossary');
-  }
-  function bindGlossary() {
-    var add = $('glossaryAdd'), save = $('glossarySave'), reset = $('glossaryReset'), st = $('glossaryStatus');
-    if (add) add.addEventListener('click', function () {
-      if (!$('glossaryRows')) return;
-      gRows.push({ from: '', to: '', raw: '', dirty: true, split: true });
-      renderGlossary();
-      var inputs = document.querySelectorAll('#glossaryRows input');
-      if (inputs.length) inputs[inputs.length - 2].focus();
-    });
-    if (save) save.addEventListener('click', function () {
-      if (!gCtx || !$('glossaryRows')) return;
-      var lines = [];
-      gRows.forEach(function (row) {
-        if (!row.dirty && row.raw) { lines.push(row.raw); return; }
-        var f = String(row.from || '').trim(), t = String(row.to || '').trim();
-        if (!f && !t) return;
-        lines.push(f + '=' + t);
-      });
-      if (gCtx.set) gCtx.set(lines.join('\n'));
-      gRows = parseTerms(gCtx.get ? gCtx.get() : '');
-      renderGlossary();
-      if (st) st.textContent = T('已保存（只在本机）', '保存しました（この端末のみ）');
-    });
-    if (reset) reset.addEventListener('click', function () {
-      if (!gCtx) return;
-      if (gCtx.reset) gCtx.reset();
-      if ($('glossaryRows')) { gRows = parseTerms(gCtx.get ? gCtx.get() : ''); renderGlossary(); }
-      if (st) st.textContent = T('已恢复默认', '既定に戻しました');
-    });
-  }
-
-  /* ---------- 核对读音（W107）：句子上独立按钮，走 /reading/verify 与 reading 额度 ---------- */
-  var rc = { seq: 0, text: '', busy: false, quotaLoaded: false, limit: 0, used: 0 };
-  var RC_STATUS = {
-    verified: ['已核', '確認済み'], dict_checked: ['词典已核', '辞書で確認'],
-    likely: ['较可信', '有力'], ambiguous: ['待确认', '要確認'],
-    unverified: ['未核', '未確認'], user_verified: ['已采用', '採用済み']
-  };
+  /* ---------- 核对读音：句子上独立按钮，走 /reading/verify 与 reading 额度 ----------
+     W2：只给读法本身（推荐 + 其他读法 + 采用），不显示徽章 / 来源行 / issues / 额度编号；
+     请求按单句发（reading 留空），Worker 按原句对齐，不再报对齐错误。 */
+  var rc = { seq: 0, text: '', busy: false };
   function rcBase() {
     var a = (typeof window.JP_API !== 'undefined' && window.JP_API) ? window.JP_API
       : (typeof API !== 'undefined' && API ? API : '');
@@ -2700,35 +2610,12 @@ window.JPStudyUI = (function () {
   }
   function rcToken() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
   function rcDir(text) {
+    var tl = (typeof window.JP_TRACK_LANG !== 'undefined' && window.JP_TRACK_LANG) ? window.JP_TRACK_LANG : '';
+    if (tl === 'zh') return 'zh2ja';
+    if (tl === 'ja') return 'ja2zh';
     if (/[\u3040-\u30ff]/.test(text)) return 'ja2zh';
-    if (typeof trackLang !== 'undefined' && trackLang === 'zh') return 'zh2ja';
     var lang = String(document.documentElement.getAttribute('lang') || '');
     return lang.indexOf('zh') === 0 ? 'zh2ja' : 'ja2zh';
-  }
-  function rcShowQuota() {
-    var q = $('panelReadQ'); if (!q) return;
-    q.textContent = rc.limit ? T('读音核对 ' + Math.min(rc.limit, rc.used) + '/' + rc.limit,
-      '読み確認 ' + Math.min(rc.limit, rc.used) + '/' + rc.limit) : '';
-  }
-  function rcLoadQuota() {
-    if (rc.quotaLoaded || !rcToken()) return;
-    rc.quotaLoaded = true;
-    fetch(rcBase() + '/ai-quota', { headers: { Authorization: 'Bearer ' + rcToken() } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.ok || !d.reading) return;
-        rc.limit = Number(d.reading.limit) || 0;
-        rc.used = Number(d.reading.used) || 0;
-        rcShowQuota();
-      }).catch(function () { });
-  }
-  function rcBadge(st) {
-    var m = RC_STATUS[st] || RC_STATUS.unverified;
-    var ok = st === 'verified' || st === 'dict_checked';
-    var sp = document.createElement('span');
-    sp.className = 'rc-badge ' + (ok ? 'is-ok' : 'is-warn');
-    sp.textContent = T(m[0], m[1]);
-    return sp;
   }
   function rcPickGet(text) {
     try { return (JSON.parse(localStorage.getItem('jp-reading-pick-v1') || '{}'))[text] || ''; }
@@ -2737,7 +2624,7 @@ window.JPStudyUI = (function () {
   function rcPickSet(text, reading) {
     try {
       var m = JSON.parse(localStorage.getItem('jp-reading-pick-v1') || '{}');
-      m[text] = reading;
+      if (reading) m[text] = reading; else delete m[text];
       localStorage.setItem('jp-reading-pick-v1', JSON.stringify(m));
     } catch (e) { }
   }
@@ -2749,12 +2636,13 @@ window.JPStudyUI = (function () {
     var pick = rc.text ? rcPickGet(rc.text) : '';
     if (!pick) { box.hidden = true; return; }
     box.hidden = false;
-    var head = document.createElement('div'); head.className = 'rc-head';
-    head.appendChild(rcBadge('user_verified'));
-    box.appendChild(head);
-    var p = document.createElement('p'); p.className = 'rc-one';
+    var p = document.createElement('p'); p.className = 'rc-one rc-adopted-row';
     var l = document.createElement('span'); l.className = 'rc-one-l'; l.textContent = T('已采用', '採用済み');
     p.appendChild(l); p.appendChild(document.createTextNode(pick));
+    var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'rc-unadopt';
+    ch.textContent = T('换一个', '選び直す');
+    ch.addEventListener('click', function () { rcPickSet(rc.text, ''); rcRenderIdle(); });
+    p.appendChild(ch);
     box.appendChild(p);
   }
   function rcMsg(text, retry) {
@@ -2779,11 +2667,6 @@ window.JPStudyUI = (function () {
     alts.forEach(function (o) {
       var li = document.createElement('li');
       li.appendChild(document.createTextNode(o.reading));
-      if (o.label) { var em = document.createElement('em'); em.className = 'rc-alt-l'; em.textContent = o.label; li.appendChild(em); }
-      if (o.sources && o.sources.length) {
-        var small = document.createElement('small'); small.className = 'rc-alt-s'; small.textContent = o.sources.join('/');
-        li.appendChild(small);
-      }
       ul.appendChild(li);
     });
     det.appendChild(ul);
@@ -2793,29 +2676,18 @@ window.JPStudyUI = (function () {
     var box = $('panelReadBox'); if (!box) return;
     var rb = (d.blocks && d.blocks[0]) || {};
     box.hidden = false; box.textContent = '';
-    var head = document.createElement('div'); head.className = 'rc-head';
-    head.appendChild(rcBadge(rb.status));
-    var by = d.cacheHit ? T('缓存', 'キャッシュ')
-      : (d.verifier ? T('核对：', '確認：') + d.verifier : (d.degraded ? T('仅词典核对', '辞書のみ') : ''));
-    if (by) { var sp = document.createElement('span'); sp.className = 'rc-by'; sp.textContent = by; head.appendChild(sp); }
-    box.appendChild(head);
-    if (rb.issues && rb.issues.length) {
-      var ip = document.createElement('p'); ip.className = 'rc-issue'; ip.textContent = rb.issues.join('；');
-      box.appendChild(ip);
-    }
     var opts = (rb.options || []).filter(function (o) { return o && o.reading; });
     var rec = null;
     opts.forEach(function (o) { if (!rec && o.default) rec = o; });
     if (!rec && opts.length) rec = opts[0];
     if (!rec) {
       var np = document.createElement('p'); np.className = 'rc-msg';
-      np.textContent = T('没有查到读音。', '読みが見つかりませんでした。');
+      np.textContent = T('没查到这句的读音，可以换一句再试。', 'この文の読みが見つかりませんでした。別の文で試してください。');
       box.appendChild(np); return;
     }
     var one = document.createElement('p'); one.className = 'rc-one';
     var l = document.createElement('span'); l.className = 'rc-one-l'; l.textContent = T('推荐读法', 'おすすめの読み');
     one.appendChild(l); one.appendChild(document.createTextNode(rec.reading));
-    if (rec.label) { var nl = document.createElement('span'); nl.className = 'rc-one-note'; nl.textContent = rec.label; one.appendChild(nl); }
     box.appendChild(one);
     var det = rcAltList(opts, rec); if (det) box.appendChild(det);
     var act = document.createElement('button'); act.type = 'button'; act.className = 'rc-adopt';
@@ -2828,9 +2700,8 @@ window.JPStudyUI = (function () {
     if (!text || rc.busy) return;
     var tok = rcToken();
     if (!tok) { rcMsg(T('登录后可以核对读音。', 'ログインすると読みを確認できます。'), false); return; }
-    rcLoadQuota();
     var base = rcBase();
-    if (!base) { rcMsg(T('连接设置不可用。', '接続内容がありません。'), true); return; }
+    if (!base) { rcMsg(T('网络连接不可用，请稍后再试。', '接続できません。あとでもう一度。'), true); return; }
     var my = ++rc.seq; rc.busy = true;
     var btn = $('panelReadBtn'); if (btn) btn.disabled = true;
     rcMsg(T('核对中…', '確認中…'), false);
@@ -2845,15 +2716,11 @@ window.JPStudyUI = (function () {
       rc.busy = false; if (btn) btn.disabled = !rc.text;
       var d = res.d;
       if (!(res.ok && d.ok)) {
-        if (res.status === 429) {
-          if (rc.limit) { rc.used = rc.limit; rcShowQuota(); }
-          rcMsg(T('今天的读音核对次数用完了，明天再来。', '今日の読み確認回数を使い切りました。'), false); return;
-        }
+        if (res.status === 429) { rcMsg(T('今天的读音核对用完了，明天再来。', '今日の読み確認回数を使い切りました。'), false); return; }
         if (res.status === 401) { rcMsg(T('登录已过期，请重新登录。', 'ログインの期限が切れました。'), false); return; }
-        rcMsg(T('核对失败：', '確認に失敗：') + (d.error || ('HTTP ' + res.status)), true);
+        rcMsg(T('核对失败，请稍后再试。', '確認に失敗しました。あとでもう一度。'), true);
         return;
       }
-      if (typeof d.remaining === 'number' && rc.limit) { rc.used = Math.max(0, rc.limit - d.remaining); rcShowQuota(); }
       rcRenderResult(d, text);
     }).catch(function () {
       if (my !== rc.seq) return;
@@ -2864,7 +2731,6 @@ window.JPStudyUI = (function () {
   function readingCheckReset(text) {
     rc.seq++; rc.busy = false; rc.text = String(text || '').trim();
     rcRenderIdle();
-    if (rc.text) rcLoadQuota();
   }
   function bindReadingCheck() {
     var btn = $('panelReadBtn');
@@ -2884,7 +2750,6 @@ window.JPStudyUI = (function () {
       if (ev.key === 'Escape' && anyDialogOpen()) { closeDialogs(); ev.stopPropagation(); }
     }, true);
     bindRewrite();
-    bindGlossary();
     bindReadingCheck();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCommon);
@@ -2893,7 +2758,7 @@ window.JPStudyUI = (function () {
   return {
     T: T, esc: esc, renderExplain: renderExplain, toast: toast,
     openDialog: openDialog, closeDialogs: closeDialogs, anyDialogOpen: anyDialogOpen,
-    openRewrite: openRewrite, openGlossary: openGlossary,
+    openRewrite: openRewrite,
     readingCheckReset: readingCheckReset
   };
 })();
@@ -4398,31 +4263,6 @@ const STUDY = (() => {
     location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(s.slice(0, 300))
       + (ref ? '&ref=' + encodeURIComponent(ref) : '') + '&src=book';
   }
-  function openGlossary() {
-    if (!ui() || !ui().openGlossary) return;
-    var KEY = 'jp-terms:' + BOOK;
-    ui().openGlossary({
-      sub: BOOK + ' · ' + T('只保存在这台设备', 'この端末にのみ保存'),
-      get: function () {
-        var v = '';
-        try { v = JP_LS.getItem(KEY) || ''; } catch (e) { v = ''; }
-        if (!v && window.JP_TERMS) v = String(window.JP_TERMS);
-        return v;
-      },
-      set: function (text) {
-        try { if (text) JP_LS.setItem(KEY, text); else JP_LS.removeItem(KEY); } catch (e) { }
-        if (rz() && rz().refreshTerms) rz().refreshTerms();
-        if (rz()) rz().render();
-        renderPanel(false);
-      },
-      reset: function () {
-        try { JP_LS.removeItem(KEY); } catch (e) { }
-        if (rz() && rz().refreshTerms) rz().refreshTerms();
-        if (rz()) rz().render();
-        renderPanel(false);
-      }
-    });
-  }
   function onDockTrans(ev) {
     if (!rz()) return;
     if (ev && ev.preventDefault && ev.target && ev.target.tagName === 'BUTTON') ev.preventDefault();
@@ -4476,11 +4316,6 @@ const STUDY = (() => {
     var ask = $('panelTrAsk'); if (ask) ask.addEventListener('click', translateCurrent);
     var rw = $('panelTrRewrite'); if (rw) rw.addEventListener('click', rewriteCurrent);
     var vf = $('panelTrVerify'); if (vf) vf.addEventListener('click', function () { verifyCurrent(vf); });
-    var pg = $('panelGlossary'); if (pg) pg.addEventListener('click', openGlossary);
-    var aGo = $('askGo'); if (aGo) aGo.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      if (window.__readerAssist) window.__readerAssist.go('auto');
-    });
     var rcStudy = $('rcStudy');
     if (rcStudy) {
       var hasToken = false;
@@ -4525,14 +4360,13 @@ const STUDY = (() => {
     open: open, openWith: openWith, close: close, toggle: toggle,
     isOpen: function () { return opened; },
     openRewritePara: openRewritePara,
-    openGlossary: openGlossary,
     targetBlock: function () { return blockEl; },
     current: function () { return current; }
   };
 })();
 window.STUDY = STUDY;
 
-/* ---------- 登记 / 权限 / 每日额度 ---------- */
+/* ---------- 登录 / 权限 / 每日额度 ---------- */
 (function () {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
   var PROD_MEDIA = 'https://api.hcpthanks.ccwu.cc';
@@ -4546,7 +4380,6 @@ window.STUDY = STUDY;
   if (!chip) return;
   var chipLabel = document.getElementById('jpChipLabel');
   var chipTime = document.getElementById('jpChipTime');
-  var gate = document.getElementById('jpGate');
   var auth = document.getElementById('jpAuth');
   var remind = document.getElementById('jpRemind');
   var authMsg = document.getElementById('authMsg');
@@ -4597,10 +4430,9 @@ window.STUDY = STUDY;
     document.body.classList.remove('tools-open');
     document.body.classList.remove('ai-open');
     document.body.classList.remove('explain-open');
-    var gateOpen = gate && !gate.hidden;
     var authOpen = auth && !auth.hidden;
     var remindOpen = remind && !remind.hidden;
-    if (!gateOpen && !authOpen && !remindOpen) document.body.style.overflow = '';
+    if (!authOpen && !remindOpen) document.body.style.overflow = '';
   }
   function setFull(full) {
     var wasFull = de.classList.contains('jp-full');
@@ -4637,6 +4469,7 @@ window.STUDY = STUDY;
     chipTime.hidden = !b;
     chip.setAttribute('data-tone', t || 'ok');
   }
+  function isPaid() { return !!(snap && (tierOf(snap) === 'paid' || snap.state === 'paid')); }
   function remainOf(s) {
     if (s.unlimited) return Infinity;
     var age = s._at ? Date.now() - s._at : 0;
@@ -4644,17 +4477,17 @@ window.STUDY = STUDY;
   }
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function renderChip() {
-    chip.title = snap ? T('已登记', '登録済み') : T('点此登记', 'ここで登録');
+    chip.title = snap ? T('已登录', 'ログイン済み') : T('点此登录', 'ここでログイン');
     if (snap) {
       var r = remainOf(snap);
       if (snap.state === 'paid') { label(T('通票', '定期券'), dateOf(snap.accessUntil), 'ok'); return; }
-      if (snap.unlimited) { label(T('已登记', '登録済み'), '', 'ok'); return; }
-      if (snap.state === 'member') { label(T('已登记', '登録済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
+      if (snap.unlimited) { label(T('已登录', 'ログイン済み'), '', 'ok'); return; }
+      if (snap.state === 'member') { label(T('已登录', 'ログイン済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label(T('今日', '本日'), fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'limited') { label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off'); return; }
       return;
     }
-    label(T('未登记', '未登録'), '', 'ok');
+    label(T('未登录', '未ログイン'), '', 'ok');
   }
   if (window.UI) UI.onChange(renderChip);
   function applySnap(s) {
@@ -4697,7 +4530,7 @@ window.STUDY = STUDY;
   function close(el) {
     if (!el) return;
     el.hidden = true;
-    if (gate.hidden && auth.hidden && remind.hidden) document.body.style.overflow = '';
+    if (auth.hidden && remind.hidden) document.body.style.overflow = '';
   }
 
   function bind(ids, fn) {
@@ -4716,28 +4549,22 @@ window.STUDY = STUDY;
     hideExpiredNote();
     open(auth);
   });
-  bind('jpGateX,jpGateLater', function () { close(gate); });
   bind('jpRemindX,jpRemindLater', function () { close(remind); });
   bind('jpAuthX,authSkip', function () { close(auth); });
 
-  var gateLogin = document.getElementById('jpGateLogin');
-  if (gateLogin) gateLogin.addEventListener('click', function () { hideExpiredNote(); close(gate); open(auth); });
   function payHref() {
     return /\/books\/|\/cn\//.test(location.pathname) ? '../pay.html' : './pay.html';
   }
-  var payLink = document.getElementById('jpGatePay');
-  if (payLink) payLink.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
   if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!remind.hidden) { close(remind); return; }
-    if (!gate.hidden) { close(gate); return; }
     if (!auth.hidden) close(auth);
   });
 
-  /* ---------- 登记 ---------- */
+  /* ---------- 登录 ---------- */
   var emailEl = document.getElementById('authEmail');
   var codeEl = document.getElementById('authCode');
   var codeWrap = document.getElementById('authCodeWrap');
@@ -4803,7 +4630,7 @@ window.STUDY = STUDY;
     var delta = Math.min(90000, Math.max(0, now - lastTick));
     lastTick = now;
     sessionSec += delta / 1000;
-    if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; open(remind); }
+    if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; if (!isPaid()) open(remind); }
     /* 权限只由服务端判定（铁律 4）。本机时钟只用于展示剩余时间，
        不再按 remainOf 撤权，也不再恢复每日 / 72 小时倒计时。 */
     renderChip();
@@ -4817,31 +4644,18 @@ window.STUDY = STUDY;
   document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(); });
 })();
 
-/* W84 双语助手交接：阅读页（#rcAssist / 讲解面板 #askGo）与精听页（#lsAssist / #askGo） */
+/* W108 助手交接：阅读页 #rcAssist / #askSel（问选区）与精听页 #lsAssist */
 (function () {
   'use strict';
   var STORE_KEY = 'jp-assistant-ctx';
   var ASSIST_URL = '/assistant.html';
-  var pendingSel = null;
 
   function info() {
     if (typeof EXPLAIN !== 'undefined' && EXPLAIN && EXPLAIN.info) return EXPLAIN.info();
     return { open: false, sentence: '', block: '', explanation: '' };
   }
-  function liveSel() {
-    if (typeof EXPLAIN === 'undefined' || !EXPLAIN || !EXPLAIN.selection) return null;
-    var s = EXPLAIN.selection();
-    if (!s || !s.text) return null;
-    var t = String(s.text).replace(/\s+/g, ' ').trim();
-    if (t.length < 2) return null;
-    return { text: t, block: s.block || '', before: s.before || '', after: s.after || '' };
-  }
-  function selForClick() {
-    var s = liveSel();
-    if (s) return s;
-    if (pendingSel && pendingSel.text && pendingSel.text.length >= 2) return pendingSel;
-    return null;
-  }
+  function uiJa() { return document.documentElement.getAttribute('data-ui-lang') === 'ja'; }
+  function T(zh, ja) { return uiJa() ? ja : zh; }
   function norm(s) { return String(s || '').replace(/\s+/g, ''); }
   function readerLang() {
     return document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja';
@@ -4849,9 +4663,19 @@ window.STUDY = STUDY;
   function bookName() {
     return (document.body && document.body.getAttribute('data-book')) || document.title || '';
   }
+  function bookBlocksSafe() {
+    try { return typeof bookBlocks === 'function' ? bookBlocks() : []; } catch (e) { return []; }
+  }
+  function blockById(id) { return id ? document.getElementById(id) : null; }
+  function textOf(el) {
+    if (!el) return '';
+    var c = el.cloneNode(true);
+    try { c.querySelectorAll('rt, rp').forEach(function (n) { n.parentNode.removeChild(n); }); } catch (e) { }
+    return String(c.textContent || '').replace(/\s+/g, ' ').trim();
+  }
   function blockItems(el) {
     if (!el || typeof TTS === 'undefined' || !TTS || !TTS.blockRange) return [];
-    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
+    var blocks = bookBlocksSafe();
     var i = blocks.indexOf(el);
     if (i < 0) return [];
     try {
@@ -4860,55 +4684,48 @@ window.STUDY = STUDY;
     } catch (e) { return []; }
   }
   function viewportBlock() {
-    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
-    for (var i = 0; i < blocks.length; i++) {
+    var blocks = bookBlocksSafe();
+    var i;
+    for (i = 0; i < blocks.length; i++) {
       var el = blocks[i];
       if (el.tagName !== 'P') continue;
       var r = el.getBoundingClientRect();
       if (r.bottom > 80 && r.top < innerHeight - 140) return el;
     }
-    for (var j = 0; j < blocks.length; j++) {
-      var rr = blocks[j].getBoundingClientRect();
-      if (rr.bottom > 80 && rr.top < innerHeight - 140) return blocks[j];
+    for (i = 0; i < blocks.length; i++) {
+      var rr = blocks[i].getBoundingClientRect();
+      if (rr.bottom > 80 && rr.top < innerHeight - 140) return blocks[i];
     }
     return blocks[0] || null;
   }
-  function blockById(id) {
-    return id ? document.getElementById(id) : null;
-  }
-  function pickBlock(opts) {
-    opts = opts || {};
-    var inf = info();
-    var sel = opts.sel || null;
-    if (sel && sel.block) {
-      var se = blockById(sel.block);
-      if (se) return se;
+  function findBlockFor(text) {
+    var want = norm(text);
+    if (!want) return null;
+    var blocks = bookBlocksSafe();
+    var k, kk;
+    for (k = 0; k < blocks.length; k++) {
+      if (blocks[k].tagName !== 'P') continue;
+      if (norm(textOf(blocks[k])).indexOf(want) >= 0) return blocks[k];
     }
-    if (opts.block) {
-      var oe = blockById(opts.block);
-      if (oe) return oe;
+    var head = want.slice(0, 12);
+    if (head.length >= 4) {
+      for (kk = 0; kk < blocks.length; kk++) {
+        if (blocks[kk].tagName !== 'P') continue;
+        if (norm(textOf(blocks[kk])).indexOf(head) >= 0) return blocks[kk];
+      }
     }
-    if (inf.open && inf.block) {
-      var ie = blockById(inf.block);
-      if (ie) return ie;
-    }
-    var hl = document.querySelector('.tts-hl');
-    if (hl && hl.closest) {
-      var he = hl.closest('p, h2');
-      if (he) return he;
-    }
-    return viewportBlock();
+    return null;
   }
   function findSentenceIdx(items, text) {
     var want = norm(text);
-    if (!want) return -1;
+    if (!want || !items || !items.length) return -1;
     var k;
     for (k = 0; k < items.length; k++) {
-      var t = norm(items[k].text);
-      if (t === want) return k;
+      if (norm(items[k].text) === want) return k;
     }
     for (k = 0; k < items.length; k++) {
       var tt = norm(items[k].text);
+      if (!tt) continue;
       if (tt.indexOf(want) >= 0 || want.indexOf(tt) >= 0) return k;
     }
     var head = want.slice(0, 12);
@@ -4919,53 +4736,148 @@ window.STUDY = STUDY;
     }
     return -1;
   }
-  function translationOf(el) {
-    if (!el || typeof READER_ZH === 'undefined' || !READER_ZH || !READER_ZH.translationOf) return '';
-    try { return READER_ZH.translationOf(el) || ''; } catch (e) { return ''; }
+  function neighborParaItem(blockEl, dir) {
+    var blocks = bookBlocksSafe();
+    var bi = blockEl ? blocks.indexOf(blockEl) : -1;
+    if (bi < 0) return null;
+    for (var i = bi + dir; i >= 0 && i < blocks.length; i += dir) {
+      var el = blocks[i];
+      if (el.tagName !== 'P') continue;
+      var its = blockItems(el);
+      if (!its.length) continue;
+      return dir < 0 ? its[its.length - 1] : its[0];
+    }
+    return null;
+  }
+  /* 阅读顺序里的相邻句；段首 / 段尾跨到上一段最后一句 / 下一段第一句 */
+  function adjacent(blockEl, items, idx) {
+    if (idx < 0 || !items || !items.length) return { before: '', after: '' };
+    var before = (idx > 0 && items[idx - 1]) ? items[idx - 1].text : '';
+    var after = (idx + 1 < items.length && items[idx + 1]) ? items[idx + 1].text : '';
+    if (!before) {
+      var pv = neighborParaItem(blockEl, -1);
+      if (pv && pv.text) before = pv.text;
+    }
+    if (!after) {
+      var nx = neighborParaItem(blockEl, 1);
+      if (nx && nx.text) after = nx.text;
+    }
+    return { before: before || '', after: after || '' };
+  }
+  function rz() { return (typeof READER_ZH !== 'undefined' && READER_ZH) ? READER_ZH : null; }
+  /* 当前句译文：READER_ZH.sentenceInfo（单句段回退 data-tr；多句段只取句级缓存，绝不取整段译文） */
+  function sentenceTranslation(blockEl, sentence, idx, total) {
+    var z = rz();
+    if (!z || !z.sentenceInfo || !blockEl || !sentence) return '';
+    try {
+      var inf = z.sentenceInfo(blockEl, sentence, idx < 0 ? 0 : idx, total || 1);
+      return inf ? String(inf.tr || inf.baseTr || '') : '';
+    } catch (e) { return ''; }
+  }
+  /* 讲解只在它的句索引 === 目标句索引时才带；找不回索引就省略，不按位置猜 */
+  function explanationMatch(items, idx, inf) {
+    if (idx < 0 || !inf || !inf.explanation) return { text: '', forIdx: null };
+    var ei = findSentenceIdx(items, inf.sentence || '');
+    if (ei < 0 || ei !== idx) return { text: '', forIdx: null };
+    return { text: String(inf.explanation), forIdx: ei };
+  }
+  function liveSel() {
+    if (typeof EXPLAIN === 'undefined' || !EXPLAIN || !EXPLAIN.selection) return null;
+    var s = EXPLAIN.selection();
+    if (!s) return null;
+    var raw = s.text || s.sentence || '';
+    var t = String(raw).replace(/\s+/g, ' ').trim();
+    if (t.length < 2) return null;
+    return { text: t, block: s.block || '' };
+  }
+  function resolveTarget(opts) {
+    opts = opts || {};
+    var inf = info();
+    var text = '';
+    var blockEl = null;
+    if (opts.sentence) {
+      text = String(opts.sentence);
+      blockEl = blockById(opts.block) || findBlockFor(text);
+    } else if (inf.open && inf.sentence) {
+      text = String(inf.sentence);
+      blockEl = blockById(inf.block) || findBlockFor(text);
+    } else if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && document.querySelector('.tts-hl')) {
+      var it = TTS.currentItem();
+      if (it && it.text) {
+        text = String(it.text);
+        blockEl = it.el || findBlockFor(text);
+      }
+    }
+    if (!text) {
+      var vb = viewportBlock();
+      var vi = vb ? blockItems(vb) : [];
+      if (vi.length) {
+        return { blockEl: vb, items: vi, idx: 0, sentence: vi[0].text, raw: vi[0].text, located: true };
+      }
+      var rawv = vb ? textOf(vb) : '';
+      return { blockEl: vb, items: vi, idx: -1, sentence: rawv, raw: rawv, located: false };
+    }
+    if (!blockEl) blockEl = viewportBlock();
+    var items = blockItems(blockEl);
+    var si = findSentenceIdx(items, text);
+    if (si < 0) {
+      var fb = findBlockFor(text);
+      if (fb && fb !== blockEl) {
+        var fits = blockItems(fb);
+        var fi = findSentenceIdx(fits, text);
+        if (fi >= 0) { blockEl = fb; items = fits; si = fi; }
+      }
+    }
+    if (si >= 0) {
+      return { blockEl: blockEl, items: items, idx: si, sentence: items[si].text, raw: text, located: true };
+    }
+    return { blockEl: blockEl, items: items, idx: -1, sentence: text, raw: text, located: false };
+  }
+  function selectionTarget(sel) {
+    var inf = info();
+    var blockEl = blockById(sel.block) || findBlockFor(sel.text) || viewportBlock();
+    var items = blockItems(blockEl);
+    var at = findSentenceIdx(items, sel.text);
+    if (at < 0 && inf.open && inf.sentence) at = findSentenceIdx(items, inf.sentence);
+    if (at >= 0) {
+      return { blockEl: blockEl, items: items, idx: at, sentence: items[at].text, raw: sel.text, located: true };
+    }
+    return { blockEl: blockEl, items: items, idx: -1, sentence: sel.text, raw: sel.text, located: false };
+  }
+  function anchorUrl(blockEl, idx, located) {
+    var bid = (blockEl && blockEl.id) || '';
+    var keep = [];
+    try {
+      new URLSearchParams(location.search).forEach(function (v, k) {
+        if (k !== 'ab' && k !== 'asent') keep.push([k, v]);
+      });
+    } catch (e) { }
+    if (located && idx >= 0 && bid) {
+      keep.push(['ab', bid]);
+      keep.push(['asent', String(idx)]);
+    }
+    var qs = keep.length
+      ? '?' + keep.map(function (p) { return encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1]); }).join('&')
+      : '';
+    return location.pathname + qs + (bid ? '#' + bid : '');
   }
   function buildReaderCtx(scope, opts) {
     opts = opts || {};
     var inf = info();
-    var sel = opts.sel || null;
+    var sel = scope === 'sel' ? (opts.sel || liveSel()) : null;
     if (scope === 'sel' && !sel) scope = 'sent';
-    var blockEl = pickBlock(opts);
-    var items = blockItems(blockEl);
-    var blocks = typeof bookBlocks === 'function' ? bookBlocks() : [];
-    var bi = blockEl ? blocks.indexOf(blockEl) : -1;
-    var idx = 0;
-    var sentence = '';
-    var selIdx = 0;
-    var selSentence = '';
-    if (scope === 'sel') {
-      var at = findSentenceIdx(items, sel.text);
-      if (at < 0) at = findSentenceIdx(items, opts.sentence || inf.sentence || '');
-      selIdx = at >= 0 ? at : 0;
-      idx = selIdx;
-      selSentence = items[selIdx] ? items[selIdx].text : (sel.text || inf.sentence || '');
-      sentence = selSentence;
-    } else if (scope === 'para') {
-      var anchor = opts.sentence || inf.sentence || '';
-      var pi = anchor ? findSentenceIdx(items, anchor) : -1;
-      idx = pi >= 0 ? pi : 0;
-      sentence = items.map(function (it) { return it.text; }).join('') || anchor;
-    } else {
-      var target = opts.sentence || inf.sentence || '';
-      if (!target && typeof TTS !== 'undefined' && TTS && TTS.currentItem) {
-        var cur = TTS.currentItem();
-        if (cur && cur.text) target = cur.text;
-      }
-      var si = findSentenceIdx(items, target);
-      idx = si >= 0 ? si : 0;
-      sentence = items[idx] ? items[idx].text : target;
-    }
-    var before = (scope !== 'para' && idx > 0 && items[idx - 1]) ? items[idx - 1].text : '';
-    var after = (scope !== 'para' && items[idx + 1]) ? items[idx + 1].text : '';
-    var sentences = items.map(function (it) { return { text: it.text, tr: '' }; });
-    if (!sentences.length && sentence) sentences = [{ text: sentence, tr: '' }];
-    var url = location.pathname + location.search + (blockEl && blockEl.id ? '#' + blockEl.id : '');
+    var t = scope === 'sel' ? selectionTarget(sel) : resolveTarget(opts);
+    var items = t.items || [];
+    var idx = t.idx;
+    var located = !!t.located;
+    var adj = located ? adjacent(t.blockEl, items, idx) : { before: '', after: '' };
+    var tr = located ? sentenceTranslation(t.blockEl, t.sentence, idx, items.length || 1) : '';
+    var ex = explanationMatch(items, idx, inf);
+    var blocks = bookBlocksSafe();
+    var bi = t.blockEl ? blocks.indexOf(t.blockEl) : -1;
     var bAttr = function (k) { return (document.body && document.body.getAttribute(k)) || ''; };
     return {
-      v: 1, src: 'reader',
+      v: 1, src: 'reader', scope: scope,
       book: bookName(),
       author: bAttr('data-book-author'),
       genre: bAttr('data-book-genre') || '小说',
@@ -4974,16 +4886,17 @@ window.STUDY = STUDY;
       materialId: bAttr('data-book-slug'),
       paraNo: bi >= 0 ? bi + 1 : 0,
       paraCount: blocks.length,
-      scope: scope,
-      idx: idx,
-      sentence: sentence,
-      translation: translationOf(blockEl),
-      before: before,
-      after: after,
-      sentences: sentences,
-      sel: scope === 'sel' ? { text: sel.text, idx: selIdx, sentence: selSentence } : null,
-      explanation: inf.open ? (inf.explanation || '') : '',
-      url: url,
+      located: located,
+      idx: located ? idx : -1,
+      sentence: t.sentence || '',
+      raw: t.raw || t.sentence || '',
+      translation: tr || '',
+      before: adj.before || '',
+      after: adj.after || '',
+      explanation: ex.text || '',
+      explanationFor: ex.forIdx,
+      sel: scope === 'sel' ? { text: sel.text, idx: located ? idx : -1, sentence: t.sentence || sel.text } : null,
+      url: anchorUrl(t.blockEl, idx, located),
       lang: readerLang()
     };
   }
@@ -4994,94 +4907,104 @@ window.STUDY = STUDY;
     } catch (e) { }
     location.href = ASSIST_URL;
   }
-  function goReader(scope, opts) {
-    navigate(buildReaderCtx(scope, opts || {}));
+  function goReader(scope, opts) { navigate(buildReaderCtx(scope, opts || {})); }
+  function goSent(opts) { goReader('sent', opts || {}); }
+  function goSel() {
+    var s = liveSel();
+    if (!s) return;
+    goReader('sel', { sel: s });
   }
-  function goAuto() {
-    var sel = selForClick();
-    if (sel) { goReader('sel', { sel: sel }); pendingSel = null; return; }
-    goClusterOrPanel();
-    pendingSel = null;
-  }
-  function goClusterOrPanel() {
-    var inf = info();
-    if (inf.open && inf.sentence) {
-      goReader('sent', { sentence: inf.sentence, block: inf.block });
-      return;
+  function goListen() {
+    var api = window.__listenAssist;
+    var ctx = api && api.context ? api.context(true) : null;
+    if (ctx && (ctx.src === 'listen' || ctx.scope === 'cue')) {
+      ctx.explanationFor = (ctx.cue && typeof ctx.cue.index === 'number') ? ctx.cue.index : null;
     }
-    if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && document.querySelector('.tts-hl')) {
-      var it = TTS.currentItem();
-      if (it && it.text) {
-        goReader('sent', { sentence: it.text, block: it.el && it.el.id ? it.el.id : '' });
-        return;
-      }
-    }
-    goReader('sent', {});
+    navigate(ctx);
   }
-  function goPara() {
-    var inf = info();
-    var sel = liveSel();
-    if (inf.open && inf.block) {
-      goReader('para', { block: inf.block, sentence: inf.sentence, sel: sel });
-      return;
-    }
-    goReader('para', { sel: sel, sentence: inf.sentence });
-  }
-  function uiJa() {
-    return document.documentElement.getAttribute('data-ui-lang') === 'ja';
-  }
-  function updateHandoff() {
-    var go = document.getElementById('askGo');
-    if (!go || !document.getElementById('studyPanel')) return;
-    var inf = info();
-    if (!inf.open) return;
-    var sel = liveSel();
-    var lead = document.getElementById('askLead');
-    if (sel) {
-      go.textContent = uiJa()
-        ? '選択範囲を聞く（' + sel.text.length + ' 字）→'
-        : '问选区（' + sel.text.length + ' 字）→';
-      if (lead) lead.textContent = uiJa()
-        ? '選んだ文字と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
-        : '把选中的文字和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
+
+  /* 回原处：阅读页按 ?ab=<段>&asent=<句>#<段> 高亮那一句并滚到附近（TTS 光标同步）。
+     浏览器跳到 #段 会晚于 DOMContentLoaded，所以 load / 稍后再校准一次，保证那一句在视口里。 */
+  var anchorDone = false;
+  function restoreAnchor(force) {
+    if (anchorDone && !force) return;
+    var p;
+    try { p = new URLSearchParams(location.search); } catch (e) { return; }
+    var ab = p.get('ab');
+    var idx = parseInt(p.get('asent'), 10);
+    if (!ab || !(idx >= 0)) return;
+    var blockEl = blockById(ab);
+    if (!blockEl) return;
+    var items = blockItems(blockEl);
+    var it = items[idx];
+    if (!it) return;
+    anchorDone = true;
+    try {
+      if (typeof TTS !== 'undefined' && TTS && TTS.setCursor) TTS.setCursor(it.i);
+    } catch (e) { }
+    var hls = blockEl.querySelectorAll ? blockEl.querySelectorAll('.tts-hl') : [];
+    for (var h = 0; h < hls.length; h++) hls[h].classList.add('as-hit');
+    var first = hls.length ? hls[0] : null;
+    if (first && first.scrollIntoView) {
+      try { first.scrollIntoView({ block: 'center' }); } catch (e2) { }
     } else {
-      go.textContent = uiJa() ? 'この文について聞く →' : '问这句 →';
-      if (lead) lead.textContent = uiJa()
-        ? 'この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。'
-        : '把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。';
+      try { blockEl.scrollIntoView({ block: 'center' }); } catch (e3) { }
     }
   }
 
-  /* 精听页：上下文由 listen_page.py 的 window.__listenAssist.context 组装 */
-  function goListen(withExplain) {
-    var api = window.__listenAssist;
-    var ctx = api && api.context ? api.context(withExplain) : null;
-    navigate(ctx);
+  /* 选区入口只在显式点「问选区（N 字）」时生效；底栏「助手」不读残留选区 */
+  var selBtn = null;
+  function updateSelBtn() {
+    if (!selBtn) return;
+    var s = liveSel();
+    if (!s) {
+      selBtn.hidden = true;
+      selBtn.textContent = '';
+      return;
+    }
+    selBtn.textContent = T('问选区（' + s.text.length + ' 字）', '選択範囲を聞く（' + s.text.length + ' 字）');
+    selBtn.hidden = false;
+  }
+  function ensureSelBtn() {
+    if (selBtn) return selBtn;
+    selBtn = document.createElement('button');
+    selBtn.type = 'button';
+    selBtn.id = 'askSel';
+    selBtn.className = 'as-ask-sel';
+    selBtn.hidden = true;
+    selBtn.addEventListener('pointerdown', function (ev) { ev.preventDefault(); });
+    selBtn.addEventListener('click', function (ev) { ev.preventDefault(); goSel(); });
+    document.body.appendChild(selBtn);
+    return selBtn;
   }
 
   /* ---------- 绑定 ---------- */
   var isListen = document.body.classList.contains('ls-page') || !!document.getElementById('lsList');
   if (isListen) {
-    var lgo = document.getElementById('askGo');
-    if (lgo) lgo.addEventListener('click', function (ev) { ev.preventDefault(); goListen(true); });
     var lassist = document.getElementById('lsAssist');
-    if (lassist) lassist.addEventListener('click', function () { goListen(false); });
+    if (lassist) lassist.addEventListener('click', goListen);
     return;
   }
 
-  window.__readerAssist = { go: function (kind) { if (kind === 'para') goPara(); else goAuto(); }, updateHandoff: updateHandoff };
+  window.__readerAssist = {
+    go: function (opts) { goSent((opts && typeof opts === 'object') ? opts : {}); },
+    goSel: function () { goSel(); },
+    updateHandoff: function () { }
+  };
   var rc = document.getElementById('rcAssist');
-  if (rc) rc.addEventListener('click', goAuto);
-
-  document.addEventListener('pointerdown', function (ev) {
-    var t = ev.target && ev.target.closest ? ev.target.closest('#askGo, #rcAssist') : null;
-    if (!t) return;
-    pendingSel = liveSel();
-  }, true);
-
+  if (rc) rc.addEventListener('click', function (ev) { ev.preventDefault(); goSent(); });
+  ensureSelBtn();
+  var raf = 0;
+  document.addEventListener('selectionchange', function () {
+    if (raf) return;
+    raf = requestAnimationFrame(function () { raf = 0; updateSelBtn(); });
+  });
+  updateSelBtn();
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', updateHandoff);
+    document.addEventListener('DOMContentLoaded', function () { restoreAnchor(); });
   } else {
-    updateHandoff();
+    restoreAnchor();
   }
+  window.addEventListener('load', function () { restoreAnchor(true); });
+  setTimeout(function () { restoreAnchor(true); }, 140);
 })();

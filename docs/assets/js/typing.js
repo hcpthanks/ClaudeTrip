@@ -66,7 +66,7 @@
   function quotaExhausted() {
     var limit = S.quota.limit || 10;
     setQuota({ used: limit, limit: limit, left: 0 });
-    setHint(T("今天的打字练习次数用完了，明天再来。", "今日の練習回数を使い切りました。また明日。"), "warn");
+    setHint(T("今天的练习次数用完了，明天再来。", "今日の練習回数を使い切りました。また明日。"), "warn");
   }
   function fmtClock(ms) {
     var sec = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -469,6 +469,9 @@
     var q = S.queue;
     if (q && q.items && q.items.length) {
       if (q.kind === "set") {
+        /* R5：手写临摹没有判分结果；点「像，下一句」算完成本句，不记成跳过 */
+        var cur = q.items[q.pos || 0];
+        if (cur && S.form === "hand" && q.results[cur.id] === undefined && TS) TS.record(cur, false);
         if ((q.pos || 0) + 1 >= q.items.length) {
           if (TS) TS.showSummary();
           return;
@@ -532,7 +535,13 @@
   function onKeyDown(e) {
     if (e.key === "Escape" || e.key === "Esc") {
       if (e.isComposing || S.composing) return;
-      if (S.pickerOpen) { e.preventDefault(); closePicker(); return; }
+      if (S.pickerOpen) {
+        e.preventDefault();
+        closePicker();
+        /* R4：Esc 关掉选择器后回到可用状态（空态 + 选练习按钮），不留白页 */
+        if (!S.current) showEmpty(T("选一句开始。", "一文を選んでください。"), true);
+        return;
+      }
       if (S.current) { e.preventDefault(); startItem(S.current, !!S.queue); return; }
     }
     if (S.pickerOpen) return;

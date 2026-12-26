@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../assets/css/browser-tip.css">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -310,7 +310,7 @@ document.documentElement.classList.add('jp-full');
   <div class="dock-group dock-study" role="group" data-zh-aria-label="学习动作" data-ja-aria-label="学習">
     <button type="button" class="dock-act" id="rcTrans" aria-pressed="false" data-zh-title="显示 / 隐藏译文，并翻译当前段" data-ja-title="訳の表示・非表示と今の段落の翻訳"><span data-zh>译文</span><span data-ja>訳</span></button>
     <button type="button" class="dock-act" id="rcStudy" aria-pressed="false" data-zh-title="精读这一句：译文、讲解、练这句" data-ja-title="この文を精読：訳・解説・練習"><span data-zh>精读</span><span data-ja>精読</span></button>
-    <button type="button" class="dock-act" id="rcAssist" data-zh-title="双语助手：带上这一句去提问" data-ja-title="バイリンガルアシスタント：この文を持って質問"><span data-zh>助手</span><span data-ja>アシスタント</span></button>
+    <button type="button" class="dock-act dock-assist" id="rcAssist" data-zh-title="带当前句问：带上这一句去问助手" data-ja-title="この文を聞く：この文を持ってアシスタントに質問"><span data-zh>助手<span class="dock-assist-sub"> · 带当前句问</span></span><span data-ja>アシスタント<span class="dock-assist-sub">・この文を聞く</span></span></button>
     <button type="button" class="dock-act" id="rcType" data-zh-title="用这一句练这句" data-ja-title="この文で練習"><span data-zh>练这句</span><span data-ja>この文を練習</span></button>
     <button type="button" class="dock-gear tool-gear" id="toolGear" data-zh-aria-label="打开阅读设置" data-ja-aria-label="読む設定を開く" data-zh-title="阅读设置" data-ja-title="読む設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button>
   </div>
@@ -420,11 +420,7 @@ document.documentElement.classList.add('jp-full');
       <p class="tts-tip tts-wide" data-zh="拖选文字 = 设范围；或点「设起点 / 设终点」再点正文句子。电脑上 Shift+点击 = 设终点。" data-ja="本文をドラッグすると範囲指定。または「始点 / 終点」を押して本文の文をクリック。PCでは Shift+クリック＝終点。"></p>
     </section>
     <section class="tsg">
-      <h4><span data-zh>译名与连接</span><span data-ja>訳名と接続</span></h4>
-      <div class="ts-row ts-wide">
-        <label><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></label>
-        <button type="button" class="ts-btn" id="setGlossary"><span data-zh>打开译名表</span><span data-ja>開く</span></button>
-      </div>
+      <h4><span data-zh>连接</span><span data-ja>接続</span></h4>
 <a class="tool-conn" id="aiConnBtn" href="../ai-settings.html" data-zh-aria-label="打开连接设置" data-ja-aria-label="接続設定を開く">
   <svg class="tool-conn-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5V7zM12 14v6"/></svg>
   <span class="tool-conn-t"><span data-zh>AI 连接</span><span data-ja>AI 接続</span></span>
@@ -452,7 +448,6 @@ document.documentElement.classList.add('jp-full');
     <p class="target-sentence" id="panelSentence"></p>
     <div class="rc-row" id="panelRead">
       <button type="button" class="link-btn-2" id="panelReadBtn"><span data-zh>核对读音</span><span data-ja>読みを確認</span></button>
-      <span class="rc-quota" id="panelReadQ" aria-live="polite"></span>
       <div class="rc-box" id="panelReadBox" hidden aria-live="polite"></div>
     </div>
     <div class="tr-card" id="panelTrCard">
@@ -476,19 +471,8 @@ document.documentElement.classList.add('jp-full');
       </div>
       <div class="explain-body" id="explainBody"></div>
     </section>
-    <section class="ask-handoff" id="studyHandoff" aria-labelledby="askTitle">
-      <div class="ask-head"><h3 id="askTitle"><span data-zh>还有没看懂的？</span><span data-ja>まだわからない？</span></h3><span class="ask-sub"><span data-zh>双语助手 · 免费 5 次/日 · 通票 100 次/日</span><span data-ja>バイリンガルアシスタント・無料1日5回・通票1日100回</span></span></div>
-      <p class="ask-lead" id="askLead"><span data-zh>把这一句和上面的讲解一起带过去，接着问语法、语气、例句或译法。</span><span data-ja>この文と上の解説を一緒に持っていって、文法やニュアンス、例文、訳し方を続けて聞けます。</span></p>
-      <div class="ask-acts-row">
-        <a class="ask-go" id="askGo" href="./assistant.html"><span data-zh>问这句 →</span><span data-ja>この文について聞く →</span></a>
-      </div>
-      <p class="ask-note"><span data-zh>助手只看到你带过去的内容，不检索整本书。</span><span data-ja>アシスタントが見るのは持っていった内容だけ。本全体は検索しません。</span></p>
-    </section>
   </div>
   <footer class="panel-foot">
-    <div class="foot-main">
-      <button type="button" class="foot-link" id="panelGlossary"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></button>
-    </div>
     <p class="foot-quota" id="panelQuota"></p>
   </footer>
 </aside>
@@ -496,7 +480,7 @@ document.documentElement.classList.add('jp-full');
 <div class="overlay" id="studyOverlay" hidden></div>
 <section class="dialog dialog-sm" id="dlgRewrite" role="dialog" aria-modal="true" aria-labelledby="rewriteTitle" hidden>
   <header class="dlg-head">
-    <div><h3 id="rewriteTitle"><span data-zh>改写译文</span><span data-ja>訳を書き換える</span></h3><p class="dlg-sub"><span data-zh>只保存在这台设备，不改站方译文</span><span data-ja>この端末にだけ保存します。サイトの訳は変えません</span></p></div>
+    <div><h3 id="rewriteTitle"><span data-zh>改写</span><span data-ja>書き換え</span></h3><p class="dlg-sub"><span data-zh>只保存在这台设备，不改站方译文</span><span data-ja>この端末にだけ保存します。サイトの訳は変えません</span></p></div>
     <button type="button" class="x-btn" data-close="dlgRewrite" aria-label="关闭">✕</button>
   </header>
   <div class="dlg-body">
@@ -508,22 +492,6 @@ document.documentElement.classList.add('jp-full');
       <button type="button" class="btn primary" id="rewriteSave"><span data-zh>保存（只在本机）</span><span data-ja>保存（この端末のみ）</span></button>
       <button type="button" class="btn" id="rewriteReset"><span data-zh>恢复站方译文</span><span data-ja>元の訳に戻す</span></button>
       <span class="status" id="rewriteStatus"></span>
-    </div>
-  </div>
-</section>
-<section class="dialog dialog-gloss" id="dlgGlossary" role="dialog" aria-modal="true" aria-labelledby="glossaryTitle" hidden>
-  <header class="dlg-head">
-    <div><h3 id="glossaryTitle"><span data-zh>译名表（本书）</span><span data-ja>訳名表（この本）</span></h3><p class="dlg-sub" id="glossarySub"></p></div>
-    <button type="button" class="x-btn" data-close="dlgGlossary" aria-label="关闭">✕</button>
-  </header>
-  <div class="dlg-body">
-    <p class="hint" style="margin-top:0">AI 翻译按这张表；显示已有译文时也按它替换。旧版的「我的术语」和「译名约定」会并到这里。</p>
-    <div id="glossaryRows"></div>
-    <button type="button" class="btn ghost sm" id="glossaryAdd">＋ 添加一行</button>
-    <div class="dlg-actions">
-      <button type="button" class="btn primary" id="glossarySave"><span data-zh>保存（只在本机）</span><span data-ja>保存（この端末のみ）</span></button>
-      <button type="button" class="btn" id="glossaryReset"><span data-zh>恢复默认</span><span data-ja>既定に戻す</span></button>
-      <span class="status" id="glossaryStatus"></span>
     </div>
   </div>
 </section>
@@ -994,32 +962,12 @@ document.documentElement.classList.add('jp-full');
 <p class="provenance">底本：「新編　銀河鉄道の夜」新潮文庫、新潮社<br>1989（平成元）年6月15日発行<br>1994（平成6）年6月5日13刷<br>底本の親本：「新修宮沢賢治全集　第十二巻」筑摩書房<br>1980（昭和55）年1月<br>入力：中村隆生、野口英司<br>青空文库 · <a href="https://www.aozora.gr.jp/cards/000081/card456.html" target="_blank" rel="noopener">作品カード</a></p>
 </main>
 
-<div class="gate" id="jpGate" hidden>
-  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpGateTitle">
-    <button class="gate-x" type="button" id="jpGateX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-    <p class="gate-kicker" data-zh="通票 · 两年" data-ja="定期券・2年"></p>
-    <h2 id="jpGateTitle" data-zh="换一张通票，这趟车随便坐。" data-ja="定期券に替えると、この列車はどこまでも。"></h2>
-    <p class="gate-lead" data-zh="读书和朗读一直开着，不收费。通票把 AI 讲解与翻译的每日次数放大十倍，为期两年。" data-ja="読書と朗読はずっと開いています。無料です。定期券は AI 解説と翻訳の一日の回数を十倍にします。二年間。"></p>
-    <div class="gate-price"><b>¥100</b><span data-zh="两年 · 全站所有书" data-ja="2年・すべての本"></span></div>
-    <ul class="gate-list">
-      <li data-zh="AI 讲解：每天十次，通票一百次" data-ja="AI 解説は一日十回、定期券なら百回"></li>
-      <li data-zh="AI 翻译：每天六十次，通票六百次" data-ja="AI 翻訳は一日六十回、定期券なら六百回"></li>
-      <li data-zh="看过的句子会缓存，重看不占次数" data-ja="一度見た文はキャッシュされ、回数を消費しません"></li>
-      <li data-zh="两年之内，全站的书都一样" data-ja="二年間、すべての本が同じように"></li>
-    </ul>
-    <a class="gate-cta cta-on" href="./pay.html" id="jpGatePay" data-zh="去开通通票" data-ja="定期券を開通する"></a>
-    <button class="gate-alt" type="button" id="jpGateLogin" data-zh="还没登记？先登记，开精读" data-ja="まだ登録していない？まず登録で精読"></button>
-    <button class="gate-alt" type="button" id="jpGateLater" data-zh="今天先算了" data-ja="今日はやめておく"></button>
-    <p class="gate-note" data-zh="扫码付款后提交订单，站长核对后开通，通常 24 小时内。通票不含 AI 音色。" data-ja="支払い後に注文を送信。確認後、通常二十四時間以内に開通します。AI音声は含みません。"></p>
-  </div>
-</div>
-
 <div class="gate" id="jpRemind" hidden>
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpRemindTitle">
     <button class="gate-x" type="button" id="jpRemindX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
     <p class="gate-kicker" data-zh="第三十分钟" data-ja="三十分経過"></p>
     <h2 id="jpRemindTitle" data-zh="已经坐了半小时了。" data-ja="もう三十分乗っています。"></h2>
-    <p class="gate-lead" data-zh="读了半小时了。要不要把 AI 讲解和翻译的次数放大十倍。" data-ja="三十分読みました。AI 解説と翻訳の回数を十倍にしますか。"></p>
+    <p class="gate-lead" data-zh="读了半小时了。通票：讲解 100 · 翻译 600 · 读音核对 200 · 助手 100 · 练习台 1000 句/日，两年有效。" data-ja="三十分読みました。定期券：解説 100・翻訳 600・読み確認 200・アシスタント 100・練習台 1000 文/日、二年有効。"></p>
     <button class="gate-cta cta-on" type="button" id="jpRemindPay" data-zh="看看通票" data-ja="定期券を見る"></button>
     <button class="gate-alt" type="button" id="jpRemindLater" data-zh="再读一会儿" data-ja="もう少し読む"></button>
   </div>
@@ -1028,9 +976,9 @@ document.documentElement.classList.add('jp-full');
 <div class="gate" id="jpAuth" hidden>
   <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
     <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
-    <p class="gate-kicker" data-zh="登记" data-ja="登録"></p>
-    <h2 id="jpAuthTitle" data-zh="登记之后，精读就开出来了。" data-ja="登録すると、精読が使えます。"></h2>
-    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登记只是多一个精读。" data-ja="無料です。朗読も読書も時間制限なし。登録は、精読がひとつ増えるだけ。"></p>
+    <p class="gate-kicker" data-zh="登录" data-ja="ログイン"></p>
+    <h2 id="jpAuthTitle" data-zh="登录之后，精读就开出来了。" data-ja="ログインすると、精読が使えます。"></h2>
+    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登录只是多一个精读。" data-ja="無料です。朗読も読書も時間制限なし。ログインは、精読がひとつ増えるだけ。"></p>
     <p class="gate-lead gate-expired" id="jpAuthExpired" hidden data-zh="今日的额度已耗尽，唯有书卷，仍可相伴。" data-ja="今日の枠は尽きました。書物だけは、そばに残ります。"></p>
     <div class="auth-field">
       <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>
@@ -1044,7 +992,7 @@ document.documentElement.classList.add('jp-full');
     <button class="auth-btn" type="button" id="authSend" data-zh="发送验证码" data-ja="認証コードを送る"></button>
     <button class="auth-btn" type="button" id="authLogin" hidden data-zh="登录" data-ja="ログイン"></button>
     <p class="gate-note" data-zh="收不到的话，先看垃圾邮件。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。" data-ja="届かないときは迷惑メールも見てください。携帯キャリアのメールは海外メールを弾くことがあります。Gmailかパソコンのメールがおすすめです。"></p>
-    <button class="auth-quiet" type="button" id="authSkip" data-zh="先不登记，继续读" data-ja="登録せずに読む"></button>
+    <button class="auth-quiet" type="button" id="authSkip" data-zh="先不登录，继续读" data-ja="ログインせずに読む"></button>
   </div>
 </div>
 

@@ -1,4 +1,4 @@
-/* W87 打字页错题本（T5）+ W89 云端错题合并（S4）：本机记录、按错次 / 时间排序、
+/* W87 打字页错题（T5）+ W89 云端错题合并（S4）：本机记录、按错次 / 时间排序、
    队列循环、临时题复原；登录后合并 /typing/progress 的 wrong（不改本机 n）。
    依赖 host：state / t / readJSON / writeJSON / key / adhoc / startItem / submitAttempt。 */
 (function (root) {
@@ -161,7 +161,7 @@
       var meta = document.createElement("span");
       meta.className = "ty-wrong-meta";
       if (e.due) {
-        meta.textContent = T("该重练 · 盒 " + (e.due.box || 1), "復習どき · 箱 " + (e.due.box || 1));
+        meta.textContent = T("该重练", "復習どき");
       } else if (e.cloud) {
         meta.textContent = T("云端 · 错 " + (e.rec.cloudN || 0) + " 次", "クラウド · 誤 " + (e.rec.cloudN || 0) + " 回");
       } else {

@@ -373,16 +373,32 @@ html.theme-dark .ls-imp-box{background:var(--paper-2)}
 }
 
 
-/* W106 首页练习区（日文书库 index.html / 中文书库 cn.html 共用，对齐 units-head 节奏） */
+/* W108 首页练习区（日文书库 index.html / 中文书库 cn.html 共用）：静态样例卡，无 iframe / 输入框 / 脚本 */
 .practice-home{padding:clamp(20px,2.6vw,30px) 0 clamp(18px,2.4vw,26px);border-bottom:1px solid var(--line)}
-.ph-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 12px}
-.ph-head h2{margin:0;font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.3}
-.ph-more{margin-left:auto;font-size:14px;color:var(--accent);text-decoration:none;white-space:nowrap}
-.ph-more:hover{text-decoration:underline}
-@media (pointer:coarse),(max-width:720px){.ph-more{display:inline-flex;align-items:center;min-height:44px}}
-.ph-card{border:1px solid var(--line);border-radius:18px;background:var(--paper-2);padding:6px 8px 8px}
-.ph-frame{width:100%;border:0;display:block;background:transparent;min-height:150px}
-@media (max-width:720px){
-  .ph-head h2{font-size:22px}
+.ph-card{border:1px solid var(--line);border-radius:18px;background:var(--paper-2);padding:16px 20px;
+  box-shadow:0 6px 18px rgba(60,45,20,.05)}
+.ph-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.ph-tag{border:1px solid var(--line-strong);background:var(--paper);border-radius:999px;padding:2px 11px;
+  font-size:14px;line-height:1.5;color:var(--ink-soft);white-space:nowrap}
+.ph-tag.is-on{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+.ph-note{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap}
+.ph-sent{margin:0 0 6px;font-family:var(--serif);font-size:clamp(19px,2.4vw,24px);line-height:1.7;
+  letter-spacing:.01em;overflow-wrap:anywhere}
+.ph-kana,.ph-pinyin{margin:0 0 4px;font-size:15px;line-height:1.8;color:var(--ink-soft);letter-spacing:.03em;overflow-wrap:anywhere}
+.ph-roma{margin:0;font-size:14px;line-height:1.8;color:var(--muted);letter-spacing:.02em;overflow-wrap:anywhere}
+.ph-cta-row{display:flex;justify-content:flex-end;margin-top:14px}
+.ph-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;
+  border-radius:11px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.ph-cta:hover{background:var(--accent-strong)}
+html.theme-dark .ph-card{box-shadow:none}
+html.theme-dark .ph-cta{color:var(--paper-2)}
+@media (max-width:560px){
   .practice-home{padding:18px 0 20px}
+  .ph-card{padding:14px;border-radius:16px}
+  .ph-top{gap:6px}
+  .ph-note{margin-left:0;flex-basis:100%}
+  .ph-sent{font-size:19px;line-height:1.65}
+  .ph-kana,.ph-pinyin,.ph-roma{font-size:14px}
+  .ph-cta-row{justify-content:stretch}
+  .ph-cta{width:100%}
 }

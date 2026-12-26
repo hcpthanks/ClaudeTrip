@@ -91,7 +91,9 @@
     var st = S();
     var mode = (opts && opts.mode) || (st.lang === "ja" ? (st.whole ? "kana" : "romaji") : "direct");
     var inputText = opts && opts.input != null ? opts.input : typedText;
-    var strictErr = opts && opts.strictErrors != null ? opts.strictErrors : res.strictErrors;
+    /* R3：打错再改对时 input_text 只剩改对后的文本，错键次数必须走 strict_errors（Worker 计入 errors） */
+    var strictErr = (opts && opts.strictErrors != null) ? opts.strictErrors
+      : (res && res.strictErrors != null ? res.strictErrors : 0);
     var payload = {
       item_id: item.id,
       sentence_id: item.sentence_id,

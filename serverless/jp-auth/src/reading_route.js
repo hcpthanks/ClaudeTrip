@@ -386,7 +386,10 @@ async function verifyCore(ctx, req, opts) {
   });
   if (failed) {
     if (!admin) await deps.aiRelease(env, ctx.uid, ctx.day, 'reading');
-    const fallbackBlocks = arbitrateAll(req, lang, [], null, null, maxOptions, genre, false);
+    /* 降级也保留能推出的选项：已成功的模型读数继续参与仲裁（只剩一个模型时标为单模型），
+       全失败时仍按词典给候选；空 claimed 的块按原文逐句对齐。 */
+    const partialSame = sameModel || maps.length < plan.length;
+    const fallbackBlocks = arbitrateAll(req, lang, maps, null, null, maxOptions, genre, partialSame);
     return deps.json({
       ok: true, mode: resolved, requestedMode: requestedMode, degraded: true, degradedReason: failCode,
       cacheHit: false, remaining: admin ? undefined : Math.max(0, max - used),

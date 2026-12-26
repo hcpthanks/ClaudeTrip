@@ -366,6 +366,21 @@ test('中文 strict_errors 计入服务端错误与准确率', async () => {
   assert.equal(bad.status, 400);
 });
 
+test('日语 romaji / kana strict_errors 计入服务端错误与准确率（R3）', async () => {
+  const { env, deps } = setup();
+  const r = await saveTypingAttempt(env, 'u1', { ...GOOD, input_text: 'kanarazu', strict_errors: 2, idem_key: 'sr-1' }, deps);
+  assert.equal(r.ok, true);
+  assert.equal(env.rows[0].errors, 2);
+  assert.ok(env.rows[0].accuracy < 100, '打错又改对不能记 100 分');
+  const k = await saveTypingAttempt(env, 'u1', { ...GOOD, mode: 'kana', input_text: 'かならず', strict_errors: 2, idem_key: 'sr-2' }, deps);
+  assert.equal(k.ok, true);
+  assert.equal(env.rows[1].errors, 2);
+  assert.ok(env.rows[1].accuracy < 100, 'かな模式同样计入');
+  const clean = await saveTypingAttempt(env, 'u1', { ...GOOD, input_text: 'kanarazu', idem_key: 'sr-3' }, deps);
+  assert.equal(clean.accuracy, 100);
+  assert.equal(env.rows[2].errors, 0);
+});
+
 test('路由层：未登录缺设备 400，匿名可提交，登录限流 429 带 Retry-After 与 code', async () => {
   resetTypingSnapshotCache();
   const realFetch = globalThis.fetch;

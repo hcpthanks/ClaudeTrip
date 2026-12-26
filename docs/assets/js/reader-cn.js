@@ -387,11 +387,6 @@ function toggleTheme() {
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && document.body.classList.contains('tools-open')) closeSheet();
   });
-  const glossaryBtn = document.getElementById('setGlossary');
-  if (glossaryBtn) glossaryBtn.addEventListener('click', function () {
-    closeSheet();
-    if (window.STUDY && window.STUDY.openGlossary) window.STUDY.openGlossary();
-  });
   const connBtn = document.getElementById('aiConnBtn');
   if (connBtn) {
     const connMode = document.getElementById('aiConnMode');
@@ -688,7 +683,7 @@ const TTS = (() => {
       }
     } catch (e) { }
   })();
-  // 线上 AI 音色：短 id 由 Worker 映射；列表由 /tts/voices 下发（W26）。
+  // 线上 AI 人声：短 id 由 Worker 映射；列表由 /tts/voices 下发（W26）。
   // 这里只是拿不到接口时的兜底，字段与接口一致：labelZh / labelJa / sample / supported
   const AI_VOICES = {
     ja: [
@@ -766,7 +761,7 @@ const TTS = (() => {
   const AI_PREFIX = 'ai:';
   const auditionAudio = new Audio();
   let browserVoiceURI = '';
-  // AI 音色运行态：失败一次就整场回落到浏览器语音，不打断阅读
+  // AI 人声运行态：失败一次就整场回落到浏览器语音，不打断阅读
   let aiFailed = false;
   let aiAudio = null;
   let aiAudioUrl = '';
@@ -1195,7 +1190,7 @@ const TTS = (() => {
         cleanupAiAudio();
         aiFailed = true;
         syncVoiceNote();
-        voiceNote.textContent = UI.t('AI 音色中断，已切回浏览器语音。', 'AI音声が途切れたため、ブラウザ音声に戻します。');
+        voiceNote.textContent = UI.t('AI 人声中断，已切回浏览器语音。', 'AIボイスが途切れたため、ブラウザ音声に戻します。');
         voiceNote.classList.add('warn');
         if (g === gen) browserSpeak(text, g, onend, onerror);
       };
@@ -1220,7 +1215,7 @@ const TTS = (() => {
         aiFailed = true;
         aiRemain = 0;
         syncVoiceNote();
-        voiceNote.textContent = UI.t('AI 音色用完了，已切回浏览器语音。', 'AI音色を使い切りました。ブラウザ音声に戻します。');
+        voiceNote.textContent = UI.t('AI 人声用完了，已切回浏览器语音。', 'AIボイスを使い切りました。ブラウザ音声に戻します。');
         voiceNote.classList.add('warn');
       } else if (err && /tts 401/.test(String(err.message))) {
         aiFailed = true;
@@ -1882,15 +1877,15 @@ const TTS = (() => {
       return;
     }
     if (aiFailed) {
-      voiceNote.textContent = UI.t('AI 音色暂时不可用，已切回浏览器语音。', 'AI音色は一時的に使えません。ブラウザ音声に戻しました。');
+      voiceNote.textContent = UI.t('AI 人声暂时不可用，已切回浏览器语音。', 'AIボイスは一時的に使えません。ブラウザ音声に戻しました。');
     } else if (!hasToken()) {
-      voiceNote.textContent = UI.t('AI 音色需要先登记。', 'AI音色は登録が必要です。');
+      voiceNote.textContent = UI.t('AI 人声需要先登录。', 'AIボイスはログインが必要です。');
     } else if (aiRemain != null && aiRemain > 0) {
-      voiceNote.textContent = UI.t('AI 音色 · 剩余 ' + aiRemain + ' 分钟', 'AI音色・残り' + aiRemain + '分');
+      voiceNote.textContent = UI.t('AI 人声 · 剩余 ' + aiRemain + ' 分钟', 'AIボイス・残り' + aiRemain + '分');
     } else if (aiRemain === 0) {
-      voiceNote.textContent = UI.t('AI 音色还没有开通。', 'AI音色はまだ開通していません。');
+      voiceNote.textContent = UI.t('AI 人声还没有开通。', 'AIボイスはまだ開通していません。');
     } else {
-      voiceNote.textContent = UI.t('AI 音色：按剩余时长计费，从下一句开始生效。', 'AI音色は残り時間で課金、次の文から有効です。');
+      voiceNote.textContent = UI.t('AI 人声：按剩余时长计费，从下一句开始生效。', 'AIボイスは残り時間で課金、次の文から有効です。');
     }
   }
 
@@ -1916,7 +1911,7 @@ const TTS = (() => {
     }
     voiceSel.appendChild(browserGroup);
     const aiGroup = document.createElement('optgroup');
-    aiGroup.label = UI.t('AI 音色 · 更自然', 'AI音色・より自然');
+    aiGroup.label = UI.t('AI 人声 · 更自然', 'AIボイス・より自然');
     for (const v of aiList()) {
       const o = document.createElement('option');
       o.value = AI_PREFIX + v.id;
@@ -2188,7 +2183,7 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   };
 }
 
-/* ---------- 登记 / 权限 / 每日额度 ---------- */
+/* ---------- 登录 / 权限 / 每日额度 ---------- */
 (function () {
   var PROD_API = 'https://api.hcpthanks.ccwu.cc';
   var PROD_MEDIA = 'https://api.hcpthanks.ccwu.cc';
@@ -2202,7 +2197,6 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   if (!chip) return;
   var chipLabel = document.getElementById('jpChipLabel');
   var chipTime = document.getElementById('jpChipTime');
-  var gate = document.getElementById('jpGate');
   var auth = document.getElementById('jpAuth');
   var remind = document.getElementById('jpRemind');
   var authMsg = document.getElementById('authMsg');
@@ -2253,10 +2247,9 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
     document.body.classList.remove('tools-open');
     document.body.classList.remove('ai-open');
     document.body.classList.remove('explain-open');
-    var gateOpen = gate && !gate.hidden;
     var authOpen = auth && !auth.hidden;
     var remindOpen = remind && !remind.hidden;
-    if (!gateOpen && !authOpen && !remindOpen) document.body.style.overflow = '';
+    if (!authOpen && !remindOpen) document.body.style.overflow = '';
   }
   function setFull(full) {
     var wasFull = de.classList.contains('jp-full');
@@ -2293,6 +2286,7 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
     chipTime.hidden = !b;
     chip.setAttribute('data-tone', t || 'ok');
   }
+  function isPaid() { return !!(snap && (tierOf(snap) === 'paid' || snap.state === 'paid')); }
   function remainOf(s) {
     if (s.unlimited) return Infinity;
     var age = s._at ? Date.now() - s._at : 0;
@@ -2300,17 +2294,17 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   }
   function T(zh, ja) { return window.UI ? UI.t(zh, ja) : zh; }
   function renderChip() {
-    chip.title = snap ? T('已登记', '登録済み') : T('点此登记', 'ここで登録');
+    chip.title = snap ? T('已登录', 'ログイン済み') : T('点此登录', 'ここでログイン');
     if (snap) {
       var r = remainOf(snap);
       if (snap.state === 'paid') { label(T('通票', '定期券'), dateOf(snap.accessUntil), 'ok'); return; }
-      if (snap.unlimited) { label(T('已登记', '登録済み'), '', 'ok'); return; }
-      if (snap.state === 'member') { label(T('已登记', '登録済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
+      if (snap.unlimited) { label(T('已登录', 'ログイン済み'), '', 'ok'); return; }
+      if (snap.state === 'member') { label(T('已登录', 'ログイン済み'), fmt(r), r < 3600000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'daily') { label(T('今日', '本日'), fmt(r), r < 60000 ? 'warn' : 'ok'); return; }
       if (snap.state === 'limited') { label(T('今日的额度已耗尽，唯有书卷，仍可相伴。', '今日の枠は尽きました。書物だけは、そばに残ります。'), '', 'off'); return; }
       return;
     }
-    label(T('未登记', '未登録'), '', 'ok');
+    label(T('未登录', '未ログイン'), '', 'ok');
   }
   if (window.UI) UI.onChange(renderChip);
   function applySnap(s) {
@@ -2353,7 +2347,7 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   function close(el) {
     if (!el) return;
     el.hidden = true;
-    if (gate.hidden && auth.hidden && remind.hidden) document.body.style.overflow = '';
+    if (auth.hidden && remind.hidden) document.body.style.overflow = '';
   }
 
   function bind(ids, fn) {
@@ -2372,28 +2366,22 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
     hideExpiredNote();
     open(auth);
   });
-  bind('jpGateX,jpGateLater', function () { close(gate); });
   bind('jpRemindX,jpRemindLater', function () { close(remind); });
   bind('jpAuthX,authSkip', function () { close(auth); });
 
-  var gateLogin = document.getElementById('jpGateLogin');
-  if (gateLogin) gateLogin.addEventListener('click', function () { hideExpiredNote(); close(gate); open(auth); });
   function payHref() {
     return /\/books\/|\/cn\//.test(location.pathname) ? '../pay.html' : './pay.html';
   }
-  var payLink = document.getElementById('jpGatePay');
-  if (payLink) payLink.setAttribute('href', payHref());
   var remindPay = document.getElementById('jpRemindPay');
   if (remindPay) remindPay.addEventListener('click', function () { location.href = payHref(); });
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!remind.hidden) { close(remind); return; }
-    if (!gate.hidden) { close(gate); return; }
     if (!auth.hidden) close(auth);
   });
 
-  /* ---------- 登记 ---------- */
+  /* ---------- 登录 ---------- */
   var emailEl = document.getElementById('authEmail');
   var codeEl = document.getElementById('authCode');
   var codeWrap = document.getElementById('authCodeWrap');
@@ -2459,7 +2447,7 @@ if (/[?&]debug=1(?=&|$)/.test(location.search)) {
     var delta = Math.min(90000, Math.max(0, now - lastTick));
     lastTick = now;
     sessionSec += delta / 1000;
-    if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; open(remind); }
+    if (!reminded && sessionSec >= REMIND_SEC) { reminded = true; if (!isPaid()) open(remind); }
     /* 权限只由服务端判定（铁律 4）。本机时钟只用于展示剩余时间，
        不再按 remainOf 撤权，也不再恢复每日 / 72 小时倒计时。 */
     renderChip();

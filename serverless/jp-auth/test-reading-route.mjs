@@ -193,6 +193,46 @@ test('M1 无 ARK key：直接词典降级、不占额度', async () => {
   } finally { f.restore(); }
 });
 
+test('空 reading：按原文对齐，不返回 parse_align_failed，给真实选项', async () => {
+  const f = makeFetch({ 'ark.cn': blindOk({ '1': 'きみをおもうと、よるもねむれぬ。つきあってください。' }) });
+  try {
+    const { deps } = makeDeps();
+    const res = await handleReadingVerify(ENV, 'u1', {
+      dir: 'ja2zh', blocks: [{ id: '1', source: '君を想うと、夜も眠れぬ。付き合ってください。', reading: '' }],
+      context: { genre: '例句' }
+    }, '*', {}, deps);
+    assert.equal(res.status, 200);
+    assert.equal(res.obj.blocks[0].status, 'verified');
+    assert.equal(res.obj.blocks[0].issues.includes('parse_align_failed'), false);
+    assert.equal(res.obj.blocks[0].sentences.length, 2);
+    assert.ok(res.obj.blocks[0].options.length >= 1);
+    assert.equal(res.obj.blocks[0].options[0].default, true);
+  } finally { f.restore(); }
+});
+
+test('降级回退：多模型一成一败时保留成功模型给出的选项', async () => {
+  const f = makeFetch({
+    'ark.cn': blindOk({ '1': 'たつ。' }),
+    'dashscope': () => ({ __status: 500, text: 'boom' })
+  });
+  try {
+    const { deps, calls } = makeDeps();
+    const res = await handleReadingVerify(ENV, 'u1', {
+      dir: 'ja2zh', blocks: [{ id: '1', source: '龘。', reading: '' }], mode: 'dual_cross_score'
+    }, '*', {}, deps);
+    assert.equal(res.status, 200);
+    assert.equal(res.obj.degraded, true);
+    assert.equal(res.obj.verifier, null);
+    assert.equal(res.obj.blocks[0].status, 'ambiguous');
+    assert.equal(res.obj.blocks[0].issues.includes('parse_align_failed'), false);
+    assert.ok(res.obj.blocks[0].options.length >= 1);
+    assert.equal(res.obj.blocks[0].options[0].reading, 'たつ。');
+    assert.equal(calls.release, 1);
+    assert.equal(calls.settle.length, 0);
+    assert.equal(calls.cachePut.length, 0);
+  } finally { f.restore(); }
+});
+
 test('额度用完 429；缓存命中不扣额度', async () => {
   const f = makeFetch({});
   try {

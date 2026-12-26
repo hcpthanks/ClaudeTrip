@@ -7,13 +7,13 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
 <link rel="preconnect" href="https://api.hcpthanks.ccwu.cc" crossorigin>
 <link rel="dns-prefetch" href="https://api.hcpthanks.ccwu.cc">
-<title data-zh="读书 — 日文小说精读" data-ja="読書 — 日本語小説の精読">读书 — 日文小说精读</title>
+<title data-zh="日文小说精读 — 读书" data-ja="日本語小説の精読 — 読書">日文小说精读 — 读书</title>
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/browser-tip.css">
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
-<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self&&!/(?:^|[?&])embed=home(?:&|$)/.test(location.search)){top.location=self.location}}catch(e){}</script>
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -250,13 +250,19 @@
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
 <main role="main">
-  <section class="practice-home" id="practice" aria-labelledby="phTitle">
-    <div class="ph-head">
-      <h2 id="phTitle"><span data-zh>先练一句。</span><span data-ja>まず一文、練習。</span></h2>
-      <a class="ph-more" href="./typing.html"><span data-zh>进练习台</span><span data-ja>練習台へ</span> →</a>
-    </div>
-    <div class="ph-card" id="phCard">
-      <iframe class="ph-frame" id="phFrame" src="./typing.html?embed=home&amp;lang=ja" title="练习台" loading="eager"></iframe>
+  <section class="practice-home" id="practice" data-zh-aria-label="练习台" data-ja-aria-label="練習台">
+    <div class="ph-card">
+      <div class="ph-top">
+        <span class="ph-tag is-on"><span data-zh>打字</span><span data-ja>入力</span></span>
+        <span class="ph-tag"><span data-zh>手写临摹</span><span data-ja>書き写し</span></span>
+        <span class="ph-note"><span data-zh>样例 · 静态展示</span><span data-ja>見本・静止表示</span></span>
+      </div>
+      <p class="ph-sent" lang="ja">必ず、かの邪智暴虐の王を除かなければならぬと決意した。</p>
+      <p class="ph-kana" lang="ja">かならず、かのじゃちぼうぎゃくのおうをのぞかなければならぬとけついした。</p>
+      <p class="ph-roma" lang="ja">kanarazu, kano jachibougyaku no ou o nozokanakereba naranu to ketsui shita.</p>
+      <div class="ph-cta-row">
+        <a class="ph-cta" href="./typing.html" data-zh="进练习台 →" data-ja="練習台へ →">进练习台 →</a>
+      </div>
     </div>
   </section>
 
@@ -424,7 +430,7 @@
     <p class="sub" data-zh="你自己上传的日文原书，只放在这台电脑的浏览器里。不公开，不上传，换设备要重传。" data-ja="自分で入れた日本語の本は、このパソコンのブラウザにだけ。公開もアップロードもしません。機種が変われば、入れ直しです。"></p>
     <p><a class="cta" href="./upload-ja.html"><span data-zh>放一本进来</span><span data-ja>一冊入れる</span></a></p>
     <div class="grid" id="myGrid"></div>
-    <p class="book-note" id="myEmpty" data-zh="书架还是空的。" data-ja="本棚はまだ空です。"></p>
+    <p class="book-note" id="myEmpty" data-zh="书还是空的。" data-ja="本棚はまだ空です。"></p>
   </section>
 </main>
 <footer>
@@ -516,13 +522,13 @@
   }
   function paint(s) {
     if (!s) return;
-    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。AI 额度放大十倍。', '定期券・残り' + span(s.remaining) + '。AI の回数が十倍に。', false, false); return; }
+    if (s.state === 'paid') { setNote('通票 · 还有 ' + span(s.remaining) + '。讲解 100 次/日、翻译 600 次/日、读音核对 200 次/日、助手 100 次/日、练习台 1000 句/日。', '定期券・残り' + span(s.remaining) + '。解説 100 回/日、翻訳 600 回/日、読み確認 200 回/日、アシスタント 100 回/日、練習台 1000 文/日。', false, false); return; }
     /* 2026-12-08 起基础朗读不限时：登录后只报身份，不再报倒计时 */
     setNote('已登录 · 基础朗读不限时。', 'ログイン済み・朗読は時間制限なし。', false, false);
   }
   if (!tok) {
-    setNote('未登记 · 基础朗读不限时。登记后多一个精读。',
-      '未登録・朗読は時間制限なし。登録すると精読が増えます。', true, false);
+    setNote('未登录 · 基础朗读不限时。登录后多一个精读。',
+      '未ログイン・朗読は時間制限なし。ログインすると精読が増えます。', true, false);
     return;
   }
   paint(ent);
@@ -605,7 +611,5 @@
 })();
 </script>
 <script src="assets/js/browser-tip.js"></script>
-<script src="assets/js/typing-engine.js"></script>
-<script src="assets/js/home-practice.js"></script>
 </body>
 </html>

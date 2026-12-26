@@ -1,7 +1,7 @@
 /* W90 打字页 Leitner 三盒复习表（本机 jp-typing-review-v1）。
    做错 → 盒 1（dueAt = now）；盒 1 对 → 盒 2（+3 天）；盒 2 对 → 盒 3（+7 天）；
    盒 3 再对 → 移出；任意一次做错回盒 1。
-   2026-12-24：不再单独有「今日复习」入口；错题列表（typing_wrong.js）用它把该重练的排最前。
+   2026-12-24：不再单独有复习入口；错题列表（typing_wrong.js）用它把该重练的排最前。
    依赖 host：state / readJSON / writeJSON / adhoc。 */
 (function (root) {
   "use strict";

@@ -7,7 +7,7 @@
   var CARD_MAX = 2000, BATCH = 100, SET_MAX = 100, SET_TEXT_MAX = 300;
   var GENRE_SUGGESTIONS = ['小说', '新闻', '例句', '对话', '歌词', '演讲', '其他'];
   var CHANNEL = {
-    assistant: ['双语助手', '双語アシスタント'],
+    assistant: ['双语助手', 'バイリンガルアシスタント'],
     topic: ['单元音频', '単元音声'],
     pool: ['资料池', '資料庫'],
     listen: ['精听', '精聴'],

@@ -161,27 +161,31 @@ export function replayRomaji(units, inputText) {
 
 export function gradeAttempt(item, row) {
   const minutes = Math.max(row.duration_ms / 60000, 1e-6);
+  const strict = Number(row.strict_errors) || 0;
   if (row.mode === 'romaji') {
     const st = replayRomaji(item.units || [], row.input_text);
+    /* R3：打错又改对的键不在 input_text 里，错键次数走 strict_errors 一起计入 errors 与准确率 */
+    const total = st.totalKeys + strict;
     return {
-      accuracy: st.totalKeys ? round2(st.correctKeys / st.totalKeys * 100) : 0,
-      errors: st.errors,
+      accuracy: total ? round2(st.correctKeys / total * 100) : 0,
+      errors: st.errors + strict,
       cpm: Math.round(st.unit / minutes),
       unit: st.unit
     };
   }
   if (row.mode === 'kana') {
     const sc = KN.scoreWhole(item, row.input_text);
+    const errors = sc.errors + strict;
+    const total = Math.max(sc.total || sc.matched || 0, 1);
     return {
-      accuracy: round2(sc.accuracy),
-      errors: sc.errors,
+      accuracy: round2(Math.max(0, 1 - errors / total) * 100),
+      errors: errors,
       cpm: Math.round(sc.matched / minutes),
       unit: sc.matched,
       target: sc.target
     };
   }
   const s = TE.score(item.display, row.input_text, 'zh', item.grading_config);
-  const strict = Number(row.strict_errors) || 0;
   const errors = s.errors + strict;
   const total = Math.max(s.total || s.matched || 0, 1);
   const accuracy = Math.max(0, 1 - errors / total) * 100;

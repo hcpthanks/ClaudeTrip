@@ -153,6 +153,55 @@ test('arbitrateBlock：句数不一致标 parse_align_failed，不猜对齐', ()
   assert.ok(b.status === 'verified' || b.status === 'dict_checked');
 });
 
+test('arbitrateBlock：claimed reading 为空时按原文逐句对齐，不标 parse_align_failed，仍给选项', () => {
+  const source = '君を想うと、夜も眠れぬ。付き合ってください。';
+  const verified = R.arbitrateBlock({
+    id: '1', dir: 'ja2zh', lang: 'ja', source: source,
+    reading: '', verifiers: ['きみをおもうと、よるもねむれぬ。つきあってください。'], genre: '例句'
+  });
+  assert.equal(verified.issues.includes('parse_align_failed'), false);
+  assert.equal(verified.issues.some((x) => String(x).includes('句数不一致')), false);
+  assert.equal(verified.sentences.length, 2);
+  assert.equal(verified.status, 'verified');
+  assert.ok(verified.options.length >= 1);
+  assert.equal(verified.options[0].default, true);
+  assert.ok(verified.reading.length > 0);
+
+  const dictOnly = R.arbitrateBlock({
+    id: '1', dir: 'ja2zh', lang: 'ja', source: source, reading: '', verifiers: [], genre: ''
+  });
+  assert.equal(dictOnly.issues.includes('parse_align_failed'), false);
+  assert.equal(dictOnly.sentences.length, 2);
+  assert.equal(dictOnly.status, 'dict_checked');
+  assert.ok(dictOnly.options.length >= 1);
+
+  const badVer = R.arbitrateBlock({
+    id: '1', dir: 'ja2zh', lang: 'ja', source: source, reading: '',
+    verifiers: ['きみをおもうと、よるもねむれぬ。'], genre: '例句'
+  });
+  assert.equal(badVer.issues.includes('parse_align_failed'), false);
+  assert.ok(badVer.issues.includes('核对模型句数不一致，已忽略该读数'));
+  assert.equal(badVer.status, 'dict_checked');
+  assert.ok(badVer.options.length >= 1);
+});
+
+test('arbitrateBlockFallback：句数不一致时保留模型选项，词典未收录也不清空', () => {
+  const likely = R.arbitrateBlock({
+    id: '1', dir: 'ja2zh', lang: 'ja', source: '龘。龘龘。', reading: 'たつ。', verifiers: ['たつ。'], genre: ''
+  });
+  assert.ok(likely.issues.includes('parse_align_failed'));
+  assert.equal(likely.sentences.length, 1);
+  assert.equal(likely.status, 'likely');
+  assert.equal(likely.options.length, 1);
+  assert.equal(likely.options[0].reading, 'たつ。');
+  const amb = R.arbitrateBlock({
+    id: '1', dir: 'ja2zh', lang: 'ja', source: '龘。龘龘。', reading: 'たつ。', verifiers: ['だつ。'], genre: ''
+  });
+  assert.ok(amb.issues.includes('parse_align_failed'));
+  assert.equal(amb.status, 'ambiguous');
+  assert.equal(amb.options.length, 2);
+});
+
 test('中文拼音：多音字长大 / 银行按词典纠正', () => {
   const b = R.arbitrateBlock({
     id: '1', dir: 'zh2ja', lang: 'zh', source: '他长大了。银行在那边。',

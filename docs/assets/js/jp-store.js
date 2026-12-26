@@ -351,7 +351,7 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
   function saveParsed(parsed, opts) {
     opts = opts || {};
     var who = owner();
-    if (!who) return Promise.reject(new Error('请先登记'));
+    if (!who) return Promise.reject(new Error('请先登录'));
     if (!parsed || !parsed.chars) return Promise.reject(new Error('这本书没有解析出正文'));
     var id = newId();
     var file = parsed._file;
