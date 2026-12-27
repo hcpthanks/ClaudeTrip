@@ -1,59 +1,9 @@
-# Testing Requirements
+# Testing Requirements（核心）
 
-## Test Coverage
+> 完整版：`rules/ecc/reference/common/testing.full.md`
 
-Target 80% for modules that have unit tests. Browser / subprocess / CLI pipelines use the critical-path suite as the gate; new code must add tests even when a single percentage would be misleading.
-
-Test Types (ALL required):
-1. **Unit Tests** - Individual functions, utilities, components
-2. **Integration Tests** - API endpoints, database operations
-3. **E2E Tests** - Critical user flows (framework chosen per language)
-
-## Test-Driven Development
-
-MANDATORY workflow:
-1. Write test first (RED)
-2. Run test - it should FAIL
-3. Write minimal implementation (GREEN)
-4. Run test - it should PASS
-5. Refactor (IMPROVE)
-6. Verify the project's test gate (coverage target 80% for unit-testable modules)
-
-## Troubleshooting Test Failures
-
-1. Use **tdd-guide** agent
-2. Check test isolation
-3. Verify mocks are correct
-4. Fix implementation, not tests (unless tests are wrong)
-
-## Agent Support
-
-- **tdd-guide** - Use PROACTIVELY for new features, enforces write-tests-first
-
-## Test Structure (AAA Pattern)
-
-Prefer Arrange-Act-Assert structure for tests:
-
-```typescript
-test('calculates similarity correctly', () => {
-  // Arrange
-  const vector1 = [1, 0, 0]
-  const vector2 = [0, 1, 0]
-
-  // Act
-  const similarity = calculateCosineSimilarity(vector1, vector2)
-
-  // Assert
-  expect(similarity).toBe(0)
-})
-```
-
-### Test Naming
-
-Use descriptive names that explain the behavior under test:
-
-```typescript
-test('returns empty array when no markets match query', () => {})
-test('throws error when API key is missing', () => {})
-test('falls back to substring search when Redis is unavailable', () => {})
-```
+- **覆盖目标**：有单测的模块 80%；浏览器/子进程/CLI 管线以关键路径套件为门禁，新代码必须补测试。
+- **测试类型**：单元 / 集成 / E2E（关键用户流）。
+- **TDD**：先写测试 → 跑失败（RED）→ 最小实现 → 跑通过（GREEN）→ 重构 → 验覆盖率。
+- **失败排查**：先查隔离性、mock 正确性；修实现不改测试（除非测试本身错）。
+- **结构**：Arrange-Act-Assert；命名写清被测行为（如 `returns empty array when no markets match query`）。
