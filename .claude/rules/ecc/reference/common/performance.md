@@ -1,3 +1,8 @@
+---
+paths:
+  - "__never_auto_load__/**"
+---
+
 # Performance Optimization
 
 ## Context Window Management
