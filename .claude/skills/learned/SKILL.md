@@ -43,6 +43,7 @@ description: 从 CLAW 项目中积累的教训和经验。每次踩坑后自动�
 | 31 | 2026-12-20 | [hidden] 被作者 CSS display 覆盖：作用域 `[hidden]{display:none !important}` + Playwright `is_hidden()` 断言 | 工程 | [hidden-attr-display-override.md](hidden-attr-display-override.md) |
 | 32 | 2026-12-21 | D1 / 缓存排查一次落盘本地筛（ai_cache 主键 `hash`、规则基线只改单条、CRLF、embed 测试宽度） | 工程 | [d1-cache-triage-dump-once.md](d1-cache-triage-dump-once.md) |
 | 33 | 2026-12-24 | Node 26 `node --test` 遇 data:text/javascript 相对导入报 ERR_UNSUPPORTED_RESOLVE_REQUEST：记基线，temp file:// 副本验证 | 工程 | [node-test-data-url-relative-import.md](node-test-data-url-relative-import.md) |
+| 34 | 2026-12-27 | WSL 跑 Linux-only 仓库：借 Windows 侧 gcloud ADC + 宿主机代理（192.168.80.1:10810）；ADC 不复制只引用；`core.autocrlf false` + `checkout-index -a -f` 修 CRLF；venv activate 钩子带环境 | 工程 | [wsl-gcloud-adc-windows-proxy.md](wsl-gcloud-adc-windows-proxy.md) |
 
 > ⚠️ 元规则条目 = 关于"系统应该如何设计/我为什么犯错"的 methodology，无法用一行 shell 命令执行。
 > 标注后保留至 **2026-07-30 观察期结束**，届时统一清理迁移到所属的正确位置（Hook/CLAUDE.md/qss-ecc-alignment/流程文件），不留在 learned 中。
