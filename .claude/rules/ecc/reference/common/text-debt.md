@@ -1,3 +1,8 @@
+---
+paths:
+  - "__never_auto_load__/**"
+---
+
 # 仓库文本清债（Text Debt）
 
 > 给 Agent 看的非结构化文字（`AGENTS.md`、`CLAUDE.md`、rules、skills、架构/规格/计划 markdown）默认是负债。能变成代码、类型、lint、测试的，先下沉；剩下的必须证明自己配得上上下文窗口。
