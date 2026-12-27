@@ -213,12 +213,10 @@
 .ls-stage.pseudo-fs .ls-media { width: 100%; height: 100%; object-fit: contain; }
 .ls-stage.pseudo-fs .ls-cap { bottom: 168px; font-size: calc(clamp(20px, 3.4vh, 38px) * var(--ls-cap-scale)); }
 body.ls-lock { overflow: hidden; overscroll-behavior: none; }
-/* 矮窗口（用户常见 1366×657、1280×600）：按视口封顶视频舞台，保证控制条在首屏 */
+/* 矮窗口只收紧上边距；窗口态视频保持整宽 16:9，不再按视口高度压小（压小后
+   大屏显示器/1280×600 窗口里画面只剩约一半宽，两侧大片黑边）。 */
 @media (max-height: 760px) and (min-width: 821px) {
   .ls-main { padding-top: 20px; }
-  /* 只压窗口态舞台；全屏 / 页面内全屏不受矮窗口媒体查询限制 */
-  .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) { max-height: calc(100vh - 330px); }
-  .ls-stage:not(.fs):not(.pseudo-fs):not(:fullscreen) .ls-media { max-height: calc(100vh - 330px); width: auto; max-width: 100%; margin: 0 auto; }
 }
 @media (max-width: 820px) {
   /* 只压窗口态的音频舞台；全屏和页面内全屏要占满，否则 iPad 上音频"全屏"只剩 200px */
