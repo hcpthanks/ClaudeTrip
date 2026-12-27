@@ -1,3 +1,8 @@
+---
+paths:
+  - "__never_auto_load__/**"
+---
+
 > This file extends [common/coding-style.md](../common/coding-style.md) with web-specific frontend content.
 
 # Web Coding Style
