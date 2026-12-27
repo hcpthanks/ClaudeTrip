@@ -35,7 +35,8 @@ import {
 import {
   mediaAccessOk, mediaLinks, signedMediaUrl, cleanSha, findMediaCache, writeMediaCache,
   bumpCacheHit, retryBlocked, concurrencyState, dispatchIngestAsr, resumeQueued,
-  dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY
+  dispatchQueuedJobs, ingestCostSummary, INGEST_MAX_RETRY,
+  parseAsrParts, partKeyOf, QWEN_PART_MAX_SEC, QWEN_FILETRANS_MAX_BYTES
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
@@ -1190,6 +1191,12 @@ async function ingestUpload(env, uid, request, cors) {
   if (len > limits.fileMb * INGEST_MB) {
     return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
   }
+  if (len > QWEN_FILETRANS_MAX_BYTES) {
+    return json({
+      ok: false, code: 'need_compress', limitBytes: QWEN_FILETRANS_MAX_BYTES,
+      error: '文件超过 2GB，请先在页面压缩到 2GB 以内再上传'
+    }, 413, cors);
+  }
   const used = await ingestUsed(env, uid, limits.days);
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
   const cap = paid ? limits.asrMin * 60 : freeCap;
@@ -1256,10 +1263,13 @@ async function ingestQuota(env, uid, request, cors) {
   /* 通票赠送的额度跟账号走，不受 IP / 设备限制。 */
   const taken = !paid && !gift && await ingestFreeTaken(env, uid, request, fp, user);
   const walletMode = plan.mode === 'wallet';
-  const walletLeft = walletMode ? walletRemaining(wallet, now) : 0;
+  const walletLeft = walletRemaining(wallet, now);
   const asrCap = walletMode ? Math.max(1, walletLeft) : (paid ? limits.asrMin * 60 : freeCap);
   const qs = walletMode ? walletQuotaState(wallet, now)
     : ingestQuotaState(paid ? used.seconds : freeUsed, asrCap);
+  /* W109：基础额度到 98% / 100% 但加购钱包还有分钟时，新任务仍可继续（先扣钱包）。 */
+  const canUseWallet = walletLeft > 0;
+  const stopNow = qs.stop && !canUseWallet;
   const displayDays = plan.mode === 'free' ? plan.keepDays
     : (plan.mode === 'legacy' ? plan.keepDays
       : Math.max(0, Math.ceil(((plan.expiresAt || now) - now) / DAY_MS)));
@@ -1270,21 +1280,23 @@ async function ingestQuota(env, uid, request, cors) {
     freeOn: ingestFreeOn(env),
     freeBlocked: taken,
     freeUsedSeconds: freeUsed,
-    giftSeconds: paid ? 0 : gift,
+    giftSeconds: gift,
+    walletSeconds: walletLeft,
+    walletExpiresAt: wallet ? Number(wallet.expires_at) || 0 : 0,
     fileBytes: limits.fileMb * INGEST_MB,
     totalBytes: limits.totalMb * INGEST_MB,
     usedBytes: used.bytes,
     asrLimitSeconds: asrCap,
     asrUsedSeconds: walletMode ? 0 : qs.used,
-    asrUsedPercent: qs.percent,
-    asrWarn95: qs.warn,
-    asrStop98: qs.stop,
+    asrUsedPercent: walletMode ? 0 : qs.percent,
+    asrWarn95: walletMode ? walletLeft > 0 && walletLeft < 300 : qs.warn,
+    asrStop98: walletMode ? walletLeft <= 0 : stopNow,
     days: displayDays,
     plan: {
       tier: plan.tier, mode: plan.mode, writeOk: plan.writeOk !== false, inGrace: !!plan.inGrace,
       expiresAt: plan.expiresAt || 0, graceUntil: plan.graceUntil || 0,
       quotaBytes: plan.quotaBytes, fileBytes: plan.fileBytes, keepDays: plan.keepDays || 0,
-      subtitleDays: 180
+      subtitleDays: displayDays
     },
     asr: {
       mode: plan.mode, remainingSeconds: walletMode ? walletLeft : qs.remaining,
@@ -1313,6 +1325,14 @@ async function ingestSign(env, uid, body, request, cors) {
   if (size > limits.fileMb * INGEST_MB) {
     return json({ ok: false, error: '单个文件最多 ' + limits.fileMb + 'MB（当前档位）' }, 413, cors);
   }
+  /* 单次 qwen（同步 / filetrans）都只收 ≤2GB；>2GB 在浏览器先压缩到 2GB 以内再上传。
+     选片上限仍是 3GB（limits.fileMb），这里拦的是「未压缩直传」。 */
+  if (size > QWEN_FILETRANS_MAX_BYTES) {
+    return json({
+      ok: false, code: 'need_compress', limitBytes: QWEN_FILETRANS_MAX_BYTES,
+      error: '文件超过 2GB，请先在页面压缩到 2GB 以内再上传'
+    }, 413, cors);
+  }
   /* W78 同用户去重：同一指纹已经转写过就直接复用，不重传、不占额度 */
   const sha = cleanSha(body.sha256);
   if (sha) {
@@ -1329,7 +1349,9 @@ async function ingestSign(env, uid, body, request, cors) {
   const asrUsed = paid ? used.seconds : ingestFreeUsed(user);
   const cap = paid ? limits.asrMin * 60 : freeCap;
   const qs = plan.mode === 'wallet' ? walletQuotaState(wallet, Date.now()) : ingestQuotaState(asrUsed, cap);
-  if (qs.stop) {
+  const subsOnly = !!body.subs_only;
+  const walletLeft = walletRemaining(wallet, Date.now());
+  if (qs.stop && !subsOnly && !(walletLeft > 0)) {
     const full = qs.ratio >= 1;
     return json({
       ok: false,
@@ -1347,7 +1369,7 @@ async function ingestSign(env, uid, body, request, cors) {
       error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
     }, 413, cors);
   }
-  if (!paid && !gift && !(await ingestClaimFree(env, uid, request, body.fp, user))) {
+  if (!paid && !gift && !subsOnly && !(await ingestClaimFree(env, uid, request, body.fp, user))) {
     return json({
       ok: false,
       error: '免费体验每个网络和设备只能领取一次；新的上传需要开通精听包'
@@ -1358,12 +1380,26 @@ async function ingestSign(env, uid, body, request, cors) {
   const key = 'ingest/' + tier + '/' + uid + '/' + id + '.' + ext;
   const putUrl = await r2Presign(env, 'PUT', key, 900);
   if (!putUrl) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
+  /* 300–600 秒的同步快路：浏览器把音轨拆成 2–3 段 ≤300 秒的 m4a，随主文件一起传。
+     段 key 由主 key 派生，不额外建任务；未声明 parts 的任务完全不生成。 */
+  const wantParts = Math.max(0, Math.floor(Number(body.parts) || 0));
+  if (wantParts > 0 && (wantParts < 2 || wantParts > 3)) {
+    return json({ ok: false, error: '音频分段数只能是 2 或 3' }, 400, cors);
+  }
+  const partUploads = [];
+  for (let i = 0; i < wantParts; i++) {
+    const pk = partKeyOf(key, i);
+    const pu = await r2Presign(env, 'PUT', pk, 900);
+    if (!pu) return json({ ok: false, error: '存储密钥未配置' }, 503, cors);
+    partUploads.push({ key: pk, url: pu });
+  }
   const now = Date.now();
   await env.DB.prepare(
     'INSERT INTO ingest_jobs (id, user_id, object_key, name, status, created_at, updated_at, keep_until, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).bind(id, uid, key, cleanName(body.name), 'pending_upload', now, now, initialKeepUntil(plan, now), sha || null).run();
   return json({
     ok: true, id: id, key: key, url: putUrl, expiresIn: 900, contentType: type,
+    parts: partUploads, partContentType: 'audio/mp4',
     quotaWarn: qs.warn, usedPercent: qs.percent, remainingSeconds: qs.remaining
   }, 200, cors);
 }
@@ -1408,10 +1444,37 @@ async function ingestDone(env, uid, body, cors) {
       error: '空间不够：已用 ' + ingestMb(used.bytes) + 'MB，上限 ' + limits.totalMb + 'MB'
     }, 413, cors);
   }
+  /* 300–600 秒同步分段：客户端在 /ingest-done 里说明每段起点，段 key 由主 key 派生。 */
+  const partMeta = [];
+  if (Array.isArray(body.parts) && body.parts.length) {
+    const rawParts = body.parts;
+    if (rawParts.length < 2 || rawParts.length > 3) {
+      return json({ ok: false, error: '音频分段数只能是 2 或 3' }, 400, cors);
+    }
+    let prevStart = -1;
+    for (let i = 0; i < rawParts.length; i++) {
+      const start = Math.max(0, Math.round(Number(rawParts[i] && rawParts[i].start_ms) || 0));
+      if (i === 0 && start !== 0) return json({ ok: false, error: '音频分段必须从 0 开始' }, 400, cors);
+      if (start <= prevStart) return json({ ok: false, error: '音频分段起点要递增' }, 400, cors);
+      const pk = partKeyOf(row.object_key, i);
+      const ph = env.SONG_R2 ? await env.SONG_R2.head(pk) : null;
+      if (!ph || !(ph.size > 0)) {
+        return json({ ok: false, error: '音频分段还没上传成功，请重试' }, 409, cors);
+      }
+      if (ph.size > ASR_PART_MAX_BYTES) {
+        for (let j = 0; j < rawParts.length; j++) {
+          try { await env.SONG_R2.delete(partKeyOf(row.object_key, j)); } catch (e) { }
+        }
+        return json({ ok: false, error: '音频分段太大，请缩短单个文件' }, 413, cors);
+      }
+      partMeta.push({ key: pk, start_ms: start, bytes: ph.size });
+      prevStart = start;
+    }
+  }
   await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, bytes = ?, updated_at = ? WHERE id = ?'
-  ).bind('uploaded', head.size, Date.now(), id).run();
-  return json({ ok: true, key: row.object_key, size: head.size }, 200, cors);
+    'UPDATE ingest_jobs SET status = ?, bytes = ?, asr_parts = ?, updated_at = ? WHERE id = ?'
+  ).bind('uploaded', head.size, partMeta.length ? JSON.stringify(partMeta) : null, Date.now(), id).run();
+  return json({ ok: true, key: row.object_key, size: head.size, parts: partMeta.length }, 200, cors);
 }
 
 /* ---------- 媒体转写（fun-asr filetrans，异步任务轮询） ---------- */
@@ -1421,16 +1484,19 @@ const ASR_TASK = 'https://dashscope.aliyuncs.com/api/v1/tasks/';
 const ASR_MODEL = 'fun-asr';
 /* W73：qwen-audio-3.1-asr-flash（多模态生成接口，同步返回词级时间戳与标点）。
    2026-12-18 实测：演唱 + 日英混排（明日晴れるかな 297 秒）明显优于 fun-asr，
-   普通朗读主题与真值仅写法差异。模型规格：同步接口 ≤5 分钟；长音频用异步
-   qwen-audio-3.1-asr-flash-filetrans（≤12 小时 / 2GB，返回 sentences[].words[] 含 confidence）。
-   路由：≤300 秒走同步（延迟低）；>300 秒或时长未知走 filetrans；两者都失败才回退 fun-asr。
-   三者都支持 terms → parameters.vocabulary 热词。 */
+   普通朗读主题与真值仅写法差异。2026-12-27 实测同步接口单次硬上限仍是 300 秒
+   （450 秒直调返回 AUDIO_DURATION_TOO_LONG: over service process (300s)）。
+   因此 0–300 秒单段同步；300–600 秒由上传页拆 2–3 段 ≤300 秒音轨、同步并行识别后合并;
+   >600 秒或时长未知走 qwen-audio-3.1-asr-flash-filetrans（≤12 小时 / 2GB）。
+   两条 qwen 路径都失败才回退 fun-asr。三者都支持 terms → parameters.vocabulary 热词。 */
 const QWEN_ASR_MODEL = 'qwen-audio-3.1-asr-flash';
 const QWEN_ASR_FILETRANS_MODEL = 'qwen-audio-3.1-asr-flash-filetrans';
 const QWEN_ASR_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
-const QWEN_ASR_MAX_SEC = 300;
+const QWEN_ASR_MAX_SEC = 600;
+const QWEN_SYNC_PART_MAX_SEC = QWEN_PART_MAX_SEC;
 const QWEN_ASR_CLAIM_STALE_MS = 120000;
 const QWEN_ASR_TASK_ID = 'qwen-run';
+const ASR_PART_MAX_BYTES = 200 * 1024 * 1024;
 const ASR_MAX_CUES = 20000;
 const INGEST_FIX_MAX = 600; // asr_fix 误写=正写 表字符上限
 
@@ -1478,14 +1544,9 @@ async function userTermsPut(env, uid, glossary, asr_fix) {
 /* 把账号级术语 / 纠错并入任务（任务自己的同键条目优先）并落回 ingest_jobs，
    让热词 parameters.vocabulary、转写后 applyAsrFix、精听页展示读同一份。 */
 async function inheritUserTerms(env, uid, row) {
-  const mine = await userTermsGet(env, uid);
-  const glossary = mergeGlossary(mine.glossary, row.glossary || '').slice(0, AI_TRACK_TERMS_MAX);
-  const fix = mergeAsrFix(mine.asr_fix, row.asr_fix || '').slice(0, INGEST_FIX_MAX);
-  if (glossary === String(row.glossary || '') && fix === String(row.asr_fix || '')) return row;
-  await env.DB.prepare(
-    'UPDATE ingest_jobs SET glossary = ?, asr_fix = ?, updated_at = ? WHERE id = ? AND user_id = ?'
-  ).bind(glossary, fix, Date.now(), row.id, uid).run();
-  return Object.assign({}, row, { glossary: glossary, asr_fix: fix });
+  /* W109：术语不再自动从账号级 user_terms 串进新任务（上一条视频的译名会带偏这一条）。
+     账号级术语只在页面上显式勾选共享时写入；任务自己的术语在 ensureTerms / /ingest-terms 里写。 */
+  return row;
 }
 
 async function markIngest(env, id, status, error) {
@@ -1499,7 +1560,13 @@ async function markIngest(env, id, status, error) {
   }
 }
 
-const asrDispatchDeps = () => ({ submit: submitAsyncAsrTask, fun: submitFunAsrTask, markFailed: markIngest, qwenModel: QWEN_ASR_MODEL, qwenMaxSec: QWEN_ASR_MAX_SEC, filetransModel: QWEN_ASR_FILETRANS_MODEL, asrModel: ASR_MODEL });
+const asrDispatchDeps = () => ({
+  submit: submitAsyncAsrTask, fun: submitFunAsrTask, markFailed: markIngest,
+  qwenModel: QWEN_ASR_MODEL, qwenMaxSec: QWEN_ASR_MAX_SEC,
+  qwenPartMaxSec: QWEN_SYNC_PART_MAX_SEC,
+  filetransMaxBytes: QWEN_FILETRANS_MAX_BYTES,
+  filetransModel: QWEN_ASR_FILETRANS_MODEL, asrModel: ASR_MODEL
+});
 
 async function ingestAsr(env, uid, body, request, cors) {
   const id = String(body.id || '');
@@ -1512,6 +1579,12 @@ async function ingestAsr(env, uid, body, request, cors) {
     }, 429, cors);
   }
   if (row.status === 'ready') return json({ ok: true, id, status: 'ready', cues: row.cue_count || 0 }, 200, cors);
+  if (Number(row.bytes) > QWEN_FILETRANS_MAX_BYTES) {
+    return json({
+      ok: false, code: 'need_compress', limitBytes: QWEN_FILETRANS_MAX_BYTES,
+      error: '文件超过 2GB，请先在页面压缩到 2GB 以内再上传'
+    }, 413, cors);
+  }
   if (row.status === 'queued') return json({ ok: true, id, status: 'queued' }, 200, cors);
   if (row.status === 'asr' && (row.asr_task_id || row.model === QWEN_ASR_MODEL)) {
     return json({ ok: true, id, status: 'asr' }, 200, cors);
@@ -1714,6 +1787,11 @@ async function ingestPoll(env, uid, url, cors, request) {
 
 /* W73：保存转写结果（两条识别路径共用）：纠错替换 → 语种 → 额度 → 写字幕 → 置 ready。 */
 async function finishIngest(env, uid, id, row, t0, cues, cors) {
+  /* 识别结果已拿到，分段音轨副本不再需要；失败重试时会重新走 filetrans。 */
+  if (parseAsrParts(row && row.asr_parts).length) {
+    await cleanupAsrParts(env, row);
+    try { await env.DB.prepare('UPDATE ingest_jobs SET asr_parts = NULL WHERE id = ?').bind(id).run(); } catch (e) { }
+  }
   applyAsrFix(cues, row.asr_fix);
   if (!cues.length) {
     await ingestReleaseReserved(env, uid, id, row);
@@ -1748,30 +1826,12 @@ async function finishIngest(env, uid, id, row, t0, cues, cors) {
   } else if (paid) {
     const used = await ingestUsed(env, uid, limits.days, id);
     usedNow = used.seconds + seconds;
-    if (usedNow > cap) {
-      /* 钱已经花了，但结果不交付；把时长记下来，后续再提交会被额度拦住。 */
-      await env.DB.prepare(
-        'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
-      ).bind('failed', seconds, '转写额度到 100%，已强制停止', Date.now(), id).run();
-      return json({
-        ok: false, id, status: 'failed', code: 'quota_stop_100',
-        error: '转写额度到 100%，已强制停止，结果不交付', usedPercent: 100
-      }, 200, cors);
-    }
+    /* W109：实际时长超出上限也已经发生费用，不再丢弃结果：照常交付并记满，
+       后续新提交会被额度拦住。 */
   } else {
-    /* 免费档按实际时长校正。实际用量会到 100% 时强制停止：
-       保留提交时预占的额度，不把超出部分再记进去，结果不交付。 */
+    /* 免费档按实际时长校正；超出部分照记，结果照常交付，后续新任务被拦住。 */
     const reserved = Math.max(0, Number(row.reserved_seconds) || 0);
     usedNow = ingestFreeUsed(user) - reserved + seconds;
-    if (ingestQuotaState(usedNow, cap).ratio >= 1) {
-      await env.DB.prepare(
-        'UPDATE ingest_jobs SET status = ?, audio_seconds = ?, error = ?, updated_at = ? WHERE id = ?'
-      ).bind('failed', seconds, '转写额度到 100%，已强制停止', Date.now(), id).run();
-      return json({
-        ok: false, id, status: 'failed', code: 'quota_stop_100',
-        error: '转写额度到 100%，已强制停止，结果不交付', usedPercent: 100
-      }, 200, cors);
-    }
     await ingestAdjustFree(env, uid, seconds - reserved);
     await env.DB.prepare('UPDATE ingest_jobs SET reserved_seconds = ? WHERE id = ?')
       .bind(seconds, id).run();
@@ -1819,22 +1879,45 @@ function qwenFormatOfKey(key) {
   return ext || 'mp4';
 }
 
-/* W73：同步调用 qwen-audio-3.1-asr-flash 并落字；一次只让一个轮询请求去跑（asr_task_id 占位），
-   失败或超时回退 fun-asr 异步任务，不让用户任务卡死。 */
-async function pollQwenAsr(env, uid, row, cors, request) {
-  const id = row.id || '';
-  const now = Date.now();
-  const claim = await env.DB.prepare(
-    "UPDATE ingest_jobs SET asr_task_id = ?, updated_at = ? WHERE id = ? AND status = 'asr' " +
-    "AND (asr_task_id = '' OR asr_task_id IS NULL OR (asr_task_id = ? AND updated_at < ?))"
-  ).bind(QWEN_ASR_TASK_ID, now, id, QWEN_ASR_TASK_ID, now - QWEN_ASR_CLAIM_STALE_MS).run();
-  if (!claim.meta || !claim.meta.changes) return json({ ok: true, id, status: 'asr' }, 200, cors);
+/* 300–600 秒分段：每段独立同步调用（单次 ≤300 秒），返回的句子时间从 0 起，
+   按分段 start_ms 平移后再交给 cuesFromTranscript。 */
+function shiftQwenTranscript(t0, offsetMs) {
+  const off = Math.max(0, Math.round(Number(offsetMs) || 0));
+  const out = { sentences: [], content_duration_in_milliseconds: 0 };
+  const inMs = Number(t0 && t0.content_duration_in_milliseconds) || 0;
+  out.content_duration_in_milliseconds = inMs + off;
+  for (const s of (t0 && Array.isArray(t0.sentences) ? t0.sentences : [])) {
+    const words = (Array.isArray(s.words) ? s.words : []).map((w) => Object.assign({}, w, {
+      begin_time: (Number(w.begin_time) || 0) + off,
+      end_time: (Number(w.end_time) || 0) + off
+    }));
+    out.sentences.push(Object.assign({}, s, {
+      begin_time: (Number(s.begin_time) || 0) + off,
+      end_time: (Number(s.end_time) || 0) + off,
+      words: words
+    }));
+  }
+  return out;
+}
 
-  const fileUrl = await signedMediaUrl(env, request, row.object_key);
-  let t0 = null;
+function mergeQwenPartTranscripts(list, parts) {
+  const out = { sentences: [], content_duration_in_milliseconds: 0 };
+  (list || []).forEach((t0, i) => {
+    if (!t0) return;
+    const shifted = shiftQwenTranscript(t0, parts[i] && parts[i].start_ms);
+    for (const s of shifted.sentences) out.sentences.push(s);
+    out.content_duration_in_milliseconds = Math.max(out.content_duration_in_milliseconds,
+      Number(shifted.content_duration_in_milliseconds) || 0);
+  });
+  if (!out.sentences.length) return null;
+  out.sentences.sort((a, b) => (a.begin_time - b.begin_time) || (a.end_time - b.end_time));
+  return out;
+}
+
+async function qwenSyncCall(env, row, fileUrl, fmtKey) {
   try {
     const asp = asrParamsFor(row.glossary, row.asr_fix);
-    const qparams = { format: qwenFormatOfKey(row.object_key) };
+    const qparams = { format: qwenFormatOfKey(fmtKey || row.object_key) };
     if (asp.parameters && asp.parameters.vocabulary) qparams.vocabulary = asp.parameters.vocabulary;
     const res = await fetch(QWEN_ASR_URL, {
       method: 'POST',
@@ -1850,14 +1933,46 @@ async function pollQwenAsr(env, uid, row, cors, request) {
       })
     });
     const payload = await res.json().catch(() => ({}));
-    if (res.ok) t0 = qwenTranscript(payload);
+    return res.ok ? qwenTranscript(payload) : null;
   } catch (e) {
-    t0 = null;
+    return null;
+  }
+}
+
+async function cleanupAsrParts(env, row) {
+  const parts = parseAsrParts(row && row.asr_parts);
+  if (!parts.length || !env.SONG_R2) return;
+  for (const p of parts) {
+    try { await env.SONG_R2.delete(p.key); } catch (e) { }
+  }
+}
+
+/* W73：同步调用 qwen-audio-3.1-asr-flash 并落字；一次只让一个轮询请求去跑（asr_task_id 占位），
+   失败或超时回退 filetrans / fun-asr 异步任务，不让用户任务卡死。 */
+async function pollQwenAsr(env, uid, row, cors, request) {
+  const id = row.id || '';
+  const now = Date.now();
+  const claim = await env.DB.prepare(
+    "UPDATE ingest_jobs SET asr_task_id = ?, updated_at = ? WHERE id = ? AND status = 'asr' " +
+    "AND (asr_task_id = '' OR asr_task_id IS NULL OR (asr_task_id = ? AND updated_at < ?))"
+  ).bind(QWEN_ASR_TASK_ID, now, id, QWEN_ASR_TASK_ID, now - QWEN_ASR_CLAIM_STALE_MS).run();
+  if (!claim.meta || !claim.meta.changes) return json({ ok: true, id, status: 'asr' }, 200, cors);
+
+  const fileUrl = await signedMediaUrl(env, request, row.object_key);
+  const parts = parseAsrParts(row.asr_parts);
+  let t0 = null;
+  if (parts.length >= 2) {
+    const partUrls = await Promise.all(parts.map((p) => signedMediaUrl(env, request, p.key)));
+    const each = await Promise.all(parts.map((p, i) => qwenSyncCall(env, row, partUrls[i], p.key)));
+    if (each.every(Boolean)) t0 = mergeQwenPartTranscripts(each, parts);
+  } else {
+    t0 = await qwenSyncCall(env, row, fileUrl, row.object_key);
   }
   if (t0) {
     return await finishIngest(env, uid, id, row, t0, cuesFromTranscript(t0), cors);
   }
   /* 同步失败先回退 qwen filetrans 异步任务，再不行回退 fun-asr；都失败才按失败处理并退回预占额度 */
+  await cleanupAsrParts(env, row);
   let fbModel = QWEN_ASR_FILETRANS_MODEL;
   let sub = await submitAsyncAsrTask(env, fbModel, row, fileUrl);
   if (!sub.ok || !sub.taskId) {
@@ -1866,7 +1981,7 @@ async function pollQwenAsr(env, uid, row, cors, request) {
   }
   if (sub.ok && sub.taskId) {
     await env.DB.prepare(
-      'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
+      'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, asr_parts = NULL, error = NULL, updated_at = ? WHERE id = ?'
     ).bind('asr', sub.taskId, fbModel, Date.now(), id).run();
     return json({ ok: true, id, status: 'asr' }, 200, cors);
   }
@@ -1888,25 +2003,107 @@ async function ingestCues(env, uid, url, cors, request) {
     idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
     flags: sanitizeCueFlags(c.flags)
   }));
-  /* W73：老任务没存术语时用账号级术语兜底展示（新任务在 /ingest-asr 已并入） */
-  const mine = await userTermsGet(env, uid);
+  /* W109：任务自己的术语直接返回；不再回退账号级（避免上一条视频的译名串进来） */
   return json({
-    ok: true, id, status: row.status,
+    ok: true, id, status: row.status, name: row.name || '',
+    source: row.asr_source || '', updated: row.updated_at || 0,
     lang: row.lang || guessLangFromCues(cuesOut),
     country: (request && request.cf && request.cf.country) || '',
-    key: row.object_key, terms: row.glossary || mine.glossary || '',
-    fix: row.asr_fix || mine.asr_fix || '', cues: cuesOut,
+    key: row.object_key, terms: row.glossary || '', fix: row.asr_fix || '', cues: cuesOut,
     /* W78：ingest/ 媒体要签名才能读，精听页用 media.up / media.low（24 小时有效） */
     media: await mediaLinks(env, row.object_key)
   }, 200, cors);
 }
 
+async function readJobCues(env, id) {
+  const r = await env.DB.prepare(
+    'SELECT idx, start_ms, end_ms, text, tr, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+  ).bind(id).all();
+  return (r.results || []).map((c) => ({
+    idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text || '',
+    tr: c.tr || '', flags: sanitizeCueFlags(c.flags)
+  }));
+}
+async function touchJobAfterCues(env, row, cues, extra) {
+  const id = row.id;
+  const lang = langOfTranscript(null, cues) || row.lang || '';
+  const now = Date.now();
+  const sets = ['updated_at = ?'];
+  const binds = [now];
+  if (extra && extra.status) { sets.push('status = ?'); binds.push(extra.status); }
+  if (extra && extra.cueCount !== undefined) { sets.push('cue_count = ?'); binds.push(extra.cueCount); }
+  if (extra && extra.lang !== undefined) { sets.push('lang = ?'); binds.push(extra.lang); }
+  if (extra && extra.resetRetry) { sets.push('retry_count = 0', 'asr_task_id = NULL', 'error = NULL', 'asr_source = ?'); binds.push(extra.asr_source || ''); }
+  if (extra && extra.asrSource !== undefined) { sets.push('asr_source = ?'); binds.push(extra.asrSource); }
+  binds.push(id);
+  await env.DB.prepare('UPDATE ingest_jobs SET ' + sets.join(', ') + ' WHERE id = ?').bind(...binds).run();
+  if (extra && extra.manifest === false) return lang;
+  try { await writeJobManifest(env, row, cues, { lang: extra && extra.lang !== undefined ? extra.lang : lang, model: row.model || '' }); }
+  catch (e) { console.error('manifest write failed', (e && e.message) || e); }
+  return lang;
+}
 /* 导入字幕：用户用 SRT/VTT 覆盖自己的转写结果。
-   只改字幕与条数，不动 audio_seconds（转写额度按它算）。 */
+   只改字幕与条数，不动 audio_seconds（转写额度按它算）。
+   W109：支持 action = patch / delete_cue / clear_tr / clear_cues，管理弹层用。 */
 async function ingestCuesImport(env, uid, body, cors) {
   const id = String((body && body.id) || '');
   const row = await ingestRow(env, uid, id);
   if (!row || row.status === 'deleted') return json({ ok: false, error: '没有这个任务' }, 404, cors);
+  const action = String((body && body.action) || '');
+  if (action === 'clear_tr') {
+    const idx = Number(body.idx);
+    if (typeof body.idx === 'number' || body.idx === 0) {
+      if (!Number.isInteger(idx) || idx < 0) return json({ ok: false, error: '句子编号不对' }, 400, cors);
+      await env.DB.prepare('UPDATE ingest_cues SET tr = NULL WHERE job_id = ? AND idx = ?').bind(id, idx).run();
+    } else {
+      await env.DB.prepare('UPDATE ingest_cues SET tr = NULL WHERE job_id = ?').bind(id).run();
+    }
+    const cues = await readJobCues(env, id);
+    await touchJobAfterCues(env, row, cues, {});
+    return json({ ok: true, id, cleared: true, cues: cues.length }, 200, cors);
+  }
+  if (action === 'patch') {
+    const idx = Number(body.idx);
+    if (!Number.isInteger(idx) || idx < 0) return json({ ok: false, error: '句子编号不对' }, 400, cors);
+    const old = (await readJobCues(env, id)).find((c) => c.idx === idx);
+    if (!old) return json({ ok: false, error: '没有这一句' }, 404, cors);
+    const text = body.text !== undefined ? String(body.text).replace(/\s+/g, ' ').trim() : old.text;
+    if (!text) return json({ ok: false, error: '字幕不能为空' }, 400, cors);
+    if (text.length > 1000) return json({ ok: false, error: '这一句太长' }, 400, cors);
+    const tr = body.tr !== undefined ? String(body.tr || '').replace(/\s+/g, ' ').trim().slice(0, 2000) : old.tr;
+    let a = body.start_ms !== undefined ? Math.max(0, Math.round(Number(body.start_ms) || 0)) : old.start_ms;
+    let b = body.end_ms !== undefined ? Math.round(Number(body.end_ms) || 0) : old.end_ms;
+    if (!(b > a)) b = a + 200;
+    /* 人工改过原句后清掉 ASR 风险标记，避免旧提示继续挂在修正后的句子上 */
+    const setFlags = body.text !== undefined ? ', flags = ?' : '';
+    const args = [a, b, text, tr || null];
+    if (body.text !== undefined) args.push('[]');
+    args.push(id, idx);
+    await env.DB.prepare(
+      'UPDATE ingest_cues SET start_ms = ?, end_ms = ?, text = ?, tr = ?' + setFlags + ' WHERE job_id = ? AND idx = ?'
+    ).bind(...args).run();
+    const cues = await readJobCues(env, id);
+    await touchJobAfterCues(env, row, cues, {});
+    return json({ ok: true, id, idx, start_ms: a, end_ms: b, text, tr }, 200, cors);
+  }
+  if (action === 'delete_cue') {
+    const idx = Number(body.idx);
+    if (!Number.isInteger(idx) || idx < 0) return json({ ok: false, error: '句子编号不对' }, 400, cors);
+    const cues = (await readJobCues(env, id)).filter((c) => c.idx !== idx);
+    await saveCues(env, id, cues.map((c, i) => Object.assign({}, c, { idx: i })));
+    await touchJobAfterCues(env, row, cues, { cueCount: cues.length });
+    return json({ ok: true, id, cues: cues.length }, 200, cors);
+  }
+  if (action === 'clear_cues') {
+    await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
+    await touchJobAfterCues(env, row, [], {
+      status: 'uploaded', cueCount: 0, resetRetry: true, lang: '', manifest: false
+    });
+    await env.DB.prepare(
+      'UPDATE ingest_jobs SET manifest_key = ?, manifest_hash = ?, manifest_version = 0 WHERE id = ?'
+    ).bind('', '', id).run().catch(() => {});
+    return json({ ok: true, id, status: 'uploaded', cues: 0 }, 200, cors);
+  }
   /* 只导译文：按 idx 更新，不动原文和时间轴 */
   if (body && Array.isArray(body.trs)) {
     const stmts = [];
@@ -1918,17 +2115,20 @@ async function ingestCuesImport(env, uid, body, cors) {
     }
     if (!stmts.length) return json({ ok: false, error: '没有译文' }, 400, cors);
     for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+    const cues = await readJobCues(env, id);
+    await touchJobAfterCues(env, row, cues, {});
     return json({ ok: true, id, trs: stmts.length }, 200, cors);
   }
   const raw = (body && Array.isArray(body.cues)) ? body.cues : [];
   if (!raw.length) return json({ ok: false, error: '没有字幕' }, 400, cors);
   if (raw.length > ASR_MAX_CUES) return json({ ok: false, error: '字幕条数太多' }, 400, cors);
+  const oldTr = (body && body.keep_tr) ? await readJobCues(env, id) : [];
   const cues = [];
   for (const c of raw) {
     const text = String((c && c.text) || '').replace(/\s+/g, ' ').trim();
     if (!text) continue;
     if (text.length > 1000) return json({ ok: false, error: '有一句太长' }, 400, cors);
-    const tr = String((c && c.tr) || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    const tr = String((c && c.tr) || oldTr[cues.length] && oldTr[cues.length].tr || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
     const a = Math.max(0, Math.round(Number(c.start_ms) || 0));
     let b = Math.round(Number(c.end_ms) || 0);
     /* 时间轴非法不拦：结束改成 0.2 秒，保证能播、能高亮 */
@@ -1939,8 +2139,8 @@ async function ingestCuesImport(env, uid, body, cors) {
   await saveCues(env, id, cues);
   const lang = langOfTranscript(null, cues);
   await env.DB.prepare(
-    'UPDATE ingest_jobs SET status = ?, cue_count = ?, lang = ?, error = NULL, updated_at = ? WHERE id = ?'
-  ).bind('ready', cues.length, lang, Date.now(), id).run();
+    'UPDATE ingest_jobs SET status = ?, cue_count = ?, lang = ?, error = NULL, updated_at = ?, asr_source = ? WHERE id = ?'
+  ).bind('ready', cues.length, lang, Date.now(), 'import', id).run();
   try { await writeJobManifest(env, row, cues, { lang: lang, model: row.model || '' }); }
   catch (e) { console.error('manifest write failed', (e && e.message) || e); }
   return json({ ok: true, id, cues: cues.length, lang: lang }, 200, cors);
@@ -1948,10 +2148,14 @@ async function ingestCuesImport(env, uid, body, cors) {
 
 async function ingestList(env, uid, url, cors) {
   const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 100);
+  const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset')) || 0));
   const rows = await env.DB.prepare(
     'SELECT id, object_key, name, status, cue_count, audio_seconds, created_at, retry_count FROM ingest_jobs ' +
-    'WHERE user_id = ? AND status != ? ORDER BY created_at DESC LIMIT ?'
-  ).bind(uid, 'deleted', limit).all();
+    'WHERE user_id = ? AND status != ? ORDER BY created_at DESC LIMIT ? OFFSET ?'
+  ).bind(uid, 'deleted', limit, offset).all();
+  const totalRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM ingest_jobs WHERE user_id = ? AND status != ?'
+  ).bind(uid, 'deleted').first().catch(() => null);
   const items = (rows.results || []).map((r) => ({
     id: r.id,
     name: r.name || '',
@@ -1961,7 +2165,7 @@ async function ingestList(env, uid, url, cors) {
     retryCount: r.retry_count || 0,
     createdAt: r.created_at
   }));
-  return json({ ok: true, items }, 200, cors);
+  return json({ ok: true, items, total: Number(totalRow && totalRow.n) || items.length }, 200, cors);
 }
 
 async function ingestDel(env, uid, body, cors) {
@@ -1969,6 +2173,7 @@ async function ingestDel(env, uid, body, cors) {
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   if (row.status !== 'deleted') {
+    await cleanupAsrParts(env, row);
     await ingestReclaim(env, row.object_key);
   }
   return json({ ok: true, id, status: 'deleted' }, 200, cors);

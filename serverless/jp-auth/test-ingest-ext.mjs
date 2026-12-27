@@ -84,3 +84,66 @@ test('r2Presign 能生成预签名地址（拆分到 r2_sign.js 后 sha256Hex �
   assert.ok(url.includes('X-Amz-Signature='));
   assert.equal(await r2Presign({}, 'PUT', 'k', 900), null);
 });
+
+import { parseAsrParts, partKeyOf, dispatchIngestAsr } from './src/ingest_ext.js';
+
+function mockAsrEnv() {
+  const calls = [];
+  const env = {
+    AUTH_SECRET: SECRET,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            calls.push([sql, args]);
+            return { run: async () => ({ meta: { changes: 1 } }), first: async () => null };
+          }
+        };
+      }
+    }
+  };
+  return { env, calls };
+}
+
+test('W109 parseAsrParts / partKeyOf', () => {
+  assert.deepEqual(parseAsrParts('[{"key":"a.p0.m4a","start_ms":0},{"key":"a.p1.m4a","start_ms":225000}]'),
+    [{ key: 'a.p0.m4a', start_ms: 0, bytes: 0 }, { key: 'a.p1.m4a', start_ms: 225000, bytes: 0 }]);
+  assert.deepEqual(parseAsrParts('bad json'), []);
+  assert.equal(partKeyOf('ingest/free/u1/job.mp4', 1), 'ingest/free/u1/job.p1.m4a');
+});
+
+test('W109 dispatch：450 秒带分段走同步；不带分段走 filetrans；>2GB 拦下', async () => {
+  const req = new Request('https://api.example.com/ingest-asr');
+  let submitted = null, failed = null;
+  const deps = {
+    qwenModel: 'qwen-audio-3.1-asr-flash', qwenMaxSec: 600, qwenPartMaxSec: 300,
+    filetransMaxBytes: 2 * 1024 * 1024 * 1024,
+    filetransModel: 'qwen-audio-3.1-asr-flash-filetrans', asrModel: 'fun-asr',
+    submit: async (env, model) => { submitted = model; return { ok: true, taskId: 't1' }; },
+    fun: async () => ({ ok: true, taskId: 'f1' }),
+    markFailed: async (env, id, status, err) => { failed = { id, status, err }; }
+  };
+  const parts = JSON.stringify([{ key: 'ingest/free/u1/j.p0.m4a', start_ms: 0, bytes: 1 },
+    { key: 'ingest/free/u1/j.p1.m4a', start_ms: 225000, bytes: 1 }]);
+
+  let m = mockAsrEnv();
+  let out = await dispatchIngestAsr(m.env, 'u1', { id: 'j1', object_key: 'ingest/free/u1/j1.mp4', bytes: 1000, reserved_seconds: 450, asr_parts: parts, asr_source: 'free' }, req, deps, null);
+  assert.equal(out.status, 200);
+  assert.equal(out.payload.model, undefined);
+  assert.equal(submitted, null);
+  assert.ok(m.calls.some(([sql]) => sql.includes("SET status = ?, asr_task_id = ?, model = ?")));
+
+  submitted = null;
+  m = mockAsrEnv();
+  out = await dispatchIngestAsr(m.env, 'u1', { id: 'j2', object_key: 'ingest/free/u1/j2.mp4', bytes: 1000, reserved_seconds: 450, asr_parts: null, asr_source: 'free' }, req, deps, null);
+  assert.equal(out.status, 200);
+  assert.equal(submitted, 'qwen-audio-3.1-asr-flash-filetrans');
+
+  submitted = null; failed = null;
+  m = mockAsrEnv();
+  out = await dispatchIngestAsr(m.env, 'u1', { id: 'j3', object_key: 'ingest/free/u1/j3.mp4', bytes: 3 * 1024 * 1024 * 1024, reserved_seconds: 450, asr_source: 'free' }, req, deps, null);
+  assert.equal(out.status, 413);
+  assert.equal(out.payload.code, 'need_compress');
+  assert.equal(submitted, null);
+  assert.equal(failed && failed.status, 'failed');
+});

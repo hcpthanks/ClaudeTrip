@@ -13,7 +13,29 @@ export const INGEST_MAX_RETRY = 3;
 export const DEFAULT_MAX_CONCURRENT = 20;
 export const DEFAULT_USER_CONCURRENT = 2;
 export const MEDIA_SIGN_TTL_SEC = 24 * 3600;
+export const QWEN_PART_MAX_SEC = 300;
+export const QWEN_FILETRANS_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const ASR_CRON_ORIGIN = 'https://api.hcpthanks.ccwu.cc';
+
+/* 同步接口单次硬上限 300 秒；300–600 秒由浏览器拆成 ≤300 秒的音轨段（每段一行）。
+   返回 [{key,start_ms,bytes}]；空串 / 脏数据按空数组处理。 */
+export function parseAsrParts(raw) {
+  let v = raw;
+  if (typeof v === 'string') {
+    try { v = JSON.parse(v); } catch (e) { return []; }
+  }
+  if (!Array.isArray(v)) return [];
+  return v.filter((p) => p && typeof p.key === 'string' && p.key)
+    .map((p) => ({
+      key: p.key,
+      start_ms: Math.max(0, Math.round(Number(p.start_ms) || 0)),
+      bytes: Math.max(0, Math.round(Number(p.bytes) || 0))
+    }));
+}
+
+export function partKeyOf(key, i) {
+  return String(key || '').replace(/\.[^.]+$/, '') + '.p' + Number(i) + '.m4a';
+}
 
 /* ---------- 媒体签名 ---------- */
 
@@ -165,19 +187,33 @@ async function releaseOnFail(env, uid, id, row, est) {
 export async function dispatchIngestAsr(env, uid, row, request, deps, after) {
   const id = row.id;
   const est = Math.max(0, Number(row.reserved_seconds) || 0);
-  const fileUrl = await signedMediaUrl(env, request, row.object_key);
+  const bytes = Math.max(0, Number(row.bytes) || 0);
+  const maxBytes = Number(deps.filetransMaxBytes) > 0 ? Number(deps.filetransMaxBytes) : QWEN_FILETRANS_MAX_BYTES;
   const extra = after ? { quotaWarn: after.warn, usedPercent: after.percent, remainingSeconds: after.remaining } : {};
   const now = Date.now();
   try {
     await env.DB.prepare('UPDATE ingest_jobs SET started_at = COALESCE(started_at, ?) WHERE id = ?')
       .bind(now, id).run();
   } catch (e) { }
-  if (est > 0 && est <= deps.qwenMaxSec) {
+  /* 单次 filetrans 规格 ≤2GB（同步同样 ≤2GB）。>2GB 应在浏览器先压缩再上传；
+     这里兜底拦住，别把原文件送出去白跑一趟。 */
+  if (bytes > maxBytes) {
+    await releaseOnFail(env, uid, id, row, est);
+    const err = '文件超过 2GB，请先在页面压缩后再上传';
+    await deps.markFailed(env, id, 'failed', err);
+    return { status: 413, payload: { ok: false, code: 'need_compress', error: err, limitBytes: maxBytes } };
+  }
+  const partMax = Number(deps.qwenPartMaxSec) > 0 ? Number(deps.qwenPartMaxSec) : QWEN_PART_MAX_SEC;
+  const parts = parseAsrParts(row.asr_parts);
+  /* 同步快路：≤300 秒直接一次；300–600 秒必须带 2–3 段 ≤300 秒的音轨段。 */
+  const syncByParts = est > partMax && parts.length >= 2;
+  if (est > 0 && est <= deps.qwenMaxSec && (est <= partMax || syncByParts)) {
     await env.DB.prepare(
       'UPDATE ingest_jobs SET status = ?, asr_task_id = ?, model = ?, error = NULL, updated_at = ? WHERE id = ?'
     ).bind('asr', '', deps.qwenModel, now, id).run();
     return { status: 200, payload: Object.assign({ ok: true, id, status: 'asr' }, extra) };
   }
+  const fileUrl = await signedMediaUrl(env, request, row.object_key);
   let usedModel = deps.filetransModel;
   let sub = await deps.submit(env, usedModel, row, fileUrl);
   if (!sub.ok || !sub.taskId) {

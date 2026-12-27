@@ -232,7 +232,7 @@ export async function cleanupExpiredJobs(env, now, limit) {
   let rows = [];
   try {
     const r = await env.DB.prepare(
-      'SELECT id, object_key FROM ingest_jobs WHERE deleted_at IS NULL AND keep_until IS NOT NULL AND keep_until <= ? ORDER BY keep_until LIMIT ?'
+      'SELECT id, object_key, asr_parts FROM ingest_jobs WHERE deleted_at IS NULL AND keep_until IS NOT NULL AND keep_until <= ? ORDER BY keep_until LIMIT ?'
     ).bind(now, cap).all();
     rows = (r && r.results) || [];
   } catch (e) {
@@ -242,6 +242,15 @@ export async function cleanupExpiredJobs(env, now, limit) {
   for (const row of rows) {
     if (env.SONG_R2 && row.object_key) {
       try { await env.SONG_R2.delete(row.object_key); } catch (e) { }
+    }
+    if (env.SONG_R2 && row.asr_parts) {
+      let parts = [];
+      try { parts = JSON.parse(row.asr_parts); } catch (e) { parts = []; }
+      if (Array.isArray(parts)) {
+        for (const p of parts) {
+          if (p && p.key) { try { await env.SONG_R2.delete(p.key); } catch (e) { } }
+        }
+      }
     }
     await env.DB.prepare(
       'UPDATE ingest_jobs SET status = ?, deleted_at = ?, updated_at = ? WHERE id = ?'
@@ -272,7 +281,8 @@ export async function ingestAccount(env, uid) {
     asrMin: plan.asrMin,
     days: plan.windowDays
   };
-  const wallet = plan.mode === 'wallet' ? await loadAsrWallet(env, uid) : null;
+  /* W109：加购的 ASR 钱包对所有档位都可见，基础额度用完时可以接着扣钱包。 */
+  const wallet = await loadAsrWallet(env, uid).catch(() => null);
   const gift = Math.max(0, Number(user && user.ingest_gift_sec) || 0);
   return { user, paid, plan, limits, wallet, gift, freeCap: (Number(plan.asrMin) || 0) * 60 + gift };
 }
@@ -283,7 +293,7 @@ export async function ingestUsed(env, uid, days, skipId) {
   const since = now - days * 86400000;
   const row = await env.DB.prepare(
     'SELECT COALESCE(SUM(CASE WHEN deleted_at IS NULL AND COALESCE(keep_until, created_at + ?) > ? THEN bytes ELSE 0 END),0) AS bytes, ' +
-    'COALESCE(SUM(audio_seconds),0) AS secs ' +
+    'COALESCE(SUM(CASE WHEN COALESCE(asr_source, \'\') != \'wallet\' THEN audio_seconds ELSE 0 END),0) AS secs ' +
     'FROM ingest_jobs WHERE user_id = ? AND created_at >= ? AND id != ?'
   ).bind(days * 86400000, now, uid, since, skipId || '').first();
   return { bytes: Number(row && row.bytes) || 0, seconds: Number(row && row.secs) || 0 };
