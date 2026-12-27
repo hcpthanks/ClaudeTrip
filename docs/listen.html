@@ -3229,7 +3229,11 @@ window.JPStudyUI = (function () {
       '時間軸が不正な ' + n.fixed + ' 件は 0.2 秒に直します。') : '';
     showPreview(T('导入字幕 · 共 ' + list.length + ' 条', '字幕を取り込む・全 ' + list.length + ' 条'),
       rows, warn, function () {
-        postCues({ id: id, cues: list, keep_tr: true }, T('字幕已导入，原译文按序号保留。', '字幕を取り込みました。訳は順番に合わせて残します。'));
+        var keepEl = document.getElementById('lsMgrKeepTr');
+        var keepTr = !keepEl || keepEl.checked;
+        postCues({ id: id, cues: list, keep_tr: keepTr },
+          keepTr ? T('字幕已导入，原译文按序号保留。', '字幕を取り込みました。訳は順番に合わせて残します。')
+            : T('字幕已导入，旧译文已清空。', '字幕を取り込みました。古い訳は消しました。'));
       });
   }
   /* W71：把术语表存到服务端（术语单一真源）；没登录或失败不影响本机使用 */
