@@ -1,127 +1,18 @@
-# Code Review Standards
+# Code Review Standards（核心）
 
-## Purpose
+> 完整版：`rules/ecc/reference/common/code-review.full.md`
 
-Code review ensures quality, security, and maintainability before code is merged. This rule defines when and how to conduct code reviews.
+**强制触发**：写完/改完代码、提交共享分支前、安全敏感改动（认证/支付/用户数据）、架构改动、合并 PR 前。
+提交前先跑项目自带规则检查（如 `python build\check_rules.py`）；脚本能覆盖的不手工重复。
 
-## When to Review
+**Checklist**：可读命名 / 函数 <50 行 / 文件 <800 行 / 嵌套 ≤4 层 / 显式错误处理 / 无硬编码密钥 / 无 console.log / 无顺路改动 / 新功能有测试 / 单测模块覆盖 ≥80%。
+**安全触发**（认证、输入处理、DB 查询、文件系统、外部 API、加密、支付）→ 用 security-reviewer agent。
 
-**MANDATORY review triggers:**
+| 级别 | 含义 | 动作 |
+|---|---|---|
+| CRITICAL | 安全漏洞或数据丢失 | BLOCK，必修 |
+| HIGH | bug 或重大质量问题 | 合并前修 |
+| MEDIUM | 可维护性 | 考虑修 |
+| LOW | 风格 | 可选 |
 
-- After writing or modifying code
-- Before any commit to shared branches
-- When security-sensitive code is changed (auth, payments, user data)
-- When architectural changes are made
-- Before merging pull requests
-
-**Pre-Review Requirements:**
-
-Before requesting review, ensure:
-
-- All automated checks (CI/CD) are passing
-- Merge conflicts are resolved
-- Branch is up to date with target branch
-
-## Review Checklist
-
-Before marking code complete:
-
-- [ ] 先跑项目自带的规则检查（如 `python build\check_rules.py`）；脚本能覆盖的项不再手工重复
-- [ ] Code is readable and well-named
-- [ ] Functions are focused (<50 lines)
-- [ ] Files are cohesive (<800 lines)
-- [ ] No deep nesting (>4 levels)
-- [ ] Errors are handled explicitly
-- [ ] No hardcoded secrets or credentials (run the project's secret scan where available)
-- [ ] No console.log or debug statements (checked by the project's rule script where available)
-- [ ] No drive-by changes (see [karpathy-guidelines.md](karpathy-guidelines.md) — Surgical Changes)
-- [ ] Tests exist for new functionality
-- [ ] Coverage meets the project's gate (target 80% for unit-testable modules)
-
-## Security Review Triggers
-
-**STOP and use security-reviewer agent when:**
-
-- Authentication or authorization code
-- User input handling
-- Database queries
-- File system operations
-- External API calls
-- Cryptographic operations
-- Payment or financial code
-
-## Review Severity Levels
-
-| Level | Meaning | Action |
-|-------|---------|--------|
-| CRITICAL | Security vulnerability or data loss risk | **BLOCK** - Must fix before merge |
-| HIGH | Bug or significant quality issue | **WARN** - Should fix before merge |
-| MEDIUM | Maintainability concern | **INFO** - Consider fixing |
-| LOW | Style or minor suggestion | **NOTE** - Optional |
-
-## Agent Usage
-
-Use these agents for code review:
-
-| Agent | Purpose |
-|-------|---------|
-| **code-reviewer** | General code quality, patterns, best practices |
-| **security-reviewer** | Security vulnerabilities, OWASP Top 10 |
-| **typescript-reviewer** | TypeScript/JavaScript specific issues |
-| **python-reviewer** | Python specific issues |
-| **go-reviewer** | Go specific issues |
-| **rust-reviewer** | Rust specific issues |
-
-## Review Workflow
-
-```
-1. Run git diff to understand changes
-2. Check security checklist first
-3. Review code quality checklist
-4. Run relevant tests
-5. Verify coverage >= 80%
-6. Use appropriate agent for detailed review
-```
-
-## Common Issues to Catch
-
-### Security
-
-- Hardcoded credentials (API keys, passwords, tokens)
-- SQL injection (string concatenation in queries)
-- XSS vulnerabilities (unescaped user input)
-- Path traversal (unsanitized file paths)
-- CSRF protection missing
-- Authentication bypasses
-
-### Code Quality
-
-- Large functions (>50 lines) - split into smaller
-- Large files (>800 lines) - extract modules
-- Deep nesting (>4 levels) - use early returns
-- Missing error handling - handle explicitly
-- Mutation patterns - prefer immutable operations
-- Missing tests - add test coverage
-
-### Performance
-
-- N+1 queries - use JOINs or batching
-- Missing pagination - add LIMIT to queries
-- Unbounded queries - add constraints
-- Missing caching - cache expensive operations
-
-## Approval Criteria
-
-- **Approve**: No CRITICAL or HIGH issues
-- **Warning**: Only HIGH issues (merge with caution)
-- **Block**: CRITICAL issues found
-
-## Integration with Other Rules
-
-This rule works with:
-
-- [testing.md](testing.md) - Test coverage requirements
-- [security.md](security.md) - Security checklist
-- [git-workflow.md](git-workflow.md) - Commit standards
-- [agents.md](agents.md) - Agent delegation
-- [karpathy-guidelines.md](karpathy-guidelines.md) - Behavioral discipline, surgical changes
+通过标准：无 CRITICAL/HIGH。相关：testing.md、security.md、git-workflow.md、karpathy-guidelines.md。
