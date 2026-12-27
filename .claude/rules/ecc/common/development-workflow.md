@@ -1,60 +1,14 @@
-# Development Workflow
+# Development Workflow（核心）
 
-> This file extends [common/git-workflow.md](./git-workflow.md) with the full feature development process that happens before git operations.
+> 完整版：`rules/ecc/reference/common/development-workflow.full.md`
+> 核心原则：先 `/plan`，确认后再 `/tdd`，永不跳过确认门槛。
 
-The Feature Implementation Workflow describes the development pipeline: research, planning, TDD, code review, and then committing to git.
+1. **调研复用**：先找现有实现/库（`gh search`、Context7、包仓库），优先复用。
+2. **规划**：planner 出计划，用户确认后才写代码。
+3. **TDD**：先写测试（RED）→ 最小实现（GREEN）→ 重构；单测模块覆盖 80%。
+4. **审查**：code-reviewer 立即审，修 CRITICAL/HIGH。
+5. **提交**：conventional commits（见 git-workflow.md）。
+6. **行为纪律**：见 karpathy-guidelines.md——精准变更，每行可追溯到需求。
 
-> **🔥 Core Principle: `/plan` first, confirm, then `/tdd`.**
-> Never skip the confirmation gate — present the plan, get explicit user approval, and only then start implementing with TDD. Planning without confirmation wastes work; coding without planning wastes time.
-
-## Feature Implementation Workflow
-
-0. **Research & Reuse** _(mandatory before any new implementation)_
-   - **GitHub code search first:** Run `gh search repos` and `gh search code` to find existing implementations, templates, and patterns before writing anything new.
-   - **Library docs second:** Use Context7 or primary vendor docs to confirm API behavior, package usage, and version-specific details before implementing.
-   - **Exa only when the first two are insufficient:** Use Exa for broader web research or discovery after GitHub search and primary docs.
-   - **Check package registries:** Search npm, PyPI, crates.io, and other registries before writing utility code. Prefer battle-tested libraries over hand-rolled solutions.
-   - **Search for adaptable implementations:** Look for open-source projects that solve 80%+ of the problem and can be forked, ported, or wrapped.
-   - Prefer adopting or porting a proven approach over writing net-new code when it meets the requirement.
-
-1. **Plan First**
-   - Use **planner** agent to create implementation plan
-   - Generate planning docs before coding: PRD, architecture, system_design, tech_doc, task_list
-   - Identify dependencies and risks
-   - Break down into phases
-
-2. **TDD Approach**
-   - Use **tdd-guide** agent
-   - Write tests first (RED)
-   - Implement to pass tests (GREEN)
-   - Refactor (IMPROVE)
-   - Verify 80%+ coverage
-
-3. **Code Review**
-   - Use **code-reviewer** agent immediately after writing code
-   - Address CRITICAL and HIGH issues
-   - Fix MEDIUM issues when possible
-
-4. **Commit & Push**
-   - Detailed commit messages
-   - Follow conventional commits format
-   - See [git-workflow.md](./git-workflow.md) for commit message format and PR process
-
-5. **Behavioral Discipline** (see [karpathy-guidelines.md](karpathy-guidelines.md))
-   - Apply four principles: Think Before Coding, Simplicity First, Surgical Changes, Goal-Driven Execution
-   - Every changed line must trace to the user's request
-
-6. **Pre-Review Checks**
-   - Verify all automated checks (CI/CD) are passing
-   - Resolve any merge conflicts
-   - Ensure branch is up to date with target branch
-   - Only request review after these checks pass
-
-## Skills For Real Engineers（所有项目）
-
-> 完整技能在 `E:\WorkBuddy\CLAW\skills-main\skills-main\skills\`（engineering / productivity）。
-> 用到时先读对应 `SKILL.md`；项目 `CLAUDE.md` 与本规则冲突时，以项目为准。
-
-日常强制三条：非琐碎改动先对齐（grill）；写测试 → 红 → 实现 → 绿；提交前按 Standards / Spec 双轴审查。
-
-其余流程（`to-spec` / `to-tickets` / `implement` / `code-review` / `pr` / `handoff` / `retro` / 架构审视 / 文本清债）按需读技能或 [text-debt.md](text-debt.md)，不强制。
+日常强制三条（Skills For Real Engineers）：非琐碎改动先对齐（grill）；写测试 → 红 → 实现 → 绿；提交前按 Standards / Spec 双轴审查。
+其余流程（to-spec / to-tickets / implement / pr / retro / text-debt）按需读技能。
