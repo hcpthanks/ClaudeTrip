@@ -186,7 +186,7 @@
 .ls-export-ext { margin-left: auto; font-style: normal; font-size: 14px; color: var(--muted); }
 /* 全屏字幕表不再放导出：窗口态的句子表表头已经有一个 */
 /* 导入预览：条数 + 前 5 条，确认后才写库 */
-.ls-imp-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40;
+.ls-imp-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 130;
   display: flex; align-items: center; justify-content: center; padding: 16px; }
 .ls-imp-mask[hidden] { display: none; }
 .ls-imp-box { background: var(--panel, #fff); border-radius: 14px; width: 100%; max-width: 560px;
@@ -3175,11 +3175,15 @@ window.JPStudyUI = (function () {
     inp.value = '';
     inp.click();
   }
-  function postCues(body, okMsg) {
-    var tok = '';
+  function postCues(body, okMsg, opts) {
+    var tok = '', inDlg = typeof mgrIsOpen === 'function' && mgrIsOpen();
+    var notify = function (t, tone) {
+      if (inDlg && typeof mgrMsg === 'function') mgrMsg(t, tone);
+      else if (t) msg(t, tone);
+    };
     try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
-    if (!tok) { msg(T('先登录再导入。', '取り込むにはログインしてください。'), 'err'); return; }
-    msg(T('导入中……', '取り込み中……'));
+    if (!tok) { notify(T('先登录再导入。', '取り込むにはログインしてください。'), 'err'); return; }
+    notify(T('导入中……', '取り込み中……'));
     fetch(API + '/ingest-cues', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
@@ -3187,11 +3191,12 @@ window.JPStudyUI = (function () {
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) { d.status = r.status; return d; });
     }).then(function (d) {
-      if (!d.ok) { msg(T('导入失败：', '取り込みに失敗：') + (d.error || d.status), 'err'); return; }
+      if (!d.ok) { notify(T('导入失败：', '取り込みに失敗：') + (d.error || d.status), 'err'); return; }
       try { localStorage.removeItem(CUE_LS); } catch (e) { }
+      if (opts && typeof opts.onDone === 'function') { opts.onDone(d); return; }
       if (okMsg) msg(okMsg, 'ok');
       location.reload();
-    }).catch(function () { msg(T('导入失败：网络', '取り込みに失敗：通信'), 'err'); });
+    }).catch(function () { notify(T('导入失败：网络', '取り込みに失敗：通信'), 'err'); });
   }
   function importTrs(text) {
     var lines = trLines(text);
@@ -3209,11 +3214,17 @@ window.JPStudyUI = (function () {
     });
   }
   function importSubs(text) {
+    var inDlg = typeof mgrIsOpen === 'function' && mgrIsOpen();
+    var subMsg = function (t, tone) {
+      if (inDlg && typeof mgrMsg === 'function') mgrMsg(t, tone);
+      else msg(t, tone);
+    };
     var list = parseSubs(text);
-    if (!list.length) { msg(T('没解析到字幕。', '字幕を読み取れませんでした。'), 'err'); return; }
-    if (list[0].start_ms === undefined) {
+    if (!list.length) { subMsg(T('没解析到字幕。', '字幕を読み取れませんでした。'), 'err'); return; }
+    var isTxt = list[0].start_ms === undefined;
+    if (isTxt) {
       if (list.length !== cues.length) {
-        msg(T('TXT 的行数要和现有句子数一致（' + cues.length + ' 行），或改用 SRT。',
+        subMsg(T('TXT 的行数要和现有句子数一致（' + cues.length + ' 行），或改用 SRT。',
           'TXT は既存の文数（' + cues.length + '）と合わせるか、SRT を使ってください。'), 'err');
         return;
       }
@@ -3225,7 +3236,7 @@ window.JPStudyUI = (function () {
     try { if (media && isFinite(media.duration)) durMs = media.duration * 1000; } catch (e) { }
     var n = normalizeSubs(list, durMs);
     if (n.tooLong) {
-      msg(T('字幕比视频长 ' + Math.round((n.last - durMs) / 1000) + ' 秒，可能不是这个视频的版本，请换一份匹配的字幕。',
+      subMsg(T('字幕比视频长 ' + Math.round((n.last - durMs) / 1000) + ' 秒，可能不是这个视频的版本，请换一份匹配的字幕。',
         '字幕が動画より ' + Math.round((n.last - durMs) / 1000) + ' 秒長いです。別の版の字幕かもしれません。'), 'err');
       return;
     }
@@ -3236,12 +3247,31 @@ window.JPStudyUI = (function () {
     }
     var warn = n.fixed ? T('有 ' + n.fixed + ' 处时间轴非法，导入时自动改成 0.2 秒。',
       '時間軸が不正な ' + n.fixed + ' 件は 0.2 秒に直します。') : '';
-    showPreview(T('导入字幕 · 共 ' + list.length + ' 条', '字幕を取り込む・全 ' + list.length + ' 条'),
-      rows, warn, function (keepTr) {
-        postCues({ id: id, cues: list, keep_tr: keepTr },
-          keepTr ? T('字幕已导入，原译文按序号保留。', '字幕を取り込みました。訳は順番に合わせて残します。')
-            : T('字幕已导入，旧译文已清空。', '字幕を取り込みました。古い訳は消しました。'));
-      }, T('替换字幕时保留现有译文（按序号对齐）', '入れ替え時に既存の訳を順番に合わせて残す'));
+    var title = isTxt
+      ? T('导入纯文本字幕 · 共 ' + list.length + ' 条（沿用现有时间轴）', 'テキスト字幕を取り込む・全 ' + list.length + ' 条（既存の時間軸を使用）')
+      : T('导入字幕 · 共 ' + list.length + ' 条', '字幕を取り込む・全 ' + list.length + ' 条');
+    showPreview(title, rows, warn, function (keepTr) {
+      var okMsg = keepTr
+        ? T('字幕已导入，原译文按序号保留。', '字幕を取り込みました。訳は順番に合わせて残します。')
+        : T('字幕已导入，旧译文已清空。', '字幕を取り込みました。古い訳は消しました。');
+      if (!keepTr && typeof mgrDropCache === 'function') {
+        var oldTexts = [];
+        for (var oi = 0; oi < cues.length; oi++) oldTexts.push(cues[oi].text, cues[oi].orig);
+        for (var ni = 0; ni < list.length; ni++) oldTexts.push(list[ni].text);
+        mgrDropCache(oldTexts);
+      }
+      postCues({ id: id, cues: list, keep_tr: keepTr }, okMsg, {
+        onDone: function () {
+          if (typeof mgrApplyImported === 'function' && typeof mgrIsOpen === 'function' && mgrIsOpen()) {
+            mgrApplyImported(list, keepTr);
+            mgrMsg(okMsg, 'ok');
+          } else {
+            msg(okMsg, 'ok');
+            location.reload();
+          }
+        }
+      });
+    }, T('替换字幕时保留现有译文（按序号对齐）', '入れ替え時に既存の訳を順番に合わせて残す'));
   }
   /* W71：把术语表存到服务端（术语单一真源）；没登录或失败不影响本机使用 */
   function saveTermsToServer(fix, then) {
@@ -5764,13 +5794,26 @@ window.JPStudyUI = (function () {
             if (act === 'save') {
               var nt = tx.value.replace(/\s+/g, ' ').trim();
               if (!nt) { mgrMsg(T('字幕不能为空。', '字幕は空にできません。'), 'err'); return; }
-              mgrSend({ id: id, action: 'patch', idx: k, text: nt, tr: tr.value.replace(/\s+/g, ' ').trim() },
-                T('已保存第 ' + (k + 1) + ' 句。', (k + 1) + ' 文目を保存しました。'));
+              var trv = tr.value.replace(/\s+/g, ' ').trim();
+              mgrSend({ id: id, action: 'patch', idx: k, text: nt, tr: trv },
+                T('已保存第 ' + (k + 1) + ' 句。', (k + 1) + ' 文目を保存しました。'),
+                function () { mgrAfterPatch(k, nt, trv); });
             } else if (act === 'clear-tr') {
-              mgrSend({ id: id, action: 'clear_tr', idx: k }, T('已清空第 ' + (k + 1) + ' 句译文。', (k + 1) + ' 文目の訳を消しました。'));
+              mgrSend({ id: id, action: 'clear_tr', idx: k },
+                T('已清空第 ' + (k + 1) + ' 句译文。', (k + 1) + ' 文目の訳を消しました。'),
+                function () { mgrAfterClearTr(k); });
             } else if (act === 'del') {
               if (!window.confirm(T('删除第 ' + (k + 1) + ' 句？后面的句子会重新编号。', (k + 1) + ' 文目を削除しますか？'))) return;
-              mgrSend({ id: id, action: 'delete_cue', idx: k }, T('已删除第 ' + (k + 1) + ' 句。', (k + 1) + ' 文目を削除しました。'));
+              if (cues.length <= 1) {
+                mgrSend({ id: id, action: 'clear_cues' }, '', function () {
+                  mgrAfterClearCues();
+                  mgrMsg(T('字幕已删除，音频还在。可以重新转写或重新导入字幕。', '字幕を削除しました。音声は残っています。'), 'ok');
+                });
+              } else {
+                mgrSend({ id: id, action: 'delete_cue', idx: k },
+                  T('已删除第 ' + (k + 1) + ' 句。', (k + 1) + ' 文目を削除しました。'),
+                  function () { mgrAfterDelete(k); });
+              }
             }
           });
           return b;
@@ -5784,14 +5827,107 @@ window.JPStudyUI = (function () {
       })(i);
     }
   }
-  function mgrClearLocal() {
-    try { localStorage.removeItem(CUE_LS); } catch (e) { }
-    try { localStorage.removeItem(AI_LS); } catch (e) { }
-    try { aiCache = {}; } catch (e) { }
-    for (var i = 0; i < cues.length; i++) {
-      if (cues[i] && cues[i].orig) cues[i].text = cues[i].orig;
+  function mgrDropCache(texts) {
+    for (var i = 0; i < texts.length; i++) {
+      var t = texts[i];
+      if (!t) continue;
+      try {
+        delete aiCache[trCacheKey(t)];
+        delete aiCache[trCacheKey(t, true)];
+      } catch (e) { }
     }
+    try { if (typeof saveAi === 'function') saveAi(); } catch (e) { }
+  }
+  function mgrSyncView() {
+    try {
+      if (cur >= cues.length) cur = cues.length - 1;
+      if (typeof renderList === 'function') renderList();
+      if (typeof syncExport === 'function') syncExport();
+      if (typeof syncFlagHint === 'function') syncFlagHint();
+    } catch (e) { }
+  }
+  function mgrResetTrOn() {
+    if (typeof trOn !== 'undefined' && trOn) {
+      trOn = false;
+      try { localStorage.setItem('jp-ls-tr-on', '0'); } catch (e) { }
+      try { if (typeof applyView === 'function') applyView(); } catch (e) { }
+    }
+  }
+  function mgrAfterPatch(k, text, tr) {
+    var c = cues[k];
+    if (!c) return;
+    mgrDropCache([c.text, c.orig, text]);
+    c.text = text; c.orig = text; c.zh = tr || ''; c.flags = [];
+    try { localStorage.removeItem(CUE_LS); } catch (e) { }
     cueEdits = {};
+    mgrSyncView();
+    mgrRender();
+  }
+  function mgrAfterClearTr(k) {
+    var texts = [], i;
+    if (k === undefined || k === null) {
+      for (i = 0; i < cues.length; i++) { cues[i].zh = ''; texts.push(cues[i].text, cues[i].orig); }
+      mgrResetTrOn();
+    } else {
+      if (!cues[k]) return;
+      cues[k].zh = '';
+      texts.push(cues[k].text, cues[k].orig);
+    }
+    mgrDropCache(texts);
+    mgrSyncView();
+    mgrRender();
+  }
+  function mgrAfterDelete(k) {
+    var c = cues[k];
+    if (!c) return;
+    mgrDropCache([c.text, c.orig]);
+    cues.splice(k, 1);
+    for (var i = 0; i < cues.length; i++) cues[i].idx = i;
+    try { localStorage.removeItem(CUE_LS); } catch (e) { }
+    cueEdits = {};
+    mgrSyncView();
+    mgrRender();
+  }
+  function mgrAfterClearCues() {
+    var texts = [], i;
+    for (i = 0; i < cues.length; i++) texts.push(cues[i].text, cues[i].orig);
+    mgrDropCache(texts);
+    cues = [];
+    try { localStorage.removeItem(CUE_LS); } catch (e) { }
+    cueEdits = {};
+    mgrResetTrOn();
+    mgrEl('lsMgrDanger').hidden = true;
+    mgrEl('lsMgrEmpty').hidden = false;
+    mgrSyncView();
+    mgrRender();
+  }
+  function mgrApplyImported(list, keepTr) {
+    var old = cues.slice(), oldTrs = [], texts = [], i;
+    for (i = 0; i < old.length; i++) {
+      oldTrs.push(shownTr(i));
+      texts.push(old[i].text, old[i].orig);
+    }
+    for (i = 0; i < list.length; i++) texts.push(list[i].text);
+    mgrDropCache(texts);
+    cues = list.map(function (x, k) {
+      return { idx: k, start: x.start_ms, end: x.end_ms || x.start_ms, text: x.text, orig: x.text,
+        zh: keepTr ? (oldTrs[k] || '') : '', flags: [] };
+    });
+    if (keepTr) {
+      for (i = 0; i < cues.length; i++) if (oldTrs[i]) { try { aiCache[trKey(i)] = oldTrs[i]; } catch (e) { } }
+    }
+    try { if (typeof saveAi === 'function') saveAi(); } catch (e) { }
+    try { localStorage.removeItem(CUE_LS); } catch (e) { }
+    cueEdits = {};
+    if (!keepTr) mgrResetTrOn();
+    mgrEl('lsMgrDanger').hidden = true;
+    mgrEl('lsMgrEmpty').hidden = true;
+    mgrSyncView();
+    mgrRender();
+  }
+  function mgrIsOpen() {
+    var d = mgrEl('lsMgrDlg');
+    return !!(d && !d.hidden);
   }
   function mgrSend(body, okMsg, after) {
     var tk = mgrTok();
@@ -5805,9 +5941,8 @@ window.JPStudyUI = (function () {
       return r.json().catch(function () { return {}; }).then(function (d) { d._st = r.status; return d; });
     }).then(function (d) {
       if (!d || !d.ok) { mgrMsg(T('没保存成功：', '保存できませんでした：') + ((d && d.error) || (d && d._st) || ''), 'err'); return; }
-      mgrClearLocal();
-      if (after) { after(d); return; }
-      try { location.reload(); } catch (e) { }
+      if (after) { after(d); if (okMsg) mgrMsg(okMsg, 'ok'); return; }
+      mgrMsg(okMsg || T('已保存。', '保存しました。'), 'ok');
     }).catch(function () { mgrMsg(T('没保存成功：网络断了。', '保存できませんでした：通信が切れました。'), 'err'); });
   }
   function mgrBind() {
@@ -5827,7 +5962,8 @@ window.JPStudyUI = (function () {
     var ctr = mgrEl('lsMgrClearTr');
     if (ctr) ctr.addEventListener('click', function () {
       if (!window.confirm(T('清空这份任务的全部译文？字幕和音频不动。', 'このタスクの訳をすべて消しますか？字幕と音声は残ります。'))) return;
-      mgrSend({ id: id, action: 'clear_tr' }, T('译文已清空。', '訳をすべて消しました。'));
+      mgrSend({ id: id, action: 'clear_tr' }, T('译文已清空。', '訳をすべて消しました。'),
+        function () { mgrAfterClearTr(); });
     });
     var del = mgrEl('lsMgrDelAll');
     if (del) del.addEventListener('click', function () { mgrEl('lsMgrDanger').hidden = false; });
@@ -5838,14 +5974,8 @@ window.JPStudyUI = (function () {
     var dg = mgrEl('lsMgrDangerGo');
     if (dg) dg.addEventListener('click', function () {
       mgrSend({ id: id, action: 'clear_cues' }, '', function () {
-        cues = [];
-        cueEdits = {};
-        mgrClearLocal();
-        mgrEl('lsMgrDanger').hidden = true;
-        mgrEl('lsMgrEmpty').hidden = false;
+        mgrAfterClearCues();
         mgrMsg(T('字幕已删除，音频还在。可以重新转写或重新导入字幕。', '字幕を削除しました。音声は残っています。'), 'ok');
-        try { renderList(); syncExport(); } catch (e) { }
-        mgrRender();
       });
     });
     var ri = mgrEl('lsMgrReimport');
