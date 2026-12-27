@@ -13,6 +13,7 @@
 - [Git Push Credential Rule](git-push-credential-rule.md) — 远程无 token，用 gh 凭证助手，直接 `git push origin main`
 - [Content Distribution Rule](content-distribution-rule.md) — 对话内容分发：什么进 CLAUDE.md、什么进 session、什么都不存，由 Claude 自动判断
 - [Dev Machine Proxy Setup](dev-machine-proxy-setup.md) — 开发机网络配置：v2rayN SOCKS5 代理，git push 失败时参考
+- [Downloads Default Proxy](downloads-default-proxy.md) — 下载默认走代理不用提醒；GitHub 被路由成直连的坑 + 临时 xray 绕法
 
 - [Video Download Location](video-download-location.md) — 所有视频下载默认保存到 E:\ZIMEITI\，不是项目目录
 - [Dual Directory Sync Rule](dual-directory-sync-rule.md) — CLAW 项目铁律：claude-code-learning-site/ ⇄ docs/ 必须双向同步，commit 前校验，违规自动回滚
