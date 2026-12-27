@@ -14,7 +14,7 @@
 @media (max-width: 900px) { .im-grid { grid-template-columns: minmax(0, 1fr); } }
 .im-card { padding: clamp(22px, 4vw, 34px); background: var(--paper-2); border: 1px solid var(--line);
   border-radius: 16px; box-shadow: 0 18px 50px rgba(36,31,24,.08); }
-.im-side .im-jobs-wrap { max-height: calc(100vh - 330px); overflow: auto; margin-top: 10px; }
+.im-side .im-jobs-wrap { margin-top: 8px; }
 .im-side .im-jobs { margin-top: 0; }
 .im-side .im-jobs li:first-child { border-top: 0; }
 .im-card h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(23px, 3.4vw, 30px);
@@ -56,11 +56,46 @@
 .im-msg[data-tone="ok"] { color: #2f7d50; font-weight: 600; }
 .im-msg[data-tone="err"] { color: var(--accent); }
 .im-msg[data-tone="warn"] { color: #8a5a00; font-weight: 600; }
-.im-msg-go { display: inline-block; margin: 8px 0 0; padding: 9px 18px; border-radius: 999px;
-  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
-.im-msg-go:hover { filter: brightness(1.06); }
-/* 作者样式里的 display 会盖掉 hidden 属性，这里补回来 */
 .im-msg-go[hidden], .im-pay[hidden], .im-msg[hidden] { display: none !important; }
+
+.im-cur { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.im-cur[hidden] { display: none !important; }
+.im-cur-main b { display: block; font-family: var(--serif); font-size: 15px; color: var(--ink); }
+.im-cur-main span { display: block; margin-top: 3px; font-size: 14px; color: var(--ink-soft); line-height: 1.6; }
+.im-cur-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.im-cur-acts .im-btn { width: auto; margin: 0; padding: 0 16px; height: 38px; line-height: 36px; font-size: 14px; }
+.im-cur-acts .im-btn[hidden] { display: none !important; }
+.im-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
+.im-mode button { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink-soft); font: inherit; text-align: left; cursor: pointer; }
+.im-mode button b { font-size: 14px; color: var(--ink); }
+.im-mode button span { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.im-mode button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.im-mode button[aria-pressed="true"] b { color: var(--accent); }
+.im-subblock[hidden] { display: none !important; }
+.im-filechip { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.im-filechip[hidden] { display: none !important; }
+.im-filechip .ic { flex: none; padding: 2px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+.im-filechip .tx { flex: 1; min-width: 0; }
+.im-filechip .tx b { display: block; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-filechip .tx small { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
+.im-filechip button { flex: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; padding: 6px; }
+.im-filechip button:hover { color: var(--accent); }
+.im-preview { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.im-preview[hidden] { display: none !important; }
+.im-preview .pr { display: flex; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.55; }
+.im-preview .pr:first-child { border-top: 0; }
+.im-preview time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.im-preview .pr div { min-width: 0; word-break: break-word; }
+.im-preview .tr { color: var(--muted); }
+.im-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #fbf3df; color: #7a4e00; font-size: 14px; line-height: 1.55; }
+.im-warn[hidden] { display: none !important; }
+.im-job.is-current { background: var(--accent-soft); border-radius: 8px; }
+.im-cur-tag { font-size: 14px; color: var(--accent); font-weight: 600; padding: 4px 6px; white-space: nowrap; }
+.im-loadmore { margin: 10px 0 0; }
+.im-loadmore button { width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink-soft); font: inherit; font-size: 14px; cursor: pointer; }
+.im-loadmore button:hover { border-color: var(--accent); color: var(--accent); }
+.im-count-note { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.im-nomatch button { margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink-soft); font: inherit; font-size: 14px; padding: 6px 10px; cursor: pointer; }
 .im-quota { margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); line-height: 1.8;
   padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .im-pay { display: block; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--accent);
@@ -69,11 +104,6 @@
 .im-tip { margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.8; }
 .im-back { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .im-back:hover { color: var(--accent); }
-.im-ready { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px;
-  background: var(--accent-soft); }
-.im-ready b { display: block; font-family: var(--serif); font-size: 16px; margin-bottom: 4px; }
-.im-ready span { display: block; font-size: 14px; color: var(--ink-soft); line-height: 1.7; }
-.im-ready .im-btn { margin-top: 12px; }
 .im-h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0 0 4px; }
 .im-jobs { list-style: none; margin: 8px 0 0; padding: 0; }
 .im-jobs li { display: flex; gap: 10px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); }
@@ -109,7 +139,7 @@
 .im-filters button:hover { color: var(--ink); }
 .im-filters button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
 .im-fn { font-size: 14px; opacity: .8; font-variant-numeric: tabular-nums; }
-.im-side .im-jobs-wrap { max-height: calc(100vh - 390px); min-height: 120px; overflow: auto; margin-top: 8px; }
+.im-side .im-jobs-wrap { margin-top: 8px; }
 .im-side .im-jobs { margin-top: 0; }
 .im-jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); }
 .im-jobs .n { grid-column: 1; }
@@ -161,8 +191,20 @@
 .im-dirsend { margin-top: 10px; background: var(--accent); color: #fff; border: 1px solid var(--accent); }
 .im-dirlist { max-height: 200px; }
 .im-notes .im-tip { padding: 0 14px 14px; margin: 0; }
+.im-part-hint { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); line-height: 1.55; }
+.im-compress { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.im-compress-head { font-size: 14px; color: var(--ink); font-weight: 600; margin-bottom: 6px; }
+.im-compress-modes { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 6px 0 4px; }
+.im-compress-modes label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); cursor: pointer; min-height: 32px; }
+.im-cbar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px 0; }
+.im-cbar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.im-compress-state { font-size: 14px; color: var(--ink-soft); line-height: 1.55; }
+.im-compress .im-btn.sm { margin-top: 8px; }
+
 @media (max-width: 900px) {
   .im-grid { grid-template-columns: minmax(0, 1fr); }
+  .im-maincard { order: 1; }
+  .im-side { order: 2; }
   .im-card { padding: 20px 16px; }
 }
 </style>
@@ -405,19 +447,13 @@
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
 <main class="im-main" role="main">
-  <div id="imReady" class="im-ready" hidden>
-    <b id="imReadyTitle">上次的文件转写好了</b>
-    <span id="imReadyMeta"></span>
-    <a class="im-btn is-link" id="imReadyGo" href="./listen.html" data-zh="去听 →" data-ja="聴く →">去听 →</a>
-  </div>
-
   <div class="im-grid">
     <section class="im-card im-side">
       <div class="im-side-head">
         <h2 class="im-h2"><span data-zh>我的精听</span><span data-ja>マイ精聴</span></h2>
         <span class="im-side-n" id="imJobsTotal"></span>
       </div>
-      <p class="im-tip im-side-tip"><span data-zh>免费档：源文件转写后存 7 天，字幕存 180 天。</span><span data-ja>無料枠：元ファイルは転写後 7 日、字幕は 180 日保存。</span></p>
+      <p class="im-tip im-side-tip"><span data-zh>免费档：源文件和字幕在转写后保留 7 天。</span><span data-ja>無料枠：元ファイルと字幕は転写後 7 日保存。</span></p>
       <div class="im-lib" id="imLibTools">
         <input type="search" id="imJobSearch" class="im-search" placeholder="搜文件名" data-zh-placeholder="搜文件名" data-ja-placeholder="ファイル名で検索" autocomplete="off" aria-label="搜文件名">
         <div class="im-filters" id="imJobFilter" role="group" aria-label="按状态筛选">
@@ -429,7 +465,9 @@
       </div>
       <div class="im-jobs-wrap"><ul class="im-jobs" id="imJobs"></ul></div>
       <p class="im-msg" id="imJobsEmpty" hidden><span data-zh>还没有传过文件。</span><span data-ja>まだファイルを入れていません。</span></p>
-      <p class="im-msg im-nomatch" id="imJobsNoMatch" hidden><span data-zh>没有匹配的文件。</span><span data-ja>該当するファイルがありません。</span></p>
+      <p class="im-msg im-nomatch" id="imJobsNoMatch" hidden><span data-zh>没有匹配的文件。</span><span data-ja>該当するファイルがありません。</span><button type="button" id="imClearFilter" data-zh="清空筛选" data-ja="絞り込みを解除">清空筛选</button></p>
+      <div class="im-loadmore" id="imLoadMoreWrap" hidden><button type="button" id="imLoadMore"></button></div>
+      <p class="im-count-note" id="imCountNote" hidden></p>
     </section>
 
     <section class="im-card im-maincard">
@@ -456,29 +494,59 @@
             <span class="im-drop-sub" data-zh="mp4 / mov / webm / mp3 / m4a / wav 等" data-ja="mp4 / mov / webm / mp3 / m4a / wav など">mp4 / mov / webm / mp3 / m4a / wav 等</span>
           </label>
           <p class="im-picked" id="imPicked" hidden></p>
+          <p class="im-part-hint" id="imPartHint" hidden></p>
           <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
         </div>
-        <button class="im-btn im-send" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
-        <p class="im-msg" id="imMsg" role="status"></p>
-        <a class="im-msg-go" id="imMsgGo" href="./listen.html" hidden data-zh="去听 →" data-ja="聴く →">去听 →</a>
-
-        <details class="im-more" id="imOptBox">
-          <summary><span data-zh="已有字幕或译文？" data-ja="字幕や訳がある？">已有字幕或译文？</span></summary>
-          <div class="im-opt">
+        <div class="im-compress" id="imCompressBox" hidden>
+          <div class="im-compress-head" data-zh="超过 2GB：先压缩到 2GB 以内再上传" data-ja="2GB 超：2GB 以内に圧縮してから送信">超过 2GB：先压缩到 2GB 以内再上传</div>
+          <div class="im-compress-modes">
+            <label><input type="radio" name="imCompMode" value="video" checked><span data-zh="视频 1080p30（推荐）" data-ja="動画 1080p30（おすすめ）">视频 1080p30（推荐）</span></label>
+            <label><input type="radio" name="imCompMode" value="audio"><span data-zh="只抽音频（更快、更小）" data-ja="音声のみ（速くて小さい）">只抽音频（更快、更小）</span></label>
+          </div>
+          <div class="im-cbar"><i id="imCompressBar"></i></div>
+          <p class="im-compress-state" id="imCompressState"></p>
+          <button class="im-btn sm" id="imCompressCancel" type="button" hidden data-zh="取消压缩" data-ja="圧縮を中止">取消压缩</button>
+        </div>
+        <div class="im-step">
+          <p class="im-step-head"><span class="im-step-n">2</span><span data-zh="字幕怎么来" data-ja="字幕の用意">字幕怎么来</span></p>
+          <div class="im-mode" id="imMode" role="group">
+            <button type="button" data-mode="ai" aria-pressed="true"><b data-zh="AI 转写" data-ja="AI 転写">AI 转写</b><span data-zh="用转写额度，自动生成逐句字幕" data-ja="転写枠で字幕を自動作成">用转写额度，自动生成逐句字幕</span></button>
+            <button type="button" data-mode="subs" aria-pressed="false"><b data-zh="我已有字幕" data-ja="字幕がある">我已有字幕</b><span data-zh="跳过转写，不占转写额度" data-ja="転写を省略、枠を使いません">跳过转写，不占转写额度</span></button>
+          </div>
+          <div class="im-subblock" id="imSubBlock" hidden>
             <div class="im-opt-row">
-              <div class="im-opt-t"><b data-zh="已有字幕" data-ja="字幕がある">已有字幕</b><span data-zh="有就跳过转写，支持 srt / vtt / lrc / txt" data-ja="入れると転写を省略。srt / vtt / lrc / txt">有就跳过转写，支持 srt / vtt / lrc / txt</span></div>
+              <div class="im-opt-t"><b data-zh="字幕文件" data-ja="字幕ファイル">字幕文件</b><span data-zh="支持 srt / vtt / lrc" data-ja="srt / vtt / lrc">支持 srt / vtt / lrc</span></div>
               <label class="im-pick" for="imSubs"><span data-zh="选择文件" data-ja="ファイル選択">选择文件</span></label>
-              <input type="file" id="imSubs" accept=".srt,.vtt,.lrc,.txt">
+              <input type="file" id="imSubs" accept=".srt,.vtt,.lrc">
             </div>
-            <p class="im-opt-name" id="imSubsName" hidden></p>
+            <div class="im-filechip" id="imSubsChip" hidden>
+              <span class="ic" id="imSubsExt">SRT</span>
+              <span class="tx"><b id="imSubsName"></b><small id="imSubsMeta"></small></span>
+              <button type="button" id="imSubsClear" data-zh="移除" data-ja="削除">移除</button>
+            </div>
+            <div class="im-preview" id="imSubsPrev" hidden></div>
             <div class="im-opt-row">
-              <div class="im-opt-t"><b data-zh="已有译文" data-ja="訳がある">已有译文</b><span data-zh="可选，需与字幕逐条对齐" data-ja="任意・字幕と行を合わせる">可选，需与字幕逐条对齐</span></div>
+              <div class="im-opt-t"><b data-zh="已有译文（可选）" data-ja="訳がある（任意）">已有译文（可选）</b><span data-zh="需与字幕逐条对齐" data-ja="字幕と行を合わせる">需与字幕逐条对齐</span></div>
               <label class="im-pick" for="imTr"><span data-zh="选择文件" data-ja="ファイル選択">选择文件</span></label>
               <input type="file" id="imTr" accept=".txt,.srt,.vtt">
             </div>
-            <p class="im-opt-name" id="imTrName" hidden></p>
+            <div class="im-filechip" id="imTrChip" hidden>
+              <span class="ic">TXT</span>
+              <span class="tx"><b id="imTrName"></b><small id="imTrMeta"></small></span>
+              <button type="button" id="imTrClear" data-zh="移除" data-ja="削除">移除</button>
+            </div>
+            <p class="im-warn" id="imSubsWarn" hidden></p>
           </div>
-        </details>
+        </div>
+        <button class="im-btn im-send" id="imSend" type="button" disabled data-zh="开始上传" data-ja="アップロード開始">开始上传</button>
+        <p class="im-msg" id="imMsg" role="status"></p>
+        <div class="im-cur" id="imCurrent" hidden>
+          <div class="im-cur-main"><b id="imCurTitle"></b><span id="imCurMeta"></span></div>
+          <div class="im-cur-acts">
+            <button type="button" class="im-btn" id="imCurRetry" hidden data-zh="重试" data-ja="再試行">重试</button>
+            <a class="im-btn is-link" id="imCurGo" href="./listen.html" data-zh="去听 →" data-ja="聴く →">去听 →</a>
+          </div>
+        </div>
 
         <details class="im-more" id="imDirBox" hidden>
           <summary><span data-zh="从网盘导入整个文件夹" data-ja="ネットドライブのフォルダをまるごと入れる">从网盘导入整个文件夹</span></summary>
@@ -493,7 +561,7 @@
 
         <details class="im-more im-notes">
           <summary><span data-zh="额度与保存说明" data-ja="利用枠と保存について">额度与保存说明</span></summary>
-          <p class="im-tip"><span data-zh="单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，字幕保留 180 天，你自己电脑上的原文件不受影响。" data-ja="1 ファイルは 3GB まで、転写時間はアカウントの枠が基準です。無料枠は 3GB と 60 分。元ファイルは転写後 7 日、字幕は 180 日保存され、手元のファイルはそのまま残ります。">单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件转写后保留 7 天，字幕保留 180 天，你自己电脑上的原文件不受影响。</span></p>
+          <p class="im-tip"><span data-zh="单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件和字幕转写后保留 7 天，你自己电脑上的原文件不受影响。" data-ja="1 ファイルは 3GB まで、転写時間はアカウントの枠が基準です。無料枠は 3GB と 60 分。元ファイルと字幕は転写後 7 日保存され、手元のファイルはそのまま残ります。">单文件上限 3GB，转写分钟数以账户额度为准。免费档给 3GB 空间和 60 分钟转写；源文件和字幕转写后保留 7 天，你自己电脑上的原文件不受影响。</span></p>
         </details>
       </div>
     </section>
@@ -537,19 +605,36 @@
   var subsName = document.getElementById('imSubsName');
   var trEl = document.getElementById('imTr');
   var trName = document.getElementById('imTrName');
+  var subsClear = document.getElementById('imSubsClear');
+  var trClear = document.getElementById('imTrClear');
   var subsCues = null, subsTrs = null;
   var lastItems = null;
-  var readyPair = null;
-  var LIST_CACHE = 'jp-ingest-list-cache';
-  var msgGo = document.getElementById('imMsgGo');
-  var readyEl = document.getElementById('imReady');
-  var readyTitle = document.getElementById('imReadyTitle');
-  var readyMeta = document.getElementById('imReadyMeta');
-  var readyGo = document.getElementById('imReadyGo');
+  var LIST_CACHE = 'jp-ingest-list-cache:' + (String(tok || '').split('.')[0] || 'local');
   var jobsEl = document.getElementById('imJobs');
   var jobsEmpty = document.getElementById('imJobsEmpty');
   var jobsNoMatch = document.getElementById('imJobsNoMatch');
   var jobsTotal = document.getElementById('imJobsTotal');
+  var loadMoreWrap = document.getElementById('imLoadMoreWrap');
+  var loadMoreBtn = document.getElementById('imLoadMore');
+  var countNote = document.getElementById('imCountNote');
+  var curEl = document.getElementById('imCurrent');
+  var curTitle = document.getElementById('imCurTitle');
+  var curMeta = document.getElementById('imCurMeta');
+  var curRetry = document.getElementById('imCurRetry');
+  var curGo = document.getElementById('imCurGo');
+  var subsPrev = document.getElementById('imSubsPrev');
+  var subsExt = document.getElementById('imSubsExt');
+  var subsMeta = document.getElementById('imSubsMeta');
+  var subsChip = document.getElementById('imSubsChip');
+  var trChip = document.getElementById('imTrChip');
+  var trMeta = document.getElementById('imTrMeta');
+  var subsWarn = document.getElementById('imSubsWarn');
+  var subBlock = document.getElementById('imSubBlock');
+  var modeBox = document.getElementById('imMode');
+  var subMode = 'ai', subsSeq = 0, trSeq = 0;
+  var curJob = null;
+  var jobsCached = null, jobsOffline = false, jobsTimer = null;
+  var jobsTotalN = 0, jobsLimit = 50, jobsBusy = false;
   var jobFilter = 'all', jobQuery = '';
   var file = null;
   var busy = false;
@@ -609,13 +694,55 @@
     msgEl.setAttribute('data-tone', lastMsgTone);
   }
   var lastMsgGoId = '';
-  function showGo(id) {
-    if (!msgGo) return;
-    lastMsgGoId = id;
-    msgGo.href = './listen.html?id=' + encodeURIComponent(id);
-    msgGo.hidden = false;
+  function curName(id) {
+    if (curJob && curJob.id === id && curJob.name) return curJob.name;
+    var arr = lastItems || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id && arr[i].name) return arr[i].name;
+    return '';
   }
-  function hideGo() { lastMsgGoId = ''; if (msgGo) msgGo.hidden = true; }
+  function renderCurrent() {
+    if (!curEl) return;
+    if (!curJob) { curEl.hidden = true; return; }
+    curEl.hidden = false;
+    var st = curJob.status || '';
+    var name = curJob.name || curName(curJob.id) || '';
+    if (st === 'ready') {
+      curTitle.textContent = T('转写好了，' + (curJob.cues || 0) + ' 句。', '転写が終わりました。' + (curJob.cues || 0) + ' 文です。');
+      curMeta.textContent = name || T('可以点进去，一句一句听。', '開いて、一文ずつ聴けます。');
+      curGo.hidden = false;
+      curGo.href = './listen.html?id=' + encodeURIComponent(curJob.id);
+      curRetry.hidden = true;
+    } else if (st === 'failed') {
+      curTitle.textContent = T('转写失败', '転写に失敗しました');
+      curMeta.textContent = name ? name + ' · ' + (curJob.error || T('稍后再试一次。', 'あとでもう一度。')) : (curJob.error || T('稍后再试一次。', 'あとでもう一度。'));
+      curGo.hidden = true;
+      curRetry.hidden = curJob.noRetry === true;
+    } else if (st === 'queued') {
+      curTitle.textContent = T('排队中', '順番待ち');
+      curMeta.textContent = name + T(' · 前面还有任务在转写……', ' · 前の転写が終わるのを待っています……');
+      curGo.hidden = true;
+      curRetry.hidden = true;
+    } else if (st === 'uploading') {
+      curTitle.textContent = T('正在上传', '送信中');
+      curMeta.textContent = name + T(' · 别关这一页。', ' · このページを閉じないでください。');
+      curGo.hidden = true;
+      curRetry.hidden = true;
+    } else {
+      curTitle.textContent = st === 'importing' ? T('正在导入你的字幕', '字幕を取り込んでいます') : T('转写中', '転写中');
+      curMeta.textContent = name + T(' · 好了会在这里出现「去听」。', ' · 終わったらここに「聴く」が出ます。');
+      curGo.hidden = true;
+      curRetry.hidden = true;
+    }
+  }
+  function setCurrent(job) { curJob = job; renderCurrent(); }
+  function showReady(jobId, cues, name) {
+    setCurrent({ id: jobId, cues: cues, name: name || curName(jobId), status: 'ready' });
+    try { localStorage.setItem('jp-ingest-last', jobId); } catch (e) { }
+  }
+  function hideGo() { curJob = null; renderCurrent(); }
+  if (curRetry) curRetry.addEventListener('click', function () {
+    if (curJob && curJob.id) retryJob(curJob, curRetry);
+  });
   function loginUrl() {
     var to = './import.html' + (forceProd ? '?api=prod' : '');
     return './login.html?next=' + encodeURIComponent(to) + (forceProd ? '&api=prod' : '');
@@ -653,21 +780,33 @@
       headers: { 'Authorization': 'Bearer ' + tok }
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
-      if (d.status === 'ready') { showReady(last, d.cues); showGo(last); loadJobs(); }
-      else if (d.status === 'failed') msg(d.error || T('上次的转写失败了。', '前回の転写は失敗しました。'), 'err');
-      else if (d.status === 'asr') pollAsr(last);
+      if (d.status === 'ready') { showReady(last, d.cues, d.name || ''); loadJobs(); }
+      else if (d.status === 'failed') { setCurrent({ id: last, name: d.name || '', status: 'failed', error: d.error || T('上次的转写失败了。', '前回の転写は失敗しました。') }); }
+      else if (d.status === 'asr' || d.status === 'queued') { setCurrent({ id: last, name: d.name || '', status: d.status }); pollAsr(last); }
     }).catch(function () { });
   })();
   loadJobs();
   loadQuota();
   (function bindJobFilter() {
     var box = document.getElementById('imJobFilter');
+    function paintFilter() {
+      if (!box) return;
+      var bs = box.querySelectorAll('button[data-f]');
+      for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-f') === jobFilter ? 'true' : 'false');
+    }
+    function resetJobsFilter() {
+      jobFilter = 'all'; jobQuery = '';
+      var q0 = document.getElementById('imJobSearch');
+      if (q0) q0.value = '';
+      paintFilter();
+      if (lastItems) renderJobs(lastItems);
+    }
+    window.__imResetFilter = resetJobsFilter;
     if (box) box.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button[data-f]') : null;
       if (!b) return;
       jobFilter = b.getAttribute('data-f') || 'all';
-      var bs = box.querySelectorAll('button[data-f]');
-      for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i] === b ? 'true' : 'false');
+      paintFilter();
       if (lastItems) renderJobs(lastItems);
     });
     var q = document.getElementById('imJobSearch');
@@ -675,6 +814,8 @@
       jobQuery = q.value || '';
       if (lastItems) renderJobs(lastItems);
     });
+    var cf = document.getElementById('imClearFilter');
+    if (cf) cf.addEventListener('click', resetJobsFilter);
   })();
 
   function extOf(name) {
@@ -703,7 +844,9 @@
       }).catch(function () { });
   }
   function quotaStop() {
-    return !!(quota && (quota.asrStop98 || Number(quota.asrUsedPercent) >= 98));
+    if (!quota) return false;
+    if (quota.asrStop98) return !(Number(quota.walletSeconds) > 0);
+    return Number(quota.asrUsedPercent) >= 98 && !(Number(quota.walletSeconds) > 0);
   }
   function renderQuota() {
     if (!quotaEl) return;
@@ -734,10 +877,13 @@
       ' · ' + T('转写 ' + usedMin + ' / ' + limMin + ' 分钟（' + pct + '%）', '転写 ' + usedMin + ' / ' + limMin + ' 分（' + pct + '%）') +
       ' · ' + T('单文件 ≤ ' + fileMb + ' MB', '1 ファイル ≤ ' + fileMb + ' MB') +
       ' · ' + T('保留 ' + quota.days + ' 天', quota.days + ' 日保存') +
+      (Number(quota.walletSeconds) > 0
+        ? ' · ' + T('加购分钟还剩 ' + Math.floor(Number(quota.walletSeconds) / 60) + ' 分钟', '追加分 残り ' + Math.floor(Number(quota.walletSeconds) / 60) + ' 分')
+        : '') +
       (stop
         ? ' · ' + T('新的转写已停止，续费后继续', '新しい転写は停止中です。更新後に再開します')
         : (warn ? ' · ' + T('快到上限了，到 98% 会停止新的转写', '上限が近いです。98% で新しい転写を停止します') : ''));
-    if (sendBtn) sendBtn.disabled = stop ? true : (!file || busy);
+    syncSend();
     if (payEl) {
       payEl.hidden = !(quota.tier !== 'paid' && (
         quota.freeOn === false ||
@@ -894,6 +1040,7 @@
       }
       lenEl.textContent = bits.join(' · ');
     }
+    if (typeof mediaHintFor === 'function') mediaHintFor(file);
     if (quotaStop()) {
       msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
         '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
@@ -945,10 +1092,250 @@
   }
 
 
+  
+  var MEDIA_LIB_P = null;
+  var MEDIA_TARGET = Math.floor(2 * 1024 * 1024 * 1024 * 0.86);
+  var MEDIA_MAX = 2 * 1024 * 1024 * 1024;
+  var mediaJob = { source: null, out: null, parts: null, conv: null, cancel: false };
+  var compBox = document.getElementById('imCompressBox');
+  var compState = document.getElementById('imCompressState');
+  var compBar = document.getElementById('imCompressBar');
+  var compCancel = document.getElementById('imCompressCancel');
+  var partHint = document.getElementById('imPartHint');
+
+  function loadMediaLib() {
+    if (MEDIA_LIB_P) return MEDIA_LIB_P;
+    MEDIA_LIB_P = import(new URL('./assets/js/mediabunny.min.mjs', location.href).href).catch(function (e) {
+      MEDIA_LIB_P = null;
+      throw new Error('媒体库加载失败，请刷新重试');
+    });
+    return MEDIA_LIB_P;
+  }
+
+  function mediaBytes(n) {
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    return Math.round(n / 1048576) + ' MB';
+  }
+  function mediaMmss(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function mediaMode() {
+    var el = document.querySelector('input[name="imCompMode"]:checked');
+    return el && el.value === 'audio' ? 'audio' : 'video';
+  }
+  function mediaSupported() {
+    return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined';
+  }
+  function mediaClear() {
+    if (mediaJob.conv) { try { mediaJob.conv.cancel(); } catch (e) { } }
+    mediaJob = { source: null, out: null, parts: null, conv: null, cancel: false };
+    if (compBox) compBox.hidden = true;
+    if (partHint) partHint.hidden = true;
+    if (compBar) compBar.style.width = '0%';
+    if (compState) compState.textContent = '';
+    if (compCancel) compCancel.hidden = true;
+  }
+
+  /* 选片 / 时长探测后调用：决定是否显示压缩面板或分段提示。 */
+  function mediaHintFor(f) {
+    if (!f) { mediaClear(); return; }
+    if (mediaJob.source && mediaJob.source !== f) mediaClear();
+    if (f.size > MEDIA_MAX) {
+      if (compBox) compBox.hidden = false;
+      if (partHint) partHint.hidden = true;
+      var ok = mediaSupported() && typeof window.showSaveFilePicker === 'function';
+      if (compState) {
+        compState.textContent = ok
+          ? T('超过 2GB：先压到 2GB 以内再上传。视频按 Fast 1080p30 目标规格（H.264 / ≤1080p30 / AAC 160k），码率自适应 2GB 上限。压缩时保持页面在前台。',
+            '2GB を超えています：2GB 以内に圧縮してから送信します。動画は Fast 1080p30 相当（H.264 / 1080p30 以下 / AAC 160k）、ビットレートは 2GB 上限に合わせます。圧縮中はページを前面に置いてください。')
+          : T('当前浏览器不能做视频压缩（需要桌面 Edge / Chrome 的 WebCodecs 和文件保存接口）。换个浏览器，或先用 HandBrake Fast 1080p30 压到 2GB 以内。',
+            'このブラウザでは動画圧縮ができません（デスクトップ Edge / Chrome の WebCodecs と保存 API が必要です）。別のブラウザか HandBrake で 2GB 以内にしてから送ってください。');
+      }
+      if (!ok) {
+        sendBtn.disabled = true;
+        msg(T('超过 2GB 的文件需要先在浏览器里压缩；当前浏览器不支持。', '2GB を超えるファイルはブラウザ内圧縮が必要です。このブラウザは対応していません。'), 'err');
+      } else if (!busy && !quotaStop() && !tooLong(fileSeconds) && !fileUnsupported) {
+        sendBtn.disabled = false;
+      }
+      return;
+    }
+    if (compBox) compBox.hidden = true;
+    var sec = Number(fileSeconds) || 0;
+    if (partHint) {
+      if (sec > 300 && sec <= 600) {
+        partHint.hidden = false;
+        partHint.textContent = T('约 ' + Math.ceil(sec / 60) + ' 分钟：上传时会先拆成 2–3 段音轨，用同步识别（比长音频接口更快、对歌词更准）。',
+          '約 ' + Math.ceil(sec / 60) + ' 分：送信前に 2〜3 本の音声に分け、同期認識を使います（長尺用より速く、歌詞に強い）。');
+      } else {
+        partHint.hidden = true;
+      }
+    }
+  }
+
+  /* 每段 ≤295 秒，300–600 秒共 2–3 段；每段单独解码成 AAC 96k mono M4A。 */
+  async function mediaExtractParts(MB, f, dur, onStage) {
+    var n = Math.ceil(dur / 295);
+    if (n < 2) n = 2;
+    if (n > 3) n = 3;
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (mediaJob.cancel) throw new Error('canceled');
+      var a = dur * i / n, b = dur * (i + 1) / n;
+      if (onStage) onStage('split', i + 1, n);
+      var input = new MB.Input({ source: new MB.BlobSource(f), formats: MB.ALL_FORMATS });
+      var output = new MB.Output({
+        format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }),
+        target: new MB.BufferTarget()
+      });
+      var conv = await MB.Conversion.init({
+        input: input, output: output, copy: false, showWarnings: false,
+        trim: { start: a, end: b },
+        video: { discard: true },
+        audio: {
+          codec: 'aac', quality: new MB.Quality({ bitrate: 96000 }),
+          transform: { numberOfChannels: 1, sampleRate: 48000 }
+        }
+      });
+      if (!conv.isValid) throw new Error('split invalid');
+      await conv.execute();
+      var buf = output.target.buffer;
+      out.push({ blob: new Blob([buf], { type: 'audio/mp4' }), start_ms: Math.round(a * 1000), name: 'part' + i + '.m4a' });
+    }
+    return out;
+  }
+
+  /* 浏览器内压缩：与 HandBrake Fast 1080p30 同目标规格；WebCodecs 不暴露 x264 preset/CRF，
+     用「≤1080p30 + H.264 Main@4.0 + AAC 160k + MP4」+ 自适应码率近似。 */
+  async function mediaCompress(MB, source, dur, onProgress) {
+    if (typeof window.showSaveFilePicker !== 'function') throw new Error('save_picker');
+    var mode = mediaMode();
+    var input = new MB.Input({ source: new MB.BlobSource(source), formats: MB.ALL_FORMATS });
+    var vtrack = await input.getPrimaryVideoTrack();
+    if (mode === 'video' && !vtrack) mode = 'audio';
+    var outName = String(source.name || 'video').replace(/\.[^.]+$/, '') + (mode === 'audio' ? '.audio.m4a' : '.fast1080p30.mp4');
+    var pickerTypes = mode === 'audio'
+      ? [{ description: 'M4A', accept: { 'audio/mp4': ['.m4a'] } }]
+      : [{ description: 'MP4', accept: { 'video/mp4': ['.mp4'] } }];
+    var handle = await window.showSaveFilePicker({ suggestedName: outName, types: pickerTypes });
+    var writable = await handle.createWritable();
+    var target = new MB.StreamTarget(writable, { chunked: true, chunkSize: 8 * 1024 * 1024 });
+    var output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'reserve' }), target: target });
+    var opts = {
+      input: input, output: output, copy: false, showWarnings: false,
+      audio: {
+        codec: 'aac',
+        quality: new MB.Quality({ bitrate: mode === 'video' ? 160000 : 96000 }),
+        transform: { numberOfChannels: mode === 'video' ? 2 : 1, sampleRate: 48000 }
+      }
+    };
+    if (mode === 'video') {
+      var vw = Number(vtrack && (vtrack.displayWidth || vtrack.codedWidth)) || 0;
+      var vh = Number(vtrack && (vtrack.displayHeight || vtrack.codedHeight)) || 0;
+      var scale = (vw && vh) ? Math.min(1, 1920 / vw, 1080 / vh) : 1;
+      var tw = vw ? Math.max(2, Math.floor(vw * scale / 2) * 2) : undefined;
+      var th = vh ? Math.max(2, Math.floor(vh * scale / 2) * 2) : undefined;
+      var maxV = Math.floor(MEDIA_TARGET * 8 / dur) - 160000;
+      if (maxV < 120000) throw new Error('too_long_for_video');
+      var srcV = Math.floor(source.size * 8 / dur);
+      var vbps = Math.max(150000, Math.min(6000000, maxV, Math.max(150000, Math.floor(srcV * 0.92))));
+      opts.video = {
+        width: tw, height: th, fit: 'contain', frameRate: 30,
+        codec: 'avc', fullCodecString: 'avc1.4d4028', forceTranscode: true,
+        hardwareAcceleration: 'prefer-hardware', keyFrameInterval: 2,
+        quality: new MB.Quality({ bitrate: vbps, bitrateMode: 'variable' })
+      };
+    } else {
+      opts.video = { discard: true };
+    }
+    var conv = await MB.Conversion.init(opts);
+    if (!conv.isValid) {
+      try { await writable.abort(); } catch (e) { }
+      throw new Error('convert_invalid');
+    }
+    mediaJob.conv = conv;
+    conv.onProgress = function (p, t) { if (onProgress) onProgress(p, t, dur); };
+    try {
+      await conv.execute();
+    } catch (e) {
+      try { await writable.abort(); } catch (e2) { }
+      throw e;
+    }
+    var f2 = await handle.getFile();
+    if (!f2 || !f2.size) throw new Error('empty_output');
+    if (f2.size > MEDIA_MAX) throw new Error('still_too_big');
+    var named = f2;
+    try {
+      named = new File([f2], source.name || outName, { type: mode === 'video' ? 'video/mp4' : 'audio/mp4' });
+    } catch (e) { }
+    return { file: named, mode: mode, size: f2.size, duration: dur, savedName: outName };
+  }
+
+  /* 上传前预处理：>2GB 先压缩；300–600 秒再抽音轨分段（失败不挡上传，回退 filetrans）。 */
+  async function mediaPrepare(f, seconds) {
+    mediaJob = { source: f, out: null, parts: null, conv: null, cancel: false };
+    var needCompress = f.size > MEDIA_MAX;
+    var sec = Number(seconds) || 0;
+    var needParts = !needCompress && sec > 300 && sec <= 600;
+    if (!needCompress && !needParts) return { file: f, parts: [], duration: sec };
+    if (needCompress && !mediaSupported()) throw new Error('no_webcodecs');
+    var MB = await loadMediaLib();
+    var input = new MB.Input({ source: new MB.BlobSource(f), formats: MB.ALL_FORMATS });
+    var dur = sec || (await input.computeDuration());
+    if (!(dur > 0)) throw new Error('no_duration');
+    var outFile = f;
+    if (needCompress) {
+      if (compBox) { compBox.hidden = false; compCancel.hidden = false; }
+      if (compBar) compBar.style.width = '0%';
+      if (compState) compState.textContent = T('正在压缩……', '圧縮中……');
+      msg(T('正在浏览器里压缩，别关这一页，尽量留在前台。', 'ブラウザ内で圧縮中です。ページを閉じず、なるべく前面に置いてください。'));
+      var res = await mediaCompress(MB, f, dur, function (p, t) {
+        if (mediaJob.cancel) return;
+        var pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+        if (compBar) compBar.style.width = pct + '%';
+        if (compState) compState.textContent = T('压缩中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur),
+          '圧縮中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur));
+      });
+      outFile = res.file;
+      mediaJob.out = outFile;
+      if (compCancel) compCancel.hidden = true;
+      if (compState) compState.textContent = T('压缩完成：' + mediaBytes(res.size) + (res.mode === 'audio' ? '（仅音频）' : '（1080p30）') + '，开始上传。',
+        '圧縮完了：' + mediaBytes(res.size) + (res.mode === 'audio' ? '（音声のみ）' : '（1080p30）') + '、送信を始めます。');
+    }
+    var parts = [];
+    if (dur > 300 && dur <= 600) {
+      try {
+        parts = await mediaExtractParts(MB, outFile, dur, function (stage, i, n) {
+          msg(T('正在拆第 ' + i + '/' + n + ' 段音轨（同步识别用）……', '同期認識用に音声を ' + i + '/' + n + ' 分割しています……'));
+        });
+        mediaJob.parts = parts;
+      } catch (e) {
+        parts = [];
+        mediaJob.parts = [];
+      }
+    }
+    return { file: outFile, parts: parts, duration: Math.round(dur) };
+  }
+
+  function mediaCancel() {
+    mediaJob.cancel = true;
+    try { if (mediaJob.conv) mediaJob.conv.cancel(); } catch (e) { }
+    if (compState) compState.textContent = T('正在取消……', 'キャンセル中……');
+  }
+  if (compCancel) compCancel.addEventListener('click', mediaCancel);
+  if (compBox) {
+    compBox.addEventListener('change', function () {
+      if (file && file.size > MEDIA_MAX) mediaHintFor(file);
+    });
+  }
+
   function pick(f) {
     if (busy) return;
+    hideGo();
     file = null;
     needsFaststart = false;
+    mediaClear();
     sendBtn.disabled = true;
     pickedEl.hidden = true;
     barEl.hidden = true;
@@ -968,12 +1355,6 @@
       msg(T('这个文件是空的，换一个。', 'ファイルが空です。別のものを選んでください。'), 'err');
       return;
     }
-    if (quota && quota.freeBlocked) {
-      msg(T('免费转写每个网络和设备只能领取一次。新的上传需要开通精听包。',
-        '無料の転写は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
-      showPay();
-      return;
-    }
     if (quota) {
       if (f.size > quota.fileBytes) {
         msg(T('超过本档单文件上限（' + Math.round(quota.fileBytes / 1048576) + ' MB），先切一段短的。',
@@ -981,7 +1362,11 @@
         showPay();
         return;
       }
-      if (quota.usedBytes + f.size > quota.totalBytes) {
+      /* >2GB 会在浏览器先压到 2GB 以内；空间按压缩后的大致大小预检，别让原文件 3GB 直接挡住。 */
+      var sizeForSpace = f.size > 2 * 1024 * 1024 * 1024
+        ? Math.min(f.size, Math.floor(2 * 1024 * 1024 * 1024 * 0.92) + 30 * 1048576)
+        : f.size;
+      if (quota.usedBytes + sizeForSpace > quota.totalBytes) {
         msg(T('空间不够：已用 ' + (quota.usedBytes / 1048576).toFixed(1) + ' MB，上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。删掉旧文件或升级。',
           '容量が足りません：' + (quota.usedBytes / 1048576).toFixed(1) + ' MB 使用済み、上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。古いものを消すか枠を広げてください。'), 'err');
         showPay();
@@ -1034,7 +1419,8 @@
     lenEl = document.createElement('span');
     lenEl.className = 'im-len';
     pickedEl.appendChild(lenEl);
-    sendBtn.disabled = false;
+    syncSend();
+    mediaHintFor(f);
   }
 
   fileEl.addEventListener('change', function () { pick(fileEl.files && fileEl.files[0]); });
@@ -1106,27 +1492,51 @@
     });
   }
 
-  /* 与精听页的 parseSubs 保持一致：SRT / VTT / LRC / 纯文本 */
+  
   function parseSrtTime(s) {
-    var m = String(s).trim().match(/^(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})$/);
-    if (!m) return -1;
-    var frac = m[4];
-    var ms = (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1);
-    return (+m[1]) * 3600000 + (+m[2]) * 60000 + (+m[3]) * 1000 + ms;
+    var v = String(s || '').trim().replace(',', '.');
+    var m = v.match(/^(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$/);
+    if (m) {
+      var h = m[1] === undefined ? 0 : +m[1];
+      return h * 3600000 + (+m[2]) * 60000 + (+m[3]) * 1000 + _subFracMs(m[4]);
+    }
+    var s2 = v.match(/^(\d{1,3}):(\d{1,2})(?:\.(\d{1,3}))?$/);
+    if (s2) return (+s2[1]) * 60000 + (+s2[2]) * 1000 + _subFracMs(s2[3]);
+    return -1;
+  }
+  function _subFracMs(frac) {
+    if (!frac) return 0;
+    var f = String(frac);
+    var ms = (+f) * (f.length === 1 ? 100 : f.length === 2 ? 10 : 1);
+    return Math.round(ms);
+  }
+  function cleanSubText(s) {
+    return String(s || '')
+      .replace(/<\s*br\s*\/?>/gi, '\n')
+      .replace(/<\s*rt\b[^>]*>[\s\S]*?<\s*\/\s*rt\s*>/gi, '')
+      .replace(/<\s*rp\b[^>]*>[\s\S]*?<\s*\/\s*rp\s*>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\{\\[^}]*\}/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"').replace(/&#0*39;/gi, "'")
+      .replace(/\s+/g, ' ').trim();
   }
   function parseLrc(t) {
-    var out = [];
-    t.split('\n').forEach(function (line) {
+    var out = [], offset = 0;
+    var mo = String(t).match(/\[offset:\s*([+-]?\d+)\s*\]/i);
+    if (mo) offset = +mo[1] || 0;
+    String(t).split('\n').forEach(function (line) {
       var re = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g, m, times = [], last = 0;
       while ((m = re.exec(line))) {
-        var frac = m[3] || '';
-        var ms = frac ? (+frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1) : 0;
-        times.push((+m[1]) * 60000 + (+m[2]) * 1000 + ms);
+        times.push((+m[1]) * 60000 + (+m[2]) * 1000 + _subFracMs(m[3]));
         last = re.lastIndex;
       }
-      var text = line.slice(last).trim();
+      var text = cleanSubText(line.slice(last));
       if (!text || !times.length) return;
-      times.forEach(function (a) { out.push({ start_ms: a, text: text }); });
+      times.forEach(function (a) {
+        out.push({ start_ms: Math.max(0, a - offset), text: text });
+      });
     });
     out.sort(function (a, b) { return a.start_ms - b.start_ms; });
     for (var i = 0; i < out.length; i++) {
@@ -1136,10 +1546,10 @@
     return out;
   }
   function parseSubs(txt) {
-    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    var t = String(txt || '').replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
     if (t.indexOf('-->') < 0 && /\[\d{1,3}:\d{1,2}/.test(t)) return parseLrc(t);
     if (t.indexOf('-->') < 0) {
-      return t.split('\n').map(function (x) { return x.trim(); })
+      return t.split('\n').map(function (x) { return cleanSubText(x); })
         .filter(Boolean).map(function (x) { return { text: x }; });
     }
     var out = [];
@@ -1151,17 +1561,17 @@
       var bits = ls[ti].split('-->');
       var a = parseSrtTime(bits[0]);
       var b = parseSrtTime(String(bits[1] || '').trim().split(/\s+/)[0]);
-      var text = ls.slice(ti + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      var text = cleanSubText(ls.slice(ti + 1).join(' '));
       if (a >= 0 && b > a && text) out.push({ start_ms: a, end_ms: b, text: text });
     });
     return out;
   }
   function trLines(txt) {
-    var t = String(txt || '').replace(/\r/g, '').replace(/^\uFEFF/, '');
+    var t = String(txt || '').replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
     if (t.indexOf('-->') >= 0) return parseSubs(t).map(function (x) { return x.text; });
     var ls = t.split('\n');
     while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
-    return ls.map(function (x) { return x.trim(); });
+    return ls.map(function (x) { return cleanSubText(x); });
   }
   function normalizeSubs(list, durMs) {
     var fixed = 0, last = 0;
@@ -1172,46 +1582,206 @@
     });
     return { list: list, fixed: fixed, last: last, tooLong: !!durMs && last > durMs + 2000 };
   }
+  function decodeSubtitleBytes(buf) {
+    var u = new Uint8Array(buf);
+    try {
+      if (u.length >= 3 && u[0] === 0xEF && u[1] === 0xBB && u[2] === 0xBF) {
+        return new TextDecoder('utf-8').decode(u.subarray(3));
+      }
+      if (u.length >= 2 && u[0] === 0xFF && u[1] === 0xFE) {
+        return new TextDecoder('utf-16le').decode(u.subarray(2));
+      }
+      if (u.length >= 2 && u[0] === 0xFE && u[1] === 0xFF) {
+        return new TextDecoder('utf-16be').decode(u.subarray(2));
+      }
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch (e) { }
+      try { return new TextDecoder('gbk').decode(u); } catch (e) { }
+      try { return new TextDecoder('shift_jis').decode(u); } catch (e) { }
+    } catch (e) { }
+    return new TextDecoder('utf-8').decode(u);
+  }
+  function readSubtitleFile(file, cb) {
+    var r = new FileReader();
+    r.onload = function () { cb(decodeSubtitleBytes(r.result)); };
+    r.onerror = function () { cb(''); };
+    r.readAsArrayBuffer(file);
+  }
+
+  
+  function clk(ms) {
+    var s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    var m = Math.floor(s / 60);
+    return (m < 10 ? '0' : '') + m + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+  function syncSend() {
+    if (!sendBtn) return;
+    if (busy) { sendBtn.disabled = true; return; }
+    if (subMode === 'subs') {
+      sendBtn.textContent = T('导入字幕，跳过转写', '字幕を取り込み、転写を省略');
+      sendBtn.disabled = !file || !subsCues || !subsCues.length;
+      return;
+    }
+    sendBtn.textContent = T('开始上传并转写', 'アップロードして転写');
+    sendBtn.disabled = !file || quotaStop();
+  }
+  function setSubsWarn() {
+    if (!subsWarn) return;
+    var t = '';
+    if (subMode === 'subs') {
+      if (subsTrs && subsTrs.length && !(subsCues && subsCues.length)) {
+        t = T('已选译文，但没有字幕。只选译文不能导入，请先选一份带时间轴的字幕。',
+          '訳は選びましたが字幕がありません。先に時間軸のある字幕を選んでください。');
+      } else if (subsCues && subsCues.length && subsTrs && subsTrs.length !== subsCues.length) {
+        t = T('条数对不上：字幕 ' + subsCues.length + ' 条、译文 ' + subsTrs.length + ' 行。可以导入，会按序号对齐前 ' +
+          Math.min(subsCues.length, subsTrs.length) + ' 条，请先核对。',
+          '行数が合いません：字幕 ' + subsCues.length + ' 条、訳 ' + subsTrs.length + ' 行。先頭 ' +
+            Math.min(subsCues.length, subsTrs.length) + ' 条を順番に合わせます。');
+      }
+    }
+    subsWarn.textContent = t;
+    subsWarn.hidden = !t;
+  }
+  function setSubMode(m) {
+    subMode = (m === 'subs') ? 'subs' : 'ai';
+    if (modeBox) {
+      var bs = modeBox.querySelectorAll('button[data-mode]');
+      for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-mode') === subMode ? 'true' : 'false');
+    }
+    if (subBlock) subBlock.hidden = subMode !== 'subs';
+    setSubsWarn();
+    syncSend();
+  }
+  if (modeBox) modeBox.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
+    if (!b) return;
+    setSubMode(b.getAttribute('data-mode'));
+  });
   if (subsEl) subsEl.addEventListener('change', function () {
     var f = subsEl.files && subsEl.files[0];
+    subsEl.value = '';
+    var my = ++subsSeq;
     subsCues = null;
-    if (subsName) subsName.hidden = true;
+    if (subsChip) subsChip.hidden = true;
+    if (subsPrev) { subsPrev.hidden = true; subsPrev.textContent = ''; }
+    setSubsWarn();
+    syncSend();
     if (!f) return;
-    var r = new FileReader();
-    r.onload = function () {
-      var list = parseSubs(String(r.result || ''));
-      if (!list.length) { msg(T('字幕没解析出来。', '字幕を読み取れませんでした。'), 'err'); subsEl.value = ''; return; }
-      subsCues = list;
-      if (subsName) {
-        subsName.textContent = T('已读入 ' + list.length + ' 条字幕', list.length + ' 条の字幕を読み込みました');
-        subsName.hidden = false;
+    readSubtitleFile(f, function (txt) {
+      if (my !== subsSeq) return;
+      var list = parseSubs(txt);
+      var timed = list.filter(function (x) { return x.start_ms !== undefined; });
+      if (!list.length || timed.length !== list.length) {
+        msg(T('这份文件没有时间轴，不能当字幕用。请用 .srt / .vtt / .lrc。',
+          'このファイルには時間軸がありません。.srt / .vtt / .lrc を使ってください。'), 'err');
+        setSubsWarn();
+        syncSend();
+        return;
       }
-    };
-    r.readAsText(f, 'utf-8');
+      subsCues = list;
+      var first = list[0].start_ms;
+      var lastEnd = list[list.length - 1].end_ms || list[list.length - 1].start_ms;
+      var ext = (extOf(f.name) || 'sub').toUpperCase();
+      if (subsExt) subsExt.textContent = ext;
+      if (subsName) subsName.textContent = f.name;
+      if (subsMeta) subsMeta.textContent = T(list.length + ' 条 · ' + clk(first) + '–' + clk(lastEnd) + ' · 已解析', list.length + ' 条 · ' + clk(first) + '–' + clk(lastEnd) + ' · 解析済み');
+      if (subsChip) subsChip.hidden = false;
+      if (subsPrev) {
+        subsPrev.textContent = '';
+        list.slice(0, 3).forEach(function (x, i) {
+          var row = document.createElement('div');
+          row.className = 'pr';
+          var tm = document.createElement('time');
+          tm.textContent = clk(x.start_ms) + ' → ' + clk(x.end_ms || x.start_ms);
+          var tx = document.createElement('div');
+          var line = document.createElement('div');
+          line.textContent = x.text;
+          tx.appendChild(line);
+          if (subsTrs && subsTrs[i]) {
+            var tr = document.createElement('div');
+            tr.className = 'tr';
+            tr.textContent = subsTrs[i];
+            tx.appendChild(tr);
+          }
+          row.appendChild(tm); row.appendChild(tx);
+          subsPrev.appendChild(row);
+        });
+        subsPrev.hidden = false;
+      }
+      msg(T('已读入 ' + list.length + ' 条字幕，提交时会跳过转写。', list.length + ' 条の字幕を読み込みました。転写は省略します。'));
+      setSubsWarn();
+      syncSend();
+    });
+  });
+  if (subsClear) subsClear.addEventListener('click', function () {
+    subsSeq++;
+    subsCues = null;
+    if (subsChip) subsChip.hidden = true;
+    if (subsPrev) { subsPrev.hidden = true; subsPrev.textContent = ''; }
+    setSubsWarn();
+    syncSend();
   });
   if (trEl) trEl.addEventListener('change', function () {
     var f = trEl.files && trEl.files[0];
+    trEl.value = '';
+    var my = ++trSeq;
     subsTrs = null;
-    if (trName) trName.hidden = true;
+    if (trChip) trChip.hidden = true;
+    setSubsWarn();
+    syncSend();
     if (!f) return;
-    var r = new FileReader();
-    r.onload = function () {
-      var lines = trLines(String(r.result || ''));
-      if (!lines.length) { msg(T('译文没解析出来。', '訳を読み取れませんでした。'), 'err'); trEl.value = ''; return; }
-      subsTrs = lines;
-      if (trName) {
-        trName.textContent = T('已读入 ' + lines.length + ' 行译文', lines.length + ' 行の訳を読み込みました');
-        trName.hidden = false;
+    readSubtitleFile(f, function (txt) {
+      if (my !== trSeq) return;
+      var lines = trLines(txt);
+      if (!lines.length) {
+        msg(T('译文没解析出来。', '訳を読み取れませんでした。'), 'err');
+        setSubsWarn();
+        syncSend();
+        return;
       }
-    };
-    r.readAsText(f, 'utf-8');
+      subsTrs = lines;
+      if (trName) trName.textContent = f.name;
+      if (trMeta) {
+        trMeta.textContent = subsCues && subsCues.length
+          ? T(lines.length + ' 行 · 字幕 ' + subsCues.length + ' 条', lines.length + ' 行 · 字幕 ' + subsCues.length + ' 条')
+          : T(lines.length + ' 行 · 还没选字幕', lines.length + ' 行 · 字幕未選択');
+      }
+      if (trChip) trChip.hidden = false;
+      if (subsPrev && !subsPrev.hidden) {
+        var rows0 = subsPrev.querySelectorAll('.pr');
+        for (var i = 0; i < rows0.length && i < lines.length; i++) {
+          if (rows0[i].querySelector('.tr')) continue;
+          var d = document.createElement('div');
+          d.className = 'tr';
+          d.textContent = lines[i];
+          rows0[i].lastChild.appendChild(d);
+        }
+      }
+      setSubsWarn();
+      syncSend();
+    });
+  });
+  if (trClear) trClear.addEventListener('click', function () {
+    trSeq++;
+    subsTrs = null;
+    if (trChip) trChip.hidden = true;
+    setSubsWarn();
+    syncSend();
   });
 
   function finish(size, id) {
     barFill.style.width = '100%';
     pickedEl.appendChild(document.createTextNode(' · ' + sizeText(size || file.size)));
-    sendBtn.disabled = true;
+    busy = false;
+    syncSend();
     try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
+    var nm = (file && file.name) || '';
+    var onlySubs = subMode === 'subs' && subsCues && subsCues.length;
+    /* 乐观插一行，重置筛选，确保新任务立刻出现在列表里 */
+    if (typeof window.__imResetFilter === 'function') window.__imResetFilter();
+    var optimistic = { id: id, name: nm, status: 'uploaded', cues: 0, seconds: fileSeconds || 0, retryCount: 0, createdAt: Date.now() };
+    lastItems = [optimistic].concat((lastItems || []).filter(function (x) { return x.id !== id; }));
+    renderJobs(lastItems);
+    setCurrent({ id: id, name: nm, status: 'uploading', seconds: fileSeconds || 0 });
     if (typeof loadJobs === 'function') loadJobs();
     loadQuota();
     if (LOCAL) {
@@ -1220,6 +1790,7 @@
     }
     function startAsr() {
       msg(T('已上传，正在提交转写……', '送信しました。転写を依頼しています……'));
+      setCurrent({ id: id, name: nm, status: 'asr', seconds: fileSeconds || 0 });
       api('/ingest-asr', { id: id, seconds: fileSeconds || 0 }).then(function (r) {
         if (r && r.quotaWarn) {
           if (quota) {
@@ -1233,46 +1804,40 @@
         pollAsr(id);
       }).catch(function (e) {
         msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
+        setCurrent({ id: id, name: nm, status: 'failed', error: (e && e.error) || '', seconds: fileSeconds || 0 });
         if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
         else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
       });
     }
-    if (subsCues && subsCues.length) {
+    if (onlySubs) {
       var nn = normalizeSubs(subsCues, (fileSeconds || 0) * 1000);
       if (nn.tooLong) {
-        msg(T('字幕比文件长，改用自动转写。', '字幕がファイルより長いので、自動転写に切り替えます。'), 'err');
-        subsCues = null;
-      } else {
-        var list = nn.list, i, n = list.length;
-        for (i = 0; i < n; i++) list[i].tr = subsTrs ? (subsTrs[i] || '') : '';
-        if (subsTrs && subsTrs.length !== n) {
-          msg(T('译文 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条，按顺序对齐后导入。',
-            '訳 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条。順番に合わせます。'));
-        } else {
-          msg(T('已上传，正在导入你的字幕……', '送信しました。字幕を取り込んでいます……'));
-        }
-        api('/ingest-cues', { id: id, cues: list }).then(function (d) {
-          showReady(id, (d && d.cues) || n, (file && file.name) || '');
-          msg(T('已按你的字幕导入，跳过了转写。', '字幕を取り込みました。転写は省略しました。'), 'ok');
-          loadQuota();
-        }).catch(function () {
-          msg(T('字幕导入失败，改用自动转写。', '字幕の取り込みに失敗しました。自動転写に切り替えます。'), 'err');
-          startAsr();
-        });
+        msg(T('字幕比文件长，没有导入。请换一份字幕或核对时长。', '字幕がファイルより長いので取り込めませんでした。字幕を確認してください。'), 'err');
+        setCurrent({ id: id, name: nm, status: 'failed', error: T('字幕比文件长', '字幕がファイルより長い'), seconds: fileSeconds || 0 });
         return;
       }
+      var list = nn.list, i, n = list.length;
+      for (i = 0; i < n; i++) list[i].tr = subsTrs ? (subsTrs[i] || '') : '';
+      if (subsTrs && subsTrs.length !== n) {
+        msg(T('译文 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条，按顺序对齐后导入。',
+          '訳 ' + subsTrs.length + ' 行、字幕 ' + n + ' 条。順番に合わせます。'));
+      } else {
+        msg(T('已上传，正在导入你的字幕……', '送信しました。字幕を取り込んでいます……'));
+      }
+      setCurrent({ id: id, name: nm, status: 'importing', seconds: fileSeconds || 0 });
+      api('/ingest-cues', { id: id, cues: list }).then(function (d) {
+        showReady(id, (d && d.cues) || n, nm);
+        msg(T('已按你的字幕导入，跳过了转写。', '字幕を取り込みました。転写は省略しました。'), 'ok');
+        loadJobs();
+        loadQuota();
+      }).catch(function (e) {
+        msg((e && e.error) || T('字幕导入失败。文件已经传好，可以稍后重试导入。', '字幕の取り込みに失敗しました。ファイルは送信済みです。'), 'err');
+        setCurrent({ id: id, name: nm, status: 'failed', error: (e && e.error) || '', noRetry: true, seconds: fileSeconds || 0 });
+        loadJobs();
+      });
+      return;
     }
     startAsr();
-  }
-
-  function showReady(jobId, cues, name) {
-    if (!readyEl) return;
-    readyPair = { zh: '转写好了，' + cues + ' 句。', ja: '転写が終わりました。' + cues + ' 文です。' };
-    readyTitle.textContent = T(readyPair.zh, readyPair.ja);
-    readyMeta.textContent = name || T('可以点进去，一句一句听。', '開いて、一文ずつ聴けます。');
-    readyGo.href = './listen.html?id=' + encodeURIComponent(jobId);
-    readyEl.hidden = false;
-    try { localStorage.setItem('jp-ingest-last', jobId); } catch (e) { }
   }
 
   function pollAsr(id) {
@@ -1281,25 +1846,29 @@
       fetch(API + '/ingest-status?id=' + encodeURIComponent(id), {
         headers: { 'Authorization': 'Bearer ' + tok }
       }).then(function (r) { return r.json(); }).then(function (d) {
+        var nm = d.name || curName(id) || (file && file.name) || '';
         if (d.status === 'ready') {
           msg(T('转写好了，' + d.cues + ' 句。', '転写が終わりました。' + d.cues + ' 文です。'), 'ok');
-          showReady(id, d.cues, file && file.name);
-          showGo(id);
+          showReady(id, d.cues, nm);
           loadJobs();
           loadQuota();
           return;
         }
         if (d.status === 'failed') {
           msg(d.error ? T('转写失败：' + d.error, '転写に失敗しました：' + d.error) : T('转写失败，稍后再试一次。', '転写に失敗しました。あとでもう一度。'), 'err');
+          setCurrent({ id: id, name: nm, status: 'failed', error: d.error || '', noRetry: Number(d.retryCount) >= 3, seconds: d.seconds || fileSeconds || 0 });
+          loadJobs();
           return;
         }
-        if (d.status === 'queued') { msg(T('排队中，前面还有任务在转写……', '順番待ちです……')); setTimeout(tick, 5000); return; }
+        if (d.status === 'queued') { msg(T('排队中，前面还有任务在转写……', '順番待ちです……')); setCurrent({ id: id, name: nm, status: 'queued' }); setTimeout(tick, 5000); return; }
         var s = Math.round((Date.now() - t0) / 1000);
         if (s > 1800) {
           msg(T('转写还在跑，过一会儿刷新这一页看看。', '転写はまだ続いています。しばらくしてから更新してください。'), 'ok');
+          setCurrent({ id: id, name: nm, status: 'asr' });
           return;
         }
         msg(T('转写中，已等 ' + s + ' 秒……', '転写中、' + s + ' 秒経過……'));
+        setCurrent({ id: id, name: nm, status: 'asr', seconds: fileSeconds || 0 });
         setTimeout(tick, 5000);
       }).catch(function () { setTimeout(tick, 8000); });
     }
@@ -1308,6 +1877,31 @@
 
   function fail(e) {
     if (e && e.status === 401) return;
+    if (e && e.code === 'need_compress') {
+      msg(T('超过 2GB，先在页面里压缩到 2GB 以内再上传。', '2GB を超えています。先にページ内で 2GB 以内に圧縮してから送ってください。'), 'err');
+      syncSend();
+      return;
+    }
+    if ((e && e.message === 'canceled') || (typeof mediaJob !== 'undefined' && mediaJob && mediaJob.cancel)) {
+      msg(T('已取消压缩。', '圧縮を中止しました。'), 'warn');
+      syncSend();
+      return;
+    }
+    if (e && e.message === 'still_too_big') {
+      msg(T('压缩后仍超过 2GB。请在压缩方式里选「只抽音频」再试。', '圧縮後も 2GB を超えています。圧縮方式で「音声のみ」を選んで再試行してください。'), 'err');
+      syncSend();
+      return;
+    }
+    if (e && (e.message === 'no_webcodecs' || e.message === 'save_picker')) {
+      msg(T('当前浏览器不能做视频压缩，请用桌面 Edge / Chrome。', 'このブラウザでは動画圧縮ができません。デスクトップの Edge / Chrome を使ってください。'), 'err');
+      syncSend();
+      return;
+    }
+    if (e && e.message === 'too_long_for_video') {
+      msg(T('视频太长，压到 2GB 以内画质会过低。请选「只抽音频」再上传。', '動画が長すぎます。2GB 以内にすると画質が低すぎます。「音声のみ」を選んでください。'), 'err');
+      syncSend();
+      return;
+    }
     var text = T('没传成功，再点一次。', '送信できませんでした。もう一度押してください。');
     if (e && e.code === 'quota_stop_98') {
       text = T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
@@ -1323,7 +1917,7 @@
     if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
     else if (e && e.error && /额度|空间|付费|升级|上限|开放|领取/.test(e.error)) showPay();
     msg(text, 'err');
-    sendBtn.disabled = !file;
+    syncSend();
   }
 
   function fmtEta(sec) {
@@ -1355,10 +1949,12 @@
     if (!d.getTime()) return '';
     return (d.getMonth() + 1) + '月' + d.getDate() + '日';
   }
+  
   function statusText(it) {
     if (it.status === 'ready') return T('已转写 · ' + it.cues + ' 句', '転写済み・' + it.cues + ' 文');
-    if (it.status === 'asr') return T('转写中', '転写中');
+    if (it.status === 'asr' || it.status === 'processing') return T('转写中', '転写中');
     if (it.status === 'queued') return T('排队中', '待機中');
+    if (it.status === 'uploaded') return T('待转写', '転写待ち');
     if (it.status === 'failed') return T('转写失败', '転写に失敗');
     if (it.status === 'pending_upload') return T('还没传完', '未完了');
     return it.status;
@@ -1376,7 +1972,32 @@
       var el = document.getElementById(id);
       if (el) el.textContent = ids[id] ? String(ids[id]) : '';
     });
-    if (jobsTotal) jobsTotal.textContent = T('共 ' + items.length + ' 个', '全 ' + items.length + ' 件');
+    var total = Math.max(jobsTotalN || 0, items.length);
+    if (jobsTotal) jobsTotal.textContent = T('共 ' + total + ' 个', '全 ' + total + ' 件');
+    if (countNote) {
+      var txt = jobsOffline ? T('离线数据 · 显示最近 ' + items.length + ' 个', 'オフライン · 最近 ' + items.length + ' 件')
+        : T('显示最近 ' + items.length + ' 个 · 共 ' + total + ' 个', '最近 ' + items.length + ' 件 · 全 ' + total + ' 件');
+      countNote.textContent = txt;
+      countNote.hidden = !items.length;
+    }
+    if (loadMoreWrap && loadMoreBtn) {
+      var left = Math.max(0, total - items.length);
+      loadMoreWrap.hidden = !left;
+      if (left) loadMoreBtn.textContent = T('加载更多（还有 ' + left + ' 条）', 'さらに読み込む（残り ' + left + ' 件）');
+    }
+  }
+  function retryJob(it, btn) {
+    if (btn) btn.disabled = true;
+    api('/ingest-asr', { id: it.id, seconds: it.seconds || 0 }).then(function () {
+      setCurrent({ id: it.id, name: it.name || '', status: 'asr', seconds: it.seconds || 0 });
+      pollAsr(it.id);
+      loadJobs();
+      loadQuota();
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err');
+      if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
+    });
   }
   function renderJobs(items) {
     lastItems = items;
@@ -1387,12 +2008,14 @@
       if (q && String(it.name || '').toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
+    var sx = window.scrollX, sy = window.scrollY;
     jobsEl.textContent = '';
     jobsEmpty.hidden = items.length > 0;
     if (jobsNoMatch) jobsNoMatch.hidden = !(items.length > 0 && shown.length === 0);
     shown.forEach(function (it) {
+      var isCur = !!(curJob && curJob.id === it.id);
       var li = document.createElement('li');
-      li.className = 'im-job is-' + jobCat(it);
+      li.className = 'im-job is-' + jobCat(it) + (isCur ? ' is-current' : '');
       var n = document.createElement('div');
       n.className = 'n';
       var b = document.createElement('b');
@@ -1404,22 +2027,41 @@
 
       var acts = document.createElement('div');
       acts.className = 'im-job-acts';
-      if (it.status === 'ready') {
+      if (isCur) {
+        var tag = document.createElement('span');
+        tag.className = 'im-cur-tag';
+        tag.textContent = T('当前', '現在');
+        acts.appendChild(tag);
+      } else if (it.status === 'ready') {
         var go = document.createElement('a');
         go.className = 'go';
         go.href = './listen.html?id=' + encodeURIComponent(it.id);
         go.textContent = T('去听', '聴く');
         acts.appendChild(go);
-      } else if (it.status === 'failed' && !(Number(it.retryCount) >= 3)) {
-        var retry = document.createElement('button');
-        retry.type = 'button';
-        retry.textContent = T('重试', '再試行');
-        retry.addEventListener('click', function () {
-          retry.disabled = true;
-          api('/ingest-asr', { id: it.id, seconds: it.seconds || 0 }).then(function () { pollAsr(it.id); loadJobs(); loadQuota(); })
-            .catch(function (e) { retry.disabled = false; msg((e && e.error) || T('重试没成功', '再試行に失敗しました'), 'err'); if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay(); });
+      } else if (it.status === 'asr' || it.status === 'queued' || it.status === 'uploaded' || it.status === 'processing') {
+        var cont = document.createElement('button');
+        cont.type = 'button';
+        cont.textContent = T('继续转写', '転写を再開');
+        cont.addEventListener('click', function () { retryJob(it, cont); });
+        acts.appendChild(cont);
+      } else if (it.status === 'failed') {
+        var why = document.createElement('button');
+        why.type = 'button';
+        why.textContent = T('原因', '理由');
+        why.addEventListener('click', function () {
+          fetch(API + '/ingest-status?id=' + encodeURIComponent(it.id), { headers: { Authorization: 'Bearer ' + tok } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { msg((d && d.error) || T('没有记下原因。', '理由は記録されていません。'), 'err'); })
+            .catch(function () { msg(T('读取失败。', '読み込めませんでした。'), 'err'); });
         });
-        acts.appendChild(retry);
+        acts.appendChild(why);
+        if (!(Number(it.retryCount) >= 3)) {
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = T('重试', '再試行');
+          retry.addEventListener('click', function () { retryJob(it, retry); });
+          acts.appendChild(retry);
+        }
       }
 
       var ren = document.createElement('button');
@@ -1429,7 +2071,7 @@
       ren.addEventListener('click', function () {
         var nn = window.prompt(T('给这个文件起个名字', 'このファイルの名前'), it.name || '');
         if (nn === null) return;
-        nn = nn.replace(/^\s+|\s+$/g, '');
+        nn = nn.replace(/^\\s+|\\s+$/g, '');
         if (!nn) return;
         api('/ingest-rename', { id: it.id, name: nn }).then(function () { loadJobs(); })
           .catch(function (e) { msg((e && e.error) || T('改名没成功', '名前を変えられませんでした'), 'err'); });
@@ -1442,13 +2084,17 @@
       del.textContent = T('删除', '削除');
       del.addEventListener('click', function () {
         if (!confirm(T('删掉这份？文件会从存储里清掉。', 'これを削除しますか？保存からも消えます。'))) return;
-        api('/ingest-del', { id: it.id }).then(function () { loadJobs(); loadQuota(); })
-          .catch(function (e) { msg((e && e.error) || T('删不掉', '削除できません'), 'err'); });
+        api('/ingest-del', { id: it.id }).then(function () {
+          if (curJob && curJob.id === it.id) hideGo();
+          if (jobsTimer) { clearTimeout(jobsTimer); jobsTimer = null; }
+          loadJobs(); loadQuota();
+        }).catch(function (e) { msg((e && e.error) || T('删不掉', '削除できません'), 'err'); });
       });
       acts.appendChild(del);
       li.appendChild(acts);
       jobsEl.appendChild(li);
     });
+    window.scrollTo(sx, sy);
   }
   function readListCache() {
     try {
@@ -1469,24 +2115,50 @@
       jobsEl.appendChild(li);
     }
   }
-  function loadJobs() {
-    if (!tok) return;
-    fetch(API + '/ingest-list', { headers: { Authorization: 'Bearer ' + tok } })
-      .then(function (r) { return r.json(); })
+  function scheduleJobsPoll(items) {
+    if (jobsTimer) return;
+    var busyN = items.filter(function (x) { return x.status === 'asr' || x.status === 'queued'; }).length;
+    if (!busyN) return;
+    jobsTimer = setTimeout(function () { jobsTimer = null; loadJobs(); }, 5000);
+  }
+  function loadJobs(more) {
+    if (!tok || jobsBusy) return;
+    jobsBusy = true;
+    var offset = more && lastItems ? lastItems.length : 0;
+    fetch(API + '/ingest-list?limit=' + jobsLimit + '&offset=' + offset, { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) {
+        if (r.status === 401) { try { localStorage.removeItem(LIST_CACHE); } catch (e) { } goLogin(); throw { status: 401 }; }
+        return r.json();
+      })
       .then(function (d) {
-        if (!d || !d.ok) return;
-        var items = d.items || [];
-        writeListCache(items);
+        if (!d || !d.ok) throw new Error('bad');
+        var incoming = d.items || [];
+        jobsTotalN = Number(d.total) || (more ? (lastItems || []).length + incoming.length : incoming.length);
+        var items;
+        if (more && lastItems) {
+          var seen = {};
+          lastItems.forEach(function (x) { seen[x.id] = 1; });
+          items = lastItems.concat(incoming.filter(function (x) { return !seen[x.id]; }));
+        } else {
+          items = incoming;
+          writeListCache(items);
+        }
+        jobsOffline = false;
         renderJobs(items);
-        items.filter(function (x) { return x.status === 'asr'; }).slice(0, 3).forEach(function (x) { pollStatusOnce(x.id); });
-      }).catch(function () {
+        scheduleJobsPoll(items);
+      }).catch(function (e) {
+        if (e && e.status === 401) return;
+        jobsOffline = !!lastItems;
         if (!lastItems) {
           jobsEl.textContent = '';
           jobsEmpty.hidden = false;
           jobsEmpty.textContent = T('读取失败，刷新这一页试试。', '読み込めませんでした。このページを更新してください。');
+        } else {
+          renderJobs(lastItems);
         }
-      });
+      }).then(function () { jobsBusy = false; });
   }
+  if (loadMoreBtn) loadMoreBtn.addEventListener('click', function () { loadJobs(true); });
   function pollStatusOnce(id) {
     fetch(API + '/ingest-status?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tok } })
       .then(function (r) { return r.json(); })
@@ -1496,20 +2168,40 @@
 
   sendBtn.addEventListener('click', function () {
     if (!file || busy) return;
-    if (quotaStop()) {
-      msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
-        '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
-      showPay();
-      return;
-    }
-    if (tooLong(fileSeconds)) {
-      msg(tooLongMsg(fileSeconds), 'err');
-      if (quota && quota.tier !== 'paid') showPay();
-      return;
+    var subsOnly = subMode === 'subs';
+    if (subsOnly) {
+      if (subsTrs && subsTrs.length && !(subsCues && subsCues.length)) {
+        msg(T('已选译文，但没有字幕。只选译文不能导入，请先选一份带时间轴的字幕。',
+          '訳は選びましたが字幕がありません。先に時間軸のある字幕を選んでください。'), 'err');
+        return;
+      }
+      if (!subsCues || !subsCues.length) {
+        msg(T('先选一份字幕文件（.srt / .vtt / .lrc）。', '先に字幕ファイル（.srt / .vtt / .lrc）を選んでください。'), 'err');
+        return;
+      }
+    } else {
+      if (quota && quota.freeBlocked) {
+        msg(T('免费转写每个网络和设备只能领取一次。新的上传需要开通精听包。',
+          '無料の転写は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
+        showPay();
+        return;
+      }
+      if (quotaStop()) {
+        msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
+          '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
+        showPay();
+        return;
+      }
+      if (tooLong(fileSeconds)) {
+        msg(tooLongMsg(fileSeconds), 'err');
+        if (quota && quota.tier !== 'paid') showPay();
+        return;
+      }
     }
     busy = true;
     sendBtn.disabled = true;
     hideGo();
+    if (typeof window.__imResetFilter === 'function') window.__imResetFilter();
     barEl.hidden = false;
     barFill.style.width = '0%';
     upStart = 0;
@@ -1518,20 +2210,31 @@
     var type = mimeOf(file);
     var signed = null;
     var sendFile = file;
-    var prep = Promise.resolve();
-    if (needsFaststart) {
-      msg(T('正在整理视频索引，马上开始上传……', '動画の索引を整理しています。まもなく送信します……'));
-      prep = faststartFile(file).then(function (fixed) {
-        if (fixed) sendFile = fixed;
-      }).catch(function () { });
-    }
+    var uploadParts = [];
+    /* W109：>2GB 先浏览器压缩；300–600s 抽 2–3 段音轨走同步。≤2GB 且 ≤300s 完全走旧路径。 */
+    var prep = mediaPrepare(file, fileSeconds).then(function (mp) {
+      if (mp && mp.file) sendFile = mp.file;
+      if (mp && mp.duration) fileSeconds = mp.duration;
+      type = (sendFile && sendFile.type) || (mp && mp.mode === 'audio' ? 'audio/mp4' : mimeOf(sendFile));
+      uploadParts = (mp && mp.parts) || [];
+    }).then(function () {
+      if (sendFile === file && needsFaststart) {
+        msg(T('正在整理视频索引，马上开始上传……', '動画の索引を整理しています。まもなく送信します……'));
+        return faststartFile(file).then(function (fixed) {
+          if (fixed) sendFile = fixed;
+        }).catch(function () { });
+      }
+    });
     /* 本地 8787 的 R2 绑定是本地模拟，预签名却指向真实桶，两者对不上；
        本地一律走 Worker 流式直传，线上仍走预签名。 */
     var chain = prep.then(function () {
       if (LOCAL) return streamUpload(sendFile, type, progress).then(function (d) { finish(d.size, d.id); });
       /* W78：同用户去重（shaOfFile 在 folder_import.py 注入） */
       return shaOfFile(sendFile).then(function (sha) {
-        return api('/ingest-sign', { contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name, fp: deviceFp(), sha256: sha });
+        return api('/ingest-sign', {
+          contentType: type, size: sendFile.size, retention: 'free', name: sendFile.name,
+          fp: deviceFp(), sha256: sha, parts: uploadParts.length, subs_only: subsOnly ? 1 : 0
+        });
       }).then(function (sign) {
         if (sign && sign.dedupe) {
           msg(T('这个文件之前转过，直接用上次的结果。', 'このファイルは前回転写済みです。前回の結果を使います。'), 'ok');
@@ -1539,9 +2242,28 @@
           return;
         }
         signed = sign;
+        /* 旧 Worker 或去重响应没有分段；只在对得上时传 audio parts */
+        if (!sign.parts || sign.parts.length !== uploadParts.length) uploadParts = [];
         msg(T('上传中，别关这一页。', '送信中です。このページを閉じないでください。'));
         return putFile(sign.url, sendFile, type, progress)
-          .then(function () { return api('/ingest-done', { id: signed.id }); })
+          .then(function () {
+            if (!uploadParts.length) return null;
+            msg(T('正在上传音轨分段……', '音声の分割ファイルを送信しています……'));
+            var i = 0;
+            function nextPart() {
+              if (i >= uploadParts.length) return null;
+              var k = i++;
+              return putFile(sign.parts[k].url, uploadParts[k].blob, 'audio/mp4').then(nextPart);
+            }
+            return nextPart();
+          })
+          .then(function () {
+            var doneBody = { id: signed.id };
+            if (uploadParts.length) {
+              doneBody.parts = uploadParts.map(function (p) { return { start_ms: p.start_ms }; });
+            }
+            return api('/ingest-done', doneBody);
+          })
           .then(function (done) { finish(done.size, signed.id); });
       });
     });
@@ -1578,12 +2300,14 @@
       it.why = '';
       if (!it.size) it.why = 'empty';
       else if (it.size > fb) it.why = 'big';
+      else if (it.size > 2 * 1024 * 1024 * 1024) it.why = 'compress';
       else if (it.size > rem) it.why = 'space';
       else if (it.checked) rem -= it.size;
     });
   }
   function dirWhyText(why) {
     if (why === 'big') return T('超过单文件上限', '1 ファイルの上限超え');
+    if (why === 'compress') return T('超过 2GB，请用上面的单个文件压缩后再传', '2GB 超。上の単一ファイルで圧縮してから送ってください');
     if (why === 'space') return T('空间放不下', '容量が足りません');
     if (why === 'empty') return T('空文件', '空のファイル');
     return '';
@@ -1730,16 +2454,43 @@
       }).catch(function () { return ''; });
     } catch (e) { return Promise.resolve(''); }
   }
+  /* 选片即探时长：交给 /ingest-asr 真实秒数，不再传 0 让所有短片都走异步 filetrans */
+  function probeDur(f) {
+    return new Promise(function (res) {
+      var ext = extOf(f.name);
+      var audio = ext === 'mp3' || ext === 'm4a' || ext === 'aac' || ext === 'wav' || ext === 'ogg' || ext === 'flac';
+      var el = document.createElement(audio ? 'audio' : 'video');
+      var url = '', done = false;
+      function fin(v) {
+        if (done) return;
+        done = true;
+        try { el.removeAttribute('src'); el.load(); } catch (e) { }
+        if (url) { try { URL.revokeObjectURL(url); } catch (e) { } }
+        res(v);
+      }
+      try { url = URL.createObjectURL(f); } catch (e) { res(0); return; }
+      el.preload = 'metadata';
+      el.onloadedmetadata = function () {
+        var d = Number(el.duration);
+        fin(isFinite(d) && d > 0 ? Math.round(d) : 0);
+      };
+      el.onerror = function () { fin(0); };
+      setTimeout(function () { fin(0); }, 8000);
+      el.src = url;
+    });
+  }
   function uploadFolderItem(it, idx, total) {
     var f = it.file, type = mimeOf(f);
     msg(T('正在上传 ' + (idx + 1) + '/' + total + '：' + it.rel, (idx + 1) + '/' + total + ' を送信中：' + it.rel));
     barFill.style.width = '0%';
     upStart = 0;
-    return Promise.all([faststartForFolder(f), shaOfFile(f)]).then(function (pair) {
-      var sendFile = pair[0], sha = pair[1], signed = null;
+    return Promise.all([faststartForFolder(f), shaOfFile(f), probeDur(f)]).then(function (triple) {
+      var sendFile = triple[0], sha = triple[1], sec = triple[2] || 0, signed = null;
+      it.seconds = sec;
       function after(id) {
         try { localStorage.setItem('jp-ingest-last', id || ''); } catch (e) { }
-        return api('/ingest-asr', { id: id, seconds: 0 }).then(function (r) {
+        setCurrent({ id: id, name: it.rel, status: 'asr', seconds: sec });
+        return api('/ingest-asr', { id: id, seconds: sec }).then(function (r) {
           if (r && r.quotaWarn && quota) {
             quota.asrWarn95 = true;
             quota.asrUsedPercent = r.usedPercent;
@@ -1856,10 +2607,12 @@
       msgEl.textContent = T(lastMsgPair.zh, lastMsgPair.ja);
       msgEl.setAttribute('data-tone', lastMsgTone);
     }
-    if (readyPair) readyTitle.textContent = T(readyPair.zh, readyPair.ja);
+    renderCurrent();
+    setSubsWarn();
+    syncSend();
     if (lastItems) renderJobs(lastItems);
-    if (lastMsgGoId) showGo(lastMsgGoId);
     if (dirItems.length) { renderDirList(); updateDirSend(); }
+    if (file) mediaHintFor(file);
   });
 
   /* 测试用：?debug=1 才挂，正常页面不出现在 window 上 */
@@ -1869,7 +2622,15 @@
       length: function (s) { fileSeconds = s; showLength(); },
       tooLong: tooLong,
       faststart: faststartFile,
-      dirItems: function () { return dirItems; }
+      media: mediaPrepare,
+      mediaHint: mediaHintFor,
+      dirItems: function () { return dirItems; },
+      jobs: function () { return lastItems || []; },
+      current: function () { return curJob; },
+      setMode: setSubMode,
+      subs: function () { return subsCues; },
+      trs: function () { return subsTrs; },
+      reloadJobs: function () { loadJobs(); }
     };
   }
 })();
