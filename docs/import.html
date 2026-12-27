@@ -58,6 +58,12 @@
 .im-msg[data-tone="warn"] { color: #8a5a00; font-weight: 600; }
 .im-msg-go[hidden], .im-pay[hidden], .im-msg[hidden] { display: none !important; }
 
+.im-btn[hidden] { display: none !important; }
+.im-compress-size { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 2px; font-size: 14px; color: var(--ink-soft); }
+.im-compress-size[hidden], .im-compress-custom[hidden] { display: none !important; }
+.im-compress-size select, .im-compress-size input { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; min-height: 32px; padding: 3px 8px; }
+.im-compress-size input { width: 76px; }
+.im-compress-note { flex-basis: 100%; line-height: 1.5; }
 .im-cur { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
 .im-cur[hidden] { display: none !important; }
 .im-cur-main b { display: block; font-family: var(--serif); font-size: 15px; color: var(--ink); }
@@ -483,7 +489,7 @@
       <div id="imForm" hidden>
         <div class="im-topline">
           <p class="im-quota" id="imQuota" hidden></p>
-          <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →</span><span data-ja>無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →</span></a>
+          <a class="im-pay" id="imPay" href="./pay.html?sku=ingest" hidden><span data-zh>需要更多转写分钟或空间？开通精听包 →</span><span data-ja>転写分や容量が足りないときは精聴パックへ →</span></a>
         </div>
         <div class="im-step">
           <p class="im-step-head"><span class="im-step-n">1</span><span data-zh="选一个视频或音频" data-ja="動画か音声をひとつ選ぶ">选一个视频或音频</span></p>
@@ -498,10 +504,22 @@
           <div class="im-bar" id="imBar" hidden><i id="imBarFill"></i></div>
         </div>
         <div class="im-compress" id="imCompressBox" hidden>
-          <div class="im-compress-head" data-zh="超过 2GB：先压缩到 2GB 以内再上传" data-ja="2GB 超：2GB 以内に圧縮してから送信">超过 2GB：先压缩到 2GB 以内再上传</div>
+          <div class="im-compress-head" data-zh="超过 2GB：先压缩再上传（时长不变）" data-ja="2GB 超：圧縮してから送信（長さは変わりません）">超过 2GB：先压缩再上传（时长不变）</div>
           <div class="im-compress-modes">
-            <label><input type="radio" name="imCompMode" value="video" checked><span data-zh="视频 1080p30（推荐）" data-ja="動画 1080p30（おすすめ）">视频 1080p30（推荐）</span></label>
+            <label><input type="radio" name="imCompMode" value="video" checked><span data-zh="视频（H.264）" data-ja="動画（H.264）">视频（H.264）</span></label>
             <label><input type="radio" name="imCompMode" value="audio"><span data-zh="只抽音频（更快、更小）" data-ja="音声のみ（速くて小さい）">只抽音频（更快、更小）</span></label>
+          </div>
+          <div class="im-compress-size" id="imCompSizeRow">
+            <label for="imCompSize" data-zh="压到多大" data-ja="何 MB に圧縮">压到多大</label>
+            <select id="imCompSize">
+              <option value="2048" data-zh="刚好 ≤2GB（清晰度优先）" data-ja="2GB 以内（画質優先）">刚好 ≤2GB（清晰度优先）</option>
+              <option value="1024" data-zh="1GB" data-ja="1GB">1GB</option>
+              <option value="500" data-zh="500MB" data-ja="500MB">500MB</option>
+              <option value="300" data-zh="300MB" data-ja="300MB">300MB</option>
+              <option value="custom" data-zh="自己填…" data-ja="自分で入力…">自己填…</option>
+            </select>
+            <span class="im-compress-custom" id="imCompCustomWrap" hidden><input type="number" id="imCompCustom" min="10" max="2048" step="10" value="300" inputmode="numeric" aria-label="目标大小 MB"> MB</span>
+            <span class="im-compress-note" data-zh="时长不变；目标越小，清晰度越低。" data-ja="長さは変わりません。目標が小さいほど画質は下がります。">时长不变；目标越小，清晰度越低。</span>
           </div>
           <div class="im-cbar"><i id="imCompressBar"></i></div>
           <p class="im-compress-state" id="imCompressState"></p>
@@ -854,7 +872,7 @@
     if (quota.freeBlocked) {
       /* 和下面的开通提示是同一句话，只留放大的那条 */
       quotaEl.hidden = true;
-      if (payEl) payEl.hidden = false;
+      showPay('free');
       return;
     }
     var mb = 1024 * 1024;
@@ -885,32 +903,61 @@
         : (warn ? ' · ' + T('快到上限了，到 98% 会停止新的转写', '上限が近いです。98% で新しい転写を停止します') : ''));
     syncSend();
     if (payEl) {
-      payEl.hidden = !(quota.tier !== 'paid' && (
-        quota.freeOn === false ||
-        usedMb >= totalMb ||
-        usedMin >= limMin ||
-        warn || stop
-      ));
+      var kind = quota.tier !== 'paid' && (
+        quota.freeOn === false || usedMb >= totalMb || usedMin >= limMin || warn || stop) ? (
+        usedMb >= totalMb ? 'space'
+          : (usedMin >= limMin || stop ? 'quota' : (warn ? 'warn' : 'generic'))) : '';
+      if (kind) showPay(kind); else payEl.hidden = true;
     }
     if (dirItems.length) { dirMark(); renderDirList(); updateDirSend(); }
   }
-  function showPay() { if (payEl) payEl.hidden = false; }
+  /* 开通精听包横幅：按真实原因换文案，别在余额 58% 时写“免费额度用完了”。 */
+  var PAY_TEXT = {
+    free: ['免费额度用完了。已上传的内容仍可播放；新的上传需要开通精听包 →',
+      '無料枠を使い切りました。アップ済みは再生できます。新規取り込みには精聴パックが必要です →'],
+    tooLong: ['这个文件比剩余转写分钟长。开通精听包，或先切一段短的 →',
+      'このファイルは残りの転写分数より長いです。精聴パックを開くか、短く切ってください →'],
+    quota: ['转写额度已到上限，新的上传需要开通精听包 →',
+      '転写枠の上限に達しました。新しい取り込みには精聴パックが必要です →'],
+    space: ['空间不够了。开通精听包，或删掉旧文件 →',
+      '容量が足りません。精聴パックを開くか、古いファイルを消してください →'],
+    warn: ['转写快到上限了，可以开通精听包 →', '転写枠が上限に近づいています。精聴パックへ →'],
+    generic: ['需要更多转写分钟或空间？开通精听包 →', '転写分や容量が足りないときは精聴パックへ →']
+  };
+  function showPay(kind) {
+    if (!payEl) return;
+    var p = PAY_TEXT[kind] || PAY_TEXT.generic;
+    var z = payEl.querySelector('[data-zh]');
+    var j = payEl.querySelector('[data-ja]');
+    if (z) z.textContent = p[0];
+    if (j) j.textContent = p[1];
+    payEl.hidden = false;
+  }
 
-  /* 选片时就把时长和剩余额度对一下，别等提交才被服务端拒绝 */
-  function remainSeconds() {
+  /* 选片时就把时长和剩余额度对一下，别等提交才被服务端拒绝。
+     加购分钟能顶单个长文件：基础不够时服务端整段从加购扣，两份额度不能拼起来用，取较大者。 */
+  function baseRemainSeconds() {
     if (!quota) return null;
     return Math.max(0, (Number(quota.asrLimitSeconds) || 0) - (Number(quota.asrUsedSeconds) || 0));
+  }
+  function walletLeftSeconds() { return Math.max(0, Number(quota && quota.walletSeconds) || 0); }
+  function remainSeconds() {
+    var base = baseRemainSeconds();
+    if (base === null) return null;
+    return Math.max(base, walletLeftSeconds());
   }
   function tooLong(sec) {
     var rem = remainSeconds();
     return rem !== null && sec > 0 && sec > rem;
   }
   function tooLongMsg(sec) {
-    var rem = Math.floor(remainSeconds() / 60);
+    var base = Math.floor((baseRemainSeconds() || 0) / 60);
+    var wal = Math.floor(walletLeftSeconds() / 60);
     var head = T('这个文件约 ' + Math.ceil(sec / 60) + ' 分钟，', 'このファイルは約 ' + Math.ceil(sec / 60) + ' 分、');
     var tail = (quota && quota.tier === 'paid')
-      ? T('精听包只剩 ' + rem + ' 分钟，续期后再试，或先切一段短的。', '精聴パックの残りは ' + rem + ' 分です。更新するか、短く切ってください。')
-      : T('本档只剩 ' + rem + ' 分钟。先切一段短的，或开通精听包。', 'この枠の残りは ' + rem + ' 分です。短く切るか精聴パスを開いてください。');
+      ? T('精听包只剩 ' + base + ' 分钟，续期后再试，或先切一段短的。', '精聴パックの残りは ' + base + ' 分です。更新するか、短く切ってください。')
+      : T('本档只剩 ' + base + ' 分钟。先切一段短的，或开通精听包。', 'この枠の残りは ' + base + ' 分です。短く切るか精聴パスを開いてください。');
+    if (wal > 0) tail += T('加购分钟剩 ' + wal + ' 分钟，也不够这个文件。', '追加分も残り ' + wal + ' 分で足りません。');
     return head + tail;
   }
   
@@ -1041,19 +1088,20 @@
       lenEl.textContent = bits.join(' · ');
     }
     if (typeof mediaHintFor === 'function') mediaHintFor(file);
+    if (subMode === 'subs') { syncSend(); return; }
     if (quotaStop()) {
       msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
         '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
       sendBtn.disabled = true;
-      showPay();
+      showPay('quota');
     } else if (tooLong(fileSeconds)) {
       msg(tooLongMsg(fileSeconds), 'err');
       sendBtn.disabled = true;
-      if (quota && quota.tier !== 'paid') showPay();
+      if (quota && quota.tier !== 'paid') showPay('tooLong');
     } else if (fileUnsupported) {
       sendBtn.disabled = true;
-    } else if (file && !busy) {
-      sendBtn.disabled = false;
+    } else {
+      syncSend();
     }
   }
   function probeSeconds(f) {
@@ -1094,7 +1142,6 @@
 
   
   var MEDIA_LIB_P = null;
-  var MEDIA_TARGET = Math.floor(2 * 1024 * 1024 * 1024 * 0.86);
   var MEDIA_MAX = 2 * 1024 * 1024 * 1024;
   var mediaJob = { source: null, out: null, parts: null, conv: null, cancel: false };
   var compBox = document.getElementById('imCompressBox');
@@ -1128,9 +1175,61 @@
   function mediaSupported() {
     return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined';
   }
+  /* 压缩面板随模式显示：只抽音频不需要目标大小；选「自己填」才显示 MB 输入框。 */
+  function mediaModeUi() {
+    var row = document.getElementById('imCompSizeRow');
+    var sel = document.getElementById('imCompSize');
+    var wrap = document.getElementById('imCompCustomWrap');
+    if (row) row.hidden = mediaMode() !== 'video';
+    if (wrap) wrap.hidden = !(sel && sel.value === 'custom');
+  }
+  function mediaTargetMB() {
+    var sel = document.getElementById('imCompSize');
+    var v = sel ? sel.value : '2048';
+    if (v === 'custom') {
+      var inp = document.getElementById('imCompCustom');
+      var n = Math.round(Number(inp && inp.value) || 0);
+      return Math.max(10, Math.min(2048, n || 300));
+    }
+    return Math.max(10, Math.min(2048, Math.round(Number(v) || 2048)));
+  }
+  /* 目标大小（MB）→ 容量 / 视频码率 / 最高清晰度：默认 2GB 沿用 86% 余量，自选目标用 90% 余量。
+     码率低时自动把清晰度降到 720p / 540p；时长不变。 */
+  function mediaPlan(mb, dur, sourceSize) {
+    var m = Math.max(10, Math.min(2048, Math.round(Number(mb) || 2048)));
+    var target = Math.floor(m * 1048576 * (m >= 2048 ? 0.86 : 0.90));
+    var d = Number(dur) || 0;
+    var maxV = d > 0 ? Math.floor(target * 8 / d) - 160000 : 0;
+    var srcV = d > 0 && Number(sourceSize) > 0 ? Math.floor(Number(sourceSize) * 8 / d) : 0;
+    var capV = d > 0 ? Math.min(6000000, maxV) : 0;
+    var srcCap = srcV > 0 ? Math.max(150000, Math.floor(srcV * 0.92)) : capV;
+    var vbps = d > 0 ? Math.max(Math.min(150000, capV), Math.min(capV, srcCap)) : 0;
+    if (vbps < 0) vbps = 0;
+    var maxH = vbps < 700000 ? 540 : (vbps < 1500000 ? 720 : 1080);
+    return { mb: m, targetBytes: target, maxV: maxV, videoBps: vbps, maxH: maxH };
+  }
+  function mediaTargetLabel(mb) {
+    return mb >= 2048 ? T('2GB 以内', '2GB 以内') : T('≤ ' + mb + 'MB', '≤ ' + mb + 'MB');
+  }
+  function mediaPlanBrief(f) {
+    var dur = Number(fileSeconds) || 0;
+    if (mediaMode() === 'audio') {
+      if (dur > 0) return T('只抽音频 · 约 ' + mediaBytes(Math.round(dur * 96000 / 8)) + ' · 时长不变',
+        '音声のみ・約 ' + mediaBytes(Math.round(dur * 96000 / 8)) + '・長さは同じ');
+      return T('只抽音频（AAC 96k 单声道）· 时长不变', '音声のみ（AAC 96k モノラル）・長さは同じ');
+    }
+    var mb = mediaTargetMB();
+    var p = mediaPlan(mb, dur, (f && f.size) || (file && file.size) || 0);
+    if (dur > 0 && p.maxV < 120000) {
+      return T('目标 ' + mediaTargetLabel(mb) + ' 对这段时长太小，压不了；请换大一点或选「只抽音频」',
+        '目標 ' + mediaTargetLabel(mb) + ' は長さに対して小さすぎて圧縮できません。大きくするか「音声のみ」へ');
+    }
+    return T('视频（H.264）· 目标 ' + mediaTargetLabel(mb) + (dur > 0 ? ' · 约 ' + p.maxH + 'p' : '') + ' · 时长不变',
+      '動画（H.264）・目標 ' + mediaTargetLabel(mb) + (dur > 0 ? '・約 ' + p.maxH + 'p' : '') + '・長さは同じ');
+  }
   function mediaClear() {
     if (mediaJob.conv) { try { mediaJob.conv.cancel(); } catch (e) { } }
-    mediaJob = { source: null, out: null, parts: null, conv: null, cancel: false };
+    mediaJob = { source: null, out: null, parts: null, conv: null, cancel: false, compressing: false };
     if (compBox) compBox.hidden = true;
     if (partHint) partHint.hidden = true;
     if (compBar) compBar.style.width = '0%';
@@ -1138,27 +1237,26 @@
     if (compCancel) compCancel.hidden = true;
   }
 
-  /* 选片 / 时长探测后调用：决定是否显示压缩面板或分段提示。 */
+  /* 选片 / 时长探测 / 改选项后调用：决定是否显示压缩面板或分段提示。 */
   function mediaHintFor(f) {
     if (!f) { mediaClear(); return; }
     if (mediaJob.source && mediaJob.source !== f) mediaClear();
+    mediaModeUi();
     if (f.size > MEDIA_MAX) {
       if (compBox) compBox.hidden = false;
       if (partHint) partHint.hidden = true;
+      if (compCancel && !mediaJob.compressing) compCancel.hidden = true;
       var ok = mediaSupported() && typeof window.showSaveFilePicker === 'function';
-      if (compState) {
+      if (compState && !mediaJob.compressing) {
         compState.textContent = ok
-          ? T('超过 2GB：先压到 2GB 以内再上传。视频按 Fast 1080p30 目标规格（H.264 / ≤1080p30 / AAC 160k），码率自适应 2GB 上限。压缩时保持页面在前台。',
-            '2GB を超えています：2GB 以内に圧縮してから送信します。動画は Fast 1080p30 相当（H.264 / 1080p30 以下 / AAC 160k）、ビットレートは 2GB 上限に合わせます。圧縮中はページを前面に置いてください。')
+          ? T('选好方式和大小后，点下方「开始上传并转写」开始压缩；压缩时保持页面在前台。当前：',
+            '方式とサイズを選び、下の「アップロードして転写」を押すと圧縮が始まります。圧縮中はページを前面に。現在：')
+            + mediaPlanBrief(f)
           : T('当前浏览器不能做视频压缩（需要桌面 Edge / Chrome 的 WebCodecs 和文件保存接口）。换个浏览器，或先用 HandBrake Fast 1080p30 压到 2GB 以内。',
-            'このブラウザでは動画圧縮ができません（デスクトップ Edge / Chrome の WebCodecs と保存 API が必要です）。別のブラウザか HandBrake で 2GB 以内にしてから送ってください。');
+            'このブラウザでは動画圧縮ができません（デスクトップ Edge / Chrome の WebCodecs と保存 API が必要）。別のブラウザか HandBrake で 2GB 以内にしてから送ってください。');
       }
-      if (!ok) {
-        sendBtn.disabled = true;
-        msg(T('超过 2GB 的文件需要先在浏览器里压缩；当前浏览器不支持。', '2GB を超えるファイルはブラウザ内圧縮が必要です。このブラウザは対応していません。'), 'err');
-      } else if (!busy && !quotaStop() && !tooLong(fileSeconds) && !fileUnsupported) {
-        sendBtn.disabled = false;
-      }
+      if (!ok) msg(T('超过 2GB 的文件需要先在浏览器里压缩；当前浏览器不支持。', '2GB を超えるファイルはブラウザ内圧縮が必要です。このブラウザは対応していません。'), 'err');
+      syncSend();
       return;
     }
     if (compBox) compBox.hidden = true;
@@ -1172,6 +1270,7 @@
         partHint.hidden = true;
       }
     }
+    syncSend();
   }
 
   /* 每段 ≤295 秒，300–600 秒共 2–3 段；每段单独解码成 AAC 96k mono M4A。 */
@@ -1206,19 +1305,25 @@
     return out;
   }
 
-  /* 浏览器内压缩：与 HandBrake Fast 1080p30 同目标规格；WebCodecs 不暴露 x264 preset/CRF，
-     用「≤1080p30 + H.264 Main@4.0 + AAC 160k + MP4」+ 自适应码率近似。 */
+  /* 浏览器内压缩：默认目标近似 HandBrake Fast 1080p30；WebCodecs 不暴露 x264 preset/CRF，
+     用「≤1080p30 + H.264 Main@4.0 + AAC 160k + MP4」+ 按目标大小的自适应码率近似。
+     自选更小目标时码率更低，清晰度自动降到 720p / 540p；时长不变。 */
   async function mediaCompress(MB, source, dur, onProgress) {
     if (typeof window.showSaveFilePicker !== 'function') throw new Error('save_picker');
     var mode = mediaMode();
+    var mb = mediaTargetMB();
+    var plan = mediaPlan(mb, dur, source.size);
     var input = new MB.Input({ source: new MB.BlobSource(source), formats: MB.ALL_FORMATS });
     var vtrack = await input.getPrimaryVideoTrack();
     if (mode === 'video' && !vtrack) mode = 'audio';
-    var outName = String(source.name || 'video').replace(/\.[^.]+$/, '') + (mode === 'audio' ? '.audio.m4a' : '.fast1080p30.mp4');
+    if (mode === 'video' && plan.maxV < 120000) throw new Error('too_long_for_video');
+    var label = mb >= 2048 ? '2GB' : (mb + 'MB');
+    var outName = String(source.name || 'video').replace(/\.[^.]+$/, '') + (mode === 'audio' ? '.audio.m4a' : ('.' + label + '.mp4'));
     var pickerTypes = mode === 'audio'
       ? [{ description: 'M4A', accept: { 'audio/mp4': ['.m4a'] } }]
       : [{ description: 'MP4', accept: { 'video/mp4': ['.mp4'] } }];
     var handle = await window.showSaveFilePicker({ suggestedName: outName, types: pickerTypes });
+    if (mediaJob.cancel) throw new Error('canceled');
     var writable = await handle.createWritable();
     var target = new MB.StreamTarget(writable, { chunked: true, chunkSize: 8 * 1024 * 1024 });
     var output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'reserve' }), target: target });
@@ -1230,22 +1335,22 @@
         transform: { numberOfChannels: mode === 'video' ? 2 : 1, sampleRate: 48000 }
       }
     };
+    var usedPlan = null;
     if (mode === 'video') {
       var vw = Number(vtrack && (vtrack.displayWidth || vtrack.codedWidth)) || 0;
       var vh = Number(vtrack && (vtrack.displayHeight || vtrack.codedHeight)) || 0;
-      var scale = (vw && vh) ? Math.min(1, 1920 / vw, 1080 / vh) : 1;
+      var maxH = plan.maxH;
+      var maxW = Math.round(maxH * 16 / 9);
+      var scale = (vw && vh) ? Math.min(1, maxW / vw, maxH / vh) : 1;
       var tw = vw ? Math.max(2, Math.floor(vw * scale / 2) * 2) : undefined;
       var th = vh ? Math.max(2, Math.floor(vh * scale / 2) * 2) : undefined;
-      var maxV = Math.floor(MEDIA_TARGET * 8 / dur) - 160000;
-      if (maxV < 120000) throw new Error('too_long_for_video');
-      var srcV = Math.floor(source.size * 8 / dur);
-      var vbps = Math.max(150000, Math.min(6000000, maxV, Math.max(150000, Math.floor(srcV * 0.92))));
       opts.video = {
         width: tw, height: th, fit: 'contain', frameRate: 30,
         codec: 'avc', fullCodecString: 'avc1.4d4028', forceTranscode: true,
         hardwareAcceleration: 'prefer-hardware', keyFrameInterval: 2,
-        quality: new MB.Quality({ bitrate: vbps, bitrateMode: 'variable' })
+        quality: new MB.Quality({ bitrate: plan.videoBps, bitrateMode: 'variable' })
       };
+      usedPlan = plan;
     } else {
       opts.video = { discard: true };
     }
@@ -1253,6 +1358,10 @@
     if (!conv.isValid) {
       try { await writable.abort(); } catch (e) { }
       throw new Error('convert_invalid');
+    }
+    if (mediaJob.cancel) {
+      try { await writable.abort(); } catch (e) { }
+      throw new Error('canceled');
     }
     mediaJob.conv = conv;
     conv.onProgress = function (p, t) { if (onProgress) onProgress(p, t, dur); };
@@ -1262,19 +1371,22 @@
       try { await writable.abort(); } catch (e2) { }
       throw e;
     }
+    if (mediaJob.cancel) throw new Error('canceled');
     var f2 = await handle.getFile();
     if (!f2 || !f2.size) throw new Error('empty_output');
-    if (f2.size > MEDIA_MAX) throw new Error('still_too_big');
+    var hardCap = Math.min(MEDIA_MAX, mb * 1048576);
+    if (f2.size > hardCap) throw new Error('still_too_big');
     var named = f2;
     try {
       named = new File([f2], source.name || outName, { type: mode === 'video' ? 'video/mp4' : 'audio/mp4' });
     } catch (e) { }
-    return { file: named, mode: mode, size: f2.size, duration: dur, savedName: outName };
+    return { file: named, mode: mode, size: f2.size, duration: dur, savedName: outName,
+      mb: mb, maxH: usedPlan ? usedPlan.maxH : 0 };
   }
 
   /* 上传前预处理：>2GB 先压缩；300–600 秒再抽音轨分段（失败不挡上传，回退 filetrans）。 */
   async function mediaPrepare(f, seconds) {
-    mediaJob = { source: f, out: null, parts: null, conv: null, cancel: false };
+    mediaJob = { source: f, out: null, parts: null, conv: null, cancel: false, compressing: false };
     var needCompress = f.size > MEDIA_MAX;
     var sec = Number(seconds) || 0;
     var needParts = !needCompress && sec > 300 && sec <= 600;
@@ -1286,22 +1398,39 @@
     if (!(dur > 0)) throw new Error('no_duration');
     var outFile = f;
     if (needCompress) {
-      if (compBox) { compBox.hidden = false; compCancel.hidden = false; }
+      mediaJob.compressing = true;
+      if (compBox) compBox.hidden = false;
+      if (compCancel) compCancel.hidden = false;
       if (compBar) compBar.style.width = '0%';
       if (compState) compState.textContent = T('正在压缩……', '圧縮中……');
       msg(T('正在浏览器里压缩，别关这一页，尽量留在前台。', 'ブラウザ内で圧縮中です。ページを閉じず、なるべく前面に置いてください。'));
-      var res = await mediaCompress(MB, f, dur, function (p, t) {
-        if (mediaJob.cancel) return;
-        var pct = Math.max(0, Math.min(100, Math.round(p * 100)));
-        if (compBar) compBar.style.width = pct + '%';
-        if (compState) compState.textContent = T('压缩中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur),
-          '圧縮中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur));
-      });
+      var res;
+      try {
+        res = await mediaCompress(MB, f, dur, function (p, t) {
+          if (mediaJob.cancel) return;
+          var pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+          if (compBar) compBar.style.width = pct + '%';
+          if (compState) compState.textContent = T('压缩中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur),
+            '圧縮中 ' + pct + '% · ' + mediaMmss(t) + ' / ' + mediaMmss(dur));
+        });
+      } finally {
+        mediaJob.compressing = false;
+        mediaJob.conv = null;
+        if (compCancel) compCancel.hidden = true;
+      }
+      if (mediaJob.cancel) throw new Error('canceled');
       outFile = res.file;
       mediaJob.out = outFile;
-      if (compCancel) compCancel.hidden = true;
-      if (compState) compState.textContent = T('压缩完成：' + mediaBytes(res.size) + (res.mode === 'audio' ? '（仅音频）' : '（1080p30）') + '，开始上传。',
-        '圧縮完了：' + mediaBytes(res.size) + (res.mode === 'audio' ? '（音声のみ）' : '（1080p30）') + '、送信を始めます。');
+      if (compState) {
+        if (res.mode === 'audio') {
+          compState.textContent = T('压缩完成：' + mediaBytes(res.size) + '（仅音频），开始上传。',
+            '圧縮完了：' + mediaBytes(res.size) + '（音声のみ）、送信を始めます。');
+        } else {
+          var goal = res.mb >= 2048 ? '2GB 以内' : ('≤ ' + res.mb + 'MB');
+          compState.textContent = T('压缩完成：' + mediaBytes(res.size) + '（' + res.maxH + 'p，' + goal + '），开始上传。',
+            '圧縮完了：' + mediaBytes(res.size) + '（' + res.maxH + 'p、' + goal + '）、送信を始めます。');
+        }
+      }
     }
     var parts = [];
     if (dur > 300 && dur <= 600) {
@@ -1319,6 +1448,7 @@
   }
 
   function mediaCancel() {
+    if (!mediaJob || !mediaJob.compressing) return;
     mediaJob.cancel = true;
     try { if (mediaJob.conv) mediaJob.conv.cancel(); } catch (e) { }
     if (compState) compState.textContent = T('正在取消……', 'キャンセル中……');
@@ -1326,6 +1456,13 @@
   if (compCancel) compCancel.addEventListener('click', mediaCancel);
   if (compBox) {
     compBox.addEventListener('change', function () {
+      if (mediaJob.compressing) return;
+      mediaModeUi();
+      if (file && file.size > MEDIA_MAX) mediaHintFor(file);
+    });
+    var compCustom = document.getElementById('imCompCustom');
+    if (compCustom) compCustom.addEventListener('input', function () {
+      if (mediaJob.compressing) return;
       if (file && file.size > MEDIA_MAX) mediaHintFor(file);
     });
   }
@@ -1369,7 +1506,7 @@
       if (quota.usedBytes + sizeForSpace > quota.totalBytes) {
         msg(T('空间不够：已用 ' + (quota.usedBytes / 1048576).toFixed(1) + ' MB，上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。删掉旧文件或升级。',
           '容量が足りません：' + (quota.usedBytes / 1048576).toFixed(1) + ' MB 使用済み、上限 ' + Math.round(quota.totalBytes / 1048576) + ' MB。古いものを消すか枠を広げてください。'), 'err');
-        showPay();
+        showPay('space');
         return;
       }
     } else if (f.size > MAX_BYTES) {
@@ -1622,7 +1759,10 @@
       return;
     }
     sendBtn.textContent = T('开始上传并转写', 'アップロードして転写');
-    sendBtn.disabled = !file || quotaStop();
+    var bigWait = !!file && file.size > MEDIA_MAX && !(Number(fileSeconds) > 0);
+    var bigNo = !!file && file.size > MEDIA_MAX && !(typeof mediaSupported === 'function' && mediaSupported() && typeof window.showSaveFilePicker === 'function');
+    var over = Number(fileSeconds) > 0 && tooLong(fileSeconds);
+    sendBtn.disabled = !file || quotaStop() || bigWait || bigNo || over || fileUnsupported;
   }
   function setSubsWarn() {
     if (!subsWarn) return;
@@ -1805,8 +1945,9 @@
       }).catch(function (e) {
         msg((e && e.error) || T('转写没提交成功，稍后回这一页会重试。', '転写の依頼に失敗しました。あとでこのページで再試行します。'), 'err');
         setCurrent({ id: id, name: nm, status: 'failed', error: (e && e.error) || '', seconds: fileSeconds || 0 });
-        if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
-        else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay();
+        if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay('quota');
+        else if (e && e.error && /空间/.test(e.error)) showPay('space');
+        else if (e && e.error && /额度|付费|升级|上限|领取/.test(e.error)) showPay('quota');
       });
     }
     if (onlySubs) {
@@ -1882,13 +2023,16 @@
       syncSend();
       return;
     }
-    if ((e && e.message === 'canceled') || (typeof mediaJob !== 'undefined' && mediaJob && mediaJob.cancel)) {
+    if ((e && (e.message === 'canceled' || e.name === 'AbortError')) || (typeof mediaJob !== 'undefined' && mediaJob && mediaJob.cancel)) {
       msg(T('已取消压缩。', '圧縮を中止しました。'), 'warn');
+      if (typeof compState !== 'undefined' && compState) compState.textContent = T('已取消压缩。', '圧縮を中止しました。');
+      if (typeof compBar !== 'undefined' && compBar) compBar.style.width = '0%';
+      if (typeof compCancel !== 'undefined' && compCancel) compCancel.hidden = true;
       syncSend();
       return;
     }
     if (e && e.message === 'still_too_big') {
-      msg(T('压缩后仍超过 2GB。请在压缩方式里选「只抽音频」再试。', '圧縮後も 2GB を超えています。圧縮方式で「音声のみ」を選んで再試行してください。'), 'err');
+      msg(T('压缩后仍超过目标大小。请换大一点的目标，或选「只抽音频」再试。', '圧縮後も目標サイズを超えています。目標を大きくするか「音声のみ」で再試行してください。'), 'err');
       syncSend();
       return;
     }
@@ -1898,7 +2042,8 @@
       return;
     }
     if (e && e.message === 'too_long_for_video') {
-      msg(T('视频太长，压到 2GB 以内画质会过低。请选「只抽音频」再上传。', '動画が長すぎます。2GB 以内にすると画質が低すぎます。「音声のみ」を選んでください。'), 'err');
+      msg(T('目标太小或视频太长，压到这个大小画质会过低。请换大一点的目标，或选「只抽音频」再上传。',
+        '目標が小さすぎるか動画が長すぎます。目標を大きくするか「音声のみ」で再試行してください。'), 'err');
       syncSend();
       return;
     }
@@ -1914,8 +2059,9 @@
     else if (e && e.status === 415) text = T('服务端不认这个格式，换 mp4 或 mp3 再试。', 'この形式は受け付けられません。mp4 か mp3 で試してください。');
     else if (e && e.status === 403) text = T('上传地址过期了（15 分钟有效），再点一次。', '送信先の期限が切れました（15 分）。もう一度押してください。');
     else if (e && e.status === 0) text = T('网络断了，检查一下再点一次。', '通信が切れました。確認してもう一度押してください。');
-    if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay();
-    else if (e && e.error && /额度|空间|付费|升级|上限|开放|领取/.test(e.error)) showPay();
+    if (e && (e.code === 'quota_stop_98' || e.code === 'quota_stop_100')) showPay('quota');
+    else if (e && e.error && /空间/.test(e.error)) showPay('space');
+    else if (e && e.error && /额度|付费|升级|上限|开放|领取/.test(e.error)) showPay('quota');
     msg(text, 'err');
     syncSend();
   }
@@ -2183,18 +2329,18 @@
       if (quota && quota.freeBlocked) {
         msg(T('免费转写每个网络和设备只能领取一次。新的上传需要开通精听包。',
           '無料の転写は 1 つのネットワーク・端末につき 1 回までです。新しいアップロードには精聴パスが必要です。'), 'err');
-        showPay();
+        showPay('free');
         return;
       }
       if (quotaStop()) {
         msg(T('转写额度已用到 98%，新的转写已停止。续费未成功，请开通精听包后再试。',
           '転写枠を 98% 使用しました。新しい転写は停止中です。更新が完了していないため、精聴パスを開いてから再試行してください。'), 'err');
-        showPay();
+        showPay('quota');
         return;
       }
       if (tooLong(fileSeconds)) {
         msg(tooLongMsg(fileSeconds), 'err');
-        if (quota && quota.tier !== 'paid') showPay();
+        if (quota && quota.tier !== 'paid') showPay('tooLong');
         return;
       }
     }
@@ -2276,7 +2422,7 @@
         throw e;
       })
       .catch(fail)
-      .then(function () { busy = false; updateDirSend(); });
+      .then(function () { busy = false; updateDirSend(); syncSend(); });
   });
 
   
@@ -2623,6 +2769,10 @@
       tooLong: tooLong,
       faststart: faststartFile,
       media: mediaPrepare,
+      compress: function (f, dur) {
+        mediaJob = { source: f, out: null, parts: null, conv: null, cancel: false, compressing: false };
+        return loadMediaLib().then(function (MB) { return mediaCompress(MB, f, dur, null); });
+      },
       mediaHint: mediaHintFor,
       dirItems: function () { return dirItems; },
       jobs: function () { return lastItems || []; },
@@ -2630,6 +2780,7 @@
       setMode: setSubMode,
       subs: function () { return subsCues; },
       trs: function () { return subsTrs; },
+      plan: function (mb, dur, size) { return mediaPlan(mb, dur, size); },
       reloadJobs: function () { loadJobs(); }
     };
   }
