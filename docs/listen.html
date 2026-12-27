@@ -198,6 +198,8 @@
 .ls-imp-acts button { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line, #ddd);
   background: transparent; color: inherit; cursor: pointer; }
 .ls-imp-acts .primary { border-color: var(--accent); color: var(--accent); }
+.ls-imp-keep { display: flex; gap: 6px; align-items: center; font-size: 14px; margin-top: 10px; color: var(--ink-soft); cursor: pointer; }
+.ls-imp-keep[hidden] { display: none; }
 @media (hover: none), (max-width: 820px) {
   .ls-export-btn { height: 44px; }
 }
@@ -1590,11 +1592,10 @@ body.panel-open .as-ask-sel { left: calc((100vw - var(--panel-w, 0px)) / 2); }
   <div class="dlg-body">
     <div class="ls-mgr-acts">
       <button type="button" class="btn sm" id="lsMgrReplace" data-zh="导入 / 替换字幕…" data-ja="字幕を入れ替える…">导入 / 替换字幕…</button>
+      <button type="button" class="btn sm" id="lsMgrBackup" data-zh="先导出备份" data-ja="先に書き出す">先导出备份</button>
       <button type="button" class="btn sm" id="lsMgrClearTr" data-zh="清空全部译文" data-ja="訳をすべて消す">清空全部译文</button>
       <button type="button" class="btn sm ls-danger" id="lsMgrDelAll" data-zh="删除全部字幕…" data-ja="字幕をすべて削除…">删除全部字幕…</button>
     </div>
-    <label class="ls-mgr-keep" id="lsMgrKeepWrap"><input type="checkbox" id="lsMgrKeepTr" checked>
-      <span data-zh="替换字幕时保留现有译文（按序号对齐）" data-ja="入れ替え時に既存の訳を順番に合わせて残す">替换字幕时保留现有译文（按序号对齐）</span></label>
     <div class="ls-mgr-danger" id="lsMgrDanger" hidden>
       <p data-zh="只删除逐句字幕和译文，保留音频、任务和名字；之后可以重新转写（扣转写额度）或重新导入字幕。建议先导出备份。"
          data-ja="一文ごとの字幕と訳だけを消します。音声・タスク・名前は残り、あとで再転写や字幕の再取り込みができます。先に書き出しをおすすめします。">只删除逐句字幕和译文，保留音频、任务和名字；之后可以重新转写（扣转写额度）或重新导入字幕。建议先导出备份。</p>
@@ -2147,7 +2148,7 @@ window.JPStudyUI = (function () {
   var panelScrim = document.getElementById('scrim');
   var panelOpen = false, panelCur = -1, panelReq = 0, panelRendered = -1;
 
-  var media = null, cues = [], cur = -1, loops = 0, stick = true;
+  var media = null, cues = [], cur = -1, loops = 0, stick = true, jobSource = '', jobUpdated = 0;
   var previewStop = 0;
   /* 跟读档：每句播完暂停 2–4 秒再进下一句；档位与阅读页共用 jp-read-mode。
      这两个声明必须放在各 early return 之前，demo 分支不会执行后面的顶层赋值。 */
@@ -2580,6 +2581,8 @@ window.JPStudyUI = (function () {
     }
     trackTerms = String((d && d.terms) || '');
     trackFix = String((d && d.fix) || '');
+    jobSource = String((d && d.source) || '');
+    jobUpdated = Number(d && d.updated) || 0;
     cues = (d.cues || []).map(function (c, i) {
       var t = String(c.text || '');
       /* 上传任务导入的译文在 /ingest-cues 里叫 tr（W33），公共材料 / 演示叫 zh：都收进来，
@@ -3127,11 +3130,12 @@ window.JPStudyUI = (function () {
     var s = Math.max(0, Number(ms) || 0) / 1000;
     return Math.floor(s / 60) + ':' + ('0' + (s % 60).toFixed(1)).slice(-4);
   }
-  function showPreview(title, rows, warn, onOk) {
+  function showPreview(title, rows, warn, onOk, keepLabel) {
     var mask = document.createElement('div');
     mask.className = 'ls-imp-mask';
     mask.innerHTML = '<div class="ls-imp-box" role="dialog" aria-modal="true">'
       + '<h3></h3><div class="ls-imp-list"></div><div class="ls-imp-warn"></div>'
+      + '<label class="ls-imp-keep" hidden><input type="checkbox" id="impKeepTr" checked><span></span></label>'
       + '<div class="ls-imp-acts"><button type="button" class="imp-cancel"></button>'
       + '<button type="button" class="imp-ok primary"></button></div></div>';
     mask.querySelector('h3').textContent = title;
@@ -3139,11 +3143,16 @@ window.JPStudyUI = (function () {
     var w = mask.querySelector('.ls-imp-warn');
     w.textContent = warn || '';
     w.hidden = !warn;
+    var keep = mask.querySelector('.ls-imp-keep');
+    if (keepLabel) { keep.hidden = false; keep.querySelector('span').textContent = keepLabel; }
     mask.querySelector('.imp-cancel').textContent = T('取消', 'キャンセル');
     mask.querySelector('.imp-ok').textContent = T('导入', '取り込む');
     function close() { mask.remove(); }
     mask.querySelector('.imp-cancel').addEventListener('click', close);
-    mask.querySelector('.imp-ok').addEventListener('click', function () { close(); onOk(); });
+    mask.querySelector('.imp-ok').addEventListener('click', function () {
+      var kv = keepLabel ? !!mask.querySelector('#impKeepTr').checked : true;
+      close(); onOk(kv);
+    });
     mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
     document.body.appendChild(mask);
   }
@@ -3228,13 +3237,11 @@ window.JPStudyUI = (function () {
     var warn = n.fixed ? T('有 ' + n.fixed + ' 处时间轴非法，导入时自动改成 0.2 秒。',
       '時間軸が不正な ' + n.fixed + ' 件は 0.2 秒に直します。') : '';
     showPreview(T('导入字幕 · 共 ' + list.length + ' 条', '字幕を取り込む・全 ' + list.length + ' 条'),
-      rows, warn, function () {
-        var keepEl = document.getElementById('lsMgrKeepTr');
-        var keepTr = !keepEl || keepEl.checked;
+      rows, warn, function (keepTr) {
         postCues({ id: id, cues: list, keep_tr: keepTr },
           keepTr ? T('字幕已导入，原译文按序号保留。', '字幕を取り込みました。訳は順番に合わせて残します。')
             : T('字幕已导入，旧译文已清空。', '字幕を取り込みました。古い訳は消しました。'));
-      });
+      }, T('替换字幕时保留现有译文（按序号对齐）', '入れ替え時に既存の訳を順番に合わせて残す'));
   }
   /* W71：把术语表存到服务端（术语单一真源）；没登录或失败不影响本机使用 */
   function saveTermsToServer(fix, then) {
@@ -5699,14 +5706,29 @@ window.JPStudyUI = (function () {
     el.textContent = t || '';
     el.style.color = tone === 'err' ? 'var(--bad, #b42318)' : (tone === 'ok' ? '#2f7d50' : 'var(--ink-soft)');
   }
+  function mgrSrcLabel() {
+    if (jobSource === 'import') return T('导入字幕', '字幕取り込み');
+    if (jobSource === 'wallet') return T('加购分钟转写', '追加分で転写');
+    if (jobSource === 'free') return T('免费转写', '無料転写');
+    return T('AI 转写', 'AI 転写');
+  }
+  function mgrStamp(ms) {
+    var d = new Date(Number(ms) || 0);
+    if (!d.getTime()) return '';
+    var p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+    return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
   function mgrRender() {
     var box = mgrEl('lsMgrList');
     if (!box) return;
     var n = cues.length, withTr = 0, i;
     for (i = 0; i < n; i++) if (shownTr(i)) withTr++;
     var st = mgrEl('lsMgrState');
-    if (st) st.textContent = T('已转写 · ' + n + ' 句 · 译文 ' + withTr + ' 句',
-      '転写済み · ' + n + ' 文 · 訳 ' + withTr + ' 文');
+    var src = mgrSrcLabel(), stamp = mgrStamp(jobUpdated);
+    if (st) st.textContent = n
+      ? T('来源：' + src + ' · ' + n + ' 句 · 译文 ' + withTr + ' 句' + (stamp ? ' · 更新 ' + stamp : ''),
+        '出所：' + src + ' · ' + n + ' 文 · 訳 ' + withTr + ' 文' + (stamp ? ' · 更新 ' + stamp : ''))
+      : T('待转写 · 无字幕 · 音频与任务保留', '未転写 · 字幕なし · 音声とタスクは残ります');
     box.textContent = '';
     for (i = 0; i < n; i++) {
       (function (k) {
@@ -5800,6 +5822,8 @@ window.JPStudyUI = (function () {
     });
     var rep = mgrEl('lsMgrReplace');
     if (rep) rep.addEventListener('click', function () { pickFile('.srt,.vtt,.lrc,.txt', importSubs); });
+    var bk = mgrEl('lsMgrBackup');
+    if (bk) bk.addEventListener('click', function () { try { doExport('srt'); } catch (e) { } });
     var ctr = mgrEl('lsMgrClearTr');
     if (ctr) ctr.addEventListener('click', function () {
       if (!window.confirm(T('清空这份任务的全部译文？字幕和音频不动。', 'このタスクの訳をすべて消しますか？字幕と音声は残ります。'))) return;
@@ -5819,7 +5843,6 @@ window.JPStudyUI = (function () {
         mgrClearLocal();
         mgrEl('lsMgrDanger').hidden = true;
         mgrEl('lsMgrEmpty').hidden = false;
-        mgrEl('lsMgrKeepWrap').hidden = true;
         mgrMsg(T('字幕已删除，音频还在。可以重新转写或重新导入字幕。', '字幕を削除しました。音声は残っています。'), 'ok');
         try { renderList(); syncExport(); } catch (e) { }
         mgrRender();
