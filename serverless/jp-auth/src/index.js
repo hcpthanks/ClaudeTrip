@@ -2045,6 +2045,17 @@ async function touchJobAfterCues(env, row, cues, extra) {
 /* 导入字幕：用户用 SRT/VTT 覆盖自己的转写结果。
    只改字幕与条数，不动 audio_seconds（转写额度按它算）。
    W109：支持 action = patch / delete_cue / clear_tr / clear_cues，管理弹层用。 */
+/* 删除全部字幕：任务回到待转写，保留源媒体与名称，清掉重试状态与 manifest。 */
+async function wipeJobCues(env, id, row) {
+  await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
+  await touchJobAfterCues(env, row, [], {
+    status: 'uploaded', cueCount: 0, resetRetry: true, lang: '', manifest: false
+  });
+  await env.DB.prepare(
+    'UPDATE ingest_jobs SET manifest_key = ?, manifest_hash = ?, manifest_version = 0 WHERE id = ?'
+  ).bind('', '', id).run().catch(() => {});
+}
+
 async function ingestCuesImport(env, uid, body, cors) {
   const id = String((body && body.id) || '');
   const row = await ingestRow(env, uid, id);
@@ -2090,18 +2101,18 @@ async function ingestCuesImport(env, uid, body, cors) {
     const idx = Number(body.idx);
     if (!Number.isInteger(idx) || idx < 0) return json({ ok: false, error: '句子编号不对' }, 400, cors);
     const cues = (await readJobCues(env, id)).filter((c) => c.idx !== idx);
-    await saveCues(env, id, cues.map((c, i) => Object.assign({}, c, { idx: i })));
-    await touchJobAfterCues(env, row, cues, { cueCount: cues.length });
-    return json({ ok: true, id, cues: cues.length }, 200, cors);
+    /* 删掉最后一句等同清空字幕：直接调 delete_cue 也不能留下 ready + 0 句的状态 */
+    if (!cues.length) {
+      await wipeJobCues(env, id, row);
+      return json({ ok: true, id, status: 'uploaded', cues: 0 }, 200, cors);
+    }
+    const next = cues.map((c, i) => Object.assign({}, c, { idx: i }));
+    await saveCues(env, id, next);
+    await touchJobAfterCues(env, row, next, { cueCount: next.length });
+    return json({ ok: true, id, cues: next.length }, 200, cors);
   }
   if (action === 'clear_cues') {
-    await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
-    await touchJobAfterCues(env, row, [], {
-      status: 'uploaded', cueCount: 0, resetRetry: true, lang: '', manifest: false
-    });
-    await env.DB.prepare(
-      'UPDATE ingest_jobs SET manifest_key = ?, manifest_hash = ?, manifest_version = 0 WHERE id = ?'
-    ).bind('', '', id).run().catch(() => {});
+    await wipeJobCues(env, id, row);
     return json({ ok: true, id, status: 'uploaded', cues: 0 }, 200, cors);
   }
   /* 只导译文：按 idx 更新，不动原文和时间轴 */
