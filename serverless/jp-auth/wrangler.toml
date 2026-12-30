@@ -69,16 +69,17 @@ READING_PASS_DAILY = "200"
 # 这里只作迁移前的兜底；没有表时才读它。
 # TTS_MODEL = "qwen-audio-3.1-tts-flash"
 
-# 精听额度：不填用代码默认值
-#   免费档 1GB 总量 / 500MB 单文件 / 60 分钟转写 / 30 天
-#   精听包 10GB 总量 / 1GB 单文件 / 600 分钟转写 / 365 天
+# 精听额度：不填用代码默认值（W78 现行，源码 src/entitlements.js 为准）
+#   免费档 3GB 总量 / 3GB 单文件（>2GB 须先压到 ≤2GB） / 60 分钟转写 / 源文件保留 7 天（窗口 30 天）
+#   精听包 10GB 总量 / 3GB 单文件 / 600 分钟转写 / 365 天
 # INGEST_FREE = "0"            # 关掉免费档，只留精听包
-# INGEST_FREE_TOTAL_MB = "1024"
-# INGEST_FREE_FILE_MB = "500"
+# INGEST_FREE_TOTAL_MB = "3072"
+# INGEST_FREE_FILE_MB = "3072"
 # INGEST_FREE_ASR_MIN = "60"
+# INGEST_FREE_KEEP_DAYS = "7"  # 保留天数；INGEST_FREE_DAYS 只是窗口（默认 30）
 # INGEST_FREE_DAYS = "30"
 # INGEST_PAID_TOTAL_MB = "10240"
-# INGEST_PAID_FILE_MB = "1024"
+# INGEST_PAID_FILE_MB = "3072"
 # INGEST_PAID_ASR_MIN = "600"
 # INGEST_PAID_DAYS = "365"
 

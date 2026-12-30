@@ -43,6 +43,7 @@ import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
 import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
 import { listCards, saveCards } from './cards.js';
 import { saveTypingAttempt, typingProgress, typingQuota } from './typing.js';
+import { addNeedsReview, listNeedsReview, resolveNeedsReview } from './needs_review.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -943,6 +944,16 @@ export default {
       if (request.method === 'POST' && path === '/admin/reading-batch') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
         return await handleAdminReadingBatch(env, body, cors, readingDeps());
+      }
+      if (request.method === 'GET' && path === '/admin/needs-review') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(Object.assign({ ok: true }, await listNeedsReview(env, url)), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/admin/needs-review') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const act = String((body && body.action) || 'add');
+        const out = act === 'resolve' ? await resolveNeedsReview(env, body) : await addNeedsReview(env, body);
+        return json(out, out.ok ? 200 : 400, cors);
       }
       if (request.method === 'POST' && path === '/translate') {
         const uid = await readToken(env, request.headers.get('Authorization'));
