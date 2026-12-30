@@ -3842,6 +3842,7 @@ window.JPStudyUI = (function () {
       var part = parts[p];
       cur += String(part.t || '').length;
       if (part.r) {
+        while (ti < all.length && ends[ti] <= cur) ti += 1;
         out += (part.t && part.t.trim())
           ? '<span class="ls-w" data-s="' + esc(part.t) + '"><ruby>' + esc(part.t) + '<rt>' + esc(part.r) + '</rt></ruby></span>'
           : esc(part.t);
