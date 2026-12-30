@@ -549,3 +549,137 @@ function u_sent(s, uid) {
   return Object.keys(s.usage).filter((k) => k.indexOf(uid + '|') === 0 && k.endsWith('|practice_sent'))
     .reduce((n, k) => n + s.usage[k], 0);
 }
+
+function dayOf(ms) {
+  return new Date((ms || Date.now()) + 8 * 3600000).toISOString().slice(0, 10);
+}
+
+test('评审回归：空读音不写缓存，重复请求会重新核读', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s, {
+    aiChat: async (e, role, cfg, sys) => {
+      s.cnt.chat += 1;
+      if (sys.includes('读音标注')) return { ok: true, reply: '{"items":[]}', pt: 5, ct: 1, model: 'm1' };
+      return { ok: true, reply: '{"items":[{"surface":"天気","reading":"てんき","meaning":"天气"}]}', pt: 8, ct: 4, model: 'm1' };
+    }
+  });
+  const body = { dir: 'ja2zh', blocks: [{ id: '1', source: '今日はいい天気ですね。' }], stream: false, fp: 'fp-empty' };
+  const j1 = await (await handlePracticeRead(env, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j1.ok, true);
+  assert.equal(j1.reading.degraded, true);
+  assert.ok(!Object.keys(s.cache || {}).some((k) => k.indexOf('pc:read:v1:') === 0), '空读音不应写入 pc:read');
+  const j2 = await (await handlePracticeRead(env, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j2.ok, true);
+  assert.equal(s.cnt.chat, 3); // 第二次仍重调读音模型（第 1 次读音 + 生词共 2 调，第 2 次再 +1）
+});
+
+test('评审回归：块 id 原型键 / 重复 id 不绕过秒数计费、不串块', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const t = '明日は雨が降るでしょう。';
+  const a = await (await handlePracticeRead(env, { dir: 'zh2ja', blocks: [{ id: '1', source: t }], genre: '日常', stream: false, fp: 'x' },
+    {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(a.ok, true);
+  const day = dayOf();
+  const sec1 = s.usage['u1|' + day + '|practice_sec'];
+  const b = await (await handlePracticeRead(env, { dir: 'ja2zh', blocks: [{ id: 'constructor', source: t }], genre: '日常', stream: false, fp: 'x' },
+    {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(b.ok, true);
+  const sec2 = s.usage['u1|' + day + '|practice_sec'];
+  assert.equal(sec2, sec1 + 15, '生词命中但读音/译文未命中，该块仍应计 15 秒');
+  const dup = await (await handlePracticeRead(env, { dir: 'ja2zh', blocks: [{ id: 'a', source: '甲です。' }, { id: 'a', source: '乙です。' }], stream: false, fp: 'x' },
+    {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.deepEqual(dup.reading.blocks.map((x) => x.id), ['a', 'b2']);
+});
+
+test('评审回归：输入句首次生成后按 id 回放命中句子缓存', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const input = '来週の水曜日に友達と映画を見ます。';
+  const j1 = await (await handlePracticePlan(env, { level: 'N3', input }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j1.source, 'input');
+  const gen = s.cnt.gen;
+  const j2 = await (await handlePracticePlan(env, { level: 'N3', id: j1.sentence.id }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.source, 'cache');
+  assert.equal(j2.reason, 'sentence_cache_hit');
+  assert.equal(j2.sentence.zh, j1.sentence.zh);
+  assert.equal(j2.quota.seconds.used, 15);
+  assert.equal(j2.quota.llm.used, 2);
+  assert.equal(s.cnt.gen, gen);
+});
+
+test('评审回归：读 Agent 全失败退回句数与秒数，零 token 不计调用', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s, {
+    aiChat: async () => ({ ok: false, error: 'timeout', pt: 0, ct: 0 }),
+    translateCore: async () => ({ ok: false, error: 'bad', pt: 0, ct: 0 })
+  });
+  const j = await (await handlePracticeRead(env, { dir: 'ja2zh', blocks: [{ id: '1', source: '今日は晴れです。' }], stream: false, fp: 'x' },
+    {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j.ok, true);
+  assert.equal(j.reading.ok, true);
+  assert.equal(j.reading.degraded, true);
+  assert.equal(j.translation.ok, false);
+  const day = dayOf();
+  assert.equal(s.usage['u1|' + day + '|practice_sent'] || 0, 0);
+  assert.equal(s.usage['u1|' + day + '|practice_sec'] || 0, 0);
+  assert.equal(s.usage['u1|' + day + '|practice_call'] || 0, 0);
+});
+
+test('评审回归：输入句与读 Agent 全缓存命中时，秒数用尽 / 预算熔断仍放行', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const input = '週末は家でゆっくり本を読みたいです。';
+  const j1 = await (await handlePracticePlan(env, { level: 'N3', input }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j1.source, 'input');
+  const day = dayOf();
+  s.usage['u1|' + day + '|practice_sec'] = 300;
+  deps.aiBudgetOpen = async () => false;
+  const j2 = await (await handlePracticePlan(env, { level: 'N3', input }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.source, 'cache');
+  assert.equal(j2.quota.seconds.used, 300);
+
+  const s2 = registerStore();
+  const env2 = makeEnv(s2);
+  const deps2 = makeDeps(env2, s2);
+  const body = { dir: 'ja2zh', blocks: [{ id: '1', source: '今日はいい天気ですね。' }], stream: false, fp: 'y' };
+  const r1 = await (await handlePracticeRead(env2, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps2)).json();
+  assert.equal(r1.usage.calls, 3);
+  s2.usage['u1|' + day + '|practice_sec'] = 300;
+  deps2.aiBudgetOpen = async () => false;
+  const r2 = await (await handlePracticeRead(env2, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps2)).json();
+  assert.equal(r2.ok, true);
+  assert.equal(r2.usage.calls, 0);
+  assert.equal(s2.usage['u1|' + day + '|practice_sec'], 300);
+});
+
+test('评审回归：访客指纹按服务端 IP+UA+语言，换 fp 不重置 3 句上限', async () => {
+  resetFlagCache();
+  const s = { anon: {}, flags: [] };
+  const env = makeEnv(s);
+  for (let i = 0; i < 3; i++) {
+    const res = await worker.fetch(req('/practice/plan', { method: 'POST', body: { level: 'N5', fp: 'fp-' + i } }), env, {});
+    assert.equal(res.status, 200);
+  }
+  const over = await worker.fetch(req('/practice/plan', { method: 'POST', body: { level: 'N5', fp: 'fp-new' } }), env, {});
+  assert.equal(over.status, 429);
+  assert.equal((await over.json()).reason, 'anon_limit');
+});
+
+test('评审回归：访客生成也受全站预算熔断', async () => {
+  const s = { anon: {}, flags: [] };
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s, { aiBudgetOpen: async () => false });
+  const res = await handlePracticePlan(env, { level: 'N3', generate: true, fp: 'fp-budget' }, {}, req('/practice/plan', { method: 'POST' }), null, deps);
+  assert.equal(res.status, 429);
+  const j = await res.json();
+  assert.equal(j.reason, 'budget');
+});
+

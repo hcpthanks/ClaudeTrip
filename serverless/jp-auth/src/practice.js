@@ -14,10 +14,11 @@ import { PRACTICE_PROMPT_VERSION, PRACTICE_SENTENCE_SYS, PRACTICE_SENTENCE_READ_
 import {
   LEVELS, TOPICS, SEC_PER_GEN, clip, gateFlags, ctxOf, reserveSent, releaseSent, reserveSec, releaseSec,
   quotaFail, quotaView, difficultyOf, speedOf, withTimeout, safeOverrides, bumpPracticeCall,
-  saveSession, sseResponse
+  reserveCall, releaseCall, settleCall, saveSession, sseResponse
 } from './practice_util.js';
 import {
-  cacheJsonGet, cacheJsonPut, transCacheKey, sentenceGet, sentencePut, poolGet, poolAdd
+  cacheJsonGet, cacheJsonPut, transCacheKey, readCacheKey, sentenceGet, sentencePut, poolGet, poolAdd,
+  cacheReadingOf, cacheTextOf
 } from './practice_cache.js';
 import { readForSentence, handlePracticeRead } from './practice_read.js';
 
@@ -123,6 +124,15 @@ async function translateSentence(env, deps, text, to, genre, flags) {
   return { ok: true, text: outText, calls: [{ pt: r.pt || 0, ct: r.ct || 0, model: r.model || '' }], hit: false };
 }
 
+/* 输入句的读音与译文是否都已缓存：是则本次不调模型，免预留秒数、也不受预算熔断拦住。 */
+async function inputCachesHit(env, deps, text) {
+  if (typeof deps.aiCacheGet !== 'function') return false;
+  const rk = await readCacheKey(deps, 'ja', text);
+  const tk = await transCacheKey(deps, 'zh', 'single', text);
+  const rows = await Promise.all([cacheJsonGet(env, deps, rk), cacheJsonGet(env, deps, tk)]);
+  return !!(cacheReadingOf(rows[0]) && cacheTextOf(rows[1]));
+}
+
 async function buildInputSentence(env, deps, o, ovrMap) {
   const [rd, tr] = await Promise.all([
     readForSentence(env, deps, o.input, '', ovrMap),
@@ -135,8 +145,11 @@ async function buildInputSentence(env, deps, o, ovrMap) {
     id: id, level: o.level, topic: o.topic || '日常', ja: o.input, kana: rd.kana, zh: tr.ok ? tr.text : '',
     terms: {}, audio: '', audio_key: ''
   };
+  const model = (calls[0] && calls[0].model) || '';
+  if (tr.ok && tr.text) {
+    await sentencePut(env, deps, Object.assign({}, sentence, { model: model || 'cache', at: Date.now() }));
+  }
   if (!calls.length) {
-    await sentencePut(env, deps, Object.assign({}, sentence, { model: 'cache', at: Date.now() }));
     return { ok: true, source: 'cache', reason: 'input_cache_hit', sentence: sentence, calls: [] };
   }
   return { ok: true, source: 'input', reason: 'input_text', calls: calls, sentence: sentence };
@@ -189,7 +202,9 @@ async function planCore(env, body, cors, request, uid, deps) {
     if (!item && !cacheRow && !ID_RE.test(reqId) && presetItems().length) item = pickPreset(level, topic);
   }
   const needAI = !item && !cacheRow;
-  if (needAI && ctx.tier !== 'anon') {
+  let secUse = needAI ? SEC_PER_GEN : 0;
+  if (needAI && input && (await inputCachesHit(env, deps, input))) secUse = 0;
+  if (needAI && secUse > 0) {
     const open = await deps.aiBudgetOpen(env, ctx.day);
     if (!open) return { ok: false, status: 429, error: '今天的 AI 额度已满，请明天再来', reason: 'budget' };
   }
@@ -198,8 +213,7 @@ async function planCore(env, body, cors, request, uid, deps) {
     if (rs.reason === 'db') return { ok: false, status: 503, error: '额度服务暂时不可用，请稍后再试', code: 'quota_db' };
     return { ok: false, status: 429, reason: ctx.tier === 'anon' ? 'anon_limit' : 'quota', failResp: quotaFail(ctx, rs, deps, cors).resp };
   }
-  const secUse = needAI ? SEC_PER_GEN : 0;
-  if (needAI) {
+  if (secUse > 0) {
     const rsec = await reserveSec(env, ctx, secUse, deps);
     if (!rsec.ok) {
       await releaseSent(env, ctx, 1, deps);
@@ -209,11 +223,11 @@ async function planCore(env, body, cors, request, uid, deps) {
   const built = await buildPlanSentence(env, deps, { item: item, cacheRow: cacheRow, input: input, level: level, topic: topic, forceGen: forceGen, flags: flags });
   if (!built.ok) {
     await releaseSent(env, ctx, 1, deps);
-    if (needAI) await releaseSec(env, ctx, secUse, deps);
+    if (secUse > 0) await releaseSec(env, ctx, secUse, deps);
     return { ok: false, status: built.status || 502, error: built.error || '出句失败', reason: 'gen_failed' };
   }
   const madeCalls = !!(built.calls && built.calls.length);
-  if (needAI && !madeCalls) await releaseSec(env, ctx, secUse, deps);
+  if (secUse > 0 && !madeCalls) await releaseSec(env, ctx, secUse, deps);
   if (madeCalls) await bumpPracticeCall(env, deps, ctx, built.calls);
   const sentence = built.sentence;
   const sessionId = await saveSession(env, ctx, clip(b.session_id, 64), sentence.id, deps);
@@ -303,11 +317,28 @@ export async function prefetchCore(env, body, cors, request, uid, deps) {
   let made = { cands: [], ids: [], calls: [] };
   let need = Math.min(want - have.length, room);
   if (need > 0 && !(await deps.aiBudgetOpen(env, ctx.day))) need = 0;
-  if (need > 0 && (await reserveSec(env, ctx, need * SEC_PER_GEN, deps)).ok) {
-    made = await genCandidates(env, deps, { level: level, topic: topic, need: need, exclude: exclude, have: haveIds });
-    const unused = (need - made.cands.length) * SEC_PER_GEN;
-    if (unused > 0) await releaseSec(env, ctx, unused, deps);
-    if (made.calls.length) await bumpPracticeCall(env, deps, ctx, made.calls);
+  let callRsv = 0;
+  if (need > 0) {
+    const cr = await reserveCall(env, ctx, need, deps);
+    if (cr && cr.ok) callRsv = need; else need = 0;
+  }
+  let secRsv = 0;
+  if (need > 0) {
+    const sr = await reserveSec(env, ctx, need * SEC_PER_GEN, deps);
+    if (sr && sr.ok) secRsv = need;
+    else { need = 0; await releaseCall(env, ctx, callRsv, deps); callRsv = 0; }
+  }
+  if (need > 0) {
+    try {
+      made = await genCandidates(env, deps, { level: level, topic: topic, need: need, exclude: exclude, have: haveIds });
+    } catch (e) {
+      made = { cands: [], ids: [], calls: [] };
+    }
+    const spareCall = callRsv - Math.min(callRsv, made.calls.length);
+    if (spareCall > 0) await releaseCall(env, ctx, spareCall, deps);
+    const spareSec = secRsv - Math.min(secRsv, made.cands.length);
+    if (spareSec > 0) await releaseSec(env, ctx, spareSec * SEC_PER_GEN, deps);
+    if (made.calls.length) await settleCall(env, deps, ctx, made.calls);
     if (made.ids.length) await poolAdd(env, deps, level, topic, made.ids);
   }
   const all = have.concat(made.cands).slice(0, want);

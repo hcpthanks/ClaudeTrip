@@ -348,7 +348,9 @@ html.theme-dark .pr-card { box-shadow: none; }
   var LS_FP = 'jp-practice-fp';
   var LS_LEVEL = 'jp-practice-level';
   var LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
-  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null, cand: [], prefBusy: false, prefWait: null, waiting: false, prefHit: 0 };
+  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null,
+    cand: [], prefBusy: false, prefWait: null, prefDirty: false, waiting: false, waitTimer: null, prefHit: 0,
+    epoch: 0, fromCand: false, source: '', qSeq: 0, qApplied: 0 };
 
   function $(id) { return document.getElementById(id); }
   function uiJa() {
@@ -407,9 +409,13 @@ html.theme-dark .pr-card { box-shadow: none; }
   function paintQuota() { var el = $('prQuota'); if (el) el.textContent = quotaText(state.quota); }
 
   function loadQuota() {
+    var qseq = ++state.qSeq;
     return fetch(API + '/practice/quota?fp=' + encodeURIComponent(fp()), { headers: authHeaders() })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { state.quota = j; paintQuota(); } })
+      .then(function (j) {
+        if (j && j.ok && qseq >= state.qApplied) { state.qApplied = qseq; state.quota = j; }
+        paintQuota();
+      })
       .catch(function () { paintQuota(); });
   }
 
@@ -471,8 +477,8 @@ html.theme-dark .pr-card { box-shadow: none; }
     $('prZh').hidden = !zh;
     var lv = $('prLevel'); if (lv) lv.textContent = s.level || '';
     var tp = $('prTopic'); if (tp) tp.textContent = s.topic || '';
-    var src = $('prSource');
-    if (src) src.textContent = meta && meta.source ? L('来源：' + sourceLabel(meta.source), '出典：' + sourceLabel(meta.source)) : '';
+    state.source = (meta && meta.source) || '';
+    paintSource();
     var terms = s.terms || {};
     var tb = $('prTerms');
     tb.textContent = '';
@@ -493,6 +499,10 @@ html.theme-dark .pr-card { box-shadow: none; }
     if (src === 'input') return L('你输入的句子', '入力した文');
     if (src === 'cache') return L('缓存', 'キャッシュ');
     return L('新生成', '新規生成');
+  }
+  function paintSource() {
+    var el = $('prSource');
+    if (el) el.textContent = state.source ? L('来源：' + sourceLabel(state.source), '出典：' + sourceLabel(state.source)) : '';
   }
   function prepAudio(s) {
     var btn = $('prAudio');
@@ -537,37 +547,49 @@ html.theme-dark .pr-card { box-shadow: none; }
       setMsg(msg || '这句没有出来，再试一次', msg || '文が出ませんでした。もう一度', 'error');
     }
   }
-  function applyQuota(q) { if (q) { state.quota = q; paintQuota(); } }
+  /* 额度回写带单调序号：后发起的请求优先，迟到的旧快照不覆盖新值。 */
+  function applyQuota(q, seq) {
+    if (!q) return;
+    if (seq != null) { if (seq < state.qApplied) return; state.qApplied = seq; }
+    state.quota = q;
+    paintQuota();
+  }
 
-  /* A5：出句后后台预热下一句候选（补到 3 条）；访客由服务端直接跳过。 */
+  function mergeCands(list) {
+    if (!Array.isArray(list)) return;
+    var lv = level();
+    list.forEach(function (c) {
+      if (!c || !c.id || c.level !== lv) return;
+      if (state.sentence && state.sentence.id === c.id) return;
+      for (var i = 0; i < state.cand.length; i++) if (state.cand[i].id === c.id) return;
+      state.cand.push(c);
+    });
+  }
+
+  /* A5：出句后后台预热下一句候选（补到 3 条）；访客由服务端直接跳过。
+     预热在途时若又有出句 / 候选被用掉，记 prefDirty，等这次完成后再补一次（不会空转：只有被调用才置位）。 */
   function schedulePrefetch() {
-    if (state.prefBusy) return;
+    if (state.prefBusy) { state.prefDirty = true; return; }
     var need = 3 - state.cand.length;
     if (need <= 0) return;
     state.prefBusy = true;
+    var qseq = ++state.qSeq;
     var not = [];
     if (state.sentence && state.sentence.id) not.push(state.sentence.id);
     state.cand.forEach(function (c) { if (c && c.id) not.push(c.id); });
     var body = { level: level(), fp: fp(), session_id: state.sessionId || '', prefetch: need, not: not };
     var p = fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
-      .then(function (j) {
-        state.prefBusy = false;
-        if (state.prefWait === p) state.prefWait = null;
-        if (!j || !j.ok || !j.candidates || !j.candidates.length) return;
-        var lv = level();
-        j.candidates.forEach(function (c) {
-          if (!c || !c.id || c.level !== lv) return;
-          if (state.sentence && state.sentence.id === c.id) return;
-          for (var i = 0; i < state.cand.length; i++) if (state.cand[i].id === c.id) return;
-          state.cand.push(c);
-        });
-        if (!state.busy) applyQuota(j.quota);
-      })
-      .catch(function () {
-        state.prefBusy = false;
-        if (state.prefWait === p) state.prefWait = null;
-      });
+      .then(function (j) { done(j); }, function () { done(null); });
+    function done(j) {
+      state.prefBusy = false;
+      if (state.prefWait === p) state.prefWait = null;
+      if (j && j.ok && j.candidates) {
+        mergeCands(j.candidates);
+        applyQuota(j.quota, qseq);
+      }
+      if (state.prefDirty) { state.prefDirty = false; schedulePrefetch(); }
+    }
     state.prefWait = p;
   }
   function takeCand() {
@@ -583,31 +605,37 @@ html.theme-dark .pr-card { box-shadow: none; }
   function useCand(hit) {
     if (state.busy || !hit) return false;
     state.cand.splice(hit.idx, 1);
-    state.prefHit += 1;
-    window.__prPrefetchHits = state.prefHit;
     start({ id: hit.cand.id, fromCand: true });
     return true;
   }
-  /* 下一句：有候选直接用；预热还在路上就等它最多 2.5 秒，仍没有才请求新句。 */
+  function cancelWait() {
+    state.waiting = false;
+    if (state.waitTimer) { clearTimeout(state.waitTimer); state.waitTimer = null; }
+  }
+  /* 下一句：有候选直接用；预热还在路上就等它最多 2.5 秒，仍没有才请求新句。
+     等待期间用户若另起一句（开始练习 / 样例 / Enter），epoch 变化会让旧的 go 失效，不再覆盖新句。 */
   function nextSentence() {
     if (state.busy || state.waiting) return;
     if (useCand(takeCand())) return;
     var pw = state.prefWait;
     if (!pw) { start({}); return; }
+    var my = state.epoch;
     state.waiting = true;
     showSkeleton(true);
     var done = false;
     function go() {
       if (done) return;
       done = true;
+      if (state.waitTimer) { clearTimeout(state.waitTimer); state.waitTimer = null; }
       state.waiting = false;
+      if (my !== state.epoch) return;
       if (state.busy) return;
       if (useCand(takeCand())) return;
       showSkeleton(false);
       start({});
     }
+    state.waitTimer = setTimeout(go, 2500);
     pw.then(go, go);
-    setTimeout(go, 2500);
   }
 
   function parseSseChunk(acc, onEvent) {
@@ -629,9 +657,21 @@ html.theme-dark .pr-card { box-shadow: none; }
     return acc;
   }
 
+  function countPrefetchHit(data) {
+    if (state.fromCand && data && data.source === 'cache') {
+      state.prefHit += 1;
+      window.__prPrefetchHits = state.prefHit;
+    }
+    state.fromCand = false;
+  }
+
   function start(opts) {
     opts = opts || {};
     if (state.busy) return;
+    state.epoch += 1;
+    cancelWait();
+    var qseq = ++state.qSeq;
+    state.fromCand = !!opts.fromCand;
     setBusy(true);
     state.sampleId = opts.id || '';
     markPill(opts.pill || null);
@@ -647,6 +687,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     function finish() {
       if (done) return;
       done = true;
+      state.fromCand = false;
       showSkeleton(false);
       setBusy(false);
       window.__prLastMs = Date.now() - t0;
@@ -657,9 +698,10 @@ html.theme-dark .pr-card { box-shadow: none; }
         if (data && data.ok) {
           state.sessionId = data.session_id || state.sessionId;
           renderSentence(data.sentence, data);
-          applyQuota(data.quota);
+          countPrefetchHit(data);
+          applyQuota(data.quota, qseq);
           schedulePrefetch();
-        }
+        } else { state.fromCand = false; }
         return;
       }
       if (ev === 'done') { finish(); return; }
@@ -694,11 +736,11 @@ html.theme-dark .pr-card { box-shadow: none; }
         clearTimeout(timer);
         if (done) return;
         done = true;
-        fallbackPlan();
+        fallbackPlan(qseq);
       })
       .then(function () { clearTimeout(timer); });
   }
-  function fallbackPlan() {
+  function fallbackPlan(qseq) {
     var body = { level: level(), fp: fp(), session_id: state.sessionId || '' };
     if (state.sampleId) body.id = state.sampleId;
     return fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
@@ -708,15 +750,18 @@ html.theme-dark .pr-card { box-shadow: none; }
         if (x.j && x.j.ok) {
           state.sessionId = x.j.session_id || state.sessionId;
           renderSentence(x.j.sentence, x.j);
-          applyQuota(x.j.quota);
+          countPrefetchHit(x.j);
+          applyQuota(x.j.quota, qseq);
           setMsg('', '', '');
           schedulePrefetch();
         } else {
+          state.fromCand = false;
           errorResult(Object.assign({ status: x.status }, x.j || {}));
         }
         setBusy(false);
       })
       .catch(function () {
+        state.fromCand = false;
         showSkeleton(false);
         setMsg('网络不太好，再试一次', '通信がうまくいきません。もう一度', 'net');
         setBusy(false);
@@ -731,7 +776,7 @@ html.theme-dark .pr-card { box-shadow: none; }
       var k = e.key;
       if (k === 'Enter') {
         e.preventDefault();
-        if ($('prStage').hidden) start({}); else if (!state.busy) start({});
+        if ($('prStage').hidden) start({}); else nextSentence();
       } else if (k === 'n' || k === 'N') {
         if (!$('prStage').hidden && !state.busy) nextSentence();
       } else if (k === 'r' || k === 'R') {
@@ -742,6 +787,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   function refreshLang() {
     paintQuota();
     paintMsg();
+    paintSource();
     var s = state.sentence;
     if (s && s.ja) {
       var btn = $('prAudio');

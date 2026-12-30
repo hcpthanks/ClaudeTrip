@@ -60,8 +60,21 @@ export async function transCacheKey(deps, to, format, text) {
   return h ? ('pc:tr:' + VER + ':' + to + ':' + format + ':' + h) : '';
 }
 
+/* 缓存值判定：空读音 / 空译文不算命中（防止坏结果永久生效）。 */
+export function cacheReadingOf(c) {
+  return c && typeof c.reading === 'string' && c.reading.trim() ? c.reading.trim() : '';
+}
+
+export function cacheTextOf(c) {
+  return c && typeof c.text === 'string' && c.text.trim() ? c.text.trim() : '';
+}
+
+export function cacheVocabHit(c) {
+  return !!(c && Array.isArray(c.items));
+}
+
 export async function vocabCacheKey(deps, genre, texts) {
-  const h = await hashKey(deps, (genre || '') + '\n' + (texts || []).join('\n'));
+  const h = await hashKey(deps, JSON.stringify([genre || '', texts || []]));
   return h ? ('pc:vocab:' + VER + ':' + h) : '';
 }
 

@@ -37,13 +37,17 @@ function limitOf(env, kind, ctx, deps) {
   return deps.aiLimit(env, kind, ctx.member ? 'paid' : 'registered');
 }
 
+/* 访客配额键按契约取服务端指纹：hash(ip + User-Agent + Accept-Language)，不含客户端可改的 fp；
+   只有取不到 IP（本地 / 非常规请求）时才退回 fp，避免所有人共用一个桶。 */
 export async function ctxOf(env, request, uid, fp, deps, now) {
   const day = deps.dayInShanghai(now);
   const user = uid ? await deps.loadUser(env, uid) : null;
   if (!user) {
     const ip = deps.aiClientIp ? deps.aiClientIp(request) : (request.headers.get('CF-Connecting-IP') || 'unknown');
-    const raw = fp || request.headers.get('X-Practice-Fp') || '';
-    const anonKey = await deps.sha256Hex('practice|' + clip(raw, 128) + '|' + ip);
+    const ua = clip(request.headers.get('User-Agent') || '', 200);
+    const lang = clip(request.headers.get('Accept-Language') || '', 120);
+    const raw = ip ? (ip + '|' + ua + '|' + lang) : clip(fp || request.headers.get('X-Practice-Fp') || '', 128);
+    const anonKey = await deps.sha256Hex('practice|' + raw);
     return { uid: '', user: null, tier: 'anon', member: false, day: day, anonKey: anonKey, anonLimit: anonLimitEnv(env) };
   }
   const member = memberOf(user, now);
@@ -182,6 +186,32 @@ export async function bumpPracticeCall(env, deps, ctx, calls) {
   const uid = ctx.uid || ('ip:practice:' + ctx.anonKey.slice(0, 24));
   await deps.aiBump(env, uid, ctx.day, 'practice_call', { n: s.n || 1, pt: s.pt, ct: s.ct, cost: cost, tier: ctx.tier });
   await deps.aiAfterSpend(env, ctx.day);
+}
+
+/* 预热并发：先把 practice_call 次数原子占位，生成完按实际调用结算（退回未用次数、补 token 与成本），
+   避免并发 prefetch 各自按旧余量判断而越过调用上限。 */
+export async function reserveCall(env, ctx, units, deps) {
+  if (ctx.tier === 'anon') return { ok: true };
+  const n = Math.max(1, Math.round(Number(units) || 1));
+  const limit = limitOf(env, 'practice_call', ctx, deps);
+  if (n > limit) return { ok: false, reason: 'limit' };
+  return deps.aiReserve(env, ctx.uid, ctx.day, 'practice_call', limit, ctx.member ? 'paid' : 'registered', n);
+}
+
+export async function releaseCall(env, ctx, units, deps) {
+  if (ctx.tier === 'anon') return;
+  const n = Math.max(1, Math.round(Number(units) || 1));
+  await deps.aiRelease(env, ctx.uid, ctx.day, 'practice_call', n);
+}
+
+export async function settleCall(env, deps, ctx, calls) {
+  const s = sumCalls(calls);
+  if (!s.n && !s.pt && !s.ct) return;
+  const cost = deps.aiCostMicro(env, s.pt, s.ct);
+  if (typeof deps.aiSettle === 'function') {
+    await deps.aiSettle(env, ctx.uid, ctx.day, 'practice_call', { pt: s.pt, ct: s.ct, cost: cost });
+  }
+  if (typeof deps.aiAfterSpend === 'function') await deps.aiAfterSpend(env, ctx.day);
 }
 
 export async function saveSession(env, ctx, sessionId, sentenceId, deps) {
