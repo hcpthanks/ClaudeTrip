@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" data-ui-default="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="先读一句，再听、再写、再问。四智能体日语练习。">
+<title data-zh="练习 — 读书" data-ja="練習 — 読書">练习 — 读书</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23241f18'/><text x='32' y='46' font-size='38' text-anchor='middle' fill='%23f6f1e6' font-family='serif'>%E8%AA%AD</text></svg>">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+:root { --pr-pad: 28px; }
+html[lang="zh-CN"] { --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif; }
+[hidden] { display: none !important; }
+.pr-shell { max-width: 860px; margin: 0 auto; padding: clamp(26px, 5vw, 54px) 20px 56px; min-height: calc(100dvh - 60px); }
+.pr-head { max-width: 720px; }
+.pr-kicker { margin: 0 0 8px; font-size: 14px; font-weight: 600; letter-spacing: .04em; color: var(--accent); }
+.pr-head h1 { margin: 0 0 10px; font-family: var(--serif); font-size: clamp(30px, 5vw, 44px); font-weight: 600; line-height: 1.25; }
+.pr-lead { margin: 0 0 18px; font-size: 15px; line-height: 1.85; color: var(--ink-soft); }
+.pr-samples { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.pr-sample { border: 1px solid var(--line-strong, var(--line)); background: var(--paper-2); color: var(--ink-soft);
+  border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; line-height: 1.5; cursor: pointer;
+  max-width: 100%; text-align: left; }
+.pr-sample:hover, .pr-sample.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft, var(--paper-2)); }
+.pr-sample small { display: block; font-size: 14px; color: var(--muted); }
+.pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pr-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px;
+  border-radius: 12px; border: 1px solid var(--line-strong, var(--line)); background: var(--paper-2); color: var(--ink);
+  font: inherit; font-size: 15px; line-height: 1.4; text-decoration: none; cursor: pointer; }
+.pr-btn:hover { border-color: var(--accent); color: var(--accent); }
+.pr-btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pr-btn.pri:hover { color: #fff; opacity: .92; }
+.pr-btn[disabled] { opacity: .55; cursor: default; }
+.pr-quota { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pr-stage { margin-top: 26px; }
+.pr-card { background: var(--paper-2); border: 1px solid var(--line); border-radius: 18px; padding: var(--pr-pad); }
+.pr-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.pr-tag { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; line-height: 1.6; }
+.pr-tag.is-src { color: var(--accent); border-color: var(--accent); }
+.pr-skel { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
+.pr-skel i { display: block; height: 16px; border-radius: 8px; background: var(--line);
+  animation: pr-pulse 1.2s ease-in-out infinite; }
+.pr-skel i:first-child { height: 30px; width: 86%; }
+.pr-skel i:nth-child(2) { width: 62%; }
+.pr-skel i:nth-child(3) { width: 74%; }
+@keyframes pr-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+.pr-task { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.pr-ja { margin: 0 0 8px; font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", "MS Mincho", var(--serif);
+  font-size: clamp(24px, 3.4vw, 34px); font-weight: 600; line-height: 1.6; word-break: break-word; }
+.pr-kana { margin: 0 0 12px; font-size: 16px; line-height: 1.8; color: var(--ink-soft); letter-spacing: .02em; }
+.pr-zh { margin: 0 0 12px; font-size: 16px; line-height: 1.8; color: var(--ink-soft); }
+.pr-terms { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.pr-term { font-size: 14px; line-height: 1.6; border: 1px dashed var(--line); border-radius: 8px; padding: 2px 8px; color: var(--ink-soft); }
+.pr-msg { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: var(--accent); }
+.pr-msg:empty { display: none; }
+.pr-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pr-hint { margin: 10px 0 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+html.theme-dark .pr-card { box-shadow: none; }
+@media (max-width: 560px) {
+  .pr-shell { padding: 22px 14px 40px; }
+  .pr-card { padding: 20px 16px; border-radius: 14px; }
+  .pr-actions .pr-btn, .pr-sample { min-height: 44px; }
+  .pr-ctrl .pr-btn { flex: 1 1 42%; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .pr-btn, .pr-sample { min-height: 44px; min-width: 44px; }
+}
+</style>
+<script src="assets/js/sw-reg.js" defer></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google" content="notranslate">
+<script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
+<script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
+<script>
+(function () {
+  var ROOT = document.documentElement, KEY = 'jp-theme-dark';
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v !== '1' && v !== '0') {
+        // 旧中文阅读页把主题存在 cn-theme-dark，统一到 jp-theme-dark 时迁一次
+        var oldV = localStorage.getItem('cn-theme-dark');
+        if (oldV === '1' || oldV === '0') { localStorage.setItem(KEY, oldV); v = oldV; }
+      }
+      return (v === '1' || v === '0') ? v : '';
+    } catch (e) { return ''; }
+  }
+  function sysDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function isDark() { var v = read(); return v ? v === '1' : sysDark(); }
+  function apply(dark) {
+    ROOT.classList.toggle('theme-dark', dark);
+    ROOT.classList.toggle('theme-light', !dark);
+    ROOT.setAttribute('data-theme', dark ? 'dark' : 'light');
+    ROOT.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.body) document.body.classList.toggle('dark', dark);
+    try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
+  }
+  function syncButtons() {
+    var bs = document.querySelectorAll('[data-theme-toggle]'), d = isDark();
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(d));
+  }
+  window.JPTheme = {
+    key: KEY,
+    isDark: isDark,
+    set: function (dark) {
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { }
+      apply(!!dark); syncButtons();
+    },
+    toggle: function () { var next = !isDark(); this.set(next); return next; },
+    apply: apply
+  };
+  apply(isDark());
+  function ready() { apply(isDark()); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      var onSys = function () { if (!read()) { apply(sysDark()); syncButtons(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === KEY) { apply(isDark()); syncButtons(); }
+    });
+  } catch (e) { }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-theme-toggle]');
+    if (!b) return;
+    ev.preventDefault();
+    window.JPTheme.toggle();
+  });
+})();
+</script>
+<script>
+/* ---------- 界面语言（W17） ----------
+   uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
+   这里不碰 <html lang>，也不碰 data-reader-lang。
+   首屏前就写好 <html data-ui-lang>，文案不会先闪一下另一种语言。
+   不走 JP_LS：界面语言全站共用一份，不按书籍语言分命名空间。 */
+(function () {
+  var ROOT = document.documentElement;
+  var KEY = 'jp-ui-lang';
+  var SESSION = 'jp-ui-last';
+
+  function read(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function write(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { }
+  }
+  function contentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    if (d === 'zh' || d === 'ja') return d;
+    return ROOT.getAttribute('data-ui-content') === 'zh' ? 'zh' : 'ja';
+  }
+  function browserLang() {
+    // 首次访问按浏览器语言：日本读者直接看到日文，中国读者直接看到中文。
+    // 其他语言沿用原来的「日文书配中文 / 中文书配日文」规则。
+    var list = navigator.languages && navigator.languages.length
+      ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i] || '').toLowerCase();
+      if (v.indexOf('ja') === 0) return 'ja';
+      if (v.indexOf('zh') === 0) return 'zh';
+    }
+    return '';
+  }
+  function defaultLang() {
+    var b = browserLang();
+    if (b) return b;
+    var d = ROOT.getAttribute('data-ui-default');
+    if (d === 'zh' || d === 'ja') return d;
+    // 日文书默认中文界面，中文书默认日文界面
+    return contentLang() === 'zh' ? 'ja' : 'zh';
+  }
+  function hasContentLang() {
+    var d = ROOT.getAttribute('data-reader-lang');
+    return d === 'zh' || d === 'ja';
+  }
+  function autoLang() {
+    // 阅读页跟着这本书的语言走；其余页面沿用本次会话上一次的解析结果，
+    // 从阅读页跳到登录 / 付款时界面语言不会突变。
+    if (hasContentLang()) return defaultLang();
+    try {
+      var s = sessionStorage.getItem(SESSION);
+      if (s === 'zh' || s === 'ja') return s;
+    } catch (e) { }
+    return defaultLang();
+  }
+  function stored() {
+    var v = read(KEY);
+    return (v === 'zh' || v === 'ja') ? v : '';
+  }
+  function lang() { return stored() || autoLang(); }
+
+  function t(zh, ja) {
+    return lang() === 'ja' ? (ja == null || ja === '' ? zh : ja) : zh;
+  }
+
+  function apply() {
+    var l = lang();
+    ROOT.setAttribute('data-ui-lang', l);
+    try { sessionStorage.setItem(SESSION, l); } catch (e) { }
+
+    var attrs = ['placeholder', 'title', 'aria-label', 'aria-pressed', 'alt'];
+    for (var i = 0; i < attrs.length; i++) {
+      var a = attrs[i];
+      var nodes = document.querySelectorAll('[data-zh-' + a + '], [data-ja-' + a + ']');
+      for (var j = 0; j < nodes.length; j++) {
+        var v = nodes[j].getAttribute('data-' + l + '-' + a);
+        if (v != null) nodes[j].setAttribute(a, v);
+      }
+    }
+    var html = document.querySelectorAll('[data-zh-html], [data-ja-html]');
+    for (var k = 0; k < html.length; k++) {
+      var h = html[k].getAttribute('data-' + l + '-html');
+      if (h != null) html[k].innerHTML = h;
+    }
+    /* 旧页面沿用的简写属性：data-zh-aria / data-ja-aria → aria-label */
+    var ariaShort = document.querySelectorAll('[data-zh-aria], [data-ja-aria]');
+    for (var a2 = 0; a2 < ariaShort.length; a2++) {
+      var av = ariaShort[a2].getAttribute('data-' + l + '-aria');
+      if (av != null) ariaShort[a2].setAttribute('aria-label', av);
+    }
+    // option / 动态按钮：两种语言都是属性，直接换文本
+    var dual = document.querySelectorAll('[data-zh][data-ja]');
+    for (var d = 0; d < dual.length; d++) {
+      var dv = dual[d].getAttribute('data-' + l);
+      if (dv != null) dual[d].textContent = dv;
+    }
+    var sw = document.querySelectorAll('[data-ui-set]');
+    for (var m = 0; m < sw.length; m++) {
+      var on = sw[m].getAttribute('data-ui-set') === l;
+      sw[m].classList.toggle('on', on);
+      sw[m].setAttribute('aria-pressed', String(on));
+    }
+    var sel = document.getElementById('uiLangSel');
+    if (sel) sel.value = stored() || 'auto';
+    ROOT.setAttribute('data-ui-ready', '1');
+  }
+
+  function setLang(v) {
+    var next = (v === 'zh' || v === 'ja') ? v : '';
+    // 选「自动」= 放弃本次会话的临时记忆，回到页面 / 书籍默认
+    if (!next) {
+      try { sessionStorage.removeItem(SESSION); } catch (e) { }
+    }
+    write(KEY, next);
+    apply();
+    try {
+      window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } }));
+    } catch (e) { }
+  }
+
+  function onChange(fn) {
+    window.addEventListener('ui-lang-changed', function (ev) {
+      fn(ev.detail ? ev.detail.lang : lang());
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-ui-set]');
+    if (!b) return;
+    ev.preventDefault();
+    setLang(b.getAttribute('data-ui-set'));
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (s && s.id === 'uiLangSel') setLang(s.value === 'auto' ? '' : s.value);
+  });
+
+  /* 别的标签页、或首页里嵌着播放器的 iframe 改了界面语言：这里立刻跟上，
+     不用刷新。storage 事件只在「别的文档」里触发，不会自己触发自己。 */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key && ev.key !== KEY) return;
+    apply();
+    try { window.dispatchEvent(new CustomEvent('ui-lang-changed', { detail: { lang: lang() } })); } catch (e) { }
+  });
+
+  window.UI = {
+    KEY: KEY,
+    lang: lang,
+    contentLang: contentLang,
+    defaultLang: defaultLang,
+    isAuto: function () { return !stored(); },
+    setLang: setLang,
+    t: t,
+    apply: apply,
+    onChange: onChange
+  };
+
+  ROOT.setAttribute('data-ui-lang', lang());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+</script>
+</head>
+<body>
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>练习台</span><span data-ja>練習台</span></a><a href="./practice.html" aria-current="page"><span data-zh>练习</span><span data-ja>練習</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+  <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
+  <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
+</div></span></nav></header>
+<main class="pr-shell" id="prShell">
+  <header class="pr-head">
+    <p class="pr-kicker"><span data-zh>四智能体练习</span><span data-ja>4 エージェント練習</span></p>
+    <h1><span data-zh>先读一句。</span><span data-ja>まず一文読む。</span></h1>
+    <p class="pr-lead"><span data-zh>读一句，听一遍，再默写，卡住就问。每次只出一句，读完再下一句。</span><span data-ja>一文を読み、聞いて、書いて、詰まったら聞く。一回に一文ずつ。</span></p>
+    <div class="pr-samples" id="prSamples" aria-label="示例句" data-zh-aria-label="示例句" data-ja-aria-label="例文"></div>
+    <div class="pr-actions">
+      <button type="button" class="pr-btn pri" id="prStart" data-zh="开始练习" data-ja="練習を始める">开始练习</button>
+      <span class="pr-quota" id="prQuota"></span>
+    </div>
+  </header>
+  <section class="pr-stage" id="prStage" hidden aria-live="polite" aria-label="当前句" data-zh-aria-label="今の文" data-ja-aria-label="今の文">
+    <div class="pr-card">
+      <div class="pr-meta">
+        <span class="pr-tag" id="prLevel"></span>
+        <span class="pr-tag" id="prTopic"></span>
+        <span class="pr-tag is-src" id="prSource"></span>
+      </div>
+      <div class="pr-skel" id="prSkel" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="pr-task" id="prTask"></p>
+      <div class="pr-body" id="prBody" hidden>
+        <p class="pr-ja" id="prJa" lang="ja"></p>
+        <p class="pr-kana" id="prKana" lang="ja"></p>
+        <p class="pr-zh" id="prZh"></p>
+        <div class="pr-terms" id="prTerms"></div>
+      </div>
+      <p class="pr-msg" id="prMsg" role="status"></p>
+      <div class="pr-ctrl">
+        <button type="button" class="pr-btn" id="prAudio" disabled data-zh="再听一遍 R" data-ja="もう一度 R">再听一遍 R</button>
+        <button type="button" class="pr-btn pri" id="prNext" data-zh="下一句 N" data-ja="次の文 N">下一句 N</button>
+        <a class="pr-btn" id="prLogin" href="./login.html?next=./practice.html" hidden data-zh="去登录 →" data-ja="ログインへ →">去登录 →</a>
+      </div>
+      <p class="pr-hint"><span data-zh>Enter 开始 / 下一句 · N 下一句 · R 重听 · 未登录每天 3 句，登录后 30 句</span><span data-ja>Enter で開始・次の文 · N 次の文 · R 聞き直す · 未ログインは 1 日 3 文、ログインで 30 文</span></p>
+    </div>
+  </section>
+</main>
+<script>
+/* P1 练习页（practice.html）：首屏 / 骨架屏 / SSE 出句 / 额度显示。依赖 window.UI 与 https://api.hcpthanks.ccwu.cc。 */
+(function () {
+  'use strict';
+  var API = 'https://api.hcpthanks.ccwu.cc';
+  var LS_FP = 'jp-practice-fp';
+  var LS_LEVEL = 'jp-practice-level';
+  var LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null };
+
+  function $(id) { return document.getElementById(id); }
+  function uiJa() {
+    try { if (window.UI && UI.lang) return UI.lang() === 'ja'; } catch (e) { /* 回落 */ }
+    return document.documentElement.getAttribute('data-ui-lang') === 'ja';
+  }
+  function L(zh, ja) { return uiJa() ? ja : zh; }
+  function token() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function authHeaders(useJson) {
+    var h = {};
+    if (useJson) h['Content-Type'] = 'application/json';
+    var t = token();
+    if (t) h.Authorization = 'Bearer ' + t;
+    return h;
+  }
+  function fp() {
+    var v = '';
+    try { v = localStorage.getItem(LS_FP) || ''; } catch (e) { v = ''; }
+    if (v) return v;
+    var rnd = '';
+    try {
+      var a = new Uint8Array(12);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      rnd = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    } catch (e) { rnd = String(Date.now()) + Math.floor(Math.random() * 1e9); }
+    v = 'fp_' + rnd;
+    try { localStorage.setItem(LS_FP, v); } catch (e) { /* 隐私模式 */ }
+    return v;
+  }
+  function level() {
+    var v = '';
+    try { v = localStorage.getItem(LS_LEVEL) || ''; } catch (e) { v = ''; }
+    return LEVELS.indexOf(v) >= 0 ? v : 'N3';
+  }
+  function setMsg(zh, ja, kind) {
+    state.msg = zh ? { zh: zh, ja: ja || zh, kind: kind || '' } : null;
+    paintMsg();
+  }
+  function paintMsg() {
+    var el = $('prMsg');
+    if (!el) return;
+    el.textContent = state.msg ? L(state.msg.zh, state.msg.ja) : '';
+  }
+  function quotaText(q) {
+    if (!q) return L('今日练习额度加载中…', '本日の練習枠を読み込み中…');
+    if (q.anon) {
+      var left = q.sentences && q.sentences.limit ? q.sentences.left : 0;
+      return L('访客还能练 ' + left + ' 句', 'ゲストはあと ' + left + ' 文練習できます');
+    }
+    var s = q.sentences || {};
+    var sec = q.seconds || {};
+    var mins = Math.ceil((sec.left || 0) / 60);
+    var tail = sec.limit ? L(' · 约 ' + mins + ' 分钟', ' · 約 ' + mins + ' 分') : '';
+    return L('今日还可练 ' + (s.left || 0) + ' 句', '本日あと ' + (s.left || 0) + ' 文') + tail;
+  }
+  function paintQuota() { var el = $('prQuota'); if (el) el.textContent = quotaText(state.quota); }
+
+  function loadQuota() {
+    return fetch(API + '/practice/quota?fp=' + encodeURIComponent(fp()), { headers: authHeaders() })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok) { state.quota = j; paintQuota(); } })
+      .catch(function () { paintQuota(); });
+  }
+
+  function loadSamples() {
+    return fetch('assets/practice/preset_60.json', { cache: 'force-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (doc) {
+        var items = (doc && doc.items) || [];
+        var picked = ['N5', 'N4', 'N3'].map(function (lv) {
+          for (var i = 0; i < items.length; i++) if (items[i].level === lv) return items[i];
+          return null;
+        }).filter(Boolean);
+        paintSamples(picked);
+      })
+      .catch(function () { /* 没有样例也能开始 */ });
+  }
+  function paintSamples(items) {
+    var box = $('prSamples');
+    if (!box) return;
+    box.textContent = '';
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pr-sample';
+      b.setAttribute('data-id', it.id);
+      b.textContent = it.ja;
+      var sm = document.createElement('small');
+      sm.textContent = it.level + ' · ' + it.topic;
+      b.appendChild(sm);
+      b.addEventListener('click', function () { start({ id: it.id, pill: b }); });
+      box.appendChild(b);
+    });
+  }
+  function markPill(el) {
+    var all = document.querySelectorAll('#prSamples .pr-sample');
+    Array.prototype.forEach.call(all, function (x) { x.classList.toggle('is-on', x === el); });
+  }
+
+  function showStage(on) { $('prStage').hidden = !on; }
+  function showSkeleton(on) {
+    $('prSkel').hidden = !on;
+    if (on) { $('prBody').hidden = true; }
+  }
+  function setBusy(on) {
+    state.busy = on;
+    var b = $('prStart'); if (b) b.disabled = on;
+    var n = $('prNext'); if (n) n.disabled = on;
+  }
+  function showLoginLink(on) { var a = $('prLogin'); if (a) a.hidden = !on; }
+
+  function renderSentence(s, meta) {
+    state.sentence = s || {};
+    var box = $('prBody');
+    if (!box) return;
+    $('prJa').textContent = s.ja || '';
+    $('prKana').textContent = s.kana || '';
+    var zh = s.zh || '';
+    $('prZh').textContent = zh;
+    $('prZh').hidden = !zh;
+    var lv = $('prLevel'); if (lv) lv.textContent = s.level || '';
+    var tp = $('prTopic'); if (tp) tp.textContent = s.topic || '';
+    var src = $('prSource');
+    if (src) src.textContent = meta && meta.source ? L('来源：' + sourceLabel(meta.source), '出典：' + sourceLabel(meta.source)) : '';
+    var terms = s.terms || {};
+    var tb = $('prTerms');
+    tb.textContent = '';
+    Object.keys(terms).forEach(function (k) {
+      var sp = document.createElement('span');
+      sp.className = 'pr-term';
+      sp.textContent = k + '（' + terms[k] + '）';
+      tb.appendChild(sp);
+    });
+    tb.hidden = !Object.keys(terms).length;
+    var task = $('prTask');
+    if (task) task.textContent = meta && meta.task_prompt ? meta.task_prompt : '';
+    box.hidden = false;
+    prepAudio(s);
+  }
+  function sourceLabel(src) {
+    if (src === 'preset') return L('预置句', 'プリセット文');
+    if (src === 'input') return L('你输入的句子', '入力した文');
+    if (src === 'cache') return L('缓存', 'キャッシュ');
+    return L('新生成', '新規生成');
+  }
+  function prepAudio(s) {
+    var btn = $('prAudio');
+    if (!btn) return;
+    var src = s.audio || '';
+    if (src && src.indexOf('assets/') !== 0 && src.indexOf('http') !== 0) src = 'assets/practice/' + src;
+    if (!src && s.audio_key) src = API + '/song-audio/' + encodeURIComponent(s.audio_key);
+    state.audio = null;
+    if (!src) {
+      btn.disabled = true;
+      btn.textContent = L('标准音准备中', '音声は準備中');
+      btn.title = L('预置标准音稍后接入', '音声は後で追加します');
+      return;
+    }
+    var a = new Audio();
+    a.preload = 'none';
+    a.src = src;
+    state.audio = a;
+    btn.disabled = false;
+    btn.textContent = L('再听一遍 R', 'もう一度 R');
+    btn.title = L('重听这句', 'この文を聞き直す');
+  }
+  function replay() {
+    if (!state.audio) return;
+    try { state.audio.currentTime = 0; state.audio.play(); } catch (e) { /* 忽略 */ }
+  }
+
+  function errorResult(data) {
+    var status = Number(data && data.status) || 0;
+    var reason = (data && data.reason) || '';
+    var msg = (data && data.error) || '';
+    if (status === 429 && reason === 'anon_limit') {
+      setMsg('登录后每天可以练 30 句', 'ログインすると 1 日 30 文練習できます', 'anon');
+      showLoginLink(true);
+    } else if (status === 429) {
+      setMsg('今天的练习额度用完了，明天再来', '本日の練習枠を使い切りました。また明日', 'quota');
+      showLoginLink(false);
+    } else if (status === 503 && (data.code === 'practice_off' || data.code === 'readonly' || data.code === 'agent_off')) {
+      setMsg(msg || '练习正在准备中，稍后再来', msg || '練習は準備中です', 'off');
+    } else {
+      setMsg(msg || '这句没有出来，再试一次', msg || '文が出ませんでした。もう一度', 'error');
+    }
+  }
+  function applyQuota(q) { if (q) { state.quota = q; paintQuota(); } }
+
+  function parseSseChunk(acc, onEvent) {
+    var idx = acc.indexOf('\n\n');
+    while (idx >= 0) {
+      var raw = acc.slice(0, idx);
+      acc = acc.slice(idx + 2);
+      var ev = 'message';
+      var data = '';
+      raw.split('\n').forEach(function (line) {
+        if (line.indexOf('event:') === 0) ev = line.slice(6).trim();
+        else if (line.indexOf('data:') === 0) data += line.slice(5).trim();
+      });
+      if (data) {
+        try { onEvent(ev, JSON.parse(data)); } catch (e) { /* 跳过坏帧 */ }
+      }
+      idx = acc.indexOf('\n\n');
+    }
+    return acc;
+  }
+
+  function start(opts) {
+    opts = opts || {};
+    if (state.busy) return;
+    setBusy(true);
+    state.sampleId = opts.id || '';
+    markPill(opts.pill || null);
+    showStage(true);
+    showSkeleton(true);
+    showLoginLink(false);
+    setMsg('', '', '');
+    var t0 = Date.now();
+    var qs = 'fp=' + encodeURIComponent(fp()) + '&level=' + encodeURIComponent(level());
+    if (opts.id) qs += '&id=' + encodeURIComponent(opts.id);
+    if (state.sessionId) qs += '&session_id=' + encodeURIComponent(state.sessionId);
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      showSkeleton(false);
+      setBusy(false);
+      window.__prLastMs = Date.now() - t0;
+    }
+    function onEvent(ev, data) {
+      if (ev === 'skeleton') { showSkeleton(true); return; }
+      if (ev === 'sentence') {
+        if (data && data.ok) {
+          state.sessionId = data.session_id || state.sessionId;
+          renderSentence(data.sentence, data);
+          applyQuota(data.quota);
+        }
+        return;
+      }
+      if (ev === 'done') { finish(); return; }
+      if (ev === 'error') { finish(); errorResult(data); }
+    }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
+    fetch(API + '/practice/sentence?' + qs, { headers: authHeaders(), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        var ct = r.headers.get('content-type') || '';
+        if (!r.ok || ct.indexOf('text/event-stream') < 0) return r.text().then(function (t) { throw { json: t }; });
+        return { stream: r.body };
+      })
+      .then(function (x) {
+        var reader = x.stream.getReader();
+        var dec = new TextDecoder();
+        var acc = '';
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) {
+              acc = parseSseChunk(acc + '\n\n', onEvent);
+              if (!done) finish();
+              return;
+            }
+            acc = parseSseChunk(acc + dec.decode(res.value, { stream: true }), onEvent);
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function () {
+        clearTimeout(timer);
+        if (done) return;
+        done = true;
+        fallbackPlan();
+      })
+      .then(function () { clearTimeout(timer); });
+  }
+  function fallbackPlan() {
+    var body = { level: level(), fp: fp(), session_id: state.sessionId || '' };
+    if (state.sampleId) body.id = state.sampleId;
+    return fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (x) {
+        showSkeleton(false);
+        if (x.j && x.j.ok) {
+          state.sessionId = x.j.session_id || state.sessionId;
+          renderSentence(x.j.sentence, x.j);
+          applyQuota(x.j.quota);
+          setMsg('', '', '');
+        } else {
+          errorResult(Object.assign({ status: x.status }, x.j || {}));
+        }
+        setBusy(false);
+      })
+      .catch(function () {
+        showSkeleton(false);
+        setMsg('网络不太好，再试一次', '通信がうまくいきません。もう一度', 'net');
+        setBusy(false);
+      });
+  }
+
+  function bindKeys() {
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
+      var k = e.key;
+      if (k === 'Enter') {
+        e.preventDefault();
+        if ($('prStage').hidden) start({}); else if (!state.busy) start({});
+      } else if (k === 'n' || k === 'N') {
+        if (!$('prStage').hidden && !state.busy) start({});
+      } else if (k === 'r' || k === 'R') {
+        replay();
+      }
+    });
+  }
+  function refreshLang() {
+    paintQuota();
+    paintMsg();
+    var s = state.sentence;
+    if (s && s.ja) {
+      var btn = $('prAudio');
+      if (btn && state.audio) btn.textContent = L('再听一遍 R', 'もう一度 R');
+      else if (btn) btn.textContent = L('标准音准备中', '音声は準備中');
+    }
+  }
+
+  function init() {
+    state.level = level();
+    var st = $('prStart');
+    if (st) st.addEventListener('click', function () { start({}); });
+    var nx = $('prNext');
+    if (nx) nx.addEventListener('click', function () { start({}); });
+    var au = $('prAudio');
+    if (au) au.addEventListener('click', replay);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-ui-set]')) setTimeout(refreshLang, 60);
+    });
+    bindKeys();
+    loadQuota();
+    loadSamples();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

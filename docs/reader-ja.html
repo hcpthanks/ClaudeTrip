@@ -504,6 +504,7 @@ document.documentElement.classList.add('jp-full');
 </section>
 <div class="study-toast" id="studyToast" role="status" aria-live="polite" hidden></div>
 
+<script src="assets/js/reading-overrides.js"></script>
 <script src="assets/js/kuromoji.js"></script>
 <script>/* 日文上传书的运行期假名：kuromoji 分词取读音，片假名转平假名后挂到 <ruby>。
    只在 data-reader-lang="ja" 且页面注入了 kuromoji 时生效；滚动到哪注到哪。 */
@@ -569,15 +570,25 @@ document.documentElement.classList.add('jp-full');
   }
 
   function markup(text, tokenizer) {
-    var toks = tokenizer.tokenize(text);
-    var out = [];
-    for (var i = 0; i < toks.length; i++) {
-      var s = toks[i].surface_form;
-      var r = toks[i].reading;
-      if (KANJI.test(s) && r && r !== '*') {
-        out.push('<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>');
-      } else {
-        out.push(esc(s));
+    var rv = window.JPReadingOverrides;
+    var all = tokenizer.tokenize(text);
+    var ends = [], acc = 0;
+    for (var e = 0; e < all.length; e++) { acc += all[e].surface_form.length; ends.push(acc); }
+    var parts = rv ? rv.split(text, 'ja', rv.boundsOf(all, 'surface_form')) : [{ t: text, r: null }];
+    var out = [], ti = 0, cur = 0;
+    for (var p = 0; p < parts.length; p++) {
+      var part = parts[p];
+      cur += String(part.t || '').length;
+      if (part.r) { out.push('<ruby>' + esc(part.t) + '<rt>' + esc(part.r) + '</rt></ruby>'); continue; }
+      while (ti < all.length && ends[ti] <= cur) {
+        var s = all[ti].surface_form;
+        var r = all[ti].reading;
+        if (KANJI.test(s) && r && r !== '*') {
+          out.push('<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>');
+        } else {
+          out.push(esc(s));
+        }
+        ti += 1;
       }
     }
     return out.join('');
@@ -638,7 +649,8 @@ document.documentElement.classList.add('jp-full');
     setEnabled: setEnabled,
     isOn: function () { return enabled; },
     refresh: function () { if (enabled) setEnabled(true); },
-    ready: loadDict
+    ready: loadDict,
+    _markup: function (t, tk) { return markup(String(t || ''), tk || { tokenize: function () { return []; } }); }
   };
 })();</script>
 <script src="assets/js/jp-store.js"></script>

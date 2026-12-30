@@ -20,13 +20,21 @@
   }
 
   function markup(text) {
-    // 按词注音：一个词一条 rt，长音节才有地方放（按字注音会互相压）
-    var segs = lib.segment(text);
+    // 读音生效区覆盖优先（按词边界匹配）；未命中片段再按词注音
+    var rv = window.JPReadingOverrides;
+    var allSegs = lib.segment(text);
+    var parts = rv ? rv.split(text, 'zh', rv.boundsOf(allSegs, 'origin')) : [{ t: text, r: null }];
     var out = [];
-    for (var i = 0; i < segs.length; i++) {
-      var o = segs[i].origin, r = segs[i].result;
-      if (!CJK.test(o.charAt(0)) || o === r) { out.push(esc(o)); continue; }
-      out.push('<ruby>' + esc(o) + '<rt>' + esc(r) + '</rt></ruby>');
+    for (var p = 0; p < parts.length; p++) {
+      var part = parts[p];
+      if (part.r) { out.push('<ruby>' + esc(part.t) + '<rt>' + esc(part.r) + '</rt></ruby>'); continue; }
+      // 按词注音：一个词一条 rt，长音节才有地方放（按字注音会互相压）
+      var segs = lib.segment(part.t);
+      for (var i = 0; i < segs.length; i++) {
+        var o = segs[i].origin, r = segs[i].result;
+        if (!CJK.test(o.charAt(0)) || o === r) { out.push(esc(o)); continue; }
+        out.push('<ruby>' + esc(o) + '<rt>' + esc(r) + '</rt></ruby>');
+      }
     }
     return out.join('');
   }
@@ -80,7 +88,8 @@
     setEnabled: setEnabled,
     isOn: function () { return enabled; },
     /* 内容异步插入（上传的书）后重新挂载 */
-    refresh: function () { if (enabled) setEnabled(true); }
+    refresh: function () { if (enabled) setEnabled(true); },
+    _markup: function (t) { return markup(String(t || '')); }
   };
   window.RUBY_RUNTIME = window.PINYIN;
 })();

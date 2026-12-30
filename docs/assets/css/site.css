@@ -402,3 +402,13 @@ html.theme-dark .ph-cta{color:var(--paper-2)}
   .ph-cta-row{justify-content:stretch}
   .ph-cta{width:100%}
 }
+
+.pr-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px;
+  max-width: 1180px; margin: 0 auto 6px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--paper-2); }
+.pr-cta p { margin: 0; font-size: 15px; line-height: 1.7; color: var(--ink-soft); }
+.pr-cta b { color: var(--ink); font-weight: 600; }
+.pr-cta a { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px;
+  border-radius: 12px; background: var(--accent); color: #fff; font-size: 15px; text-decoration: none; }
+.pr-cta a:hover { opacity: .92; }
+@media (max-width: 560px) { .pr-cta { margin-left: 14px; margin-right: 14px; } .pr-cta a { width: 100%; } }

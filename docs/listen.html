@@ -1377,6 +1377,7 @@ body.panel-open .as-ask-sel { left: calc((100vw - var(--panel-w, 0px)) / 2); }
 })();
 </script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="assets/js/reading-overrides.js"></script>
 <script>try{if(top!==self&&new URLSearchParams(location.search).get('embed')!=='1'){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
@@ -1446,7 +1447,7 @@ body.panel-open .as-ask-sel { left: calc((100vw - var(--panel-w, 0px)) / 2); }
 </script>
 </head>
 <body class="ls-page">
-<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html" aria-current="page"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>练习台</span><span data-ja>練習台</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
+<header class="nav"><a class="brand" href="./index.html">読<em>書</em></a><nav><a href="./index.html#books"><span data-zh>日文书库</span><span data-ja>日本語の本棚</span></a><a href="./cn.html"><span data-zh>中文书库</span><span data-ja>中国語の本棚</span></a><a href="./units.html"><span data-zh>单元</span><span data-ja>単元</span></a><a href="./import.html" aria-current="page"><span data-zh>精听</span><span data-ja>精聴</span></a><a href="./pool.html"><span data-zh>资料池</span><span data-ja>資料庫</span></a><a href="./typing.html"><span data-zh>练习台</span><span data-ja>練習台</span></a><a href="./practice.html"><span data-zh>练习</span><span data-ja>練習</span></a><a href="./assistant.html" data-assist-nav onclick="try{sessionStorage.removeItem('jp-assistant-ctx')}catch(e){}"><span data-zh>助手</span><span data-ja>アシスタント</span></a><a href="./login.html" id="navLogin" data-zh="登录" data-ja="ログイン">登录</a><span class="nav-tools"><button type="button" class="nav-theme" id="siteTheme" data-theme-toggle aria-pressed="false" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="切换深色浅色" data-ja-aria-label="ダークとライトを切り替える" title="深色 / 浅色">◐</button><div class="ui-switch" role="group" aria-label="界面语言 / 表示言語">
   <button type="button" data-ui-set="zh" aria-label="中文界面">中</button>
   <button type="button" data-ui-set="ja" aria-label="日本語界面">日</button>
 </div></span></nav></header>
@@ -2177,11 +2178,12 @@ window.JPStudyUI = (function () {
   var loopScope = 'cue', loopTimes = 0;
   var pseudoFs = false, pseudoScroll = 0;
   var rubyOn = false, isJa = false, isZh = false, tokenizer = null, tkLoading = false, tkQueue = [];
-  /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词 */
-  var RUBY_LS = 'jp-ls-ruby-cache-v2';
+  /* 假名结果按句子缓存：刷新、切演示、重开页面都不必再下词典、再分词；键带读音生效区版本 */
+  var RV_VER = (window.JPReadingOverrides && window.JPReadingOverrides.version) || '0';
+  var RUBY_LS = 'jp-ls-ruby-cache-v2-ov' + RV_VER;
   var rubyCache = {}, rubyDirty = false;
   try { rubyCache = JSON.parse(localStorage.getItem(RUBY_LS) || '{}') || {}; } catch (e) { rubyCache = {}; }
-  var PINYIN_LS = 'jp-ls-pinyin-cache-v1';
+  var PINYIN_LS = 'jp-ls-pinyin-cache-v1-ov' + RV_VER;
   var pinyinCache = {}, pinyinDirty = false, pyLoading = false, pyQueue = [];
   try { pinyinCache = JSON.parse(localStorage.getItem(PINYIN_LS) || '{}') || {}; } catch (e) { pinyinCache = {}; }
   /* 字幕栈位置：{v:3, nx, ny} 为字幕栈底边中点在安全区里的百分比；null = 自动居中贴底 */
@@ -3830,20 +3832,35 @@ window.JPStudyUI = (function () {
      正则放在函数里：页面有几处 early return，写在顶层的 var 可能还没执行就用到。 */
   function rubyTokens(text) {
     if (!text) return '';
-    var toks = tokenizer.tokenize(text);
-    var out = '';
-    for (var i = 0; i < toks.length; i++) {
-      var s = toks[i].surface_form;
-      var r = toks[i].reading;
-      var inner;
-      if (/[\u4e00-\u9fff々〆ヶ]/.test(s) && r && r !== '*') {
-        inner = '<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>';
-      } else {
-        inner = esc(s);
+    var rv = window.JPReadingOverrides;
+    var all = tokenizer ? tokenizer.tokenize(text) : [];
+    var ends = [], acc = 0;
+    for (var e = 0; e < all.length; e++) { acc += all[e].surface_form.length; ends.push(acc); }
+    var parts = rv ? rv.split(text, 'ja', tokenizer ? rv.boundsOf(all, 'surface_form') : null) : [{ t: text, r: null }];
+    var out = '', ti = 0, cur = 0;
+    for (var p = 0; p < parts.length; p++) {
+      var part = parts[p];
+      cur += String(part.t || '').length;
+      if (part.r) {
+        out += (part.t && part.t.trim())
+          ? '<span class="ls-w" data-s="' + esc(part.t) + '"><ruby>' + esc(part.t) + '<rt>' + esc(part.r) + '</rt></ruby></span>'
+          : esc(part.t);
+        continue;
       }
-      out += (s && s.trim())
-        ? '<span class="ls-w" data-s="' + esc(s) + '">' + inner + '</span>'
-        : inner;
+      while (ti < all.length && ends[ti] <= cur) {
+        var s = all[ti].surface_form;
+        var r = all[ti].reading;
+        var inner;
+        if (/[\u4e00-\u9fff々〆ヶ]/.test(s) && r && r !== '*') {
+          inner = '<ruby>' + esc(s) + '<rt>' + esc(toHira(r)) + '</rt></ruby>';
+        } else {
+          inner = esc(s);
+        }
+        out += (s && s.trim())
+          ? '<span class="ls-w" data-s="' + esc(s) + '">' + inner + '</span>'
+          : inner;
+        ti += 1;
+      }
     }
     return out;
   }
@@ -3867,12 +3884,20 @@ window.JPStudyUI = (function () {
     var cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
     var lib = window.pinyinPro;
     if (!lib || !lib.segment) return esc(text);
-    var segs = lib.segment(String(text || ''));
+    var rv = window.JPReadingOverrides;
+    var src = String(text || '');
+    var allSegs = lib.segment(src);
+    var parts = rv ? rv.split(src, 'zh', rv.boundsOf(allSegs, 'origin')) : [{ t: src, r: null }];
     var out = '';
-    for (var i = 0; i < segs.length; i++) {
-      var o = segs[i].origin, r = segs[i].result;
-      if (!cjk.test(o.charAt(0)) || o === r) { out += esc(o); continue; }
-      out += '<ruby>' + esc(o) + '<rt>' + esc(r) + '</rt></ruby>';
+    for (var p = 0; p < parts.length; p++) {
+      var part = parts[p];
+      if (part.r) { out += '<ruby>' + esc(part.t) + '<rt>' + esc(part.r) + '</rt></ruby>'; continue; }
+      var segs = lib.segment(String(part.t || ''));
+      for (var i = 0; i < segs.length; i++) {
+        var o = segs[i].origin, r = segs[i].result;
+        if (!cjk.test(o.charAt(0)) || o === r) { out += esc(o); continue; }
+        out += '<ruby>' + esc(o) + '<rt>' + esc(r) + '</rt></ruby>';
+      }
     }
     return out;
   }

@@ -156,12 +156,14 @@
       <button class="adm-tab on" type="button" data-tab="orders">待处理订单</button>
       <button class="adm-tab" type="button" data-tab="stats">统计</button>
       <button class="adm-tab" type="button" data-tab="reading">读音核对</button>
+      <button class="adm-tab" type="button" data-tab="review">读音审核</button>
       <span class="adm-spacer"></span>
       <button class="adm-btn ghost" type="button" id="admRefresh">刷新</button>
     </div>
     <div class="adm-list" id="admOrders"></div>
     <div class="adm-list" id="admStats" hidden></div>
     <div class="adm-list" id="admReading" hidden></div>
+    <div class="adm-list" id="admReview" hidden></div>
   </section>
 </main>
 <script>
@@ -182,6 +184,7 @@
   var ordersBox = document.getElementById('admOrders');
   var statsBox = document.getElementById('admStats');
   var readingBox = document.getElementById('admReading');
+  var reviewBox = document.getElementById('admReview');
   var readingReq = null;
   var readingRes = null;
   var logout = document.getElementById('admLogout');
@@ -601,12 +604,104 @@
     var b = t.closest('button[data-nr-resolve]');
     if (b) resolveNr(b.getAttribute('data-nr-resolve'));
   });
+  function rvMsg(t, err) {
+    var el = document.getElementById('admRvMsg');
+    if (el) { el.textContent = t || ''; el.className = 'adm-msg' + (err ? ' err' : ''); }
+    else msg(t, err ? 'err' : '');
+  }
+  function reviewHtml() {
+    return '<section class="adm-card" id="admRvCard">'
+      + '<div class="adm-card-head"><b>读音建议（人工确认后才进生效区）</b><time id="admRvMeta"></time></div>'
+      + '<p class="adm-msg" id="admRvMsg" role="status"></p>'
+      + '<div id="admRvList">' + empty('读取中…') + '</div></section>'
+      + '<section class="adm-card"><div class="adm-card-head"><b>读音生效区</b><time id="admOvMeta"></time></div>'
+      + '<div id="admOvList"></div></section>';
+  }
+  function rvPayload(x) {
+    try { return JSON.parse(x || '{}'); } catch (e) { return {}; }
+  }
+  function renderSuggestions(j) {
+    var box = document.getElementById('admRvList');
+    if (!box) return;
+    var items = (j && j.items) || [];
+    document.getElementById('admRvMeta').textContent = '待审 ' + items.length + ' 条';
+    if (!items.length) { box.innerHTML = empty('没有待审的读音建议。'); return; }
+    box.innerHTML = items.map(function (it) {
+      var p = rvPayload(it.payload);
+      var opts = (p.options || []).map(function (o) { return o.kana || o.reading || o.pinyin || ''; }).filter(Boolean);
+      return '<article class="adm-card" data-rv="' + it.id + '">'
+        + '<div class="adm-card-head"><b>#' + it.id + ' · ' + esc(it.lang || '') + ' · ' + esc(it.kind || '') + ' · ' + esc(it.surface || '') + '</b>'
+        + '<time>' + esc(when(it.created_at)) + '</time></div>'
+        + '<div class="adm-kv"><span>建议读法 <b>' + esc(it.reading || '—') + '</b></span>'
+        + (opts.length ? '<span>候选 <b>' + esc(opts.join(' / ')) + '</b></span>' : '')
+        + (it.source ? '<span>来源 <b>' + esc(it.source) + (it.model ? ' · ' + esc(it.model) : '') + '</b></span>' : '')
+        + (it.sentence_hash ? '<span>句哈希 <b>' + esc(it.sentence_hash) + '</b></span>' : '') + '</div>'
+        + '<div class="adm-nr"><input type="text" maxlength="500" data-rv-note="' + it.id + '" placeholder="备注（可留空）">'
+        + '<button class="adm-btn" type="button" data-rv-act="approve" data-rv-id="' + it.id + '">通过并写入生效区</button>'
+        + '<button class="adm-btn ghost" type="button" data-rv-act="reject" data-rv-id="' + it.id + '">驳回</button></div></article>';
+    }).join('');
+  }
+  function renderOverrides(j) {
+    var box = document.getElementById('admOvList');
+    if (!box) return;
+    var rows = (j && j.rows) || [];
+    document.getElementById('admOvMeta').textContent = '版本 ' + (j.version || '0') + ' · ' + rows.length + ' 条';
+    if (!rows.length) { box.innerHTML = empty('生效区是空的。'); return; }
+    var h = '<table class="adm-table"><thead><tr><th>语言</th><th>类型</th><th>原文</th><th>读法</th><th>来源</th><th>更新时间</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var rd = rvPayload(r.payload).default || (rvPayload(r.payload).readings || [])[0] || '—';
+      h += '<tr><td>' + esc(r.lang) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.surface) + '</td><td>' + esc(rd)
+        + '</td><td>' + esc(r.source || '') + (r.updated_by ? ' · ' + esc(r.updated_by) : '') + '</td><td>' + esc(when(r.updated_at)) + '</td></tr>';
+    });
+    box.innerHTML = h + '</tbody></table>';
+  }
+  function refreshReview() {
+    if (!key) return;
+    call('/admin/reading-suggestions?status=pending&limit=50').then(renderSuggestions).catch(function (e) {
+      var box = document.getElementById('admRvList');
+      if (box) box.innerHTML = empty(e.message || '读不出来');
+    });
+    call('/admin/reading-overrides').then(renderOverrides).catch(function (e) {
+      var box = document.getElementById('admOvList');
+      if (box) box.innerHTML = empty(e.message || '读不出来');
+    });
+  }
+  function resolveSuggestion(btn) {
+    var id = Number(btn.getAttribute('data-rv-id'));
+    var act = btn.getAttribute('data-rv-act');
+    var inp = document.querySelector('[data-rv-note="' + id + '"]');
+    var note = inp ? (inp.value || '').trim() : '';
+    if (act === 'approve' && !confirm('确认通过 #' + id + '，写入读音生效区并让缓存失效？')) return;
+    rvMsg(act === 'approve' ? '正在写入生效区…' : '正在驳回…');
+    call('/admin/reading-suggestions', { action: act, id: id, note: note }).then(function (j) {
+      rvMsg(act === 'approve' ? '#' + id + ' 已通过，生效区版本 ' + (j.version || '—') : '#' + id + ' 已驳回');
+      refreshReview();
+    }).catch(function (e) {
+      rvMsg(e.message || '操作失败', true);
+      if (/密钥/.test(e.message || '')) { key = ''; lrem(KEY_STORE); hide(); }
+    });
+  }
+  function loadReview() {
+    if (!key) return;
+    msg('正在读读音建议…');
+    if (!reviewBox.dataset.ready) {
+      reviewBox.innerHTML = reviewHtml();
+      reviewBox.dataset.ready = '1';
+    }
+    refreshReview();
+    msg('更新于 ' + when(Date.now()));
+  }
+  reviewBox.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-rv-act]');
+    if (b) resolveSuggestion(b);
+  });
 
 
   function load(silent) {
     if (!key) return;
     if (tab === 'stats') { if (!silent) loadStats(); return; }
     if (tab === 'reading') { if (!silent) loadReading(); else refreshNeedsReview(); return; }
+    if (tab === 'review') { if (!silent) loadReview(); else refreshReview(); return; }
     var my = ++seq;
     if (!silent) msg('正在读…');
     var job = call('/pay-orders?status=pending').then(function (j) {
@@ -656,6 +751,7 @@
       ordersBox.hidden = tab !== 'orders';
       statsBox.hidden = tab !== 'stats';
       readingBox.hidden = tab !== 'reading';
+      reviewBox.hidden = tab !== 'review';
       load();
     });
   });
