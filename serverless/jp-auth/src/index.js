@@ -44,6 +44,12 @@ import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js
 import { listCards, saveCards } from './cards.js';
 import { saveTypingAttempt, typingProgress, typingQuota } from './typing.js';
 import { addNeedsReview, listNeedsReview, resolveNeedsReview } from './needs_review.js';
+import {
+  handlePracticePlan, handlePracticeQuota, handlePracticeRead, handlePracticeSentence
+} from './practice.js';
+import {
+  loadActiveOverrides, listOverrides, listSuggestions, addSuggestion, resolveSuggestion
+} from './reading_overrides_store.js';
 
 /* 日语小说站 · 账号与权限服务
  *
@@ -954,6 +960,38 @@ export default {
         const act = String((body && body.action) || 'add');
         const out = act === 'resolve' ? await resolveNeedsReview(env, body) : await addNeedsReview(env, body);
         return json(out, out.ok ? 200 : 400, cors);
+      }
+      if (request.method === 'GET' && path === '/admin/reading-overrides') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(await listOverrides(env), 200, cors);
+      }
+      if (request.method === 'GET' && path === '/admin/reading-suggestions') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        return json(await listSuggestions(env, url), 200, cors);
+      }
+      if (request.method === 'POST' && path === '/admin/reading-suggestions') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const act = String((body && body.action) || 'add');
+        const out = (act === 'approve' || act === 'reject')
+          ? await resolveSuggestion(env, body, 'admin')
+          : await addSuggestion(env, body);
+        return json(out, out.ok ? 200 : 400, cors);
+      }
+      if (request.method === 'GET' && path === '/practice/quota') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeQuota(env, request, url, cors, uid, practiceDeps());
+      }
+      if (request.method === 'POST' && path === '/practice/plan') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticePlan(env, body, cors, request, uid, practiceDeps());
+      }
+      if (request.method === 'GET' && path === '/practice/sentence') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeSentence(env, request, url, cors, uid, practiceDeps());
+      }
+      if (request.method === 'POST' && path === '/practice/read') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeRead(env, body, cors, request, uid, practiceDeps());
       }
       if (request.method === 'POST' && path === '/translate') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -2889,6 +2927,15 @@ function aiLimit(env, kind, tier) {
     const base = parseInt(env.READING_DAILY, 10) || 8;
     return paid ? (parseInt(env.READING_PASS_DAILY, 10) || 200) : base;
   }
+  if (kind === 'practice_sent') {
+    return paid ? (parseInt(env.PRACTICE_PASS_DAILY, 10) || 300) : (parseInt(env.PRACTICE_DAILY, 10) || 30);
+  }
+  if (kind === 'practice_sec') {
+    return paid ? (parseInt(env.PRACTICE_PASS_SECONDS, 10) || 18000) : (parseInt(env.PRACTICE_SECONDS, 10) || 300);
+  }
+  if (kind === 'practice_call') {
+    return paid ? (parseInt(env.PRACTICE_PASS_CALLS, 10) || 300) : (parseInt(env.PRACTICE_CALLS, 10) || 60);
+  }
   let base;
   if (kind === 'explain') base = parseInt(env.EXPLAIN_DAILY, 10) || 10;
   else if (kind === 'verify') base = parseInt(env.VERIFY_DAILY, 10) || 20;
@@ -3129,7 +3176,7 @@ async function aiDaySpend(env, day) {
     const row = await env.DB.prepare(
       'SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits FROM ai_usage '
-      + "WHERE day = ? AND kind IN ('explain','translate','verify','chat','reading')"
+      + "WHERE day = ? AND kind IN ('explain','translate','verify','chat','reading','practice_call','practice_asr','practice_tts')"
     ).bind(day).first();
     return {
       cost: Number(row && row.cost) || 0,
@@ -3390,8 +3437,13 @@ function readingDeps() {
     aiAfterSpend: aiAfterSpend, aiCostMicro: aiCostMicro, modelFor: modelFor, aiBudgetOpen: aiBudgetOpen,
     aiIpKey: aiIpKey, aiIpOn: aiIpOn, ipDaily: AI_IP_DAILY, loadFlags: loadFlags, flagOn: flagOn,
     sha256Hex: sha256Hex, aiCacheGet: aiCacheGet, aiCachePut: aiCachePut,
+    loadActiveOverrides: loadActiveOverrides,
     defaultModel: AI_MODEL_DEFAULT, estIn: AI_EST_IN, estOut: AI_EST_OUT
   };
+}
+
+function practiceDeps() {
+  return Object.assign(readingDeps(), { aiChat: aiChat, translateCore: translateCore, addSuggestion: addSuggestion });
 }
 
 function readingVerifyTurn(env, uid, body, cors, request) {
@@ -4633,14 +4685,14 @@ async function adminStats(env, days) {
     first('SELECT COALESCE(SUM(seconds),0) AS secs, COUNT(DISTINCT user_id) AS users FROM daily WHERE day >= ?', daySince),
     first('SELECT COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls, '
       + 'COALESCE(SUM(hits),0) AS hits, COUNT(DISTINCT user_id) AS users FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading')", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading','practice_call','practice_asr','practice_tts')", daySince),
     all('SELECT day, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(hits),0) AS hits, '
       + 'COALESCE(SUM(cost_micro),0) AS cost FROM ai_usage '
-      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') GROUP BY day ORDER BY day DESC", daySince),
+      + "WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading','practice_call','practice_asr','practice_tts') GROUP BY day ORDER BY day DESC", daySince),
     all('SELECT tier, kind, COALESCE(SUM(n),0) AS calls, COALESCE(SUM(cost_micro),0) AS cost '
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') GROUP BY tier, kind", daySince),
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading','practice_call','practice_asr','practice_tts') GROUP BY tier, kind", daySince),
     all("SELECT user_id, COALESCE(SUM(cost_micro),0) AS cost, COALESCE(SUM(n),0) AS calls "
-      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading') "
+      + "FROM ai_usage WHERE day >= ? AND kind IN ('explain','translate','verify','chat','reading','practice_call','practice_asr','practice_tts') "
       + "AND user_id NOT LIKE 'ip:%' GROUP BY user_id ORDER BY cost DESC LIMIT 10", daySince),
     /* 今日每人的讲解 / 翻译次数，用来看免费额度打满率（额度按档位算，见 aiLimit） */
     all("SELECT user_id, kind, tier, n FROM ai_usage WHERE day = ? "

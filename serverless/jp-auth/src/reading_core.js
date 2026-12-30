@@ -319,13 +319,28 @@ function phraseInfo(surface, phrases) {
 const PUNCT_RE = /[\s\u3000、。，．.,!！?？;；:："“”'‘’「」『』（）()\[\]【】<>《》〈〉…‥・·〜～—–\-_/\\|@#%&*+=~]/;
 const KANA_RE = /[\u3041-\u3096\u30a1-\u30fa\u30fc]/;
 
-function tokenize(source, lang) {
+function ovrTables(lang, ovrDoc) {
+  const isZh = lang === 'zh';
+  const base = isZh ? { words: ZH_WORDS, phrases: ZH_PHRASES } : { words: JA_WORDS, phrases: JA_PHRASES };
+  if (!ovrDoc || typeof ovrDoc !== 'object') return { words: base.words, phrases: base.phrases, extraWords: 0, extraPhrases: 0 };
+  const o = ovrDoc[isZh ? 'zh' : 'ja'] || {};
+  const ow = (o.words && typeof o.words === 'object') ? o.words : {};
+  const op = (o.phrases && typeof o.phrases === 'object') ? o.phrases : {};
+  return {
+    words: Object.keys(ow).length ? Object.assign({}, base.words, ow) : base.words,
+    phrases: Object.keys(op).length ? Object.assign({}, base.phrases, op) : base.phrases,
+    extraWords: maxKeyLen(ow), extraPhrases: maxKeyLen(op)
+  };
+}
+
+function tokenize(source, lang, ovrDoc) {
   const isZh = lang === 'zh';
   const map = isZh ? ZH_MAP : JA_MAP;
-  const ovr = isZh ? ZH_WORDS : JA_WORDS;
-  const phrases = isZh ? ZH_PHRASES : JA_PHRASES;
-  const phraseMax = isZh ? ZH_PHRASE_MAX : JA_PHRASE_MAX;
-  const wordMax = isZh ? ZH_WORD_MAX : JA_WORD_MAX;
+  const t = ovrTables(lang, ovrDoc);
+  const ovr = t.words;
+  const phrases = t.phrases;
+  const phraseMax = Math.max(isZh ? ZH_PHRASE_MAX : JA_PHRASE_MAX, t.extraPhrases);
+  const wordMax = Math.max(isZh ? ZH_WORD_MAX : JA_WORD_MAX, t.extraWords);
   const units = [];
   const n = source.length;
   let i = 0;
@@ -426,16 +441,16 @@ function buildFromUnits(units, lang) {
 
 function unitKana(u) { return u.reading; }
 
-export function dictCandidates(lang, source) {
+export function dictCandidates(lang, source, ovrDoc) {
   const lg = lang === 'zh' ? 'zh' : 'ja';
-  const units = tokenize(String(source || ''), lg);
+  const units = tokenize(String(source || ''), lg, ovrDoc);
   const out = buildFromUnits(units, lg);
   out.source = String(source || '');
   return out;
 }
 
 /* 粗分类：给 auto_escalate 路由用。 */
-export function classifyBlockDict(lang, source, claimed, genre) {
+export function classifyBlockDict(lang, source, claimed, genre, ovrDoc) {
   const sents = splitSentences(source);
   const claims = splitSentences(claimed || '');
   const classicalGenre = isClassicalGenre(genre);
@@ -445,7 +460,7 @@ export function classifyBlockDict(lang, source, claimed, genre) {
   let conflict = false;
   if (claims.length !== sents.length) return 'conflict';
   sents.forEach((s, i) => {
-    const d = dictCandidates(lang, s);
+    const d = dictCandidates(lang, s, ovrDoc);
     if (!d.covered) { oov = true; return; }
     if (d.ambiguous || d.candidates.length > 1) multi = true;
     if (d.candidates.some((c) => c.gated === 'classical')) cls = true;

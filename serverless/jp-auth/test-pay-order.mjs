@@ -4,8 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const src = fs.readFileSync(new URL('./src/index.js', import.meta.url), 'utf8');
-const mod = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const mod = await import('./src/index.js');
 const { createPayOrder } = mod;
 
 function fakeEnv(seed = []) {

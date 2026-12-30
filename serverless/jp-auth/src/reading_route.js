@@ -222,13 +222,14 @@ function blockDictCandidates(lang, source) {
 }
 
 /* ---------- 仲裁 ---------- */
-function arbitrateAll(req, lang, readingMaps, extras, crossWinners, maxOptions, genre, sameModel) {
+function arbitrateAll(req, lang, readingMaps, extras, crossWinners, maxOptions, genre, sameModel, overrides) {
   return req.blocks.map((b) => {
     const verifiers = readingMaps.map((m) => (m && m[b.id]) || '');
     if (extras && extras[b.id]) verifiers.push(extras[b.id]);
     return arbitrateBlock({
       id: b.id, dir: req.dir, lang: lang, source: b.source, reading: b.reading,
       verifiers: verifiers, genre: genre, maxOptions: maxOptions, sameModel: sameModel,
+      overrides: overrides,
       crossWinners: (crossWinners && crossWinners[b.id]) || {}
     });
   });
@@ -278,7 +279,11 @@ async function verifyCore(ctx, req, opts) {
   const lang = req.dir === 'zh2ja' ? 'zh' : 'ja';
   const genre = req.context.genre || '';
   const maxOptions = MAX_OPTIONS;
-  const categories = req.blocks.map((b) => classifyBlockDict(lang, b.source, b.reading, genre));
+  let ovr = null;
+  try { ovr = deps.loadActiveOverrides ? await deps.loadActiveOverrides(env) : null; } catch (e) { ovr = null; }
+  const overrideMap = ovr && ovr.overrides ? ovr.overrides : null;
+  const ovrVer = (ovr && ovr.version) || 'snap';
+  const categories = req.blocks.map((b) => classifyBlockDict(lang, b.source, b.reading, genre, overrideMap));
   const providers = await providerList(env, deps);
   const flags = await deps.loadFlags(env);
   const flagMode = String((flags && flags['reading.mode']) || '').trim() || DEFAULT_MODE;
@@ -315,7 +320,7 @@ async function verifyCore(ctx, req, opts) {
 
   /* 词典直通 / 本地模式：不扣额度、不缓存 */
   if (!plan.length) {
-    const blocks = arbitrateAll(req, lang, [], null, null, maxOptions, genre, false);
+    const blocks = arbitrateAll(req, lang, [], null, null, maxOptions, genre, false, overrideMap);
     return deps.json({
       ok: true, mode: resolved, requestedMode: requestedMode,
       degraded: degraded, degradedReason: degradedReason, cacheHit: false,
@@ -327,7 +332,7 @@ async function verifyCore(ctx, req, opts) {
   /* 缓存（仅模型模式；失败 / 未核不缓存） */
   let hash = '';
   if (!admin && !o.noCache) {
-    hash = await deps.sha256Hex(readingCacheSeed(resolved, req.dir, req.blocks, verifierTag + '|m:' + modelTag + '|g:' + genre));
+    hash = await deps.sha256Hex(readingCacheSeed(resolved, req.dir, req.blocks, verifierTag + '|m:' + modelTag + '|g:' + genre + '|ov:' + ovrVer));
     const cached = await deps.aiCacheGet(env, hash);
     if (cached) {
       try {
@@ -389,7 +394,7 @@ async function verifyCore(ctx, req, opts) {
     /* 降级也保留能推出的选项：已成功的模型读数继续参与仲裁（只剩一个模型时标为单模型），
        全失败时仍按词典给候选；空 claimed 的块按原文逐句对齐。 */
     const partialSame = sameModel || maps.length < plan.length;
-    const fallbackBlocks = arbitrateAll(req, lang, maps, null, null, maxOptions, genre, partialSame);
+    const fallbackBlocks = arbitrateAll(req, lang, maps, null, null, maxOptions, genre, partialSame, overrideMap);
     return deps.json({
       ok: true, mode: resolved, requestedMode: requestedMode, degraded: true, degradedReason: failCode,
       cacheHit: false, remaining: admin ? undefined : Math.max(0, max - used),
@@ -408,7 +413,7 @@ async function verifyCore(ctx, req, opts) {
     extras = await adjudicateBlocks(env, deps, judgeProv, req.dir, req.blocks, categories, usage, allowed);
   }
 
-  const blocks = arbitrateAll(req, lang, maps, extras, crossWinners, maxOptions, genre, sameModel);
+  const blocks = arbitrateAll(req, lang, maps, extras, crossWinners, maxOptions, genre, sameModel, overrideMap);
   if (!admin) {
     await deps.aiSettle(env, ctx.uid, ctx.day, 'reading', { pt: usage.pt, ct: usage.ct, cost: usage.cost });
     if (ipKey) await deps.aiBump(env, ipKey, ctx.day, 'reading_ip', {});

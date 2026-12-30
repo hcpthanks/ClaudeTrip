@@ -4,9 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-// 仓库没有 package.json type=module；index.js 无相对 import，读到 data URL 里执行即可
-const src = fs.readFileSync(new URL('./src/index.js', import.meta.url), 'utf8');
-const mod = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const mod = await import('./src/index.js');
 const { modelFor, resetModelCache } = mod;
 
 function envWith(row, envModel, opts = {}) {

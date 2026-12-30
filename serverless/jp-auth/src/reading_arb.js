@@ -267,7 +267,7 @@ export function arbitrateBlock(input) {
     else if (rawVerifiers[k]) issues.push('核对模型句数不一致，已忽略该读数');
   });
   const sentences = srcSents.map((sent, i) => {
-    const dict = dictCandidates(lang, sent);
+    const dict = dictCandidates(lang, sent, input.overrides);
     const verifiers = verAligned.map((v) => v.list[i] || '');
     const claimedSent = claimSents[i] || '';
     const cross = crossByIndex[String(i + 1)] || crossByIndex[i] || '';
@@ -302,7 +302,7 @@ export function arbitrateBlock(input) {
 }
 
 function arbitrateBlockFallback(lang, source, claimed, rawVerifiers, input, genreClassical, maxOptions) {
-  const dict = dictCandidates(lang, source);
+  const dict = dictCandidates(lang, source, input.overrides);
   const s = arbitrateSentence({
     lang: lang, source: source, claimed: claimed, verifiers: rawVerifiers, dict: dict,
     genreClassical: genreClassical, maxOptions: maxOptions, sameModel: !!input.sameModel

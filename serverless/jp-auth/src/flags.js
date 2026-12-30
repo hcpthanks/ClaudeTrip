@@ -11,7 +11,13 @@ export const FLAG_DEFAULTS = Object.freeze({
   'reading.mode': 'qwen_gen_doubao_verify',
   'reading.gen': '',
   'reading.verify': '1',
-  'reading.block_format': '1'
+  'reading.block_format': '1',
+  /* W110 四智能体练习：三开关与练习入口（P1 先接 practice.*，三开关在 P6/P7 全面接线） */
+  'flag.agent_off': '',
+  'flag.prompt_rollback': '0',
+  'flag.readonly': '0',
+  'practice.enabled': '1',
+  'practice.sse': '1'
 });
 
 const FLAG_TTL_MS = 30000;

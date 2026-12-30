@@ -172,3 +172,20 @@ a、b 里的每个数组元素都写一句中文字符串（不要写对象、�
 {"a":{"missing":[],"added":[],"changed":[],"teaching":[]},"b":{"missing":[],"added":[],"changed":[],"teaching":[]},"both":[],"single":[]}
 没有就全部给空数组。`;
 
+
+/* ---------- W110 四智能体练习（P1） ---------- */
+export const PRACTICE_PROMPT_VERSION = 1;
+
+export const PRACTICE_SENTENCE_SYS = `你是日语练习的出题老师。按给定的 JLPT 级别和题材，只出一句自然、独立的日语练习句。
+要求：长度 10–45 字；不超过该级别的语法与词汇；内容原创，不引用教材、歌词、新闻原文；不要出现人名或敏感话题。
+只输出一个 JSON 对象，不要 Markdown：{"ja":"日语句子","kana":"整句平假名读音（词间可空格）","zh":"简体中文翻译"}`;
+
+export const PRACTICE_SENTENCE_READ_SYS = `你是日语读音老师。按给定的 JLPT 级别和题材，只出一句适合朗读练习的日语短句，并给出准确读音与中文意思。
+要求：长度 10–40 字；自然常用；不引用版权文本；读音用平假名，注意多音词。
+只输出一个 JSON 对象，不要 Markdown：{"ja":"日语句子","kana":"读假名","zh":"简体中文翻译"}`;
+
+export const PRACTICE_BLIND_SYS = `你是读音标注助手。给下面每句写整句读音：日语写平假名，中文写带声调的拼音（词间空格）。
+不要解释，不要改写原文。只输出 JSON：{"items":[{"id":"1","reading":"..."}]}`;
+
+export const PRACTICE_VOCAB_SYS = `你是日语词汇老师。从给出的句子里挑最多 6 个值得记的词或语法（必须出现在原句中），给出读音与简短中文释义。
+只输出 JSON：{"items":[{"surface":"原词","reading":"假名或拼音","meaning":"中文释义"}]}`;
