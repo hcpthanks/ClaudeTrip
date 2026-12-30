@@ -348,7 +348,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   var LS_FP = 'jp-practice-fp';
   var LS_LEVEL = 'jp-practice-level';
   var LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
-  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null };
+  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null, cand: [], prefBusy: false, prefHit: 0 };
 
   function $(id) { return document.getElementById(id); }
   function uiJa() {
@@ -521,6 +521,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   }
 
   function errorResult(data) {
+    state.cand = [];
     var status = Number(data && data.status) || 0;
     var reason = (data && data.reason) || '';
     var msg = (data && data.error) || '';
@@ -537,6 +538,48 @@ html.theme-dark .pr-card { box-shadow: none; }
     }
   }
   function applyQuota(q) { if (q) { state.quota = q; paintQuota(); } }
+
+  /* A5：出句后后台预热下一句候选（补到 3 条）；访客由服务端直接跳过。 */
+  function schedulePrefetch() {
+    if (state.prefBusy) return;
+    var need = 3 - state.cand.length;
+    if (need <= 0) return;
+    state.prefBusy = true;
+    var not = [];
+    if (state.sentence && state.sentence.id) not.push(state.sentence.id);
+    state.cand.forEach(function (c) { if (c && c.id) not.push(c.id); });
+    var body = { level: level(), fp: fp(), session_id: state.sessionId || '', prefetch: need, not: not };
+    fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        state.prefBusy = false;
+        if (!j || !j.ok || !j.candidates || !j.candidates.length) return;
+        var lv = level();
+        j.candidates.forEach(function (c) {
+          if (!c || !c.id || c.level !== lv) return;
+          if (state.sentence && state.sentence.id === c.id) return;
+          for (var i = 0; i < state.cand.length; i++) if (state.cand[i].id === c.id) return;
+          state.cand.push(c);
+        });
+        if (!state.busy) applyQuota(j.quota);
+      })
+      .catch(function () { state.prefBusy = false; });
+  }
+  function nextSentence() {
+    if (state.busy) return;
+    var lv = level();
+    for (var i = 0; i < state.cand.length; i++) {
+      var c = state.cand[i];
+      if (!c || !c.id || c.level !== lv) continue;
+      if (state.sentence && state.sentence.id === c.id) continue;
+      state.cand.splice(i, 1);
+      state.prefHit += 1;
+      window.__prPrefetchHits = state.prefHit;
+      start({ id: c.id, fromCand: true });
+      return;
+    }
+    start({});
+  }
 
   function parseSseChunk(acc, onEvent) {
     var idx = acc.indexOf('\n\n');
@@ -586,6 +629,7 @@ html.theme-dark .pr-card { box-shadow: none; }
           state.sessionId = data.session_id || state.sessionId;
           renderSentence(data.sentence, data);
           applyQuota(data.quota);
+          schedulePrefetch();
         }
         return;
       }
@@ -637,6 +681,7 @@ html.theme-dark .pr-card { box-shadow: none; }
           renderSentence(x.j.sentence, x.j);
           applyQuota(x.j.quota);
           setMsg('', '', '');
+          schedulePrefetch();
         } else {
           errorResult(Object.assign({ status: x.status }, x.j || {}));
         }
@@ -659,7 +704,7 @@ html.theme-dark .pr-card { box-shadow: none; }
         e.preventDefault();
         if ($('prStage').hidden) start({}); else if (!state.busy) start({});
       } else if (k === 'n' || k === 'N') {
-        if (!$('prStage').hidden && !state.busy) start({});
+        if (!$('prStage').hidden && !state.busy) nextSentence();
       } else if (k === 'r' || k === 'R') {
         replay();
       }
@@ -681,7 +726,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     var st = $('prStart');
     if (st) st.addEventListener('click', function () { start({}); });
     var nx = $('prNext');
-    if (nx) nx.addEventListener('click', function () { start({}); });
+    if (nx) nx.addEventListener('click', function () { nextSentence(); });
     var au = $('prAudio');
     if (au) au.addEventListener('click', replay);
     document.addEventListener('click', function (e) {

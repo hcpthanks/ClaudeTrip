@@ -4,10 +4,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import worker from './src/index.js';
 import { resetFlagCache } from './src/flags.js';
 import { dictCandidates } from './src/reading_core.js';
+import { aiCacheGet, aiCachePut } from './src/cache_store.js';
+import { handlePracticePlan, handlePracticeRead } from './src/practice.js';
 import {
   addSuggestion, loadActiveOverrides, listOverrides, listSuggestions, resetOverridesCache, resolveSuggestion, upsertOverride
 } from './src/reading_overrides_store.js';
@@ -49,6 +51,10 @@ function makeEnv(store) {
           }
           if (sql.includes('FROM ai_usage')) return null;
           if (sql.includes('FROM practice_sessions')) return null;
+          if (sql.includes('FROM ai_cache')) {
+            const body = s.cache ? s.cache[st.args[0]] : null;
+            return body != null ? { body: body } : null;
+          }
           return null;
         },
         async run() {
@@ -89,6 +95,11 @@ function makeEnv(store) {
             return { meta: { changes: 1 } };
           }
           if (sql.includes('INSERT INTO practice_sessions')) return { meta: { changes: 1 } };
+          if (sql.includes('INSERT INTO ai_cache')) {
+            s.cache = s.cache || {};
+            s.cache[st.args[0]] = st.args[4];
+            return { meta: { changes: 1 } };
+          }
           if (sql.includes('INSERT INTO reading_overrides')) {
             s.overrides = s.overrides || [];
             const [lang, kind, surface, payload, source, , now, by] = st.args;
@@ -313,3 +324,227 @@ test('三开关：flag.readonly / flag.agent_off 拦截练习', async () => {
   assert.equal(r2.status, 503);
   assert.match((await r2.json()).error, /关闭/);
 });
+
+function makeDeps(env, store, extra) {
+  const u = store.usage = store.usage || {};
+  const cnt = store.cnt = store.cnt || { chat: 0, tr: 0, gen: 0 };
+  const key = (uid, day, kind) => uid + '|' + day + '|' + kind;
+  const lim = (e, kind, tier) => {
+    const paid = tier === 'paid';
+    if (kind === 'practice_sent') return paid ? 300 : 30;
+    if (kind === 'practice_sec') return paid ? 18000 : 300;
+    if (kind === 'practice_call') return paid ? 300 : 60;
+    return 0;
+  };
+  const deps = {
+    json: (b, st) => new Response(JSON.stringify(b), { status: st || 200, headers: { 'Content-Type': 'application/json' } }),
+    withCors: async (r) => r,
+    rateLimited: (msg, ra, ex) => new Response(JSON.stringify(Object.assign({ ok: false, error: msg }, ex || {})), { status: 429, headers: { 'Retry-After': String(ra || 3600) } }),
+    aiClientIp: () => '1.2.3.4',
+    loadUser: async (e, uid) => (store.users || {})[uid] || null,
+    dayInShanghai: (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10),
+    aiLimit: lim,
+    aiUsed: async (e, uid, day, kind) => u[key(uid, day, kind)] || 0,
+    aiReserve: async (e, uid, day, kind, limit, tier, n) => {
+      const k = key(uid, day, kind);
+      const cur = u[k] || 0;
+      if (cur + n > limit) return { ok: false, reason: 'limit' };
+      u[k] = cur + n;
+      return { ok: true };
+    },
+    aiRelease: async (e, uid, day, kind, n) => { const k = key(uid, day, kind); u[k] = Math.max(0, (u[k] || 0) - n); },
+    aiSettle: async () => {},
+    aiBump: async (e, uid, day, kind, o) => {
+      const k = key(uid, day, kind);
+      u[k] = (u[k] || 0) + ((o && o.n) || 1);
+      store.cost = (store.cost || 0) + ((o && o.cost) || 0);
+    },
+    aiAfterSpend: async () => {},
+    aiCostMicro: (e, pt, ct) => (pt || 0) + (ct || 0),
+    aiBudgetOpen: async () => true,
+    loadFlags: async () => ({ 'practice.enabled': '1' }),
+    flagOn: (v) => ['1', 'true', 'on', 'yes'].includes(String(v).trim().toLowerCase()),
+    sha256Hex: async (t) => createHash('sha256').update(String(t)).digest('hex'),
+    modelFor: async () => ({ model: 'm1', fallback: '' }),
+    defaultModel: 'm1',
+    loadActiveOverrides: async () => null,
+    aiCacheGet: aiCacheGet,
+    aiCachePut: aiCachePut,
+    aiChat: async (e, role, cfg, sys, user) => {
+      cnt.chat += 1;
+      if (sys.includes('读音标注')) {
+        const ids = String(user || '').split('\n').slice(1).map((l) => l.split('.')[0].trim()).filter(Boolean);
+        const items = (ids.length ? ids : ['1']).map((id) => ({ id: id, reading: 'きょうは はれ です' }));
+        return { ok: true, reply: JSON.stringify({ items: items }), pt: 10, ct: 5, model: 'm1' };
+      }
+      if (sys.includes('词汇')) return { ok: true, reply: '{"items":[{"surface":"天気","reading":"てんき","meaning":"天气"}]}', pt: 8, ct: 4, model: 'm1' };
+      cnt.gen += 1;
+      const n = cnt.gen;
+      return { ok: true, reply: JSON.stringify({ ja: '今日は晴れです' + n + '。', kana: 'きょうははれです' + n + '。', zh: '今天晴' + n + '。' }), pt: 9, ct: 6, model: 'm1' };
+    },
+    translateCore: async (e, cfg, o) => {
+      cnt.tr += 1;
+      const out = (o.texts || []).map((t) => '译：' + String(t).slice(0, 8));
+      return { ok: true, out: o.format === 'single' ? [out[0]] : out, pt: 12, ct: 6, model: 'm1' };
+    },
+    addSuggestion: async () => {}
+  };
+  return Object.assign(deps, extra || {});
+}
+
+function registerStore() {
+  const now = Date.now();
+  return { anon: {}, flags: [], users: { u1: { id: 'u1', trial_ends_at: now - 1000, access_until: 0, practice_until: 0 } } };
+}
+
+test('A4：生成句缓存——同 id 重放命中 ai_cache，扣 1 句、0 秒、0 调用', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const r1 = await handlePracticePlan(env, { level: 'N3', topic: '日常', generate: true }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j1 = await r1.json();
+  assert.equal(j1.ok, true);
+  assert.equal(j1.source, 'generated');
+  assert.equal(j1.cache_hit, false);
+  assert.match(j1.sentence.id, /^gen:[0-9a-f]{12}$/);
+  assert.equal(j1.quota.sentences.used, 1);
+  assert.equal(j1.quota.seconds.used, 15);
+  assert.equal(j1.quota.llm.used, 1);
+  assert.ok(Object.keys(s.cache || {}).some((k) => k.indexOf('pc:sent:v1:') === 0));
+  const genN = s.cnt.gen;
+  const r2 = await handlePracticePlan(env, { level: 'N3', id: j1.sentence.id }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j2 = await r2.json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.source, 'cache');
+  assert.equal(j2.reason, 'sentence_cache_hit');
+  assert.equal(j2.cache_hit, true);
+  assert.equal(j2.sentence.id, j1.sentence.id);
+  assert.equal(j2.sentence.ja, j1.sentence.ja);
+  assert.equal(j2.sentence.kana, j1.sentence.kana);
+  assert.equal(j2.quota.sentences.used, 2);
+  assert.equal(j2.quota.seconds.used, 15);
+  assert.equal(j2.quota.llm.used, 1);
+  assert.equal(s.cnt.gen, genN);
+});
+
+test('A4：输入句缓存——重复输入第二次 source=cache，0 秒 0 调用', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const input = '明日の会議は三時から始まります。';
+  const r1 = await handlePracticePlan(env, { level: 'N3', input: input }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j1 = await r1.json();
+  assert.equal(j1.ok, true);
+  assert.equal(j1.source, 'input');
+  assert.match(j1.sentence.id, /^input:[0-9a-f]{12}$/);
+  assert.equal(j1.sentence.zh, '译：' + input.slice(0, 8));
+  assert.equal(j1.quota.sentences.used, 1);
+  assert.equal(j1.quota.seconds.used, 15);
+  assert.equal(j1.quota.llm.used, 2); // 读音核对 + 译文
+  const chatN = s.cnt.chat, trN = s.cnt.tr;
+  const r2 = await handlePracticePlan(env, { level: 'N3', input: input }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j2 = await r2.json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.source, 'cache');
+  assert.equal(j2.reason, 'input_cache_hit');
+  assert.equal(j2.cache_hit, true);
+  assert.equal(j2.sentence.kana, j1.sentence.kana);
+  assert.equal(j2.quota.sentences.used, 2);
+  assert.equal(j2.quota.seconds.used, 15);
+  assert.equal(j2.quota.llm.used, 2);
+  assert.equal(s.cnt.chat, chatN);
+  assert.equal(s.cnt.tr, trN);
+});
+
+test('A4：读 Agent 重复块命中缓存——不调模型、扣句不扣秒；混合块只补新块', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const body = { dir: 'ja2zh', blocks: [{ id: '1', source: '今日はいい天気ですね。' }], stream: false, fp: 'fp-a4' };
+  const j1 = await (await handlePracticeRead(env, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j1.ok, true);
+  assert.equal(j1.degraded, false);
+  assert.equal(j1.usage.calls, 3);
+  assert.equal(j1.translation.translations[0], '译：今日はいい天気で');
+  assert.equal(j1.vocab.items[0].surface, '天気');
+  const chatN = s.cnt.chat, trN = s.cnt.tr;
+  const j2 = await (await handlePracticeRead(env, body, {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.usage.calls, 0);
+  assert.equal(j2.reading.blocks[0].reading, j1.reading.blocks[0].reading);
+  assert.equal(j2.translation.translations[0], j1.translation.translations[0]);
+  assert.equal(s.cnt.chat, chatN);
+  assert.equal(s.cnt.tr, trN);
+  const u = s.usage;
+  const day = Object.keys(u).find((k) => k.indexOf('u1|') === 0).split('|')[1];
+  assert.equal(u['u1|' + day + '|practice_sent'], 2);
+  assert.equal(u['u1|' + day + '|practice_sec'], 15);
+  assert.equal(u['u1|' + day + '|practice_call'], 3);
+  const mixed = { dir: 'ja2zh', blocks: [{ id: '1', source: '今日はいい天気ですね。' }, { id: '2', source: '明日は雨が降るでしょう。' }], stream: false, fp: 'fp-a4' };
+  const j3 = await (await handlePracticeRead(env, mixed, {}, req('/practice/read', { method: 'POST' }), 'u1', deps)).json();
+  assert.equal(j3.ok, true);
+  assert.equal(j3.usage.calls, 3);
+  assert.equal(j3.translation.translations[0], '译：今日はいい天気で');
+  assert.equal(s.cnt.chat, chatN + 2); // 读音只补第 2 块 + 生词整批
+  assert.equal(s.cnt.tr, trN + 1);     // 译文只补第 2 块
+  assert.equal(u['u1|' + day + '|practice_sent'], 4);
+  assert.equal(u['u1|' + day + '|practice_sec'], 45);
+});
+
+test('A5：prefetch=3 生成候选计秒计调用不扣句，按 id 取句扣 1 句 0 秒 0 调用', async () => {
+  const s = registerStore();
+  const env = makeEnv(s);
+  const deps = makeDeps(env, s);
+  const r1 = await handlePracticePlan(env, { level: 'N3', topic: '日常', prefetch: 3 }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j1 = await r1.json();
+  assert.equal(j1.ok, true);
+  assert.equal(j1.prefetch, true);
+  assert.equal(j1.generated, 3);
+  assert.equal(j1.candidates.length, 3);
+  const ids = j1.candidates.map((c) => c.id);
+  assert.ok(ids.every((id) => /^gen:[0-9a-f]{12}$/.test(id)));
+  assert.equal(new Set(ids).size, 3);
+  assert.equal(j1.quota.sentences.used, 0);
+  assert.equal(j1.quota.seconds.used, 45);
+  assert.equal(j1.quota.llm.used, 3);
+  const genN = s.cnt.gen;
+  const da = Object.keys(s.usage).find((k) => k.indexOf('u1|') === 0).split('|')[1];
+  const r2 = await handlePracticePlan(env, { level: 'N3', id: ids[0], session_id: 'ps_abcdefgh' }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j2 = await r2.json();
+  assert.equal(j2.ok, true);
+  assert.equal(j2.source, 'cache');
+  assert.equal(j2.cache_hit, true);
+  assert.equal(j2.sentence.id, ids[0]);
+  assert.equal(j2.sentence.ja, j1.candidates[0].ja);
+  assert.equal(j2.quota.sentences.used, 1);
+  assert.equal(j2.quota.seconds.used, 45);
+  assert.equal(j2.quota.llm.used, 3);
+  assert.equal(s.cnt.gen, genN);
+  const r3 = await handlePracticePlan(env, { level: 'N3', topic: '日常', prefetch: 3, not: ids }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);
+  const j3 = await r3.json();
+  assert.equal(j3.ok, true);
+  assert.equal(j3.generated, 3);
+  assert.equal(j3.candidates.length, 3);
+  assert.ok(j3.candidates.every((c) => ids.indexOf(c.id) < 0));
+  assert.equal(j3.quota.sentences.used, 1);
+  assert.equal(j3.quota.seconds.used, 90);
+  assert.equal(j3.quota.llm.used, 6);
+  const anonS = { anon: {}, flags: [] };
+  const anonEnv = makeEnv(anonS);
+  const anonDeps = makeDeps(anonEnv, anonS);
+  const r4 = await handlePracticePlan(anonEnv, { level: 'N3', prefetch: 3, fp: 'fp-anon' }, {}, req('/practice/plan', { method: 'POST' }), null, anonDeps);
+  const j4 = await r4.json();
+  assert.equal(j4.ok, true);
+  assert.equal(j4.prefetch, true);
+  assert.equal(j4.reason, 'anon_skip');
+  assert.equal(j4.candidates.length, 0);
+  assert.equal(j4.generated, 0);
+  assert.equal(s.cnt.gen, genN + 3);
+  assert.equal(u_sent(s, 'u1'), 1);
+  assert.equal(s.usage['u1|' + da + '|practice_sent'], 1);
+});
+
+function u_sent(s, uid) {
+  return Object.keys(s.usage).filter((k) => k.indexOf(uid + '|') === 0 && k.endsWith('|practice_sent'))
+    .reduce((n, k) => n + s.usage[k], 0);
+}
