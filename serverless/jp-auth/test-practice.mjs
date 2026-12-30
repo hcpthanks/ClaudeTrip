@@ -507,6 +507,7 @@ test('A5：prefetch=3 生成候选计秒计调用不扣句，按 id 取句扣 1 
   assert.equal(j1.quota.sentences.used, 0);
   assert.equal(j1.quota.seconds.used, 45);
   assert.equal(j1.quota.llm.used, 3);
+  assert.equal(s.cnt.gen, 3); // 每个候选只发一条提示词（不再双提示词竞速）
   const genN = s.cnt.gen;
   const da = Object.keys(s.usage).find((k) => k.indexOf('u1|') === 0).split('|')[1];
   const r2 = await handlePracticePlan(env, { level: 'N3', id: ids[0], session_id: 'ps_abcdefgh' }, {}, req('/practice/plan', { method: 'POST' }), 'u1', deps);

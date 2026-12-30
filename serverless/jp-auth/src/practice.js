@@ -5,7 +5,7 @@
    （注册·试用 30 句 + 300 秒；通票或 practice_until 有效 300 句 + 18000 秒）。
    A4 缓存：句子（ai_cache pc:sent，命中仍扣 1 句、不扣秒不记调用）、假名 / 译文 / 生词按原文 hash
    （命中不调模型、不扣秒不记调用）。
-   A5 预热：/practice/plan 带 prefetch=1..3 → 全局候选池 pc:pool + 现场生成候选；
+   A5 预热：/practice/plan 带 prefetch=1..3 → 全局候选池 pc:pool + 现场生成候选（每条单次提示词调用）；
    生成时候选计秒计调用、不扣句数，真正取句时按 id 命中缓存扣 1 句。
    SSE 首帧立即发 skeleton；JSON 回退见各 handler。 */
 
@@ -239,9 +239,26 @@ async function pickCandidates(env, deps, level, topic, want, exclude) {
   return out;
 }
 
+/* 预热候选用单条提示词生成（失败再换另一条），减少并发与成本；主出句仍走 raceGenerate。 */
+async function genOne(env, deps, level, topic) {
+  const cfg = await deps.modelFor(env, 'ai.practice', deps.defaultModel);
+  const user = '级别：' + level + '；题材：' + (topic || '日常') + '；只出一句。';
+  const sysList = [PRACTICE_SENTENCE_SYS, PRACTICE_SENTENCE_READ_SYS];
+  let lastErr = '';
+  for (let i = 0; i < sysList.length; i++) {
+    const r = await withTimeout(deps.aiChat(env, 'ai.practice', cfg, sysList[i], user, 300, [], { temperature: 0.7 }), GEN_TIMEOUT_MS);
+    if (r && r.ok) {
+      const s = parseGenJson(r.reply);
+      if (s) return { ok: true, sentence: s, calls: [{ pt: r.pt || 0, ct: r.ct || 0, model: r.model || '' }] };
+    }
+    lastErr = (r && r.error) || lastErr;
+  }
+  return { ok: false, status: 502, error: lastErr || 'AI 没有返回可用句子', calls: [] };
+}
+
 async function genCandidates(env, deps, o) {
   const gens = await Promise.all(Array.from({ length: o.need }, function () {
-    return raceGenerate(env, deps, o.level, o.topic);
+    return genOne(env, deps, o.level, o.topic);
   }));
   const cands = [];
   const ids = [];

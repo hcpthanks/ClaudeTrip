@@ -348,7 +348,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   var LS_FP = 'jp-practice-fp';
   var LS_LEVEL = 'jp-practice-level';
   var LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
-  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null, cand: [], prefBusy: false, prefHit: 0 };
+  var state = { level: 'N3', sessionId: '', sampleId: '', busy: false, sentence: null, quota: null, msg: null, audio: null, cand: [], prefBusy: false, prefWait: null, waiting: false, prefHit: 0 };
 
   function $(id) { return document.getElementById(id); }
   function uiJa() {
@@ -549,10 +549,11 @@ html.theme-dark .pr-card { box-shadow: none; }
     if (state.sentence && state.sentence.id) not.push(state.sentence.id);
     state.cand.forEach(function (c) { if (c && c.id) not.push(c.id); });
     var body = { level: level(), fp: fp(), session_id: state.sessionId || '', prefetch: need, not: not };
-    fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
+    var p = fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         state.prefBusy = false;
+        if (state.prefWait === p) state.prefWait = null;
         if (!j || !j.ok || !j.candidates || !j.candidates.length) return;
         var lv = level();
         j.candidates.forEach(function (c) {
@@ -563,22 +564,50 @@ html.theme-dark .pr-card { box-shadow: none; }
         });
         if (!state.busy) applyQuota(j.quota);
       })
-      .catch(function () { state.prefBusy = false; });
+      .catch(function () {
+        state.prefBusy = false;
+        if (state.prefWait === p) state.prefWait = null;
+      });
+    state.prefWait = p;
   }
-  function nextSentence() {
-    if (state.busy) return;
+  function takeCand() {
     var lv = level();
     for (var i = 0; i < state.cand.length; i++) {
       var c = state.cand[i];
       if (!c || !c.id || c.level !== lv) continue;
       if (state.sentence && state.sentence.id === c.id) continue;
-      state.cand.splice(i, 1);
-      state.prefHit += 1;
-      window.__prPrefetchHits = state.prefHit;
-      start({ id: c.id, fromCand: true });
-      return;
+      return { idx: i, cand: c };
     }
-    start({});
+    return null;
+  }
+  function useCand(hit) {
+    if (state.busy || !hit) return false;
+    state.cand.splice(hit.idx, 1);
+    state.prefHit += 1;
+    window.__prPrefetchHits = state.prefHit;
+    start({ id: hit.cand.id, fromCand: true });
+    return true;
+  }
+  /* 下一句：有候选直接用；预热还在路上就等它最多 2.5 秒，仍没有才请求新句。 */
+  function nextSentence() {
+    if (state.busy || state.waiting) return;
+    if (useCand(takeCand())) return;
+    var pw = state.prefWait;
+    if (!pw) { start({}); return; }
+    state.waiting = true;
+    showSkeleton(true);
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      state.waiting = false;
+      if (state.busy) return;
+      if (useCand(takeCand())) return;
+      showSkeleton(false);
+      start({});
+    }
+    pw.then(go, go);
+    setTimeout(go, 2500);
   }
 
   function parseSseChunk(acc, onEvent) {
