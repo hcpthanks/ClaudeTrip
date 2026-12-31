@@ -48,6 +48,9 @@ import {
   handlePracticePlan, handlePracticeQuota, handlePracticeRead, handlePracticeSentence
 } from './practice.js';
 import {
+  handlePracticeAttempt, handlePracticeSessionGet, handlePracticeSessionSave
+} from './practice_session.js';
+import {
   loadActiveOverrides, listOverrides, listSuggestions, addSuggestion, resolveSuggestion
 } from './reading_overrides_store.js';
 
@@ -980,6 +983,18 @@ export default {
       if (request.method === 'GET' && path === '/practice/quota') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         return await handlePracticeQuota(env, request, url, cors, uid, practiceDeps());
+      }
+      if (request.method === 'GET' && path === '/practice/session') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeSessionGet(env, request, url, cors, uid, practiceDeps());
+      }
+      if (request.method === 'POST' && path === '/practice/session') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeSessionSave(env, body, cors, request, uid, practiceDeps());
+      }
+      if (request.method === 'POST' && path === '/practice/attempt') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeAttempt(env, body, cors, request, uid, practiceDeps());
       }
       if (request.method === 'POST' && path === '/practice/plan') {
         const uid = await readToken(env, request.headers.get('Authorization'));

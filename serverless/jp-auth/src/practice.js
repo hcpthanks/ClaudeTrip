@@ -21,6 +21,7 @@ import {
   cacheReadingOf, cacheTextOf
 } from './practice_cache.js';
 import { readForSentence, handlePracticeRead } from './practice_read.js';
+import { acquireSlot, releaseSlot, SLOT_TTL_MS } from './practice_session.js';
 
 export { handlePracticeRead };
 
@@ -208,35 +209,56 @@ async function planCore(env, body, cors, request, uid, deps) {
     const open = await deps.aiBudgetOpen(env, ctx.day);
     if (!open) return { ok: false, status: 429, error: '今天的 AI 额度已满，请明天再来', reason: 'budget' };
   }
+  /* P2：真正要调模型时占一个并发槽（同用户最多 2 个）；满则排队位次 1，稍后重试。 */
+  let slot = null;
+  if (needAI && ctx.uid) {
+    const sl = await acquireSlot(env, ctx.uid, deps, now, SLOT_TTL_MS);
+    if (!sl.ok) return sl;
+    if (sl.slot) slot = sl;
+  }
+  try {
+    return await planReserved(env, ctx, deps, cors, {
+      input: input, level: level, topic: topic, item: item, cacheRow: cacheRow, forceGen: forceGen, flags: flags,
+      secUse: secUse, sessionIdIn: clip(b.session_id, 64)
+    });
+  } finally {
+    if (slot) await releaseSlot(env, ctx.uid, slot.slot, slot.token);
+  }
+}
+
+async function planReserved(env, ctx, deps, cors, o) {
   const rs = await reserveSent(env, ctx, 1, deps);
   if (!rs.ok) {
     if (rs.reason === 'db') return { ok: false, status: 503, error: '额度服务暂时不可用，请稍后再试', code: 'quota_db' };
     return { ok: false, status: 429, reason: ctx.tier === 'anon' ? 'anon_limit' : 'quota', failResp: quotaFail(ctx, rs, deps, cors).resp };
   }
-  if (secUse > 0) {
-    const rsec = await reserveSec(env, ctx, secUse, deps);
+  if (o.secUse > 0) {
+    const rsec = await reserveSec(env, ctx, o.secUse, deps);
     if (!rsec.ok) {
       await releaseSent(env, ctx, 1, deps);
       return { ok: false, status: 429, reason: 'quota', failResp: quotaFail(ctx, rsec, deps, cors).resp };
     }
   }
-  const built = await buildPlanSentence(env, deps, { item: item, cacheRow: cacheRow, input: input, level: level, topic: topic, forceGen: forceGen, flags: flags });
+  const built = await buildPlanSentence(env, deps, {
+    item: o.item, cacheRow: o.cacheRow, input: o.input, level: o.level, topic: o.topic, forceGen: o.forceGen, flags: o.flags
+  });
   if (!built.ok) {
     await releaseSent(env, ctx, 1, deps);
-    if (secUse > 0) await releaseSec(env, ctx, secUse, deps);
+    if (o.secUse > 0) await releaseSec(env, ctx, o.secUse, deps);
     return { ok: false, status: built.status || 502, error: built.error || '出句失败', reason: 'gen_failed' };
   }
   const madeCalls = !!(built.calls && built.calls.length);
-  if (secUse > 0 && !madeCalls) await releaseSec(env, ctx, secUse, deps);
+  if (o.secUse > 0 && !madeCalls) await releaseSec(env, ctx, o.secUse, deps);
   if (madeCalls) await bumpPracticeCall(env, deps, ctx, built.calls);
   const sentence = built.sentence;
-  const sessionId = await saveSession(env, ctx, clip(b.session_id, 64), sentence.id, deps);
+  const sess = await saveSession(env, ctx, o.sessionIdIn, sentence.id, deps);
   const q = await quotaView(env, ctx, deps);
   const hit = built.source === 'preset' || built.source === 'cache';
   return {
     ok: true, source: built.source, agents: ['read', 'listen', 'write', 'ask'],
-    sentence: sentence, sentence_id: sentence.id, session_id: sessionId,
-    task_prompt: TASK_PROMPT, resume_stage: '', difficulty: difficultyOf(sentence.level),
+    sentence: sentence, sentence_id: sentence.id, session_id: sess.id || '',
+    session_started_at: sess.started_at || 0,
+    task_prompt: TASK_PROMPT, resume_stage: ctx.uid ? 'await_speak' : '', difficulty: difficultyOf(sentence.level),
     expect_speed: speedOf(sentence.level), reason: built.reason,
     cache_hit: hit, promptVersion: PRACTICE_PROMPT_VERSION, quota: q
   };
@@ -317,29 +339,39 @@ export async function prefetchCore(env, body, cors, request, uid, deps) {
   let made = { cands: [], ids: [], calls: [] };
   let need = Math.min(want - have.length, room);
   if (need > 0 && !(await deps.aiBudgetOpen(env, ctx.day))) need = 0;
-  let callRsv = 0;
-  if (need > 0) {
-    const cr = await reserveCall(env, ctx, need, deps);
-    if (cr && cr.ok) callRsv = need; else need = 0;
+  let slot = null;
+  if (need > 0 && ctx.uid) {
+    const sl = await acquireSlot(env, ctx.uid, deps, Date.now(), SLOT_TTL_MS);
+    if (!sl.ok) need = 0; // 并发已满：预热让路，不排队
+    else if (sl.slot) slot = sl;
   }
-  let secRsv = 0;
-  if (need > 0) {
-    const sr = await reserveSec(env, ctx, need * SEC_PER_GEN, deps);
-    if (sr && sr.ok) secRsv = need;
-    else { need = 0; await releaseCall(env, ctx, callRsv, deps); callRsv = 0; }
-  }
-  if (need > 0) {
-    try {
-      made = await genCandidates(env, deps, { level: level, topic: topic, need: need, exclude: exclude, have: haveIds });
-    } catch (e) {
-      made = { cands: [], ids: [], calls: [] };
+  try {
+    let callRsv = 0;
+    if (need > 0) {
+      const cr = await reserveCall(env, ctx, need, deps);
+      if (cr && cr.ok) callRsv = need; else need = 0;
     }
-    const spareCall = callRsv - Math.min(callRsv, made.calls.length);
-    if (spareCall > 0) await releaseCall(env, ctx, spareCall, deps);
-    const spareSec = secRsv - Math.min(secRsv, made.cands.length);
-    if (spareSec > 0) await releaseSec(env, ctx, spareSec * SEC_PER_GEN, deps);
-    if (made.calls.length) await settleCall(env, deps, ctx, made.calls);
-    if (made.ids.length) await poolAdd(env, deps, level, topic, made.ids);
+    let secRsv = 0;
+    if (need > 0) {
+      const sr = await reserveSec(env, ctx, need * SEC_PER_GEN, deps);
+      if (sr && sr.ok) secRsv = need;
+      else { need = 0; await releaseCall(env, ctx, callRsv, deps); callRsv = 0; }
+    }
+    if (need > 0) {
+      try {
+        made = await genCandidates(env, deps, { level: level, topic: topic, need: need, exclude: exclude, have: haveIds });
+      } catch (e) {
+        made = { cands: [], ids: [], calls: [] };
+      }
+      const spareCall = callRsv - Math.min(callRsv, made.calls.length);
+      if (spareCall > 0) await releaseCall(env, ctx, spareCall, deps);
+      const spareSec = secRsv - Math.min(secRsv, made.cands.length);
+      if (spareSec > 0) await releaseSec(env, ctx, spareSec * SEC_PER_GEN, deps);
+      if (made.calls.length) await settleCall(env, deps, ctx, made.calls);
+      if (made.ids.length) await poolAdd(env, deps, level, topic, made.ids);
+    }
+  } finally {
+    if (slot) await releaseSlot(env, ctx.uid, slot.slot, slot.token);
   }
   const all = have.concat(made.cands).slice(0, want);
   const q = made.cands.length ? await quotaView(env, ctx, deps) : q0;
@@ -351,6 +383,9 @@ export async function prefetchCore(env, body, cors, request, uid, deps) {
 
 function failResponse(o, deps, cors) {
   if (o.failResp) return o.failResp;
+  if (o.status === 429 && o.reason === 'concurrency') {
+    return deps.withCors(deps.rateLimited(o.error, o.retry_after || 2, { reason: 'concurrency', position: o.position || 1 }), cors);
+  }
   if (o.status === 429) return deps.withCors(deps.rateLimited(o.error, 3600, { reason: o.reason || 'quota' }), cors);
   return deps.json({ ok: false, error: o.error || '请求失败', code: o.code || o.reason || '' }, o.status || 500, cors);
 }
@@ -391,7 +426,10 @@ export async function handlePracticeSentence(env, request, url, cors, uid, deps)
     await send('skeleton', { ok: true, stage: 'planning' });
     const out = await planCore(env, body, cors, request, uid, deps);
     if (!out.ok) {
-      await send('error', { ok: false, error: out.error || '请求失败', status: out.status || 500, reason: out.reason || '' });
+      await send('error', {
+        ok: false, error: out.error || '请求失败', status: out.status || 500, reason: out.reason || '',
+        position: out.position || 0, retry_after: out.retry_after || 0
+      });
       return;
     }
     await send('sentence', Object.assign({ ok: true }, out));

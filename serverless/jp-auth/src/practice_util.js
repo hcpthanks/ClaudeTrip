@@ -6,6 +6,9 @@
 export const LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
 export const TOPICS = ['日常', '教材', '新闻'];
 export const SEC_PER_GEN = 15;
+/* 单轮练习时长：超时只提示并保存已提交结果，不丢；下一句开新会话。 */
+export const SESSION_MS = 180000;
+export const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export function clip(v, n) {
   return String(v == null ? '' : v).trim().slice(0, n);
@@ -214,19 +217,45 @@ export async function settleCall(env, deps, ctx, calls) {
   if (typeof deps.aiAfterSpend === 'function') await deps.aiAfterSpend(env, ctx.day);
 }
 
+const SESSION_UPSERT = 'INSERT INTO practice_sessions (id, user_id, active_sentence_id, stage, resume_stage, started_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
+  + "ON CONFLICT(id) DO UPDATE SET active_sentence_id = excluded.active_sentence_id, stage = 'ready', resume_stage = 'await_speak', ended_reason = '', updated_at = excluded.updated_at "
+  + 'WHERE practice_sessions.user_id = excluded.user_id';
+
+/* 出句时登记会话：已有会话且未结束、未超 180 秒 → 沿用；已结束 / 超时 / id 属于别人 → 新开一轮。
+   返回 {id, started_at}；访客不落库，只回空 id。 */
 export async function saveSession(env, ctx, sessionId, sentenceId, deps) {
-  if (!ctx.uid) return sessionId || '';
-  let sid = /^[A-Za-z0-9_-]{8,64}$/.test(sessionId || '') ? sessionId : '';
-  if (!sid) sid = 'ps_' + (await deps.sha256Hex(ctx.uid + '|' + Date.now() + '|' + Math.random())).slice(0, 24);
   const now = Date.now();
+  if (!ctx.uid) return { id: sessionId || '', started_at: now };
+  let sid = SESSION_ID_RE.test(sessionId || '') ? sessionId : '';
+  let startAt = now;
+  if (sid) {
+    let row = null;
+    try {
+      row = await env.DB.prepare('SELECT started_at, ended_reason FROM practice_sessions WHERE id = ? AND user_id = ?')
+        .bind(sid, ctx.uid).first();
+    } catch (e) { row = null; }
+    const ended = row && String(row.ended_reason || '') !== '';
+    const over = row && now - Number(row.started_at || 0) > SESSION_MS;
+    if (ended || over) sid = '';
+    else if (row && Number(row.started_at || 0) > 0) startAt = Number(row.started_at);
+  }
+  if (!sid) {
+    sid = 'ps_' + (await deps.sha256Hex(ctx.uid + '|' + now + '|' + Math.random())).slice(0, 24);
+    startAt = now;
+  }
+  async function upsert(id, start) {
+    return await env.DB.prepare(SESSION_UPSERT).bind(id, ctx.uid, sentenceId || '', 'ready', 'await_speak', start, now).run();
+  }
   try {
-    await env.DB.prepare(
-      'INSERT INTO practice_sessions (id, user_id, active_sentence_id, stage, resume_stage, started_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
-      + "ON CONFLICT(id) DO UPDATE SET active_sentence_id = excluded.active_sentence_id, stage = 'ready', updated_at = excluded.updated_at "
-      + 'WHERE practice_sessions.user_id = excluded.user_id'
-    ).bind(sid, ctx.uid, sentenceId || '', 'ready', '', now, now).run();
+    const r = await upsert(sid, startAt);
+    if (r && r.meta && Number(r.meta.changes) === 0) {
+      /* id 被别的用户占用：换新 id 重来，避免串会话 */
+      sid = 'ps_' + (await deps.sha256Hex(ctx.uid + '|' + now + '|' + Math.random())).slice(0, 24);
+      startAt = now;
+      await upsert(sid, startAt);
+    }
   } catch (e) { /* 会话表缺失不阻断出句 */ }
-  return sid;
+  return { id: sid, started_at: startAt };
 }
 
 export function sseResponse(cors, produce) {

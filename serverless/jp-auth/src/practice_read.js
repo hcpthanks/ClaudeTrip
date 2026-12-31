@@ -14,6 +14,7 @@ import {
   cacheJsonGet, cacheJsonPut, readCacheKey, transCacheKey, vocabCacheKey,
   cacheReadingOf, cacheTextOf, cacheVocabHit
 } from './practice_cache.js';
+import { acquireSlot, releaseSlot, SLOT_TTL_MS } from './practice_session.js';
 
 const READ_TIMEOUT_MS = 8000;
 const VOCAB_TIMEOUT_MS = 6000;
@@ -321,6 +322,23 @@ function readFailText(prep) {
 }
 
 export async function handlePracticeRead(env, body, cors, request, uid, deps) {
+  /* 读 Agent 也占并发槽（同用户最多 2 个），满则 429 concurrency + 位次 */
+  let slot = null;
+  if (uid) {
+    const sl = await acquireSlot(env, uid, deps, Date.now(), SLOT_TTL_MS);
+    if (!sl.ok) {
+      return deps.withCors(deps.rateLimited(sl.error, sl.retry_after || 2, { reason: 'concurrency', position: sl.position || 1 }), cors);
+    }
+    if (sl.slot) slot = sl;
+  }
+  try {
+    return await serveRead(env, body, cors, request, uid, deps);
+  } finally {
+    if (slot) await releaseSlot(env, uid, slot.slot, slot.token);
+  }
+}
+
+async function serveRead(env, body, cors, request, uid, deps) {
   const b = body || {};
   const accept = request.headers.get('Accept') || '';
   const wantJson = b.stream === false || b.stream === '0' || accept.indexOf('application/json') >= 0;
