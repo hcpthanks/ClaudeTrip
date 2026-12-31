@@ -10,7 +10,16 @@ test('归一化：NFKC、去标点空白、片假名折叠平假名、保留长�
   assert.equal(normalizeSpeak(' 今日は、いい天気ですね！ '), '今日はいい天気ですね');
   assert.equal(normalizeSpeak('ビール'), 'びーる');
   assert.equal(normalizeSpeak('スーツ　を着る。'), 'すーつを着る');
-  assert.equal(normalizeSpeak('ＡＢＣ、１２３'), 'abc123');
+  assert.equal(normalizeSpeak('ＡＢＣ、１２３'), 'abc#');
+  assert.equal(normalizeSpeak('水を1杯ください。'), normalizeSpeak('水を一杯ください。'));
+});
+
+test('数字与汉字数词同义：1杯 vs 一杯不算替换（v2 归一化）', () => {
+  const r = scoreSpeak({ ja: '水を一杯ください。', kana: 'みずをいっぱいください', transcript: '水を1杯ください。', durationMs: 2500 });
+  assert.equal(r.basis, 'ja');
+  assert.equal(r.score, 100);
+  assert.equal(r.error_items.length, 0);
+  assert.equal(r.score_version, 2);
 });
 
 test('对齐：等长、缺字、多字、替换都能回溯出操作', () => {

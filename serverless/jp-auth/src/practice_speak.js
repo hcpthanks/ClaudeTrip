@@ -5,7 +5,7 @@
    参考选择：转写含汉字 → 对照原句 ja；转写纯假名 → 对照参考假名 kana（片假名折叠为平假名）；都没有 → script_uncertain。
    v1 权重全为 1；阈值 / 权重变更时递增 SCORE_VERSION。 */
 
-export const SCORE_VERSION = 1;
+export const SCORE_VERSION = 2;
 export const SCORE_WEIGHTS = {
   long_vowel: 1, geminate: 1, particle: 1, missing: 1, extra: 1, substitution: 1
 };
@@ -25,7 +25,9 @@ export function normalizeSpeak(s) {
     if (c >= 0x30a1 && c <= 0x30f6) out += String.fromCharCode(c - 0x60);
     else out += stripped[i];
   }
-  return out.toLowerCase();
+  out = out.toLowerCase();
+  /* 数字与汉字数词同义（ASR 会输出「1杯」或「一杯」）：都折成 #，避免同音写法被算成替换 */
+  return out.replace(/[0-9]+/g, '#').replace(/[〇一二三四五六七八九十百千万億]+/g, '#');
 }
 
 export function hasKanji(s) {

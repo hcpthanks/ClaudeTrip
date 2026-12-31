@@ -310,7 +310,7 @@ test('上传 → ASR → 打分 → 写 attempt：键路径 / 7 天到期 / prac
   assert.equal(r.j.replay, false);
   assert.equal(r.j.score.score, 100);
   assert.equal(r.j.score.low_conf, false);
-  assert.equal(r.j.score.score_version, 1);
+  assert.equal(r.j.score.score_version, 2);
   assert.equal(r.j.score.transcript, P0.kana);
   assert.equal(r.j.attempt.speak_score, 100);
   assert.equal(r.j.attempt.source, 'speak');
