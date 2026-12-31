@@ -146,6 +146,18 @@ function makeEnv(store) {
       r.audio_gone = 1; r.updated_at = a[0];
       return { meta: { changes: 1 } };
     }
+    if (sql.startsWith('UPDATE practice_attempts SET transcript = ?')) {
+      const [transcript, speak_score, error_items, low_conf, score_version, duration_ms, updated_at, aid, uid] = a;
+      const r = s.attempts[aid];
+      if (!r || r.user_id !== uid) return { meta: { changes: 0 } };
+      Object.assign(r, { transcript, speak_score, error_items, low_conf, score_version, duration_ms, updated_at });
+      return { meta: { changes: 1 } };
+    }
+    if (sql === 'DELETE FROM practice_attempts WHERE attempt_id = ?') {
+      const had = !!s.attempts[a[0]];
+      delete s.attempts[a[0]];
+      return { meta: { changes: had ? 1 : 0 } };
+    }
     throw new Error('unexpected run: ' + sql);
   }
   return {

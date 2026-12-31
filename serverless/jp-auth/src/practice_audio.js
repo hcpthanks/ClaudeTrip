@@ -24,6 +24,7 @@ export const AUDIO_TTL_MS = 7 * 24 * 3600 * 1000;
 export const RECONCILE_GRACE_MS = 3600 * 1000;
 export const AUDIO_EXT = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/mp4': 'mp4', 'audio/ogg': 'ogg' };
 const SID_RE = /^[A-Za-z0-9_:-]{1,40}$/;
+const ATTEMPT_SCORED_UPDATE = 'UPDATE practice_attempts SET transcript = ?, speak_score = ?, error_items = ?, low_conf = ?, score_version = ?, duration_ms = ?, updated_at = ? WHERE attempt_id = ? AND user_id = ?';
 
 function parseJson(s, fallback) {
   try {
@@ -182,9 +183,33 @@ export async function handlePracticeAudio(env, request, url, cors, uid, deps) {
   if (!(await deps.aiBudgetOpen(env, ctx.day))) {
     return deps.json({ ok: false, error: '今天的 AI 额度已满，请明天再来', reason: 'budget' }, 429, cors);
   }
+  /* 参考句先解析：找不到原文就不上传 */
+  const ref = await referenceSentence(env, deps, sentenceId, sessionId, ctx.uid);
+  if (!ref) return deps.json({ ok: false, code: 'bad_ref', error: '找不到这句的原文' }, 400, cors);
   const key = 'practice/' + String(ctx.day || '').split('-').join('/') + '/' + ctx.uid + '/' + aid + '.' + ext;
   try { await env.SONG_R2.put(key, request.body, { httpMetadata: { contentType: type } }); }
   catch (e) { return deps.json({ ok: false, error: '录音上传失败，再试一次' }, 502, cors); }
+  /* 先写占位行（transcript 空）：ASR 取录音 URL 时 /song-audio 要查得到行，同时占住 attempt_id 防并发 */
+  const base = await buildAudioRow(env, {
+    uid: ctx.uid, sessionId: sessionId, sentenceId: sentenceId, attemptNo: attemptNo, aid: aid, ref: ref,
+    transcript: '', durMs: clientMs, key: key, bytes: len, now: now, sc: { score: null, low_conf: false, error_items: [] }
+  });
+  const ins = await dbRun(env, ATTEMPT_INSERT, ATTEMPT_COLS.map(function (c) { return base[c]; }));
+  if (ins.err) { await deleteKey(env, key); return dbFail(deps, cors); }
+  if (ins.changes === 0) {
+    const again = await dbFirst(env, 'SELECT * FROM practice_attempts WHERE attempt_id = ?', [aid]);
+    const otherKey = !(again.row && again.row.audio_key === key);
+    if (otherKey) await deleteKey(env, key);
+    if (again.row && again.row.audio_key && again.row.transcript) {
+      return deps.json(await practiceAudioOut(env, again.row, sessionBrief(sqRow), expired, true, now), 200, cors);
+    }
+    return deps.json({ ok: false, code: 'attempt_exists', error: '这一次正在处理或已经记过了，稍后再看' }, 409, cors);
+  }
+  /* 占位行写入后：失败 / 放弃一律删对象 + 删行，不留坏记录 */
+  async function dropPlaceholder() {
+    await deleteKey(env, key);
+    await dbRun(env, 'DELETE FROM practice_attempts WHERE attempt_id = ?', [aid]);
+  }
   const audioUrl = await signedMediaUrl(env, request, key, 600);
   let asr = null;
   try { asr = await deps.asrSync(env, audioUrl, key); } catch (e) { asr = null; }
@@ -192,12 +217,12 @@ export async function handlePracticeAudio(env, request, url, cors, uid, deps) {
   const asrMs = Math.round(Number(asr && asr.durationMs) || 0);
   const durMs = asrMs > 0 ? asrMs : clientMs;
   if (durMs > AUDIO_MAX_MS) {
-    await deleteKey(env, key);
+    await dropPlaceholder();
     return deps.json({ ok: false, code: 'too_long', error: '单次录音最多 60 秒' }, 400, cors);
   }
   const transcript = clip(asr && asr.text, 500);
   if (!transcript) {
-    await deleteKey(env, key);
+    await dropPlaceholder();
     return deps.json({ ok: false, code: 'asr_failed', error: '没有识别到声音，再录一次试试' }, 502, cors);
   }
   /* ASR 已经调用并计费：按服务端时长记 practice_asr（之后无论写行成败都如实记账） */
@@ -210,34 +235,24 @@ export async function handlePracticeAudio(env, request, url, cors, uid, deps) {
   const sec = Math.max(1, Math.ceil(durMs / 1000));
   const rs = await reserveSec(env, ctx, sec, deps);
   if (!rs.ok) {
-    await deleteKey(env, key);
+    await dropPlaceholder();
     if (rs.reason === 'db') return deps.json({ ok: false, error: '额度服务暂时不可用，请稍后再试', code: 'quota_db' }, 503, cors);
     return quotaFail(ctx, rs, deps, cors).resp;
   }
-  const ref = await referenceSentence(env, deps, sentenceId, sessionId, ctx.uid);
-  if (!ref) {
-    await deleteKey(env, key);
-    await releaseSec(env, ctx, sec, deps);
-    return deps.json({ ok: false, code: 'bad_ref', error: '找不到这句的原文' }, 400, cors);
-  }
   const sc = scoreSpeak({ ja: ref.ja, kana: ref.kana, transcript: transcript, durationMs: durMs });
-  const row = await buildAudioRow(env, {
-    uid: ctx.uid, sessionId: sessionId, sentenceId: sentenceId, attemptNo: attemptNo, aid: aid, ref: ref,
-    transcript: transcript, durMs: durMs, key: key, bytes: len, now: now, sc: sc
-  });
-  const ins = await dbRun(env, ATTEMPT_INSERT, ATTEMPT_COLS.map(function (c) { return row[c]; }));
-  if (ins.err) { await deleteKey(env, key); await releaseSec(env, ctx, sec, deps); return dbFail(deps, cors); }
-  if (ins.changes === 0) {
-    /* 并发同 attempt_no：别人先写了。退秒数；对象只留赢家那份，我们这份若 key 不同就删掉 */
+  const upd = await dbRun(env, ATTEMPT_SCORED_UPDATE, [
+    transcript, sc.score == null ? null : sc.score, JSON.stringify(sc.error_items || []), sc.low_conf ? 1 : 0,
+    SCORE_VERSION, durMs, now, aid, ctx.uid
+  ]);
+  if (upd.err) {
     await releaseSec(env, ctx, sec, deps);
-    const again = await dbFirst(env, 'SELECT * FROM practice_attempts WHERE attempt_id = ?', [aid]);
-    if (again.row) {
-      if (again.row.audio_key !== key) await deleteKey(env, key);
-      if (again.row.audio_key) return deps.json(await practiceAudioOut(env, again.row, sessionBrief(sqRow), expired, true, now), 200, cors);
-    }
-    await deleteKey(env, key);
-    return deps.json({ ok: false, code: 'attempt_exists', error: '这一次已经记过了，重录一遍再试' }, 409, cors);
+    await dropPlaceholder();
+    return dbFail(deps, cors);
   }
+  const row = Object.assign({}, base, {
+    transcript: transcript, speak_score: sc.score == null ? null : sc.score, error_items: JSON.stringify(sc.error_items || []),
+    low_conf: sc.low_conf ? 1 : 0, score_version: SCORE_VERSION, duration_ms: durMs, updated_at: now
+  });
   const after = await bumpSessionAfterAttempt(env, ctx.uid, sqRow, sentenceId, aid, attemptNo, now, expired);
   return deps.json(await practiceAudioOut(env, row, after.session, expired, false, now), 200, cors);
 }
