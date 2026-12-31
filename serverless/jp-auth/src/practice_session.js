@@ -12,6 +12,7 @@
 import PRESET from './preset_60.json' with { type: 'json' };
 import { clip, ctxOf, gateFlags, SESSION_MS, SESSION_ID_RE } from './practice_util.js';
 import { sentenceGet } from './practice_cache.js';
+import { signedPracticeAudioPath, PRACTICE_AUDIO_SIGN_TTL_SEC } from './ingest_ext.js';
 
 export const STAGES = [
   'idle', 'planning', 'generating', 'retry', 'ready', 'scoring', 'await_writing', 'grading', 'reported',
@@ -49,7 +50,7 @@ export function stageTimeout(stage) {
   return STAGE_TIMEOUTS[String(stage || '')] || 0;
 }
 
-function publicSentence(it) {
+export function publicSentence(it) {
   return {
     id: it.id, level: it.level, topic: it.topic, ja: it.ja, kana: it.kana, zh: it.zh,
     terms: it.terms || {}, audio: it.audio || '', audio_key: it.audio_key || ''
@@ -61,7 +62,7 @@ function presetById(id) {
   return items.find(function (x) { return x.id === id; }) || null;
 }
 
-async function resolveSentence(env, deps, id) {
+export async function resolveSentence(env, deps, id) {
   if (!id || !SID_RE.test(String(id))) return null;
   const hit = presetById(id);
   if (hit) return publicSentence(hit);
@@ -96,7 +97,7 @@ function parseSession(row) {
 
 function numOrNull(v) { return v == null || v === '' ? null : Number(v); }
 
-function publicAttempt(row) {
+export function publicAttempt(row) {
   return {
     attempt_id: row.attempt_id, session_id: row.session_id, sentence_id: row.sentence_id,
     attempt_no: Number(row.attempt_no) || 1, source: row.source || '',
@@ -105,7 +106,41 @@ function publicAttempt(row) {
     combined_score: numOrNull(row.combined_score), transcript: row.transcript || '',
     input_text: row.input_text || '', error_items: parseJson(row.error_items, []),
     stage: row.stage || 'reported', duration_ms: Number(row.duration_ms) || 0,
+    score_version: Number(row.score_version) || 0, low_conf: !!Number(row.low_conf),
+    audio_expire_at: Number(row.audio_expire_at) || 0, audio_gone: !!Number(row.audio_gone),
+    has_audio: !!row.audio_key,
     created_at: Number(row.created_at) || 0
+  };
+}
+
+/* 句 id 是否属于该会话：当前句 / 队列内 / 本会话已有 attempt */
+export async function sentenceBelongsToSession(env, sqRow, sentenceId) {
+  if (!sqRow.active_sentence_id || sqRow.active_sentence_id === sentenceId) return true;
+  const q = parseJson(sqRow.sentence_queue, []);
+  if (Array.isArray(q) && q.indexOf(sentenceId) >= 0) return true;
+  const past = await dbFirst(env, 'SELECT attempt_id FROM practice_attempts WHERE session_id = ? AND sentence_id = ? LIMIT 1', [sqRow.id, sentenceId]);
+  return !!past.row;
+}
+
+/* 提交一次作答后更新会话：只有当前句才推进 stage / active_sentence_id；旧句（离线补交）只更新 scores */
+export async function bumpSessionAfterAttempt(env, uid, sqRow, sentenceId, aid, attemptNo, now, expired) {
+  const isCurrent = !sqRow.active_sentence_id || sqRow.active_sentence_id === sentenceId;
+  const cq = await dbFirst(env, 'SELECT COUNT(*) AS n FROM practice_attempts WHERE session_id = ? AND user_id = ?', [sqRow.id, uid]);
+  const count = Number((cq.row && cq.row.n) || 1);
+  const scores = { count: count, last: { attempt_id: aid, sentence_id: sentenceId, attempt_no: attemptNo, created_at: now } };
+  if (isCurrent) {
+    await dbRun(env, SESSION_ATTEMPT_UPDATE, [sentenceId, JSON.stringify(scores), now, expired ? 1 : 0, sqRow.id, uid]);
+  } else {
+    await dbRun(env, 'UPDATE practice_sessions SET scores = ?, updated_at = ? WHERE id = ? AND user_id = ?', [JSON.stringify(scores), now, sqRow.id, uid]);
+  }
+  return {
+    scores: scores, isCurrent: isCurrent,
+    session: {
+      id: sqRow.id, stage: isCurrent ? 'reported' : (sqRow.stage || ''),
+      resume_stage: isCurrent ? '' : (sqRow.resume_stage || ''),
+      active_sentence_id: isCurrent ? sentenceId : (sqRow.active_sentence_id || ''),
+      started_at: Number(sqRow.started_at) || 0, scores: scores
+    }
   };
 }
 
@@ -293,7 +328,16 @@ export async function handlePracticeSessionGet(env, request, url, cors, uid, dep
   const at = await dbAll(env, 'SELECT * FROM practice_attempts WHERE session_id = ? AND user_id = ? ORDER BY created_at ASC, attempt_no ASC LIMIT 100', [session.id, uid]);
   if (at.err) return dbFail(deps, cors);
   const rawRows = at.rows || [];
-  const attempts = rawRows.map(publicAttempt);
+  const attempts = [];
+  for (const r of rawRows) {
+    const a = publicAttempt(r);
+    const gone = a.audio_gone || (a.audio_expire_at > 0 && a.audio_expire_at <= Date.now());
+    a.audio_gone = gone;
+    a.audio_path = (r.audio_key && !gone)
+      ? await signedPracticeAudioPath(String(env.AUTH_SECRET || ''), r.audio_key, uid, PRACTICE_AUDIO_SIGN_TTL_SEC)
+      : '';
+    attempts.push(a);
+  }
   let sentence = await resolveSentence(env, deps, session.active_sentence_id);
   if (!sentence) {
     for (let i = rawRows.length - 1; i >= 0 && !sentence; i--) {
@@ -309,13 +353,13 @@ export async function handlePracticeSessionGet(env, request, url, cors, uid, dep
 
 /* ---------- attempt（写即保存 + 幂等） ---------- */
 
-const ATTEMPT_COLS = [
+export const ATTEMPT_COLS = [
   'attempt_id', 'user_id', 'session_id', 'sentence_id', 'sentence_json', 'attempt_no', 'source',
   'text', 'reading', 'translation', 'speak_score', 'write_score', 'combined_score', 'transcript',
   'input_text', 'error_items', 'stage', 'duration_ms', 'audio_key', 'audio_bytes', 'audio_expire_at',
-  'audio_gone', 'created_at', 'updated_at'
+  'audio_gone', 'score_version', 'low_conf', 'created_at', 'updated_at'
 ];
-const ATTEMPT_INSERT = 'INSERT INTO practice_attempts (' + ATTEMPT_COLS.join(', ') + ') VALUES ('
+export const ATTEMPT_INSERT = 'INSERT INTO practice_attempts (' + ATTEMPT_COLS.join(', ') + ') VALUES ('
   + ATTEMPT_COLS.map(function () { return '?'; }).join(', ') + ') ON CONFLICT(attempt_id) DO NOTHING';
 
 export async function attemptIdFor(deps, uid, sessionId, sentenceId, attemptNo) {
@@ -352,7 +396,7 @@ async function buildAttemptRow(env, deps, b, uid, sessionId, sentenceId, attempt
     speak_score: null, write_score: null, combined_score: null,
     transcript: '', input_text: clip(write.input_text, 500), error_items: '[]',
     stage: 'reported', duration_ms: dur,
-    audio_key: '', audio_bytes: 0, audio_expire_at: 0, audio_gone: 0,
+    audio_key: '', audio_bytes: 0, audio_expire_at: 0, audio_gone: 0, score_version: 0, low_conf: 0,
     created_at: now, updated_at: now
   };
 }
@@ -381,17 +425,9 @@ export async function handlePracticeAttempt(env, body, cors, request, uid, deps)
   if (sq.err) return dbFail(deps, cors);
   if (!sq.row) return deps.json({ ok: false, error: '会话不存在，请重新开始练习', code: 'session_not_found' }, 404, cors);
   const sqRow = sq.row;
-  const isCurrent = !sqRow.active_sentence_id || sqRow.active_sentence_id === sentenceId;
-  let known = isCurrent;
-  if (!known) {
-    const q = parseJson(sqRow.sentence_queue, []);
-    known = Array.isArray(q) && q.indexOf(sentenceId) >= 0;
+  if (!(await sentenceBelongsToSession(env, sqRow, sentenceId))) {
+    return deps.json({ ok: false, error: '这句不属于当前会话', code: 'sentence_not_in_session' }, 400, cors);
   }
-  if (!known) {
-    const past = await dbFirst(env, 'SELECT attempt_id FROM practice_attempts WHERE session_id = ? AND sentence_id = ? LIMIT 1', [sessionId, sentenceId]);
-    known = !!past.row;
-  }
-  if (!known) return deps.json({ ok: false, error: '这句不属于当前会话', code: 'sentence_not_in_session' }, 400, cors);
   const aid = await attemptIdFor(deps, ctx.uid, sessionId, sentenceId, attemptNo);
   const expired = now - Number(sqRow.started_at || 0) > SESSION_MS;
   const ex = await dbFirst(env, 'SELECT * FROM practice_attempts WHERE attempt_id = ?', [aid]);
@@ -415,22 +451,9 @@ export async function handlePracticeAttempt(env, body, cors, request, uid, deps)
       return deps.json({ ok: true, saved: true, replay: true, duplicate: true, attempt: publicAttempt(again.row), expired: expired }, 200, cors);
     }
   }
-  const cq = await dbFirst(env, 'SELECT COUNT(*) AS n FROM practice_attempts WHERE session_id = ? AND user_id = ?', [sessionId, ctx.uid]);
-  const count = Number((cq.row && cq.row.n) || 1);
-  const scores = { count: count, last: { attempt_id: aid, sentence_id: sentenceId, attempt_no: attemptNo, created_at: now } };
-  /* 只有提交当前句才推进会话阶段；离线补交旧句只更新分数摘要，不把 active_sentence_id 拉回去 */
-  if (isCurrent) {
-    await dbRun(env, SESSION_ATTEMPT_UPDATE, [sentenceId, JSON.stringify(scores), now, expired ? 1 : 0, sessionId, ctx.uid]);
-  } else {
-    await dbRun(env, 'UPDATE practice_sessions SET scores = ?, updated_at = ? WHERE id = ? AND user_id = ?', [JSON.stringify(scores), now, sessionId, ctx.uid]);
-  }
+  const after = await bumpSessionAfterAttempt(env, ctx.uid, sqRow, sentenceId, aid, attemptNo, now, expired);
   return deps.json({
     ok: true, saved: true, replay: false, duplicate: false, attempt: publicAttempt(row), expired: expired,
-    session: {
-      id: sessionId, stage: isCurrent ? 'reported' : (sqRow.stage || ''),
-      resume_stage: isCurrent ? '' : (sqRow.resume_stage || ''),
-      active_sentence_id: isCurrent ? sentenceId : (sqRow.active_sentence_id || ''),
-      started_at: Number(sqRow.started_at) || 0, scores: scores
-    }
+    session: after.session
   }, 200, cors);
 }

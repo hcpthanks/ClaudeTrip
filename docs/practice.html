@@ -60,6 +60,18 @@ html[lang="zh-CN"] { --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC
 .pr-tl-ja { font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", "MS Mincho", var(--serif); word-break: break-word; }
 .pr-tl-in { color: var(--ink-soft); word-break: break-word; }
 .pr-tl-meta { color: var(--muted); font-size: 14px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.pr-speak { margin: 14px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.pr-sp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pr-sp-score { font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--ink); }
+.pr-sp-tag { font-size: 14px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 8px; line-height: 1.6; }
+.pr-sp-text { margin: 0 0 6px; font-size: 15px; line-height: 1.7; color: var(--ink-soft); word-break: break-word; }
+.pr-sp-text:empty { display: none; }
+.pr-sp-errs { margin: 0 0 6px; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
+.pr-sp-errs:empty { display: none; }
+.pr-sp-note { margin: 0 0 8px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.pr-sp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-sp-acts .pr-btn { padding: 8px 14px; }
+#prRec.is-rec { background: var(--accent); border-color: var(--accent); color: #fff; }
 .pr-skel { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
 .pr-skel i { display: block; height: 16px; border-radius: 8px; background: var(--line);
   animation: pr-pulse 1.2s ease-in-out infinite; }
@@ -363,6 +375,20 @@ html.theme-dark .pr-card { box-shadow: none; }
         <p class="pr-zh" id="prZh"></p>
         <div class="pr-terms" id="prTerms"></div>
       </div>
+      <div class="pr-speak" id="prSpeak" hidden>
+        <div class="pr-sp-head">
+          <span class="pr-sp-score" id="prSpScore"></span>
+          <span class="pr-sp-tag" id="prSpTag" hidden></span>
+        </div>
+        <p class="pr-sp-text" id="prSpText" lang="ja"></p>
+        <ul class="pr-sp-errs" id="prSpErrs"></ul>
+        <p class="pr-sp-note" id="prSpNote" hidden></p>
+        <div class="pr-sp-acts">
+          <button type="button" class="pr-btn" id="prSpPlay" hidden data-zh="听自己的录音" data-ja="自分の録音を聞く">听自己的录音</button>
+          <button type="button" class="pr-btn ghost" id="prSpDel" hidden data-zh="删掉录音" data-ja="録音を消す">删掉录音</button>
+          <button type="button" class="pr-btn ghost" id="prSpClose" data-zh="收起" data-ja="閉じる">收起</button>
+        </div>
+      </div>
       <div class="pr-write" id="prWrite" hidden>
         <label class="pr-wlabel" for="prInput" data-zh="默写这一句" data-ja="この文を書く">默写这一句</label>
         <textarea id="prInput" rows="2" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" lang="ja" placeholder="凭记忆写一遍，假名或汉字都可以" data-zh-placeholder="凭记忆写一遍，假名或汉字都可以" data-ja-placeholder="思い出して書いてみる（かな・漢字どちらでも）"></textarea>
@@ -375,11 +401,12 @@ html.theme-dark .pr-card { box-shadow: none; }
       <p class="pr-msg" id="prMsg" role="status"></p>
       <div class="pr-ctrl">
         <button type="button" class="pr-btn" id="prAudio" disabled data-zh="再听一遍 R" data-ja="もう一度 R">再听一遍 R</button>
+        <button type="button" class="pr-btn" id="prRec" hidden data-zh="跟读录音 S" data-ja="音読を録音 S">跟读录音 S</button>
         <button type="button" class="pr-btn" id="prWriteBtn" hidden data-zh="开始默写 W" data-ja="書き取り W">开始默写 W</button>
         <button type="button" class="pr-btn pri" id="prNext" data-zh="下一句 N" data-ja="次の文 N">下一句 N</button>
         <a class="pr-btn" id="prLogin" href="./login.html?next=./practice.html" hidden data-zh="去登录 →" data-ja="ログインへ →">去登录 →</a>
       </div>
-      <p class="pr-hint"><span data-zh>Enter 开始 / 提交 / 下一句 · W 默写 · N 下一句 · R 重听 · 空格 朗读 · 未登录每天 3 句，登录后 30 句</span><span data-ja>Enter 開始・提出・次の文 · W 書き取り · N 次の文 · R 聞き直す · 空白 再生 · 未ログインは 1 日 3 文、ログインで 30 文</span></p>
+      <p class="pr-hint"><span data-zh>Enter 开始 / 提交 / 下一句 · S 录音 · W 默写 · N 下一句 · R 重听 · 空格 朗读 · 未登录每天 3 句，登录后 30 句</span><span data-ja>Enter 開始・提出・次の文 · S 録音 · W 書き取り · N 次の文 · R 聞き直す · 空白 再生 · 未ログインは 1 日 3 文、ログインで 30 文</span></p>
     </div>
   </section>
   <section class="pr-timeline" id="prTimeline" hidden aria-label="本轮记录" data-zh-aria-label="本轮记录" data-ja-aria-label="今回の記録">
@@ -890,7 +917,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   window.PRPage = {
     state: state, $: $, L: L, uiJa: uiJa, token: token, authHeaders: authHeaders, fp: fp, level: level,
     setMsg: setMsg, applyQuota: applyQuota, renderSentence: renderSentence, showStage: showStage,
-    showSkeleton: showSkeleton, markPill: markPill, replay: replay
+    showSkeleton: showSkeleton, markPill: markPill, replay: replay, showLoginLink: showLoginLink
   };
 
   function init() {
@@ -973,6 +1000,7 @@ html.theme-dark .pr-card { box-shadow: none; }
       }, tmo);
     }
     paintControls();
+    if (window.PRRec && PRRec.onStage) PRRec.onStage(name);
     if (name === 'ready' || name === 'await_writing' || name === 'reported') saveSnapshot(null, true);
   }
   function setReport(zh, ja) {
@@ -1009,7 +1037,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   }
   function paintControls() {
     var wb = $('prWriteBtn');
-    if (wb) wb.hidden = !(S.stage === 'ready' && state.sentence && state.sentence.ja);
+    if (wb) wb.hidden = !((S.stage === 'ready' || S.stage === 'reported') && state.sentence && state.sentence.ja);
     var wr = $('prWrite');
     if (wr) wr.hidden = !S.writeOpen;
     var sb = $('prSubmit');
@@ -1028,6 +1056,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     paintResume();
     S.writeOpen = false; S.submitting = false; state.draft = '';
     var inp = $('prInput'); if (inp) inp.value = '';
+    if (window.PRRec && PRRec.resetForSentence) PRRec.resetForSentence();
     setReport('');
     setStage('planning');
     if (!S.startedAt) startClock(Date.now());
@@ -1044,6 +1073,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     if (S.sel && S.round.indexOf(S.sel) < 0) S.round.push(S.sel);
     S.writeOpen = false; S.submitting = false; state.draft = '';
     var inp = $('prInput'); if (inp) inp.value = '';
+    if (window.PRRec && PRRec.resetForSentence) PRRec.resetForSentence();
     setReport('');
     if (data.session_started_at) startClock(data.session_started_at);
     else if (!S.startedAt) startClock(Date.now());
@@ -1063,8 +1093,8 @@ html.theme-dark .pr-card { box-shadow: none; }
 
   function openWriting() {
     if (!state.sentence || !state.sentence.ja) return;
-    if (S.stage !== 'ready' && S.stage !== 'await_writing') return;
-    if (S.stage === 'await_writing') { onEnter(); return; }
+    if (S.stage !== 'ready' && S.stage !== 'await_writing' && S.stage !== 'reported') return;
+    if (S.stage === 'await_writing' || S.stage === 'grading') { onEnter(); return; }
     S.writeOpen = true;
     S.typingSince = Date.now();
     S.submitting = false;
@@ -1072,6 +1102,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     var inp = $('prInput');
     if (inp) { inp.value = state.draft || ''; try { inp.focus(); } catch (e) { /* 忽略 */ } }
     P.setMsg('', '', '');
+    if (window.PRRec && PRRec.resetForSentence) PRRec.resetForSentence();
     setStage('await_writing');
   }
   function nextAttemptNo(sentenceId) {
@@ -1349,6 +1380,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     P.showStage(true);
     P.showSkeleton(false);
     P.renderSentence(sent, { source: 'resume', task_prompt: '', resume: true });
+    if (window.PRRec && PRRec.resetForSentence) PRRec.resetForSentence();
     setReport(s.resume_stage === 'await_writing' ? L('上次写到一半，还没提交。', '前回の書き取りは未提出です。') : '');
     paintTimeline();
     if (s.stage === 'await_writing' || s.resume_stage === 'await_writing') {
@@ -1362,6 +1394,12 @@ html.theme-dark .pr-card { box-shadow: none; }
       paintControls();
       var last = S.attempts[S.attempts.length - 1];
       setReport(L('上次已提交 · 第 ' + ((last && last.attempt_no) || 1) + ' 次默写', '前回は提出済み · ' + ((last && last.attempt_no) || 1) + ' 回目'));
+      if (last && last.speak_score != null && window.PRRec && PRRec.showCard) {
+        PRRec.showCard({
+          score: { score: last.speak_score, score_version: last.score_version || 1, low_conf: !!last.low_conf, transcript: last.transcript || '', error_items: last.error_items || [], duration_ms: last.duration_ms || 0 },
+          attempt: last, audio_url: last.audio_path || ''
+        });
+      }
     } else {
       setStage('ready');
       paintControls();
@@ -1415,6 +1453,12 @@ html.theme-dark .pr-card { box-shadow: none; }
     paintControls();
     if (S.report) { var el = $('prReport'); if (el) el.textContent = L(S.report.zh, S.report.ja); }
     tick();
+    if (window.PRRec && PRRec.refreshLang) PRRec.refreshLang();
+  }
+  function addServerAttempt(a) {
+    addAttempt(a);
+    paintTimeline();
+    saveSnapshot(null, true);
   }
   function bind() {
     var sub = $('prSubmit'); if (sub) sub.addEventListener('click', submitAttempt);
@@ -1451,7 +1495,279 @@ html.theme-dark .pr-card { box-shadow: none; }
     init: init, onStart: onStart, onSentence: onSentence, onEnter: onEnter,
     onRetry: onRetry, onFailed: onFailed,
     refreshLang: refreshLang, openWriting: openWriting, submitAttempt: submitAttempt,
-    resume: resume, flushPending: flushPending, _state: S
+    resume: resume, flushPending: flushPending, addServerAttempt: addServerAttempt,
+    nextAttemptNo: nextAttemptNo, setReport: setReport, onStage: setStage, _state: S
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+/* P3 练习页：跟读录音（MediaRecorder，≤60 秒）→ POST /practice/audio → 分数卡（分数 / 转写 / 错误项 / 回放 / 删除）。
+   配合 window.PRPage（页面桥）与 window.PRSession（会话层）。访客不录音；录音 7 天到期。 */
+(function () {
+  'use strict';
+  var P = window.PRPage;
+  if (!P) return;
+  var $ = P.$, L = P.L, state = P.state;
+  var API = 'https://api.hcpthanks.ccwu.cc';
+  var MAX_MS = 60000;
+  var R = { stream: null, rec: null, chunks: [], startedAt: 0, timer: null, busy: false, starting: false,
+    card: null, audio: null, epoch: 0, ctrl: null };
+
+  function mmss(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    var m = Math.floor(t / 60), s = t % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function pickMime() {
+    try {
+      var MR = window.MediaRecorder;
+      if (MR && MR.isTypeSupported && MR.isTypeSupported('audio/webm;codecs=opus')) return { mime: 'audio/webm;codecs=opus', type: 'audio/webm' };
+      if (MR && MR.isTypeSupported && MR.isTypeSupported('audio/mp4')) return { mime: 'audio/mp4', type: 'audio/mp4' };
+      if (MR && MR.isTypeSupported && MR.isTypeSupported('audio/ogg;codecs=opus')) return { mime: 'audio/ogg;codecs=opus', type: 'audio/ogg' };
+    } catch (e) { /* 回落默认 */ }
+    return { mime: '', type: 'audio/webm' };
+  }
+  function supported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
+  function recording() { return !!(R.rec && R.rec.state === 'recording'); }
+  function paint() {
+    var btn = $('prRec');
+    if (!btn) return;
+    var s = state.sentence || {};
+    var st = window.PRSession ? PRSession._state.stage : '';
+    var show = !!(s.ja) && (st === 'ready' || st === 'reported' || st === 'scoring');
+    btn.hidden = !show;
+    if (recording()) {
+      btn.textContent = L('停止 ' + mmss(Date.now() - R.startedAt), '停止 ' + mmss(Date.now() - R.startedAt));
+      btn.classList.add('is-rec');
+      btn.disabled = false;
+    } else {
+      btn.classList.remove('is-rec');
+      btn.textContent = R.busy ? L('识别打分中…', '採点中…') : L('跟读录音 S', '音読を録音 S');
+      btn.disabled = !!R.busy;
+    }
+  }
+  function stopTracks() {
+    try { if (R.stream) R.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* 忽略 */ }
+    R.stream = null;
+  }
+  function startRec() {
+    if (R.busy || R.starting || recording()) return;
+    if (!P.token()) {
+      P.setMsg('登录后才能录音打分，录音保留 7 天', 'ログインすると録音できます。録音は 7 日保存します', 'login');
+      if (P.showLoginLink) P.showLoginLink(true);
+      return;
+    }
+    if (!state.sessionId) { P.setMsg('先开始一句再录音', 'まず一文始めてから録音してください', 'err'); return; }
+    if (!supported()) { P.setMsg('这个浏览器不能录音，换 Edge / Chrome / Safari 试试', 'このブラウザは録音に対応していません', 'err'); return; }
+    R.starting = true;
+    var opts = pickMime();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      R.starting = false;
+      /* 连点 / 连按 S：前一个流已经起来了就把新流关掉，不覆盖正在录的 MediaRecorder */
+      if (R.rec || R.stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* 忽略 */ }
+        return;
+      }
+      R.stream = stream;
+      R.chunks = [];
+      var rec;
+      try { rec = opts.mime ? new MediaRecorder(stream, { mimeType: opts.mime }) : new MediaRecorder(stream); }
+      catch (e) { rec = new MediaRecorder(stream); }
+      R.rec = rec;
+      R.startedAt = Date.now();
+      rec.ondataavailable = function (ev) { if (ev && ev.data && ev.data.size) R.chunks.push(ev.data); };
+      rec.onstop = function () { onStop(opts); };
+      rec.start();
+      P.setMsg('', '', '');
+      paint();
+      if (R.timer) clearInterval(R.timer);
+      R.timer = setInterval(function () {
+        if (!recording()) return;
+        if (Date.now() - R.startedAt >= MAX_MS) { stopRec(); return; }
+        paint();
+      }, 250);
+    }, function () {
+      R.starting = false;
+      P.setMsg('没拿到麦克风权限，请在浏览器地址栏允许麦克风后再试', 'マイクの許可がありません。許可してからもう一度', 'err');
+    });
+  }
+  function stopRec() {
+    if (!recording()) return;
+    try { R.rec.stop(); } catch (e) { /* 忽略 */ }
+  }
+  function toggleRec() { if (R.starting) return; if (recording()) stopRec(); else startRec(); }
+  function onStop(opts) {
+    if (R.timer) { clearInterval(R.timer); R.timer = null; }
+    var durMs = Math.min(MAX_MS, Math.max(0, Date.now() - R.startedAt));
+    var blob = null;
+    try { blob = new Blob(R.chunks, { type: opts.type }); } catch (e) { blob = null; }
+    R.chunks = [];
+    stopTracks();
+    R.rec = null;
+    paint();
+    if (!blob || !blob.size) { P.setMsg('没有录到声音，再录一次', '音が録れませんでした。もう一度', 'err'); return; }
+    upload(blob, opts, durMs);
+  }
+  function upload(blob, opts, durMs) {
+    R.busy = true;
+    if (window.PRSession && PRSession.onStage) PRSession.onStage('scoring');
+    paint();
+    var ep = R.epoch;
+    var s = state.sentence || {};
+    var attemptNo = window.PRSession ? PRSession.nextAttemptNo(s.id) : 1;
+    var qs = 'session_id=' + encodeURIComponent(state.sessionId || '') + '&sentence_id=' + encodeURIComponent(s.id || '')
+      + '&attempt_no=' + attemptNo + '&duration_ms=' + durMs;
+    var headers = P.authHeaders(false);
+    headers['Content-Type'] = opts.type;
+    var ctrl = window.AbortController ? new AbortController() : null;
+    R.ctrl = ctrl;
+    fetch(API + '/practice/audio?' + qs, { method: 'POST', headers: headers, body: blob, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        return r.json().then(function (j) { return { status: r.status, j: j }; }, function () { return { status: r.status, j: null }; });
+      })
+      .then(function (x) {
+        /* 上传期间已经换句 / 重新开始：结果作废，不把旧分数卡贴到新句上（服务端已保存的仍在记录里） */
+        if (ep !== R.epoch) return;
+        R.busy = false;
+        R.ctrl = null;
+        if (x.j && x.j.ok) {
+          if (window.PRSession && PRSession.addServerAttempt) PRSession.addServerAttempt(x.j.attempt);
+          if (window.PRSession && PRSession.onStage) PRSession.onStage('reported');
+          showCard(x.j);
+          if (window.PRSession && PRSession.setReport) {
+            var sc = (x.j.score && x.j.score.score != null) ? x.j.score.score + (x.j.score.low_conf ? L(' 分（仅供参考）', ' 点（参考値）') : L(' 分', ' 点')) : L('完成', '完了');
+            PRSession.setReport(L('已保存 · 跟读 ' + sc, '保存 · 音読 ' + sc));
+          }
+          P.setMsg('', '', '');
+          paint();
+          return;
+        }
+        if (window.PRSession && PRSession.onStage) PRSession.onStage('ready');
+        var code = (x.j && x.j.code) || '';
+        var msg = (x.j && x.j.error) || ((x.status === 401) ? '登录已过期，请重新登录' : '这次没有打上分，再录一次试试');
+        var ja = code === 'too_long' ? '録音は 60 秒までです' : '採点できませんでした。もう一度録音してみてください';
+        P.setMsg(msg, ja, 'err');
+        paint();
+      }, function () {
+        if (ep !== R.epoch) return;
+        R.busy = false;
+        R.ctrl = null;
+        if (window.PRSession && PRSession.onStage) PRSession.onStage('ready');
+        P.setMsg('网络不太好，这次录音没有传上去，再录一次', '通信が不安定でした。もう一度録音してください', 'net');
+        paint();
+      });
+  }
+  function showCard(res) {
+    R.card = res;
+    var box = $('prSpeak');
+    if (!box) return;
+    box.hidden = false;
+    var sc = res.score || {};
+    var score = sc.score;
+    $('prSpScore').textContent = score == null ? L('没打上分', '採点なし') : L('跟读 ' + score + ' 分', '音読 ' + score + ' 点');
+    var tag = $('prSpTag');
+    tag.textContent = sc.low_conf ? L('仅供参考', '参考値') : '';
+    tag.hidden = !sc.low_conf;
+    $('prSpText').textContent = sc.transcript ? L('识别到的：', '認識結果：') + sc.transcript : '';
+    var ul = $('prSpErrs');
+    ul.textContent = '';
+    (sc.error_items || []).forEach(function (it) {
+      var li = document.createElement('li');
+      li.className = 'pr-sp-err';
+      li.textContent = it.hint || (it.type + ' ' + (it.expected || '') + '→' + (it.actual || ''));
+      ul.appendChild(li);
+    });
+    var note = $('prSpNote');
+    var notes = [];
+    if (sc.low_conf) notes.push(L('识别置信度低，分数只作参考；可以把错处重录一遍。', '認識の確信度が低く、点数は参考値です。もう一度録音してみてください。'));
+    var att = res.attempt || {};
+    var gone = !!att.audio_gone || !res.audio_url;
+    if (gone) notes.push(L('录音已经清掉了（只保留 7 天），文字和分数还在。', '録音は削除済みです（7 日保存）。文字と点数は残っています。'));
+    else if (att.audio_expire_at && att.audio_expire_at - Date.now() < 86400000) notes.push(L('录音明天到期，到期后只保留文字和分数。', '録音は明日で期限切れです。文字と点数だけ残ります。'));
+    note.textContent = notes.join(' ');
+    note.hidden = !notes.length;
+    $('prSpPlay').hidden = gone;
+    $('prSpDel').hidden = gone;
+    paint();
+  }
+  function play() {
+    var res = R.card;
+    if (!res || !res.audio_url) return;
+    if (R.audio) { try { R.audio.pause(); } catch (e) { /* 忽略 */ } }
+    var a = new Audio(API + res.audio_url);
+    R.audio = a;
+    a.onerror = function () {
+      var note = $('prSpNote');
+      note.textContent = L('录音已经过期或打不开，文字和分数还在。', '録音の期限切れ、または開けません。文字と点数は残っています。');
+      note.hidden = false;
+    };
+    var pr = a.play();
+    if (pr && pr.catch) pr.catch(function () { /* 自动播放被拦：再点一次即可 */ });
+  }
+  function del() {
+    var res = R.card;
+    var att = res && res.attempt;
+    if (!att || !att.attempt_id) return;
+    fetch(API + '/practice/audio-del', { method: 'POST', headers: P.authHeaders(true), body: JSON.stringify({ attempt_id: att.attempt_id }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { P.setMsg('没有删掉，再试一次', '削除できませんでした。もう一度', 'err'); return; }
+        att.audio_gone = true;
+        res.audio_url = '';
+        $('prSpPlay').hidden = true;
+        $('prSpDel').hidden = true;
+        var note = $('prSpNote');
+        note.textContent = L('录音已删掉，文字和分数还在。', '録音を削除しました。文字と点数は残っています。');
+        note.hidden = false;
+      })
+      .catch(function () { P.setMsg('网络不太好，没删掉', '通信が不安定で削除できませんでした', 'net'); });
+  }
+  function hideCard() {
+    var box = $('prSpeak');
+    if (box) box.hidden = true;
+    R.card = null;
+  }
+  function resetForSentence() {
+    /* 换句 / 开新练习 / 进入默写：作废在途上传与录音，收起上一句的分数卡 */
+    R.epoch += 1;
+    R.busy = false;
+    if (R.ctrl) { try { R.ctrl.abort(); } catch (e) { /* 忽略 */ } R.ctrl = null; }
+    if (recording()) { try { R.rec.onstop = null; R.rec.stop(); } catch (e) { /* 忽略 */ } }
+    if (R.timer) { clearInterval(R.timer); R.timer = null; }
+    R.rec = null;
+    stopTracks();
+    hideCard();
+    paint();
+  }
+  function refreshLang() {
+    paint();
+    if (R.card) showCard(R.card);
+  }
+  function bind() {
+    var btn = $('prRec'); if (btn) btn.addEventListener('click', toggleRec);
+    var p = $('prSpPlay'); if (p) p.addEventListener('click', play);
+    var d = $('prSpDel'); if (d) d.addEventListener('click', del);
+    var c = $('prSpClose'); if (c) c.addEventListener('click', hideCard);
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
+      if ($('prStage').hidden) return;
+      if (e.key === 's' || e.key === 'S') {
+        var btn = $('prRec');
+        if (!btn || btn.hidden) return; // 按钮不可见的阶段（默写 / 出句 / 打分中）不响应 S
+        e.preventDefault();
+        toggleRec();
+      }
+    });
+  }
+  function init() { bind(); paint(); }
+
+  window.PRRec = {
+    init: init, onStage: paint, refreshLang: refreshLang, resetForSentence: resetForSentence,
+    toggleRec: toggleRec, showCard: showCard, play: play, del: del, _state: R
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

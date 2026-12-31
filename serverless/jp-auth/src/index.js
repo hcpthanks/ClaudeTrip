@@ -51,6 +51,9 @@ import {
   handlePracticeAttempt, handlePracticeSessionGet, handlePracticeSessionSave
 } from './practice_session.js';
 import {
+  handlePracticeAudio, handlePracticeAudioDel, cleanupPracticeAudio, reconcilePracticeR2, practiceAudioState
+} from './practice_audio.js';
+import {
   loadActiveOverrides, listOverrides, listSuggestions, addSuggestion, resolveSuggestion
 } from './reading_overrides_store.js';
 
@@ -763,6 +766,11 @@ export default {
       if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
       return await ingestUpload(env, uid, request, cors);
     }
+    /* P3 跟读录音：原始音频 body，同样要在 request.json() 之前读 */
+    if (request.method === 'POST' && path === '/practice/audio') {
+      const uid = await readToken(env, request.headers.get('Authorization'));
+      return await handlePracticeAudio(env, request, url, cors, uid, practiceDeps());
+    }
 
 
     let body = {};
@@ -871,6 +879,17 @@ export default {
         if (!(await mediaAccessOk(env, key, url, request))) {
           return json({ ok: false, error: '链接已过期，请回到精听页重新打开' }, 403, cors);
         }
+        /* P3：练习录音 7 天到期 / 已删 → 410（文字与分数还在，只是没有录音了） */
+        if (key.indexOf('practice/') === 0) {
+          const st = await practiceAudioState(env, key, Date.now());
+          if (st.gone) return json({ ok: false, code: 'audio_gone', error: '录音只保留 7 天，已经清掉了；文字和分数还在' }, 410, cors);
+          if (st.missing) return json({ ok: false, error: '没有这个音频' }, 404, cors);
+          /* 绑 uid 的短签名：URL 里的 u 必须就是这条录音的主人（通用媒体签名没有 u，不在此列） */
+          const sigU = String(url.searchParams.get('u') || '');
+          if (sigU && String(st.row.user_id || '') !== sigU) {
+            return json({ ok: false, error: '链接已过期，请回到练习页重新打开' }, 403, cors);
+          }
+        }
         const isHead = request.method === 'HEAD';
         /* 状态码看客户端有没有要 Range，不看 R2 是否回了 range：
            整段取时 R2 也会带 offset 0 的 range，按它判断会把 200 误发成 206。 */
@@ -883,7 +902,7 @@ export default {
         headers.set('X-Content-Type-Options', 'nosniff');
         if (!shown.inline) headers.set('Content-Disposition', 'attachment');
         headers.set('Accept-Ranges', 'bytes');
-        headers.set('Cache-Control', key.indexOf('ingest/') === 0
+        headers.set('Cache-Control', (key.indexOf('ingest/') === 0 || key.indexOf('practice/') === 0 || key.indexOf('exports/') === 0)
           ? 'private, max-age=3600' : 'public, max-age=31536000, immutable');
         if (file.etag) headers.set('ETag', file.etag);
         if (file.lastModified) headers.set('Last-Modified', file.lastModified);
@@ -995,6 +1014,10 @@ export default {
       if (request.method === 'POST' && path === '/practice/attempt') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         return await handlePracticeAttempt(env, body, cors, request, uid, practiceDeps());
+      }
+      if (request.method === 'POST' && path === '/practice/audio-del') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        return await handlePracticeAudioDel(env, body, cors, request, uid, practiceDeps());
       }
       if (request.method === 'POST' && path === '/practice/plan') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -3327,6 +3350,11 @@ async function scheduled(event, env, ctx) {
       if (c && c.removed) console.log('cleanup expired ingest jobs', c.removed);
       const n = await dispatchQueuedJobs(env, asrDispatchDeps(), 5);
       if (n) console.log('queued ingest dispatched', n);
+      /* P3：练习录音 7 天到期清理 + R2 对账（以 R2 list 为准反查 D1） */
+      const pa = await cleanupPracticeAudio(env, Date.now(), 200);
+      if (pa && pa.removed) console.log('practice audio expired cleanup', pa.removed);
+      const pr = await reconcilePracticeR2(env, Date.now());
+      if (pr && (pr.deleted || pr.marked)) console.log('practice r2 reconcile', JSON.stringify(pr));
     } catch (e) {
       console.error('cleanup failed', e && (e.stack || e.message) || e);
     }
@@ -3458,7 +3486,18 @@ function readingDeps() {
 }
 
 function practiceDeps() {
-  return Object.assign(readingDeps(), { aiChat: aiChat, translateCore: translateCore, addSuggestion: addSuggestion });
+  return Object.assign(readingDeps(), {
+    aiChat: aiChat, translateCore: translateCore, addSuggestion: addSuggestion, asrSync: practiceAsrSync
+  });
+}
+
+/* P3 跟读打分：用现有 qwen-audio-3.1-asr-flash 同步转写（≤60 秒），只回文本与时长。失败返回 null。 */
+async function practiceAsrSync(env, audioUrl, key) {
+  if (!env.DASHSCOPE_API_KEY || !audioUrl) return null;
+  const t0 = await qwenSyncCall(env, { object_key: key, glossary: '', asr_fix: '' }, audioUrl, key);
+  if (!t0) return null;
+  const text = (t0.sentences || []).map(function (s) { return String(s.text || ''); }).join('');
+  return { text: text, durationMs: Number(t0.content_duration_in_milliseconds) || 0 };
 }
 
 function readingVerifyTurn(env, uid, body, cors, request) {

@@ -39,7 +39,7 @@ export function partKeyOf(key, i) {
 
 /* ---------- 媒体签名 ---------- */
 
-async function hmacB64(secret, payload) {
+export async function hmacB64(secret, payload) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
@@ -48,7 +48,7 @@ async function hmacB64(secret, payload) {
   return btoa(s).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-function sameText(a, b) {
+export function sameText(a, b) {
   if (a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -56,7 +56,8 @@ function sameText(a, b) {
 }
 
 export function isPrivateMediaKey(key) {
-  return String(key || '').indexOf('ingest/') === 0;
+  const k = String(key || '');
+  return k.indexOf('ingest/') === 0 || k.indexOf('practice/') === 0 || k.indexOf('exports/') === 0 || k.indexOf('manifests/') === 0;
 }
 
 function mediaPayload(key, exp) {
@@ -78,12 +79,41 @@ export async function verifyMediaQuery(secret, key, url, nowMs) {
   return sameText(sig, await hmacB64(secret, mediaPayload(key, exp)));
 }
 
-/* ingest/ 下的文件要签名或带管理员密钥；其他前缀（demo/、topics/、songs/）照旧公开 */
+/* ---------- P3 练习录音：短签名绑 uid（默认 300 秒） ---------- */
+
+export const PRACTICE_AUDIO_SIGN_TTL_SEC = 300;
+
+function practiceAudioPayload(key, uid, exp) {
+  return 'paudio:' + key + ':' + uid + ':' + exp;
+}
+
+export async function signedPracticeAudioPath(secret, key, uid, ttlSec, nowMs) {
+  if (!secret || !key || !uid) return '';
+  const now = Number(nowMs) || Date.now();
+  const exp = Math.floor((now + (ttlSec || PRACTICE_AUDIO_SIGN_TTL_SEC) * 1000) / 1000);
+  const sig = await hmacB64(secret, practiceAudioPayload(key, uid, exp));
+  return '/song-audio/' + key + '?e=' + exp + '&u=' + encodeURIComponent(uid) + '&s=' + sig;
+}
+
+export async function verifyPracticeAudioQuery(secret, key, url, nowMs) {
+  if (!secret) return false;
+  const exp = Number(url.searchParams.get('e') || 0);
+  const uid = String(url.searchParams.get('u') || '');
+  const sig = String(url.searchParams.get('s') || '');
+  if (!exp || exp * 1000 < (Number(nowMs) || Date.now()) || !sig || !uid) return false;
+  return sameText(sig, await hmacB64(secret, practiceAudioPayload(key, uid, exp)));
+}
+
+/* ingest/ / practice/ / exports/ 下的文件要签名或带管理员密钥；其他前缀（demo/、topics/、songs/）照旧公开。
+   practice/ 同时接受绑 uid 的短签名（?e=&u=&s=）与通用媒体签名（内部 ASR 取文件用）。 */
 export async function mediaAccessOk(env, key, url, request) {
   if (!isPrivateMediaKey(key)) return true;
   const admin = String((request && request.headers.get('X-Admin-Key')) || '');
   if (env.ADMIN_KEY && sameText(admin, String(env.ADMIN_KEY))) return true;
-  return verifyMediaQuery(String(env.AUTH_SECRET || ''), key, url, Date.now());
+  const secret = String(env.AUTH_SECRET || '');
+  if (await verifyMediaQuery(secret, key, url, Date.now())) return true;
+  if (String(key || '').indexOf('practice/') === 0) return verifyPracticeAudioQuery(secret, key, url, Date.now());
+  return false;
 }
 
 function lowKeyOf(key) {
