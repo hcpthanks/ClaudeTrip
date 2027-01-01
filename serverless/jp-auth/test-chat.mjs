@@ -112,7 +112,7 @@ test('buildChatSystem 没上下文只用 CHAT_SYS；有上下文拼【当前内�
 });
 
 test('CHAT_SYS 带一致性规则，保留自由 Markdown 与简体中文口径，版本已升', () => {
-  assert.equal(CHAT_PROMPT_VERSION, 6);
+  assert.equal(CHAT_PROMPT_VERSION, 7);
   for (const kw of ['先给结论', '上一条说错了', '以原句为准', '没把握', '引用原句', '不编造上下文之外', '简体中文', 'Markdown']) {
     assert.ok(CHAT_SYS.includes(kw), '缺少：' + kw);
   }
@@ -332,4 +332,29 @@ test('handleChat 占位失败（db）返回 503', async () => {
   const { deps } = fakeDeps({ aiReserve: async () => ({ ok: false, reason: 'db' }) });
   const res = await handleChat({}, 'u1', { question: '问' }, '*', {}, deps);
   assert.equal(res.status, 503);
+});
+
+test('P5：practice 上下文（stage / scores / errors / 读音 / 默写）清洗与系统提示词拼接', () => {
+  const c = cleanChatContext({
+    stage: 'practice', book: '练习', sentence: '今日はいい天気ですね。', reading: 'きょうはいいてんきですね。',
+    translation: '今天天气真好。', typed: '下書き', errors: 'missing:は@1; extra:あ@3', scores: '听 80 / 写 90 / 合计 85',
+    progress: '第 2 / 5 句', before: '前句', after: '后句', explanation: '【讲解】…',
+    selection: 'x'.repeat(999), bogus: 'ignored'
+  });
+  assert.equal(c.stage, 'practice');
+  assert.equal(c.scope, '');
+  assert.equal(c.scores, '听 80 / 写 90 / 合计 85');
+  assert.equal(c.typed, '下書き');
+  assert.equal(c.bogus, undefined);
+  const sys = buildChatSystem(c);
+  assert.ok(sys.startsWith(CHAT_SYS));
+  for (const kw of ['练习进度：第 2 / 5 句', '当前句：今日はいい天気ですね。', '读音：きょうはいいてんきですね。', '译文：今天天气真好。', '本次分数：听 80 / 写 90 / 合计 85', '我的默写：下書き', '错误项：missing:は@1; extra:あ@3']) {
+    assert.ok(sys.includes(kw), '缺少：' + kw);
+  }
+  // 旧客户端 practice 以外的 stage 仍按旧规则归类
+  assert.equal(cleanChatContext({ stage: 'nope' }).stage, 'reader');
+  assert.equal(cleanChatContext({ stage: 'reader' }).scope, 'sent');
+  // 练习 errors 上限 300，其他 120
+  assert.equal(cleanChatContext({ stage: 'practice', errors: 'x'.repeat(400) }).errors.length, 300);
+  assert.equal(cleanChatContext({ stage: 'typing', errors: 'x'.repeat(400) }).errors.length, 120);
 });

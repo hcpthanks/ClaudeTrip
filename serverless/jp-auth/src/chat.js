@@ -73,11 +73,15 @@ export function cleanChatHistory(list) {
 
 export const CHAT_SCOPES = ['sent', 'sel', 'cue'];
 
+export const CHAT_STAGES = ['reader', 'listen', 'typing', 'practice'];
+
+/* 练习（P5）上下文：在打字 / 精听字段之外再加 scores（本次分数摘要）与较长的 errors 摘要；
+   所有字符串仍然截断，旧客户端字段全部保留（向后兼容）。 */
 export function cleanChatContext(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
-  const stage = c.stage === 'typing' ? 'typing' : (c.stage === 'listen' ? 'listen' : 'reader');
+  const stage = CHAT_STAGES.includes(c.stage) ? c.stage : 'reader';
   let scope = CHAT_SCOPES.includes(c.scope) ? c.scope : '';
-  if (!scope) scope = stage === 'listen' ? 'cue' : (stage === 'typing' ? '' : 'sent');
+  if (!scope) scope = stage === 'listen' ? 'cue' : (stage === 'typing' || stage === 'practice' ? '' : 'sent');
   return {
     stage: stage,
     scope: scope,
@@ -91,7 +95,8 @@ export function cleanChatContext(raw) {
     explanation: clipBlock(c.explanation, 1400),
     progress: clipLine(c.progress, 60),
     typed: clipBlock(c.typed, 400),
-    errors: clipLine(c.errors, 120)
+    errors: clipLine(c.errors, stage === 'practice' ? 300 : 120),
+    scores: clipLine(c.scores, 120)
   };
 }
 
@@ -122,6 +127,16 @@ export function buildChatSystem(ctx) {
     add('字幕译文', c.translation);
     add('上一条字幕', c.before);
     add('下一条字幕', c.after);
+  } else if (stage === 'practice') {
+    add('练习进度', c.progress);
+    add('当前句', c.sentence);
+    add('读音', c.reading);
+    add('译文', c.translation);
+    add('前一句', c.before);
+    add('后一句', c.after);
+    add('本次分数', c.scores);
+    add('我的默写', c.typed);
+    add('错误项', c.errors);
   } else if (stage !== 'typing' && scope === 'sel') {
     add('所在句', c.sentence);
     add('选中文字', c.selection);
