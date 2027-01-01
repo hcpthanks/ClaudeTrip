@@ -104,6 +104,13 @@ html.theme-dark .pr-card { box-shadow: none; }
   .pr-btn, .pr-sample { min-height: 44px; min-width: 44px; }
 }
 
+.pr-own { margin: 0 0 14px; max-width: 640px; }
+.pr-own-lbl { display: block; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+.pr-own-row { display: flex; gap: 8px; }
+.pr-own-row input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line-strong, var(--line)); background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; }
+.pr-own-row input:focus { outline: none; border-color: var(--accent); }
+
 .pr-due { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--paper-2); color: var(--accent); font-size: 14px; text-decoration: none; }
 .pr-due:hover { border-color: var(--accent); }
@@ -419,6 +426,13 @@ html.theme-dark .pr-card { box-shadow: none; }
     <h1><span data-zh>先读一句。</span><span data-ja>まず一文読む。</span></h1>
     <p class="pr-lead"><span data-zh>读一句，听一遍，再默写，卡住就问。每次只出一句，读完再下一句。</span><span data-ja>一文を読み、聞いて、書いて、詰まったら聞く。一回に一文ずつ。</span></p>
     <div class="pr-samples" id="prSamples" aria-label="示例句" data-zh-aria-label="示例句" data-ja-aria-label="例文"></div>
+    <div class="pr-own">
+      <label class="pr-own-lbl" for="prOwnInput" data-zh="或者输入一句想练的日语（会配读音与中文）" data-ja="練習したい日本語の文を入力（読みと中国語付き）">或者输入一句想练的日语（会配读音与中文）</label>
+      <div class="pr-own-row">
+        <input id="prOwnInput" type="text" maxlength="120" autocomplete="off" placeholder="例如：明日は早く起きる。" data-zh-placeholder="例如：明日は早く起きる。" data-ja-placeholder="例：明日は早く起きる。">
+        <button type="button" class="pr-btn" id="prOwnBtn" data-zh="读这句" data-ja="この文を読む">读这句</button>
+      </div>
+    </div>
     <div class="pr-actions">
       <button type="button" class="pr-btn pri" id="prStart" data-zh="开始练习" data-ja="練習を始める">开始练习</button>
       <span class="pr-quota" id="prQuota"></span>
@@ -900,7 +914,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     if (state.busy) return;
     if (!opts._retry) {
       state.retryUsed = false;
-      state.lastOpts = { id: opts.id || '', fromCand: !!opts.fromCand, pill: opts.pill || null };
+      state.lastOpts = { id: opts.id || '', fromCand: !!opts.fromCand, pill: opts.pill || null, input: opts.input || '' };
       if (state.expired) { state.sessionId = ''; state.expired = false; }
       if (window.PRSession && PRSession.onStart) PRSession.onStart();
     }
@@ -918,6 +932,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     var t0 = Date.now();
     var qs = 'fp=' + encodeURIComponent(fp()) + '&level=' + encodeURIComponent(level());
     if (opts.id) qs += '&id=' + encodeURIComponent(opts.id);
+    if (opts.input) qs += '&input=' + encodeURIComponent(opts.input);
     if (state.sessionId) qs += '&session_id=' + encodeURIComponent(state.sessionId);
     var done = false;
     function finish() {
@@ -981,6 +996,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   function fallbackPlan(qseq) {
     var body = { level: level(), fp: fp(), session_id: state.sessionId || '' };
     if (state.sampleId) body.id = state.sampleId;
+    if (state.lastOpts && state.lastOpts.input) body.input = state.lastOpts.input;
     return fetch(API + '/practice/plan', { method: 'POST', headers: authHeaders(true), body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (x) {
@@ -1050,6 +1066,17 @@ html.theme-dark .pr-card { box-shadow: none; }
     state.level = level();
     var st = $('prStart');
     if (st) st.addEventListener('click', function () { start({}); });
+    var ob = $('prOwnBtn');
+    function ownStart() {
+      var inp = $('prOwnInput');
+      var text = inp ? String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+      if (!text) { setMsg('先输入一句日语', 'まず日本語の文を入力してください', 'empty'); if (inp) inp.focus(); return; }
+      markPill(null);
+      start({ input: text });
+    }
+    if (ob) ob.addEventListener('click', ownStart);
+    var oi = $('prOwnInput');
+    if (oi) oi.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ownStart(); } });
     var nx = $('prNext');
     if (nx) nx.addEventListener('click', function () { nextSentence(); });
     var au = $('prAudio');

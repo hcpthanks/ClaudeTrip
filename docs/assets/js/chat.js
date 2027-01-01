@@ -18,7 +18,7 @@
 
   function settle(token) {
     var fn = tsWait; tsWait = null;
-    if (fn) fn(token || '');
+    if (fn) fn(token == null ? null : (token || ''));
   }
 
   // 每次 /chat 取一张新 token（Turnstile token 一次性）；拿不到就传空串，由服务端决定是否放行。
@@ -37,15 +37,15 @@
           tsWidget = window.turnstile.render(box, {
             sitekey: SITE_KEY, execution: 'execute',
             callback: function (tok) { settle(tok); },
-            'error-callback': function () { settle(''); },
+            'error-callback': function () { settle(null); },
             'expired-callback': function () { }
           });
         } else {
           try { window.turnstile.reset(tsWidget); } catch (e) { }
         }
         tsWait = resolve;
-        setTimeout(function () { settle(''); }, 12000);
-        try { window.turnstile.execute(tsWidget); } catch (e) { settle(''); }
+        setTimeout(function () { settle(null); }, 12000);
+        try { window.turnstile.execute(tsWidget); } catch (e) { settle(null); }
       });
     }).catch(function () { return ''; });
   }
@@ -56,6 +56,16 @@
     if (signal && signal.aborted) return Promise.resolve({ ok: false, aborted: true, status: 0, error: '' });
     return turnstileToken().then(function (ts) {
       if (signal && signal.aborted) return { ok: false, aborted: true, status: 0, error: '' };
+      /* widget 加载了但挑战没通过（常见于代理拦截 challenges.cloudflare.com）：本地直接提示，不再白发请求 */
+      if (ts === null) {
+        return {
+          ok: false, status: 403, reason: 'turnstile',
+          error: (window.UI && UI.t)
+            ? UI.t('人机校验没有完成：如果开着代理 / VPN，请让 challenges.cloudflare.com 直连后再试，或刷新页面。',
+                    '認証を完了できませんでした。プロキシ / VPN を使っている場合は challenges.cloudflare.com を直通にしてから再試行してください。')
+            : '人机校验没有完成：如果开着代理 / VPN，请让 challenges.cloudflare.com 直连后再试，或刷新页面。'
+        };
+      }
       var headers = { 'Content-Type': 'application/json' };
       if (opts.token) headers.Authorization = 'Bearer ' + opts.token;
       return fetch(base + '/chat', {
