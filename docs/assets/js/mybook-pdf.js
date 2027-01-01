@@ -1,14 +1,16 @@
 /* 我的书：PDF 原样阅读器。
    用内置的 PDF.js（v5.5.207）逐页渲染 canvas + 透明文字层，连续滚动；
-   按可见范围懒渲染并回收远处的画布，434 页的扫描书也不会一次占满内存。
-   只负责显示与翻页/缩放/目录，不做学习功能（那是后面阶段的事）。 */
+   按可见范围懒渲染并回收远处的画布，大书也不会一次占满内存。
+   每页按自己的原始尺寸等比缩放：100% = 每页都适应容器宽度（竖版、横排双页拼版混在一起也能看全）；
+   缩放只改显示宽度，横竖朝向不变。只负责显示与翻页/缩放/目录。 */
 import * as pdfjsLib from '../pdf/vendor/pdf.mjs'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../pdf/vendor/pdf.worker.mjs', import.meta.url).href
 const CMAP_URL = new URL('../pdf/cmaps/', import.meta.url).href
 const FONT_DATA_URL = new URL('../pdf/standard_fonts/', import.meta.url).href
 const MIN_ZOOM = 25
-const MAX_ZOOM = 500
+const MAX_ZOOM = 300
+const SIDE_PAD = 12
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)) }
 
@@ -45,6 +47,21 @@ export async function openPdf(opts) {
   const total = pdf.numPages
   if (!total) throw new Error('PDF 里没有页面')
 
+  /* 先拿每页原始尺寸（只读页字典，不解码图片；1397 页约 1.7 秒）。
+     混排 PDF（封面竖版 + 内页双页横版）必须按页各自定比例，不能拿第一页套全本。 */
+  const sizes = new Array(total)
+  for (let start = 0; start < total; start += 32) {
+    const end = Math.min(total, start + 32)
+    const jobs = []
+    for (let i = start; i < end; i++) {
+      jobs.push(pdf.getPage(i + 1).then(page => {
+        const vp = page.getViewport({ scale: 1 })
+        sizes[i] = { w: vp.width, h: vp.height }
+      }))
+    }
+    await Promise.all(jobs)
+  }
+
   const inner = document.createElement('div')
   inner.className = 'mb-pdf-inner'
   container.replaceChildren(inner)
@@ -57,15 +74,9 @@ export async function openPdf(opts) {
     pages.push(el)
   }
 
-  const first = await pdf.getPage(1)
-  const baseVp = first.getViewport({ scale: 1 })
-  const baseW = baseVp.width
-  const baseH = baseVp.height
-  if (pages[0]) { pages[0]._rawW = baseW; pages[0]._rawH = baseH }
-
   const st = {
     zoom: clamp(Number(zoom) || 100, MIN_ZOOM, MAX_ZOOM),
-    scale: 1,
+    dispW: 1,
     gen: 0,
     current: clamp((Number(initial) || 1) - 1, 0, total - 1),
     rendered: new Map(),
@@ -93,20 +104,23 @@ export async function openPdf(opts) {
     if (rec && rec.page && rec.page.cleanup) { try { rec.page.cleanup() } catch (e) { } }
   }
 
+  function availWidth() {
+    return Math.max(200, container.clientWidth - SIDE_PAD * 2)
+  }
+
   function layout(keepPage, keepFrac) {
-    const availW = Math.max(200, container.clientWidth - 24)
-    const baseScale = availW / baseW
-    const scale = baseScale * st.zoom / 100
-    st.scale = scale
+    const dispW = availWidth() * st.zoom / 100
+    st.dispW = dispW
     st.gen++
     clearRendered()
     for (let i = 0; i < total; i++) {
       const el = pages[i]
-      const w = (el._rawW || baseW) * scale
-      const h = (el._rawH || baseH) * scale
-      el.style.width = Math.round(w) + 'px'
+      const sz = sizes[i]
+      const h = dispW * sz.h / sz.w
+      el.style.width = Math.round(dispW) + 'px'
       el.style.height = Math.round(h) + 'px'
-      setScaleVars(el, scale)
+      el._dispScale = dispW / sz.w
+      setScaleVars(el, el._dispScale)
     }
     if (typeof keepPage === 'number' && pages[keepPage]) {
       const el = pages[keepPage]
@@ -128,22 +142,15 @@ export async function openPdf(opts) {
     const page = await pdf.getPage(i + 1)
     if (st.dead || gen !== st.gen) return
     const el = pages[i]
-    const vpCss = page.getViewport({ scale: st.scale })
-    const rawW = vpCss.width / st.scale
-    const rawH = vpCss.height / st.scale
-    if (Math.abs((el._rawW || baseW) - rawW) > 1 || Math.abs((el._rawH || baseH) - rawH) > 1) {
-      el._rawW = rawW
-      el._rawH = rawH
-      el.style.width = Math.round(vpCss.width) + 'px'
-      el.style.height = Math.round(vpCss.height) + 'px'
-    }
+    const cssScale = el._dispScale || (st.dispW / sizes[i].w)
+    const vpCss = page.getViewport({ scale: cssScale })
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const vpRender = page.getViewport({ scale: st.scale * dpr })
+    const vpRender = page.getViewport({ scale: cssScale * dpr })
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.floor(vpRender.width))
     canvas.height = Math.max(1, Math.floor(vpRender.height))
-    canvas.style.width = vpCss.width + 'px'
-    canvas.style.height = vpCss.height + 'px'
+    canvas.style.width = Math.round(vpCss.width) + 'px'
+    canvas.style.height = Math.round(vpCss.height) + 'px'
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: vpRender }).promise
     if (st.dead || gen !== st.gen) return
 
@@ -241,6 +248,7 @@ export async function openPdf(opts) {
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(() => {
       const a = currentAnchor()
+      container.scrollLeft = 0
       layout(a.page, a.frac)
     }, 120)
   }
@@ -286,20 +294,23 @@ export async function openPdf(opts) {
     setZoom: z => {
       const a = currentAnchor()
       st.zoom = clamp(Number(z) || 100, MIN_ZOOM, MAX_ZOOM)
+      container.scrollLeft = 0
       layout(a.page, a.frac)
     },
     zoomBy: f => {
       const a = currentAnchor()
       st.zoom = clamp(st.zoom * f, MIN_ZOOM, MAX_ZOOM)
+      container.scrollLeft = 0
       layout(a.page, a.frac)
     },
     fitPage: () => {
-      const availW = Math.max(200, container.clientWidth - 24)
+      const availW = availWidth()
       const availH = Math.max(200, container.clientHeight - 24)
-      const baseScale = availW / baseW
-      const fit = Math.min(baseScale, availH / baseH)
+      const sz = sizes[st.current] || sizes[0]
+      const z = clamp(availH * 100 / (availW * sz.h / sz.w), MIN_ZOOM, 100)
       const a = currentAnchor()
-      st.zoom = clamp(fit / baseScale * 100, MIN_ZOOM, MAX_ZOOM)
+      st.zoom = z
+      container.scrollLeft = 0
       layout(a.page, a.frac)
     },
     destroy: () => {
