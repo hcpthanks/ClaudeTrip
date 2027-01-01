@@ -8,7 +8,7 @@ import * as pdfjsLib from '../pdf/vendor/pdf.mjs'
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../pdf/vendor/pdf.worker.mjs', import.meta.url).href
 const CMAP_URL = new URL('../pdf/cmaps/', import.meta.url).href
 const FONT_DATA_URL = new URL('../pdf/standard_fonts/', import.meta.url).href
-const MIN_ZOOM = 25
+const MIN_ZOOM = 10
 const MAX_ZOOM = 300
 const SIDE_PAD = 12
 
@@ -35,7 +35,7 @@ function setScaleVars(el, scale) {
 }
 
 export async function openPdf(opts) {
-  const { container, file, initial, zoom, onState, onToc } = opts
+  const { container, file, initial, zoom, view, onState, onToc } = opts
   const transport = makeTransport(file)
   const pdf = await pdfjsLib.getDocument({
     range: transport,
@@ -70,13 +70,14 @@ export async function openPdf(opts) {
     const el = document.createElement('div')
     el.className = 'mb-pdf-page'
     el.setAttribute('data-page', String(i + 1))
-    inner.appendChild(el)
     pages.push(el)
   }
 
   const st = {
     zoom: clamp(Number(zoom) || 100, MIN_ZOOM, MAX_ZOOM),
+    view: view === 'spread' && total > 1 ? 'spread' : 'single',
     dispW: 1,
+    baseW: 1,
     gen: 0,
     current: clamp((Number(initial) || 1) - 1, 0, total - 1),
     rendered: new Map(),
@@ -86,8 +87,26 @@ export async function openPdf(opts) {
     dead: false,
   }
 
+  /* 单页：每页一行；双页：封面单独一行，之后 (2,3)(4,5)… 两页并排 */
+  function buildRows() {
+    for (const r of Array.from(inner.querySelectorAll('.mb-pdf-row'))) r.remove()
+    const rows = []
+    if (st.view === 'spread') {
+      rows.push([0])
+      for (let i = 1; i < total; i += 2) rows.push(i + 1 < total ? [i, i + 1] : [i])
+    } else {
+      for (let i = 0; i < total; i++) rows.push([i])
+    }
+    for (const idxs of rows) {
+      const row = document.createElement('div')
+      row.className = 'mb-pdf-row'
+      for (const i of idxs) row.appendChild(pages[i])
+      inner.appendChild(row)
+    }
+  }
+
   function emit() {
-    if (onState) onState({ page: st.current + 1, total, zoom: st.zoom })
+    if (onState) onState({ page: st.current + 1, total, zoom: st.zoom, view: st.view })
   }
 
   function clearRendered() {
@@ -108,8 +127,15 @@ export async function openPdf(opts) {
     return Math.max(200, container.clientWidth - SIDE_PAD * 2)
   }
 
+  function pageBaseWidth() {
+    const availW = availWidth()
+    return st.view === 'spread' ? Math.max(120, (availW - 12) / 2) : availW
+  }
+
   function layout(keepPage, keepFrac) {
-    const dispW = availWidth() * st.zoom / 100
+    const baseW = pageBaseWidth()
+    const dispW = baseW * st.zoom / 100
+    st.baseW = baseW
     st.dispW = dispW
     st.gen++
     clearRendered()
@@ -278,6 +304,7 @@ export async function openPdf(opts) {
     if (onToc) onToc(items)
   }
 
+  buildRows()
   layout(st.current, 0)
   if (st.current > 0 && pages[st.current]) {
     container.scrollTop = Math.max(0, pages[st.current].offsetTop - 6)
@@ -287,10 +314,19 @@ export async function openPdf(opts) {
 
   return {
     kind: 'pdf',
-    getState: () => ({ page: st.current + 1, total, zoom: st.zoom }),
+    getState: () => ({ page: st.current + 1, total, zoom: st.zoom, view: st.view }),
     next: () => goToPage(st.current + 2),
     prev: () => goToPage(st.current),
     goToPage: goToPage,
+    setView: v => {
+      const nv = v === 'spread' && total > 1 ? 'spread' : 'single'
+      if (nv === st.view) return
+      const a = currentAnchor()
+      st.view = nv
+      buildRows()
+      container.scrollLeft = 0
+      layout(a.page, a.frac)
+    },
     setZoom: z => {
       const a = currentAnchor()
       st.zoom = clamp(Number(z) || 100, MIN_ZOOM, MAX_ZOOM)
@@ -304,10 +340,10 @@ export async function openPdf(opts) {
       layout(a.page, a.frac)
     },
     fitPage: () => {
-      const availW = availWidth()
+      const baseW = pageBaseWidth()
       const availH = Math.max(200, container.clientHeight - 24)
       const sz = sizes[st.current] || sizes[0]
-      const z = clamp(availH * 100 / (availW * sz.h / sz.w), MIN_ZOOM, 100)
+      const z = clamp(availH * 100 / (baseW * sz.h / sz.w), MIN_ZOOM, 100)
       const a = currentAnchor()
       st.zoom = z
       container.scrollLeft = 0

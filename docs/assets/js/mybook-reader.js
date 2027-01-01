@@ -67,6 +67,12 @@
     document.querySelectorAll('[data-mb-lh]').forEach(function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-mb-lh') === (p.lh || 'normal') ? 'true' : 'false');
     });
+    document.querySelectorAll('[data-mb-cols]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-cols') === (p.cols || '2') ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-mb-view]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-view') === (p.pdfView || 'single') ? 'true' : 'false');
+    });
     var zl = $('mbZoomLbl');
     if (zl) zl.textContent = Math.round(p.pdfZoom || 100) + '%';
   }
@@ -153,11 +159,16 @@
   function onPdfState(st) {
     $('mbProg').textContent = T('第 ' + st.page + ' / ' + st.total + ' 页', st.page + ' / ' + st.total + ' ページ');
     savePos(S.meta.id, { page: st.page });
+    var dirty = false;
     if (st.zoom && Math.round(st.zoom) !== Math.round(S.prefs.pdfZoom || 0)) {
       S.prefs.pdfZoom = Math.round(st.zoom);
-      savePrefs();
-      syncPressed();
+      dirty = true;
     }
+    if (st.view && st.view !== (S.prefs.pdfView || 'single')) {
+      S.prefs.pdfView = st.view;
+      dirty = true;
+    }
+    if (dirty) { savePrefs(); syncPressed(); }
   }
   function onFolLoc(detail) {
     var frac = typeof detail.fraction === 'number' ? detail.fraction : 0;
@@ -199,6 +210,22 @@
     $('mbFitP').addEventListener('click', function () {
       if (S.ctrl && S.ctrl.fitPage) S.ctrl.fitPage();
     });
+    document.querySelectorAll('[data-mb-view]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.getAttribute('data-mb-view');
+        S.prefs.pdfView = v;
+        savePrefs(); syncPressed();
+        if (S.ctrl && S.ctrl.setView) S.ctrl.setView(v);
+      });
+    });
+    document.querySelectorAll('[data-mb-cols]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = b.getAttribute('data-mb-cols');
+        S.prefs.cols = n;
+        savePrefs(); syncPressed();
+        if (S.kind === 'foliate' && S.ctrl && S.ctrl.setColumns) S.ctrl.setColumns(n);
+      });
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { closeDrawers(); return; }
       if (S.kind !== 'foliate') return;
@@ -219,6 +246,7 @@
   function startPdf(file) {
     var pos = posOf(S.meta.id);
     $('mbPdf').hidden = false;
+    $('mbPdfBar').hidden = false;
     setLoading(true, T('正在打开 PDF…', 'PDF を開いています…'));
     import('./mybook-pdf.js').then(function (mod) {
       return mod.openPdf({
@@ -226,6 +254,7 @@
         file: file,
         initial: pos.page || 1,
         zoom: S.prefs.pdfZoom || 100,
+        view: S.prefs.pdfView || 'single',
         onState: onPdfState,
         onToc: setToc
       });
@@ -254,6 +283,7 @@
       });
     }).then(function (ctrl) {
       S.ctrl = ctrl; S.kind = 'foliate';
+      if (ctrl.setColumns) ctrl.setColumns(S.prefs.cols || '2');
       setLoading(false);
     }).catch(function (e) {
       try { console.error('电子书打开失败', e); } catch (_) { }

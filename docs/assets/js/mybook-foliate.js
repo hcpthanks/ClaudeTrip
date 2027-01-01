@@ -58,6 +58,10 @@ export async function openBook(opts) {
     goTo: target => view.goTo(target),
     goToFraction: frac => view.goToFraction(frac),
     setStyles: nextCss => { if (view.renderer && view.renderer.setStyles) view.renderer.setStyles(nextCss || '') },
+    setColumns: n => {
+      if (!view.renderer) return
+      view.renderer.setAttribute('max-column-count', String(parseInt(n, 10) === 1 ? 1 : 2))
+    },
     getBook: () => book,
     destroy: () => view.close(),
   }

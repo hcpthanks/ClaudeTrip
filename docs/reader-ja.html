@@ -61,11 +61,25 @@ body:not(.mb-pdf) .mb-for-pdf { display: none !important; }
 #mbView[hidden] { display: none !important; }
 #mbView foliate-view { display: block; width: 100%; height: 100%; }
 
-#mbPdf { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; overflow: auto;
+#mbPdf { position: fixed; top: 94px; left: 0; right: 0; bottom: 0; overflow: auto;
   background: #676b70; -webkit-overflow-scrolling: touch; }
 #mbPdf[hidden] { display: none !important; }
 .mb-pdf-inner { width: 100%; box-sizing: border-box; padding: 12px 12px 40px; }
-.mb-pdf-page { display: block; position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); overflow: hidden; }
+.mb-pdf-row { display: flex; align-items: flex-start; gap: 12px; width: max-content; max-width: none; margin: 0 auto 12px; }
+.mb-pdf-page { position: relative; flex: none; margin: 0; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); overflow: hidden; }
+
+#mbPdfBar { position: fixed; top: 48px; left: 0; right: 0; height: 46px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px; padding: 0 10px; overflow-x: auto; overflow-y: hidden;
+  white-space: nowrap; background: var(--mb-card); color: var(--mb-fg);
+  border-bottom: 1px solid var(--mb-line); z-index: 59; }
+#mbPdfBar[hidden] { display: none !important; }
+.mb-pdfctl { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.mb-pdfctl.mb-seg { flex-wrap: nowrap; }
+.mb-pdfctl button { min-width: 38px; height: 36px; box-sizing: border-box; padding: 0 10px;
+  border: 1px solid var(--mb-line); background: transparent; color: inherit; border-radius: 8px;
+  font-size: 14px; cursor: pointer; }
+.mb-pdfctl button[aria-pressed="true"] { border-color: var(--mb-accent); background: var(--mb-accent); color: #fff; }
+#mbZoomLbl { min-width: 50px; text-align: center; font-size: 14px; }
 .mb-pdf-page canvas { display: block; }
 .mb-pdf-page .textLayer { pointer-events: auto; }
 
@@ -80,6 +94,8 @@ body.mb-theme-dark #mbErr { color: #f2a49e; }
   #mbBar { padding: 0 4px; }
   .mb-ico { min-width: 38px; padding: 0 6px; }
   #mbPrev, #mbNext { display: none; }
+  #mbPdfBar { gap: 6px; padding: 0 6px; }
+  .mb-pdfctl button { padding: 0 8px; }
 }
 </style>
 <script>
@@ -363,6 +379,21 @@ document.documentElement.classList.add('jp-full');
   <button type="button" class="mb-ico" id="mbNext" aria-label="下一页" title="下一页">›</button>
   <button type="button" class="mb-ico" id="mbSetBtn" aria-label="显示设置" title="显示设置">Aa</button>
 </div>
+<div id="mbPdfBar" hidden>
+  <div class="mb-pdfctl">
+    <button type="button" id="mbZoomOut" aria-label="缩小" title="缩小">−</button>
+    <span id="mbZoomLbl">100%</span>
+    <button type="button" id="mbZoomIn" aria-label="放大" title="放大">＋</button>
+  </div>
+  <div class="mb-pdfctl">
+    <button type="button" id="mbFitW">适应宽度</button>
+    <button type="button" id="mbFitP">适应页面</button>
+  </div>
+  <div class="mb-pdfctl mb-seg">
+    <button type="button" data-mb-view="single" aria-pressed="false">单页</button>
+    <button type="button" data-mb-view="spread" aria-pressed="false">双页</button>
+  </div>
+</div>
 <div id="mbPdf" hidden></div>
 <div id="mbView" hidden></div>
 <aside id="mbToc" class="mb-drawer" hidden aria-label="目录">
@@ -396,16 +427,11 @@ document.documentElement.classList.add('jp-full');
       <button type="button" data-mb-lh="loose" aria-pressed="false">松</button>
     </div>
   </div>
-  <div class="mb-set-sec mb-for-pdf">
-    <h3>缩放</h3>
+  <div class="mb-set-sec mb-for-epub">
+    <h3>页面视图</h3>
     <div class="mb-seg">
-      <button type="button" id="mbZoomOut" aria-label="缩小">−</button>
-      <span id="mbZoomLbl">100%</span>
-      <button type="button" id="mbZoomIn" aria-label="放大">＋</button>
-    </div>
-    <div class="mb-seg" style="margin-top:8px">
-      <button type="button" id="mbFitW">适应宽度</button>
-      <button type="button" id="mbFitP">适应页面</button>
+      <button type="button" data-mb-cols="1" aria-pressed="false">单页</button>
+      <button type="button" data-mb-cols="2" aria-pressed="false">双页</button>
     </div>
   </div>
 </aside>
