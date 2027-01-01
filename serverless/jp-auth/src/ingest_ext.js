@@ -57,7 +57,9 @@ export function sameText(a, b) {
 
 export function isPrivateMediaKey(key) {
   const k = String(key || '');
-  return k.indexOf('ingest/') === 0 || k.indexOf('practice/') === 0 || k.indexOf('exports/') === 0 || k.indexOf('manifests/') === 0;
+  return k.indexOf('ingest/') === 0 || k.indexOf('practice/') === 0 || k.indexOf('exports/') === 0
+    || k.indexOf('manifests/') === 0
+    || (k.indexOf('tts/') === 0 && k.indexOf('tts/preset/') !== 0);
 }
 
 function mediaPayload(key, exp) {

@@ -107,6 +107,15 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .pool-view .pool-back{display:inline-block;margin:0 0 14px}
 
 .sent-book [hidden] { display: none !important; }
+.pf-srs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.pf-srs-stat { font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pf-srs-bar select { height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; padding: 0 8px; }
+.pf-srs-panel { margin: 10px 0 14px; padding: 16px; border: 1px solid var(--accent); border-radius: 14px; background: var(--paper-2); }
+.pf-srs-prog, .pf-srs-type { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
+.pf-srs-key { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.pf-srs-msg { margin: 8px 0 0; font-size: 14px; color: var(--accent); }
+.pf-srs-msg.err { color: #a8443a; }
+@media (pointer: coarse), (max-width: 720px) { .pf-srs-bar select { min-height: 44px; } }
 .sent-book h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0 0 10px; }
 .pf-note { color: var(--muted); font-size: 14px; line-height: 1.85; margin: 0 0 14px; }
 .pf-empty { color: var(--muted); font-size: 14px; margin: 6px 0 0; line-height: 1.8; }
@@ -543,6 +552,32 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
       <button class="pf-btn primary" id="pfSentReviewStart" type="button" data-zh="回忆复习 · 今天十张" data-ja="思い出し復習・今日の十枚"></button>
       <button class="pf-btn" id="pfSentPick" type="button" aria-pressed="false" data-zh="挑几句" data-ja="文を選ぶ"></button>
     </div>
+    <div class="pf-srs-bar">
+      <button class="pf-btn primary" id="pfSrsStart" type="button" data-zh="今日待复习" data-ja="今日の復習"></button>
+      <span class="pf-srs-stat" id="pfSrsStat"></span>
+      <select id="pfSrsLimit" aria-label="每日复习条数">
+        <option value="10">10</option><option value="20">20</option><option value="30">30</option>
+      </select>
+    </div>
+    <div class="pf-srs-panel" id="pfSrsPanel" hidden>
+      <p class="pf-srs-prog" id="pfSrsProg"></p>
+      <p class="pf-srs-type" id="pfSrsType"></p>
+      <p class="pf-review-text" id="pfSrsText"></p>
+      <button class="pf-btn primary" id="pfSrsReveal" type="button" data-zh="显示答案" data-ja="答えを見る"></button>
+      <div class="pf-review-ans" id="pfSrsAns" hidden>
+        <p class="pf-rev-read" id="pfSrsRead" hidden></p>
+        <p class="pf-rev-zh" id="pfSrsZh"></p>
+        <p class="pf-srs-key" id="pfSrsKey"></p>
+      </div>
+      <div class="pf-review-acts" id="pfSrsActs" hidden>
+        <button type="button" data-correct="0" data-zh="忘记" data-ja="忘れた"></button>
+        <button type="button" data-correct="1" data-zh="记得" data-ja="覚えた"></button>
+        <button type="button" id="pfSrsDrill" data-zh="练这句" data-ja="この文を練習"></button>
+        <button type="button" id="pfSrsClose" data-zh="收起" data-ja="閉じる"></button>
+      </div>
+      <p class="pf-srs-msg" id="pfSrsMsg"></p>
+      <p class="pf-rev-hint" data-zh="答错 → 明天再来；答对一次 3 天、两次 7 天、三次 14 天、四次 30 天。复习不占练习额度，也不设过期。" data-ja="間違えたら明日また。正解 1 回で 3 日、2 回で 7 日、3 回で 14 日、4 回で 30 日。復習は練習枠を使わず、期限もありません。"></p>
+    </div>
     <div class="pf-sent-by" id="pfSentBy" role="tablist" aria-label="分组方式">
       <button type="button" class="pf-by-btn is-on" data-by="date" role="tab" aria-selected="true" data-zh="日期" data-ja="日付"></button>
       <button type="button" class="pf-by-btn" data-by="author" role="tab" aria-selected="false" data-zh="作者" data-ja="著者"></button>
@@ -583,6 +618,7 @@ button.pool-back{background:none;border:0;font:inherit;cursor:pointer;padding:0}
         <div class="pf-export-menu" id="pfSentExportMenu" role="menu" hidden>
           <button type="button" role="menuitem" id="pfSentTxt"><span data-zh="纯文本" data-ja="本文"></span><i class="pf-export-ext">.txt</i></button>
           <button type="button" role="menuitem" id="pfSentDuo"><span data-zh="原文 + 译文" data-ja="原文＋訳"></span><i class="pf-export-ext">_对照.txt</i></button>
+          <button type="button" role="menuitem" id="pfSentAnki"><span data-zh="Anki 卡片" data-ja="Anki カード"></span><i class="pf-export-ext">_Anki.csv</i></button>
         </div>
       </div>
       <span class="pf-sent-tip" data-zh="导出是把句子带走：纯文本方便贴进笔记，对照带中文，方便打印或发给别人。只导出已加载的句子；挑选时只导出所选。" data-ja="書き出しは文を持ち出すためのものです。本文はメモに貼りやすく、対訳は印刷や共有に向いています。読み込んだ文だけを書き出します。選択中は選んだ文だけです。"></span>
@@ -1589,7 +1625,12 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     var lang = (JC() && JC().cardLang) ? JC().cardLang(it) : (/[\u3040-\u30ff]/.test(it.text || '') ? 'ja' : 'zh');
     var text = norm(it.text).slice(0, 300);
     if (!text) return;
-    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=sentencebook';
+    /* P4：卡片带读音 / 拼音时预填（我的句子临时题有假名行与罗马音） */
+    var rd = (it.readingMeta && it.readingMeta.kana) ? it.readingMeta.kana : (it.ruby || '');
+    var py = it.pinyin || '';
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=sentencebook'
+      + (lang === 'ja' && rd ? '&reading=' + encodeURIComponent(String(rd).slice(0, 200)) : '')
+      + (lang === 'zh' && py ? '&pinyin=' + encodeURIComponent(String(py).slice(0, 400)) : '');
   }
   function setSel(dim, val) {
     state.sel[dim] = val || '';
@@ -1834,6 +1875,34 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     var items = (picked.length ? picked : (state.items.length ? state.items : sentLocalAll('')))
       .filter(function (x) { return !x.deleted; });
     if (!items.length) return;
+    if (kind === 'anki') {
+      /* P4 Anki CSV：正面=句子；背面=假名/拼音 + 译文（HTML 换行）；第三列=标签；UTF-8 BOM */
+      function q(v) {
+        return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, '<br>') + '"';
+      }
+      var lines = [];
+      items.forEach(function (it) {
+        var rd = readingInfo(it);
+        var back = [];
+        if (rd) back.push('<div class="read">' + rd + '</div>');
+        if (it.zh) back.push('<div class="zh">' + String(it.zh).replace(/\r?\n/g, '<br>') + '</div>');
+        var tg = Array.isArray(it.tags) ? it.tags : [];
+        if (it.originAgent) tg = tg.concat(['agent:' + it.originAgent]);
+        lines.push([q(it.text || ''), q(back.join('')), q(tg.join(' '))].join(','));
+      });
+      try {
+        var ablob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+        var aurl = URL.createObjectURL(ablob);
+        var aa = document.createElement('a');
+        aa.href = aurl;
+        aa.download = '我的句子_Anki.csv';
+        document.body.appendChild(aa);
+        aa.click();
+        aa.remove();
+        setTimeout(function () { URL.revokeObjectURL(aurl); }, 1000);
+      } catch (e) { /* 下载被拦 */ }
+      return;
+    }
     var NL = String.fromCharCode(10), rows = [];
     items.forEach(function (it) {
       rows.push(it.text || '');
@@ -2006,6 +2075,8 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   }
   if (sentTxt) sentTxt.addEventListener('click', function () { sentExportClose(); sentExport('txt'); });
   if (sentDuo) sentDuo.addEventListener('click', function () { sentExportClose(); sentExport('duo'); });
+  var sentAnki = $('pfSentAnki');
+  if (sentAnki) sentAnki.addEventListener('click', function () { sentExportClose(); sentExport('anki'); });
   if (pickExport) pickExport.addEventListener('click', function () {
     var picked = pickedCards();
     var items = picked.length ? picked : state.items.filter(function (x) { return !x.deleted; });
@@ -2226,7 +2297,9 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     if (!rvState.cur) return;
     var lang = rvState.cur.lang === 'zh' ? 'zh' : 'ja';
     var text = String(rvState.cur.text || '').slice(0, 300);
-    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=mybook';
+    var rd = rvState.cur.ruby || rvState.cur.pinyin || '';
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=mybook'
+      + (rd ? '&reading=' + encodeURIComponent(String(rd).slice(0, 200)) : '');
   });
   var rvClose = $('pfRvClose');
   if (rvClose) rvClose.addEventListener('click', function () { rvPanel.hidden = true; });
@@ -2246,6 +2319,188 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
   };
   /* 直接打开 pool.html#review 时，资料池那段脚本还拿不到 JPReview，这里自己补一次 */
   if (location.hash === '#review') window.JPReview.ensure();
+})();
+
+/* P4 我的句子 · 每日复习（服务端 SRS：next_due <= 现在；3 → 7 → 14 → 30 天；每日 20 条 / 约 8 分钟）。
+   队列 = GET /cards?due=1&limit=10|20|30&sort=due；结果 POST /cards/review {id, correct}（只由服务端算调度）。
+   不并入旧的 jp-review-v1（回忆复习仍给池卡用）；复习不扣练习 5 分钟额度。 */
+(function () {
+  'use strict';
+  var LIMIT_LS = 'jp-srs-limit-v1';
+  var Q = { items: [], idx: 0, cur: null, busy: false };
+  function $id(id) { return document.getElementById(id); }
+  function T(zh, ja) { return window.UI ? window.UI.t(zh, ja) : zh; }
+  function token() { try { return localStorage.getItem('jp-token') || ''; } catch (e) { return ''; } }
+  function apiBase() {
+    if (location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+      return 'http://127.0.0.1:8787';
+    }
+    return 'https://api.hcpthanks.ccwu.cc';
+  }
+  function jc() { return window.JPCards || null; }
+  function limit() {
+    var v = 20;
+    try { v = Number(localStorage.getItem(LIMIT_LS)) || 20; } catch (e) { v = 20; }
+    return [10, 20, 30].indexOf(v) >= 0 ? v : 20;
+  }
+  function setLimit(v) { try { localStorage.setItem(LIMIT_LS, String(v)); } catch (e) { /* 隐私模式 */ } }
+  function mins(n) { return Math.max(1, Math.ceil(n * 24 / 60)); }
+  function msg(t, tone) {
+    var el = $id('pfSrsMsg');
+    if (!el) return;
+    el.textContent = t || '';
+    el.className = 'pf-srs-msg' + (tone ? ' ' + tone : '');
+  }
+  function readingOf(it) {
+    return (it && (it.ruby || it.pinyin || (it.readingMeta && (it.readingMeta.kana || it.readingMeta.pinyin)))) || '';
+  }
+  function paintStat(n) {
+    var el = $id('pfSrsStat');
+    var btn = $id('pfSrsStart');
+    if (!el) return;
+    if (!token()) {
+      el.textContent = T('登录后同步今日复习', 'ログインすると今日の復習が同期されます');
+      if (btn) btn.disabled = true;
+      return;
+    }
+    el.textContent = n > 0 ? T('今日待复习 ' + n + ' · 约 ' + mins(n) + ' 分钟', '今日の復習 ' + n + ' 件・約 ' + mins(n) + ' 分')
+      : T('今天没有到期的句子', '今日の期限はありません');
+    if (btn) btn.disabled = n <= 0;
+  }
+  function loadStat() {
+    if (!token()) { paintStat(0); return; }
+    fetch(apiBase() + '/cards?due=1&limit=1&sort=due', { headers: { Authorization: 'Bearer ' + token() } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok) paintStat(Number(j.total) || 0); })
+      .catch(function () { /* 静默 */ });
+  }
+  function paint() {
+    var panel = $id('pfSrsPanel');
+    if (!panel) return;
+    if (!Q.cur) {
+      if (Q.items.length) { Q.cur = Q.items[Q.idx] || null; }
+      if (!Q.cur) {
+        panel.hidden = true;
+        return;
+      }
+    }
+    panel.hidden = false;
+    var it = Q.cur;
+    $id('pfSrsProg').textContent = T('第 ' + (Q.idx + 1) + ' / ' + Q.items.length + ' 句', Q.idx + 1 + ' / ' + Q.items.length + ' 文');
+    $id('pfSrsType').textContent = (it.src && it.src.name) ? it.src.name : T('我的句子', 'マイ文庫');
+    $id('pfSrsText').textContent = it.text || '';
+    $id('pfSrsAns').hidden = true;
+    $id('pfSrsActs').hidden = true;
+    var rv = $id('pfSrsReveal');
+    if (rv) { rv.hidden = false; rv.disabled = false; }
+    var rd = readingOf(it);
+    $id('pfSrsRead').textContent = rd;
+    $id('pfSrsRead').hidden = !rd;
+    $id('pfSrsZh').textContent = it.zh || T('这句还没有译文。', 'この文はまだ訳がありません。');
+    $id('pfSrsKey').textContent = it.mastery != null ? T('已连续答对 ' + it.mastery + ' 次', '連続正解 ' + it.mastery + ' 回') : '';
+    msg('', '');
+  }
+  function start() {
+    if (!token()) { msg(T('登录后才能用每日复习', 'ログインすると毎日の復習が使えます'), 'err'); return; }
+    var n = limit();
+    var sel = $id('pfSrsLimit'); if (sel) sel.value = String(n);
+    fetch(apiBase() + '/cards?due=1&limit=' + n + '&sort=due', { headers: { Authorization: 'Bearer ' + token() } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { msg(T('复习队列没拿到，稍后再试', '復習キューを取得できませんでした'), 'err'); return; }
+        Q.items = j.items || []; Q.idx = 0; Q.cur = null;
+        if (!Q.items.length) {
+          paintStat(0);
+          msg(T('今天没有到期要复习的句子。', '今日の期限の文はありません。'), 'ok');
+          var panel = $id('pfSrsPanel'); if (panel) panel.hidden = true;
+          return;
+        }
+        paint();
+      })
+      .catch(function () { msg(T('网络不太好，稍后再试', '通信が不安定です。あとでもう一度'), 'net'); });
+  }
+  function reveal() {
+    if (!Q.cur) return;
+    $id('pfSrsAns').hidden = false;
+    $id('pfSrsActs').hidden = false;
+    var rv = $id('pfSrsReveal'); if (rv) rv.hidden = true;
+  }
+  function markLocal(it, res) {
+    var JC = jc();
+    if (!JC || !JC.load || !JC.save) return;
+    try {
+      var db = JC.load();
+      db.items.forEach(function (x) {
+        if (x && x.id === it.id) { x.mastery = res.mastery; x.next_due = res.next_due; x.nextDue = res.next_due; }
+      });
+      JC.save(db);
+    } catch (e) { /* 本机同步失败不影响 */ }
+  }
+  function answer(correct) {
+    if (!Q.cur || Q.busy) return;
+    Q.busy = true;
+    var it = Q.cur;
+    fetch(apiBase() + '/cards/review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+      body: JSON.stringify({ id: it.id, correct: !!correct })
+    }).then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (x) {
+        Q.busy = false;
+        if (!x.j || !x.j.ok) { msg((x.j && x.j.error) || T('没记上，再试一次', '記録できませんでした。もう一度'), 'err'); return; }
+        it.mastery = x.j.mastery; it.nextDue = x.j.next_due;
+        markLocal(it, x.j);
+        Q.idx += 1;
+        Q.cur = Q.items[Q.idx] || null;
+        if (Q.cur) paint();
+        else {
+          var panel = $id('pfSrsPanel');
+          var text = $id('pfSrsText');
+          if (text) text.textContent = T('今天的复习做完了。', '今日の復習は終わりました。');
+          ['pfSrsProg', 'pfSrsType', 'pfSrsReveal', 'pfSrsAns', 'pfSrsActs'].forEach(function (id) {
+            var el = $id(id); if (el) el.hidden = true;
+          });
+          if (panel) panel.hidden = false;
+          msg(T('答对间隔：3 → 7 → 14 → 30 天；答错明天再来。', '正解は 3 → 7 → 14 → 30 日。間違えたら明日また。'), 'ok');
+          loadStat();
+          if (window.JPSentences && window.JPSentences.sentLoad) { try { window.JPSentences.sentLoad(true); } catch (e) { /* 刷新列表失败不影响 */ } }
+        }
+      })
+      .catch(function () { Q.busy = false; msg(T('网络不太好，没记上', '通信が不安定で記録できませんでした'), 'net'); });
+  }
+  function drill() {
+    if (!Q.cur) return;
+    var it = Q.cur;
+    var lang = (jc() && jc().cardLang ? jc().cardLang(it) : (/[\u3040-\u30ff]/.test(it.text || '') ? 'ja' : 'zh'));
+    var text = String(it.text || '').trim().slice(0, 300);
+    if (!text) return;
+    var rd = readingOf(it);
+    var q = lang === 'ja'
+      ? (rd ? '&reading=' + encodeURIComponent(String(rd).slice(0, 200)) : '')
+      : (it.pinyin ? '&pinyin=' + encodeURIComponent(String(it.pinyin).slice(0, 400)) : '');
+    location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=mybook' + q;
+  }
+  function bind() {
+    var st = $id('pfSrsStart'); if (st) st.addEventListener('click', start);
+    var rv = $id('pfSrsReveal'); if (rv) rv.addEventListener('click', reveal);
+    var cl = $id('pfSrsClose'); if (cl) cl.addEventListener('click', function () { var p = $id('pfSrsPanel'); if (p) p.hidden = true; Q.cur = null; });
+    var dr = $id('pfSrsDrill'); if (dr) dr.addEventListener('click', drill);
+    Array.prototype.forEach.call(document.querySelectorAll('#pfSrsActs button[data-correct]'), function (b) {
+      b.addEventListener('click', function () { answer(b.getAttribute('data-correct') === '1'); });
+    });
+    var sel = $id('pfSrsLimit');
+    if (sel) {
+      sel.value = String(limit());
+      sel.addEventListener('change', function () { setLimit(Number(sel.value) || 20); start(); });
+    }
+  }
+  function init() {
+    bind();
+    loadStat();
+    if (String(location.hash || '').indexOf('srs') >= 0 && token()) setTimeout(start, 120);
+  }
+  window.JPSrs = { init: init, start: start, loadStat: loadStat, _state: Q };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
 </script>
 </main><footer><p data-zh="个人阅读项目 · 内容来自青空文库" data-ja="個人の読書プロジェクト・テキストは青空文庫から"></p></footer><script src="assets/js/cards.js"></script></body></html>

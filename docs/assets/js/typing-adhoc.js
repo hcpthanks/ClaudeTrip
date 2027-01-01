@@ -26,12 +26,12 @@
     return SOURCES.indexOf(s) >= 0 ? s : "adhoc";
   }
 
-  function make(lang, text, src, ref) {
+  function make(lang, text, src, ref, extra) {
     var display = clean(text);
     if (!display) return null;
     var l = lang === "zh" ? "zh" : "ja";
     var sid = "local:" + hash(l + "|" + display);
-    return {
+    var it = {
       id: l + ":" + sid + "@1",
       sentence_id: sid,
       display: display,
@@ -42,6 +42,23 @@
       src: normalizeSrc(src),
       source_ref: String(ref || "")
     };
+    var ex = extra || {};
+    /* P4：卡片带读音 / 拼音时，运行时现场生成 units / char_units（假名行 + 罗马音 + 单元高亮） */
+    var rd = clean(ex.reading || "").slice(0, 200);
+    if (l === "ja" && rd && root.TypingUnits) {
+      var built = root.TypingUnits.enrichJa(rd);
+      if (built) {
+        it.reading = built.reading;
+        it.units = built.units;
+        it.char_units = root.TypingUnits.charUnits(display, built.units);
+      }
+    }
+    if (l === "zh" && ex.pinyin) {
+      var py = Array.isArray(ex.pinyin) ? ex.pinyin : String(ex.pinyin).split(/\s+/);
+      it.pinyin = py.map(function (x) { return String(x || ""); });
+    }
+    if (ex.zh) it.zh = String(ex.zh).slice(0, 4000);
+    return it;
   }
 
   root.TypingAdhoc = {

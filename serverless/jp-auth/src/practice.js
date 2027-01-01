@@ -21,6 +21,7 @@ import {
   cacheReadingOf, cacheTextOf
 } from './practice_cache.js';
 import { readForSentence, handlePracticeRead } from './practice_read.js';
+import { validateGeneratedSentence } from './practice_write.js';
 import { acquireSlot, releaseSlot, SLOT_TTL_MS } from './practice_session.js';
 
 export { handlePracticeRead };
@@ -55,7 +56,8 @@ function pickPreset(level, topic) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function parseGenJson(text) {
+/* P4 写 Agent 出句：解析后过合规校验（级别 / 题材 / 长度 / 脚本 / 读音 / 结尾 / 重复 / 版权）。 */
+function parseGenJson(text, level, topic, recent) {
   const s = String(text || '');
   const m = /\{[\s\S]*\}/.exec(s);
   if (!m) return null;
@@ -66,6 +68,8 @@ function parseGenJson(text) {
     const zh = clip(o.zh, 200);
     if (!ja || !kana || !zh) return null;
     if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(ja)) return null;
+    const v = validateGeneratedSentence({ ja: ja, kana: kana, zh: zh }, { level: level, topic: topic, recent: recent || [] });
+    if (!v.ok) return null;
     return { ja: ja, kana: kana, zh: zh };
   } catch (e) {
     return null;
@@ -75,6 +79,7 @@ function parseGenJson(text) {
 async function raceGenerate(env, deps, level, topic) {
   const cfg = await deps.modelFor(env, 'ai.practice', deps.defaultModel);
   const user = '级别：' + level + '；题材：' + (topic || '日常') + '；只出一句。';
+  const recent = presetItems().map(function (x) { return x.ja; }).slice(0, 60);
   const call = function (sys) {
     return withTimeout(deps.aiChat(env, 'ai.practice', cfg, sys, user, 300, [], { temperature: 0.7 }), GEN_TIMEOUT_MS);
   };
@@ -88,7 +93,7 @@ async function raceGenerate(env, deps, level, topic) {
     function onOne(r) {
       if (settled) return;
       if (r && r.ok) {
-        const s = parseGenJson(r.reply);
+        const s = parseGenJson(r.reply, level, topic, recent);
         if (s) {
           done({ ok: true, sentence: s, calls: [{ pt: r.pt || 0, ct: r.ct || 0, model: r.model || '' }] });
           return;
@@ -280,11 +285,12 @@ async function genOne(env, deps, level, topic) {
   const cfg = await deps.modelFor(env, 'ai.practice', deps.defaultModel);
   const user = '级别：' + level + '；题材：' + (topic || '日常') + '；只出一句。';
   const sysList = [PRACTICE_SENTENCE_SYS, PRACTICE_SENTENCE_READ_SYS];
+  const recent = presetItems().map(function (x) { return x.ja; }).slice(0, 60);
   let lastErr = '';
   for (let i = 0; i < sysList.length; i++) {
     const r = await withTimeout(deps.aiChat(env, 'ai.practice', cfg, sysList[i], user, 300, [], { temperature: 0.7 }), GEN_TIMEOUT_MS);
     if (r && r.ok) {
-      const s = parseGenJson(r.reply);
+      const s = parseGenJson(r.reply, level, topic, recent);
       if (s) return { ok: true, sentence: s, calls: [{ pt: r.pt || 0, ct: r.ct || 0, model: r.model || '' }] };
     }
     lastErr = (r && r.error) || lastErr;

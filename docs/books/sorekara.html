@@ -265,6 +265,7 @@ document.documentElement.classList.add('jp-full');
 }catch(e){document.documentElement.classList.add('jp-limited');}</script>
 <!-- 提前下载、解析完再执行：控件不再等 2MB 正文 -->
 <script src="../assets/js/browser-tip.js" defer></script>
+<script src="../assets/js/cards.js" defer></script>
 <script src="../assets/js/reader.js" defer></script><script src="../assets/js/sw-reg.js" defer></script>
 </head>
 <body data-book="それから" data-book-author="夏目漱石" data-book-genre="小说" data-book-slug="sorekara">
@@ -446,6 +447,7 @@ document.documentElement.classList.add('jp-full');
     </div>
     <div class="sent-chips" id="sentChips" role="tablist" aria-label="句子导航" data-zh-aria="句子导航" data-ja-aria="文の移動"></div>
     <p class="target-sentence" id="panelSentence"></p>
+    <div class="panel-save-row"><button type="button" class="link-btn-2" id="panelSave"><span data-zh>收</span><span data-ja>収める</span></button><span class="panel-save-msg" id="panelSaveMsg" role="status"></span></div>
     <div class="rc-row" id="panelRead">
       <button type="button" class="link-btn-2" id="panelReadBtn"><span data-zh>核对读音</span><span data-ja>読みを確認</span></button>
       <div class="rc-box" id="panelReadBox" hidden aria-live="polite"></div>

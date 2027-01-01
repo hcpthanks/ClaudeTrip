@@ -307,11 +307,33 @@ CREATE TABLE IF NOT EXISTS user_cards (
   pinyin     TEXT NOT NULL DEFAULT '',
   explain    TEXT NOT NULL DEFAULT '',
   reading_meta TEXT NOT NULL DEFAULT '',
+  sentence_key TEXT NOT NULL DEFAULT '',
+  audio_key  TEXT NOT NULL DEFAULT '',
+  level      TEXT NOT NULL DEFAULT '',
+  tags       TEXT NOT NULL DEFAULT '[]',
+  next_due   INTEGER NOT NULL DEFAULT 0,
+  mastery    INTEGER NOT NULL DEFAULT 0,
+  origin_agent TEXT NOT NULL DEFAULT '',
+  item_type  TEXT NOT NULL DEFAULT 'sentence',
   PRIMARY KEY (user_id, id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_cards_updated ON user_cards (user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_user_cards_added ON user_cards (user_id, added DESC);
+CREATE INDEX IF NOT EXISTS idx_user_cards_due ON user_cards (user_id, next_due);
+CREATE INDEX IF NOT EXISTS idx_user_cards_audio_key ON user_cards (user_id, audio_key);
+
+-- P4：标准音 TTS 持久层（R2 tts/ 前缀对象元数据；90 天未访问且无收藏引用才清）
+CREATE TABLE IF NOT EXISTS tts_asset (
+  key TEXT PRIMARY KEY,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  voice TEXT NOT NULL DEFAULT '',
+  speed TEXT NOT NULL DEFAULT '1',
+  text_hash TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  last_access_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tts_asset_access ON tts_asset (last_access_at);
 
 -- 站内反馈（W47）：正文和图片数量留档；图片随邮件发，不落 R2。
 CREATE TABLE IF NOT EXISTS feedback (

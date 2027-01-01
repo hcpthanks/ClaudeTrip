@@ -1190,6 +1190,9 @@ html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcAssist, htm
 .rc-adopt,.rc-retry{align-self:flex-start;border:1px solid var(--line);background:transparent;color:var(--ink-soft);
   border-radius:9px;padding:5px 10px;font-size:14px;cursor:pointer}
 .rc-adopt:hover,.rc-retry:hover{border-color:var(--accent);color:var(--accent)}
+
+.panel-save-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 8px; }
+.panel-save-msg { font-size: 14px; color: var(--muted); }
 /* ---------- W108 助手交接：阅读页选区入口 + 句锚点高亮 ---------- */
 .ls-ico-assist { font-size: 14px; font-weight: 600; line-height: 1; pointer-events: none; }
 body.is-embed #lsAssist { display: none !important; }

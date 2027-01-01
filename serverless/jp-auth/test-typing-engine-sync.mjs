@@ -14,9 +14,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_COPY = path.join(HERE, 'src', 'typing_engine.js');
 const WORKER_KANA = path.join(HERE, 'src', 'typing_kana.js');
+const WORKER_UNITS = path.join(HERE, 'src', 'typing_units.js');
 const GEN_BUILD = path.resolve(HERE, '../../../..', '日语 JP', 'build');
 const GENERATOR_COPY = path.join(GEN_BUILD, 'typing_engine.js');
 const GENERATOR_KANA = path.join(GEN_BUILD, 'typing_kana.js');
+const GENERATOR_UNITS = path.join(GEN_BUILD, 'typing_units.js');
 
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -30,6 +32,11 @@ test('Worker 引擎副本与生成器 sha256 一致', { skip: !fs.existsSync(GEN
 test('Worker かな归一化副本与生成器 sha256 一致', { skip: !fs.existsSync(GENERATOR_KANA) }, () => {
   assert.ok(fs.existsSync(WORKER_KANA), '缺少 src/typing_kana.js，请从 build/typing_kana.js 拷贝');
   assert.equal(sha256(WORKER_KANA), sha256(GENERATOR_KANA));
+});
+
+test('P4：Worker 打字单元副本与生成器 sha256 一致', { skip: !fs.existsSync(GENERATOR_UNITS) }, () => {
+  assert.ok(fs.existsSync(WORKER_UNITS), '缺少 src/typing_units.js，请从 build/typing_units.js 拷贝');
+  assert.equal(sha256(WORKER_UNITS), sha256(GENERATOR_UNITS));
 });
 
 test('Worker 引擎副本可用（globalThis.TypingEngine）', () => {

@@ -874,6 +874,9 @@ html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcAssist, htm
   border-radius:9px;padding:5px 10px;font-size:14px;cursor:pointer}
 .rc-adopt:hover,.rc-retry:hover{border-color:var(--accent);color:var(--accent)}
 
+.panel-save-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 8px; }
+.panel-save-msg { font-size: 14px; color: var(--muted); }
+
 
 /* ========== 精听页 v5：标题区 + 两行工具条 + 字幕表卡片 + 精读面板 ========== */
 .ls-main { max-width: 960px; margin: 0 auto; padding: 18px clamp(14px, 3vw, 28px) calc(64px + env(safe-area-inset-bottom)); }
@@ -1378,6 +1381,7 @@ body.panel-open .as-ask-sel { left: calc((100vw - var(--panel-w, 0px)) / 2); }
 </script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script src="assets/js/reading-overrides.js"></script>
+<script src="assets/js/cards.js"></script>
 <script>try{if(top!==self&&new URLSearchParams(location.search).get('embed')!=='1'){top.location=self.location}}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
@@ -2406,7 +2410,7 @@ window.JPStudyUI = (function () {
           var o = (t && typeof t === 'object') ? t : { text: String(t) };
           var s = String(o.text || '');
           return { idx: i, start: i * 2000, end: i * 2000 + 1500, text: s, orig: s, zh: String(o.zh || ''),
-                   flags: Array.isArray(o.flags) ? o.flags.slice() : [] };
+                   flags: Array.isArray(o.flags) ? o.flags.slice() : [], cue_uid: String(o.cue_uid || '') };
         });
         applyCueEdits();
         syncFlagHint();
@@ -2589,7 +2593,7 @@ window.JPStudyUI = (function () {
          下面 seed 进本机缓存，否则导入的译文永远显示不出来 */
       return { idx: i, start: Number(c.start_ms) || 0, end: Number(c.end_ms) || 0,
                text: t, orig: t, zh: String(c.zh || c.tr || ''),
-               flags: Array.isArray(c.flags) ? c.flags.slice() : [] };
+               flags: Array.isArray(c.flags) ? c.flags.slice() : [], cue_uid: String(c.cue_uid || '') };
     });
     applyCueEdits();
     syncFlagHint();
@@ -3388,13 +3392,19 @@ window.JPStudyUI = (function () {
   function toggleCard(i) {
     var c = cues[i];
     if (!c) return;
+    var JC = window.JPCards || null;
     var db = cardsAll(), idc = cardIdOf(c.text), k = cardIndex(db, idc);
     if (k >= 0 && !db.items[k].deleted) {
-      db.items[k].deleted = 1;
-      db.items[k].updated = Date.now();
-      db.items[k].dirty = 1;
-      if (!cardsSave(db)) { msg(T('没写进本机，存储可能满了。', '保存できませんでした。'), 'err'); return; }
-      syncCard({ id: idc, text: db.items[k].text, updated: db.items[k].updated, deleted: 1 });
+      if (JC && JC.updateCard) {
+        JC.updateCard(idc, { deleted: 1 }).then(function () { cardsCache = null; cardSetCache = null; }, function () { cardsCache = null; cardSetCache = null; });
+      } else {
+        db.items[k].deleted = 1;
+        db.items[k].updated = Date.now();
+        db.items[k].dirty = 1;
+        if (!cardsSave(db)) { msg(T('没写进本机，存储可能满了。', '保存できませんでした。'), 'err'); return; }
+        syncCard({ id: idc, text: db.items[k].text, updated: db.items[k].updated, deleted: 1 });
+      }
+      cardsCache = null; cardSetCache = null;
       msg(T('已从我的句子移出', '文庫から外しました'), 'ok');
     } else {
       if (k >= 0) db.items.splice(k, 1);
@@ -3407,19 +3417,37 @@ window.JPStudyUI = (function () {
         u = (media && (media.currentSrc || media.src)) || '';
         if (u) u = new URL(u, location.href).href;
       } catch (e) { u = ''; }
-      db.items.unshift({
+      var kind = TOPIC_ID ? 'topic' : POOL_ID ? 'pool' : 'listen';
+      var card = {
         id: idc, text: c.text, orig: c.orig, zh: transOf(i) || '',
         ruby: rubyFlat(c.text), author: String((TOPIC && TOPIC.author) || '').trim(), genre: cardGenreLabel(), lang: srcLangOf() || 'ja',
-        src: { kind: TOPIC_ID ? 'topic' : POOL_ID ? 'pool' : 'listen', id: cardSrcId(), name: (titleEl.textContent || '').trim() },
-        at: c.start || 0, end: cueEnd(i), audio: u, added: Date.now(), updated: Date.now(), dirty: 1
-      });
+        src: { kind: kind, id: cardSrcId(), name: (titleEl.textContent || '').trim() },
+        at: c.start || 0, end: cueEnd(i), audio: u, added: Date.now(), updated: Date.now(), dirty: 1,
+        /* P4：稳定句键（cue_uid；删句 / 重排不变）+ 来源 Agent（D3） */
+        sentenceKey: c.cue_uid ? ('listen:' + cardSrcId() + ':' + c.cue_uid) : '',
+        originAgent: 'listen', itemType: 'sentence', tags: []
+      };
+      if (JC && JC.saveDrafts) {
+        JC.saveDrafts([card]).then(function (res) {
+          if (res && res.ok) msg(T('已收进我的句子，去「我的句子」能看到', '文庫に入れました。マイ文庫で見られます'), 'ok');
+          else msg((res && res.error) || T('没写进本机，存储可能满了。', '保存できませんでした。'), 'err');
+          cardsCache = null; cardSetCache = null;
+          for (var j = 0; j < cues.length; j++) if (cues[j].text === c.text) updateSaveButton(j);
+          syncBarSave();
+        }, function () {
+          cardsCache = null; cardSetCache = null;
+          msg(T('网络不太好，没存下来', '通信が不安定で保存できませんでした'), 'err');
+        });
+        return;
+      }
+      db.items.unshift(card);
       if (!cardsSave(db)) { msg(T('没写进本机，存储可能满了。', '保存できませんでした。'), 'err'); return; }
       syncCard(db.items[0]);
       msg(T('已收进我的句子，去「我的句子」能看到', '文庫に入れました。マイ文庫で見られます'), 'ok');
     }
     /* 同一句可能出现两次：两行的「收 / 已收」一起更新 */
-    for (var k = 0; k < cues.length; k++) {
-      if (cues[k].text === c.text) updateSaveButton(k);
+    for (var k2 = 0; k2 < cues.length; k2++) {
+      if (cues[k2].text === c.text) updateSaveButton(k2);
     }
     syncBarSave();
   }

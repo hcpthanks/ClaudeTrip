@@ -4067,6 +4067,75 @@ const STUDY = (() => {
     }
     return info;
   }
+  /* P4 精读面板「收」：写进我的句子（JPCards），sentence_key = reader:<slug>:<paraNo>:<idx> */
+  function rubyOf(s) {
+    if (!blockEl || !blockEl.querySelectorAll) return '';
+    var map = {};
+    var rubies = blockEl.querySelectorAll('ruby');
+    for (var r = 0; r < rubies.length; r++) {
+      var rb = rubies[r];
+      var rt = rb.querySelector('rt');
+      if (!rt) continue;
+      var base = '';
+      for (var n = 0; n < rb.childNodes.length; n++) {
+        if (rb.childNodes[n] !== rt && rb.childNodes[n].nodeType === 3) base += rb.childNodes[n].nodeValue || '';
+      }
+      base = base.trim();
+      var rd = (rt.textContent || '').trim();
+      if (base && rd && !map[base]) map[base] = rd;
+    }
+    var out = '', keys = Object.keys(map).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < s.length;) {
+      var hit = null;
+      for (var k = 0; k < keys.length; k++) {
+        if (keys[k] && s.indexOf(keys[k], i) === i) { hit = keys[k]; break; }
+      }
+      if (hit) { out += hit + '(' + map[hit] + ')'; i += hit.length; }
+      else { out += s.charAt(i); i += 1; }
+    }
+    return out;
+  }
+  function bookSlug() {
+    var v = (document.body && document.body.getAttribute && document.body.getAttribute('data-book-slug')) || '';
+    if (!v) { try { v = new URLSearchParams(location.search).get('id') || ''; } catch (e) { v = ''; } }
+    return String(v || 'book').slice(0, 80);
+  }
+  function saveCurrent() {
+    var s = sentenceAt();
+    if (!s) return;
+    var JC = window.JPCards;
+    if (!JC) { toast(T('收藏组件没加载，刷新后再试', '保存コンポーネントが読み込まれていません')); return; }
+    var all = bookList();
+    var bi = blockEl ? all.indexOf(blockEl) : -1;
+    var slug = bookSlug();
+    var paraNo = bi >= 0 ? bi + 1 : 1;
+    var key = 'reader:' + slug + ':' + paraNo + ':' + idx;
+    var info = renderTranslation() || current.trInfo || {};
+    var tr = String(info.tr || info.baseTr || '').trim();
+    var rb = rubyOf(s);
+    var body = document.body || {};
+    var draft = {
+      text: s, orig: s, zh: tr, ruby: rb,
+      readingMeta: rb ? { status: 'unverified', kana: '' } : null,
+      src: { kind: 'reader', id: slug, name: String(body.getAttribute('data-book') || document.title || '') },
+      lang: isJa ? 'ja' : 'zh', author: String(body.getAttribute('data-book-author') || ''),
+      genre: String(body.getAttribute('data-book-genre') || ''), sentenceKey: key,
+      originAgent: 'read', itemType: 'sentence', tags: ['精读']
+    };
+    var msgEl = $('panelSaveMsg');
+    if (msgEl) msgEl.textContent = T('保存中…', '保存中…');
+    JC.saveDrafts([draft]).then(function (res) {
+      if (res && res.ok) {
+        if (msgEl) msgEl.textContent = T('已收进我的句子', 'マイ文庫に収めました');
+        toast(T('已收进我的句子', 'マイ文庫に収めました'));
+      } else {
+        if (msgEl) msgEl.textContent = (res && res.error) || T('没存下来', '保存できませんでした');
+      }
+    }, function () {
+      if (msgEl) msgEl.textContent = T('网络不太好，没存下来', '通信が不安定で保存できませんでした');
+    });
+  }
+
   function renderPanel(rerunExplain) {
     if (!panel) return;
     var all = bookList();
@@ -4086,6 +4155,7 @@ const STUDY = (() => {
     if (ps) ps.textContent = s;
     if (window.JPStudyUI && JPStudyUI.readingCheckReset) JPStudyUI.readingCheckReset(s);
     var trInfo = renderTranslation();
+    var sm = $('panelSaveMsg'); if (sm) sm.textContent = '';
     current = { sentence: s, before: prev, after: next, block: blockEl && blockEl.id ? blockEl.id : '', trInfo: trInfo };
     if (window.__readerAssist && window.__readerAssist.updateHandoff) window.__readerAssist.updateHandoff();
     if (rerunExplain !== false && typeof EXPLAIN !== 'undefined' && EXPLAIN && EXPLAIN.load) {
@@ -4309,6 +4379,7 @@ const STUDY = (() => {
   function init() {
     panel = $('studyPanel');
     if (!panel) return;
+    var saveBtn = $('panelSave'); if (saveBtn) saveBtn.addEventListener('click', saveCurrent);
     var closeBtn = $('panelClose'); if (closeBtn) closeBtn.addEventListener('click', close);
     var scrim = $('scrim'); if (scrim) scrim.addEventListener('click', close);
     var sp = $('sentPrev'); if (sp) sp.addEventListener('click', function () { setSentence(idx - 1); });

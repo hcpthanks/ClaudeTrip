@@ -103,6 +103,18 @@ html.theme-dark .pr-card { box-shadow: none; }
 @media (pointer: coarse), (max-width: 720px) {
   .pr-btn, .pr-sample { min-height: 44px; min-width: 44px; }
 }
+
+.pr-due { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--paper-2); color: var(--accent); font-size: 14px; text-decoration: none; }
+.pr-due:hover { border-color: var(--accent); }
+.pr-repcard { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.pr-rep-scores { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.pr-rep-score { padding: 4px 12px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--line);
+  font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pr-rep-score.is-combined { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pr-rep-errs { margin: 6px 0 10px; padding: 0 0 0 18px; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
+.pr-rep-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-tl-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 </style>
 <script src="assets/js/sw-reg.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -352,6 +364,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     <div class="pr-actions">
       <button type="button" class="pr-btn pri" id="prStart" data-zh="开始练习" data-ja="練習を始める">开始练习</button>
       <span class="pr-quota" id="prQuota"></span>
+      <a class="pr-due" id="prDue" href="./pool.html#mine" hidden></a>
     </div>
   </header>
   <div class="pr-resume" id="prResume" hidden>
@@ -389,6 +402,18 @@ html.theme-dark .pr-card { box-shadow: none; }
           <button type="button" class="pr-btn ghost" id="prSpClose" data-zh="收起" data-ja="閉じる">收起</button>
         </div>
       </div>
+      <section class="pr-repcard" id="prRepCard" hidden aria-label="报告卡" data-zh-aria-label="報告カード" data-ja-aria-label="報告カード">
+        <div class="pr-rep-scores">
+          <span class="pr-rep-score" id="prRepSpeak" hidden></span>
+          <span class="pr-rep-score" id="prRepWrite" hidden></span>
+          <span class="pr-rep-score is-combined" id="prRepCombined" hidden></span>
+        </div>
+        <ul class="pr-rep-errs" id="prRepErrs" hidden></ul>
+        <div class="pr-rep-acts">
+          <button type="button" class="pr-btn" id="prRepSave" hidden data-zh="收" data-ja="収める">收</button>
+          <button type="button" class="pr-btn" id="prRepDrill" hidden data-zh="练这句" data-ja="この文を練習">练这句</button>
+        </div>
+      </section>
       <div class="pr-write" id="prWrite" hidden>
         <label class="pr-wlabel" for="prInput" data-zh="默写这一句" data-ja="この文を書く">默写这一句</label>
         <textarea id="prInput" rows="2" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" lang="ja" placeholder="凭记忆写一遍，假名或汉字都可以" data-zh-placeholder="凭记忆写一遍，假名或汉字都可以" data-ja-placeholder="思い出して書いてみる（かな・漢字どちらでも）"></textarea>
@@ -411,9 +436,15 @@ html.theme-dark .pr-card { box-shadow: none; }
   </section>
   <section class="pr-timeline" id="prTimeline" hidden aria-label="本轮记录" data-zh-aria-label="本轮记录" data-ja-aria-label="今回の記録">
     <h2 class="pr-tl-head" id="prTimelineHead"></h2>
+    <div class="pr-tl-acts" id="prTlActs" hidden>
+      <button type="button" class="pr-btn" id="prExportMd" data-zh="导出本轮 md" data-ja="今回を md で書き出す">导出本轮 md</button>
+      <button type="button" class="pr-btn" id="prExportCsv" data-zh="明细 CSV" data-ja="明細 CSV">明细 CSV</button>
+      <button type="button" class="pr-btn" id="prExportWeek" data-zh="本周周报 md" data-ja="今週の週報 md">本周周报 md</button>
+    </div>
     <ol class="pr-tl-list" id="prTimelineList"></ol>
   </section>
 </main>
+<script src="assets/js/cards.js"></script>
 <script>
 /* P1 练习页（practice.html）：首屏 / 骨架屏 / SSE 出句 / 额度显示。依赖 window.UI 与 https://api.hcpthanks.ccwu.cc。 */
 (function () {
@@ -585,12 +616,13 @@ html.theme-dark .pr-card { box-shadow: none; }
     if (!btn) return;
     var src = s.audio || '';
     if (src && src.indexOf('assets/') !== 0 && src.indexOf('http') !== 0) src = 'assets/practice/' + src;
-    if (!src && s.audio_key) src = API + '/song-audio/' + encodeURIComponent(s.audio_key);
+    if (!src && s._sysAudioUrl) src = s._sysAudioUrl;
     state.audio = null;
     if (!src) {
-      btn.disabled = true;
-      btn.textContent = L('标准音准备中', '音声は準備中');
-      btn.title = L('预置标准音稍后接入', '音声は後で追加します');
+      /* P4：预置句没有静态音频时，点「再听一遍」按需走 /practice/tts（系统级合成，落 R2 缓存） */
+      btn.disabled = false;
+      btn.textContent = L('再听一遍 R', 'もう一度 R');
+      btn.title = L('点一次合成标准音', '一度押すと標準音を合成します');
       return;
     }
     var a = new Audio();
@@ -602,8 +634,25 @@ html.theme-dark .pr-card { box-shadow: none; }
     btn.title = L('重听这句', 'この文を聞き直す');
   }
   function replay() {
-    if (!state.audio) return;
-    try { state.audio.currentTime = 0; state.audio.play(); } catch (e) { /* 忽略 */ }
+    if (state.audio) {
+      try { state.audio.currentTime = 0; state.audio.play(); return; } catch (e) { /* 回落按需合成 */ }
+    }
+    var s = state.sentence || {};
+    if (!s.ja || !window.PRP4 || !PRP4.systemAudio) return;
+    var btn = $('prAudio');
+    if (btn) btn.disabled = true;
+    PRP4.systemAudio(s).then(function (url) {
+      if (btn) btn.disabled = false;
+      if (!url) {
+        if (state.sentence === s) setMsg('这句的标准音还没准备好，稍后再试', 'この文の標準音はまだ準備できていません', 'audio');
+        return;
+      }
+      if (state.sentence !== s) return;
+      var a = new Audio(url);
+      a.preload = 'auto';
+      state.audio = a;
+      try { a.play(); } catch (e) { /* 自动播放被拦：再点一次 */ }
+    });
   }
 
   function errorResult(data) {
@@ -908,9 +957,9 @@ html.theme-dark .pr-card { box-shadow: none; }
     var s = state.sentence;
     if (s && s.ja) {
       var btn = $('prAudio');
-      if (btn && state.audio) btn.textContent = L('再听一遍 R', 'もう一度 R');
-      else if (btn) btn.textContent = L('标准音准备中', '音声は準備中');
+      if (btn) btn.textContent = L('再听一遍 R', 'もう一度 R');
     }
+    if (window.PRP4 && PRP4.refreshLang) PRP4.refreshLang();
     if (window.PRSession && PRSession.refreshLang) PRSession.refreshLang();
   }
 
@@ -935,6 +984,364 @@ html.theme-dark .pr-card { box-shadow: none; }
     loadQuota();
     loadSamples();
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+/* P4 练习页扩展：合并报告卡（听 + 写 + 合计）、收进我的句子、导出（本轮 md / 明细 CSV / 本周周报 md）、
+   今日待复习徽标、系统标准音（预置句 /practice/tts）。依赖 window.PRPage / PRSession / JPCards。 */
+(function () {
+  'use strict';
+  var P = window.PRPage;
+  if (!P) return;
+  var $ = P.$, L = P.L, state = P.state;
+  var API = 'https://api.hcpthanks.ccwu.cc';
+  var WEEK_LS = 'jp-practice-week-v1';
+  var CUR = { attempt: null, report: null, savedId: '' };
+  var audioCache = {};
+
+  function token() { return P.token(); }
+  function ymd(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function weekStartDay() {
+    var d = new Date();
+    var off = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - off);
+    return ymd(d.getTime());
+  }
+  function readWeek() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(WEEK_LS) || 'null'); } catch (e) { o = null; }
+    if (!o || o.start !== weekStartDay() || typeof o !== 'object') {
+      o = { start: weekStartDay(), days: {}, errs: {}, scores: { speak: [], write: [], combined: [] } };
+    }
+    o.days = o.days || {}; o.errs = o.errs || {}; o.scores = o.scores || { speak: [], write: [], combined: [] };
+    ['speak', 'write', 'combined'].forEach(function (k) { if (!Array.isArray(o.scores[k])) o.scores[k] = []; });
+    return o;
+  }
+  function saveWeek(o) { try { localStorage.setItem(WEEK_LS, JSON.stringify(o)); } catch (e) { /* 隐私模式 */ } }
+  function bumpErr(w, items) {
+    (items || []).forEach(function (e) {
+      var t = (e && e.type) || 'other';
+      w.errs[t] = (w.errs[t] || 0) + 1;
+    });
+  }
+  function recordWeek(rep, kind) {
+    if (!rep) return;
+    var w = readWeek();
+    var k = ymd();
+    var day = w.days[k] || (w.days[k] = { count: 0, speak: 0, write: 0 });
+    day.count += 1;
+    if (kind === 'speak') {
+      /* 跟读 attempt：只记听分与听的错误（合并提交时不再重复记听分） */
+      if (rep.speak_score != null) { day.speak += 1; w.scores.speak.push(Number(rep.speak_score)); }
+      bumpErr(w, rep.speak ? rep.speak.error_items : rep.errors);
+    } else {
+      if (rep.write_score != null) { day.write += 1; w.scores.write.push(Number(rep.write_score)); }
+      if (rep.combined_score != null) w.scores.combined.push(Number(rep.combined_score));
+      bumpErr(w, rep.errors);
+    }
+    saveWeek(w);
+  }
+  function avg(arr) {
+    if (!arr || !arr.length) return null;
+    var s = 0; arr.forEach(function (x) { s += Number(x) || 0; });
+    return Math.round(s / arr.length * 10) / 10;
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function download(name, text, mime) {
+    try {
+      var blob = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (e) { /* 下载被拦 */ }
+  }
+  function setMsg(zh, ja, kind) { P.setMsg(zh, ja, kind); }
+
+  /* ---------- 系统标准音（预置句；服务端只接受预置句原文） ---------- */
+  function systemAudio(s) {
+    if (!s || !s.ja) return Promise.resolve('');
+    if (audioCache[s.id]) return Promise.resolve(audioCache[s.id]);
+    if (s._sysAudioUrl) return Promise.resolve(s._sysAudioUrl);
+    return fetch(API + '/practice/tts', {
+      method: 'POST', headers: P.authHeaders(true),
+      body: JSON.stringify({ text: s.ja, lang: 'ja' })
+    }).then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.j && x.j.ok && x.j.url) {
+          var url = API + x.j.url;
+          audioCache[s.id] = url;
+          s._sysAudioUrl = url;
+          s.audio_key = x.j.key || s.audio_key || '';
+          return url;
+        }
+        return '';
+      })
+      .catch(function () { return ''; });
+  }
+
+  /* ---------- 报告卡 ---------- */
+  function errHint(e) {
+    if (!e) return '';
+    if (e.hint) return e.hint;
+    var t = e.type || '';
+    if (t === 'missing') return L('缺了「' + (e.expected || '') + '」', '「' + (e.expected || '') + '」が抜けています');
+    if (t === 'extra') return L('多了「' + (e.actual || '') + '」', '「' + (e.actual || '') + '」が多いです');
+    if (t === 'substitution') return L('「' + (e.expected || '') + '」写成了「' + (e.actual || '') + '」', '「' + (e.expected || '') + '」を「' + (e.actual || '') + '」と書きました');
+    if (t === 'long_vowel') return L('长音', '長音');
+    if (t === 'geminate') return L('促音', '促音');
+    if (t === 'particle') return L('助词', '助詞');
+    return L('识别或书写差异', '違い');
+  }
+  function paintReport(j) {
+    var box = $('prRepCard');
+    if (!box || !j) return;
+    var rep = j.report || {};
+    var att = j.attempt || {};
+    if (rep.speak_score == null && rep.write_score == null && att.speak_score == null && att.write_score == null) {
+      if (!rep.combined_score) { box.hidden = true; return; }
+    }
+    CUR.attempt = att;
+    CUR.report = rep;
+    CUR.savedId = '';
+    var sp = rep.speak_score != null ? rep.speak_score : att.speak_score;
+    var wr = rep.write_score != null ? rep.write_score : att.write_score;
+    var cb = rep.combined_score != null ? rep.combined_score : att.combined_score;
+    var sEl = $('prRepSpeak'), wEl = $('prRepWrite'), cEl = $('prRepCombined');
+    if (sEl) { sEl.hidden = sp == null; sEl.textContent = sp == null ? '' : L('听 ' + sp + ' 分', '聞き ' + sp + ' 点'); }
+    if (wEl) { wEl.hidden = wr == null; wEl.textContent = wr == null ? '' : L('写 ' + wr + ' 分', '書き ' + wr + ' 点'); }
+    if (cEl) { cEl.hidden = cb == null; cEl.textContent = cb == null ? '' : L('合计 ' + cb + ' 分', '合計 ' + cb + ' 点'); }
+    var ul = $('prRepErrs');
+    if (ul) {
+      ul.textContent = '';
+      var bits = [];
+      ((rep.errors) || []).forEach(function (e) { bits.push({ k: L('写：', '書き：'), h: errHint(e) }); });
+      if (rep.speak && rep.speak.error_items) {
+        rep.speak.error_items.forEach(function (e) { bits.push({ k: L('听：', '聞き：'), h: errHint(e) }); });
+      }
+      bits.slice(0, 8).forEach(function (b) {
+        var li = document.createElement('li');
+        li.className = 'pr-rep-err';
+        li.textContent = b.k + b.h;
+        ul.appendChild(li);
+      });
+      ul.hidden = !bits.length;
+    }
+    var sb = $('prRepSave');
+    if (sb) { sb.hidden = !att.text; sb.disabled = false; sb.textContent = L('收', '収める'); }
+    var db = $('prRepDrill');
+    if (db) db.hidden = !att.text;
+    box.hidden = false;
+    var acts = $('prTlActs');
+    if (acts) acts.hidden = !timelineAttempts().length;
+  }
+
+  function onAttempt(j) {
+    if (!j) return;
+    var rep = j.report || null;
+    if (!rep && j.attempt) {
+      var isSpeak = j.attempt.source === 'speak';
+      rep = {
+        speak_score: j.attempt.speak_score, write_score: j.attempt.write_score,
+        combined_score: j.attempt.combined_score,
+        errors: isSpeak ? [] : (j.attempt.error_items || []),
+        speak: isSpeak && j.attempt.speak_score != null ? { error_items: j.attempt.error_items || [] } : null
+      };
+    }
+    if (j.attempt && j.attempt.source === 'speak') {
+      recordWeek(rep, 'speak');
+    } else {
+      recordWeek(rep, 'write');
+    }
+    paintReport({ attempt: j.attempt, report: rep });
+  }
+
+  function currentSentence() { return state.sentence || {}; }
+
+  function saveCard() {
+    var att = CUR.attempt;
+    var s = currentSentence();
+    var text = (att && att.text) || s.ja || '';
+    if (!text) return;
+    var JC = window.JPCards;
+    if (!JC) { setMsg('收藏组件没加载，刷新后再试', '保存コンポーネントが読み込まれていません', 'err'); return; }
+    var sid = state.sessionId || 'local';
+    var sentenceKey = 'practice:' + sid + ':' + ((att && att.sentence_id) || s.id || '');
+    var audioKey = (s._sysAudioUrl && s.audio_key) ? String(s.audio_key) : '';
+    var draft = {
+      text: text, orig: text, zh: (att && att.translation) || s.zh || '',
+      ruby: (att && att.reading) || s.kana || '',
+      readingMeta: { status: 'verified', kana: (att && att.reading) || s.kana || '', sources: ['practice'] },
+      src: { kind: 'practice', id: sid, name: L('练习', '練習') },
+      lang: 'ja', author: '', genre: '例句', level: (att && (att.level || '')) || s.level || '',
+      sentenceKey: sentenceKey, audioKey: audioKey, originAgent: 'write', itemType: 'sentence', tags: ['练习']
+    };
+    var sb = $('prRepSave');
+    if (sb) sb.disabled = true;
+    JC.saveDrafts([draft]).then(function (res) {
+      if (res && res.ok) {
+        CUR.savedId = sentenceKey;
+        if (sb) { sb.textContent = L('已收', '収めた'); sb.disabled = true; }
+        setMsg('已收进我的句子', 'マイ文庫に収めました', 'ok');
+      } else {
+        if (sb) sb.disabled = false;
+        setMsg((res && res.error) || '没存下来，再试一次', '保存できませんでした。もう一度', 'err');
+      }
+    }).catch(function () {
+      if (sb) sb.disabled = false;
+      setMsg('网络不太好，没存下来', '通信が不安定で保存できませんでした', 'net');
+    });
+  }
+
+  function drill() {
+    var att = CUR.attempt;
+    var s = currentSentence();
+    var text = ((att && att.text) || s.ja || '').slice(0, 300);
+    if (!text) return;
+    var reading = (att && att.reading) || s.kana || '';
+    location.href = './typing.html?lang=ja&text=' + encodeURIComponent(text) + '&src=practice&ref=' +
+      encodeURIComponent((att && att.sentence_id) || s.id || '') + (reading ? '&reading=' + encodeURIComponent(reading) : '');
+  }
+
+  /* ---------- 导出 ---------- */
+  function timelineAttempts() {
+    var S = window.PRSession && PRSession._state;
+    return (S && Array.isArray(S.attempts)) ? S.attempts : [];
+  }
+  function roundMarkdown() {
+    var rows = timelineAttempts();
+    var lines = ['# 练习记录（' + ymd() + '）', '', '轮次：' + (state.sessionId || '—') + '；共 ' + rows.length + ' 条', ''];
+    rows.forEach(function (a, i) {
+      lines.push('## ' + (i + 1) + '. ' + (a.text || a.input_text || a.sentence_id || ''));
+      if (a.reading) lines.push('- 假名：' + a.reading);
+      if (a.translation) lines.push('- 译文：' + a.translation);
+      var sc = [];
+      if (a.speak_score != null) sc.push('听 ' + a.speak_score);
+      if (a.write_score != null) sc.push('写 ' + a.write_score);
+      if (a.combined_score != null) sc.push('合计 ' + a.combined_score);
+      if (sc.length) lines.push('- 分数：' + sc.join(' / '));
+      if (a.input_text) lines.push('- 我写的：' + a.input_text);
+      var errs = a.error_items || [];
+      if (errs.length) lines.push('- 错误：' + errs.map(function (e) { return errHint(e); }).join('；'));
+      if (a.transcript) lines.push('- 识别：' + a.transcript);
+      lines.push('');
+    });
+    lines.push('— https://www.hcpthanks.com');
+    return lines.join('\n') + '\n';
+  }
+  function attemptsCsv() {
+    var rows = timelineAttempts();
+    var head = ['attempt_id', 'sentence_id', 'attempt_no', 'source', 'text', 'reading', 'translation',
+      'speak_score', 'write_score', 'combined_score', 'input_text', 'errors', 'transcript', 'duration_ms', 'created_at'];
+    var out = [head.join(',')];
+    rows.forEach(function (a) {
+      var errs = (a.error_items || []).map(function (e) {
+        return (e.type || '') + ':' + (e.position != null ? e.position : '') + ':' + (e.expected || '') + '>' + (e.actual || '');
+      }).join(' | ');
+      out.push([a.attempt_id, a.sentence_id, a.attempt_no, a.source, a.text, a.reading, a.translation,
+        a.speak_score, a.write_score, a.combined_score, a.input_text, errs, a.transcript, a.duration_ms,
+        a.created_at ? new Date(Number(a.created_at)).toISOString() : ''].map(csvCell).join(','));
+    });
+    return '\ufeff' + out.join('\r\n') + '\r\n';
+  }
+  var ERR_NAMES = { missing: '漏写', extra: '多写', substitution: '写错', long_vowel: '长音', geminate: '促音', particle: '助词', unknown: '不确定' };
+  function weekMarkdown() {
+    var w = readWeek();
+    var days = Object.keys(w.days).sort();
+    var totalCount = 0, totalSpeak = 0, totalWrite = 0;
+    days.forEach(function (d) {
+      totalCount += w.days[d].count || 0;
+      totalSpeak += w.days[d].speak || 0;
+      totalWrite += w.days[d].write || 0;
+    });
+    var top = Object.keys(w.errs).map(function (k) { return { k: k, n: w.errs[k] }; })
+      .sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+    var mastered = 0;
+    try {
+      var JC = window.JPCards;
+      if (JC && JC.liveItems) mastered = JC.liveItems().filter(function (c) { return Number(c.mastery) >= 1; }).length;
+    } catch (e) { mastered = 0; }
+    var lines = [
+      '# 本周练习周报（' + w.start + ' ~ ' + ymd() + '）', '',
+      '- 练习次数：' + totalCount + '（听 ' + totalSpeak + ' · 写 ' + totalWrite + '）',
+      '- 平均分：听 ' + (avg(w.scores.speak) == null ? '—' : avg(w.scores.speak)) +
+        ' · 写 ' + (avg(w.scores.write) == null ? '—' : avg(w.scores.write)) +
+        ' · 合计 ' + (avg(w.scores.combined) == null ? '—' : avg(w.scores.combined)),
+      '- 最常错的三类：' + (top.length ? top.map(function (x) { return (ERR_NAMES[x.k] || x.k) + ' ' + x.n + ' 次'; }).join('、') : '—'),
+      '- 已掌握收藏：' + mastered + ' 句（掌握度 ≥1）', ''
+    ];
+    days.forEach(function (d) {
+      var x = w.days[d];
+      lines.push('- ' + d + '：' + (x.count || 0) + ' 次（听 ' + (x.speak || 0) + ' · 写 ' + (x.write || 0) + '）');
+    });
+    lines.push('', '— https://www.hcpthanks.com');
+    return lines.join('\n') + '\n';
+  }
+  function exportRound() { download('练习记录_' + ymd() + '.md', roundMarkdown(), 'text/markdown'); }
+  function exportCsv() { download('练习明细_' + ymd() + '.csv', attemptsCsv(), 'text/csv'); }
+  function exportWeek() { download('练习周报_' + ymd() + '.md', weekMarkdown(), 'text/markdown'); }
+
+  /* ---------- 今日待复习徽标 ---------- */
+  function loadDue() {
+    var el = $('prDue');
+    if (!el || !token()) { if (el) el.hidden = true; return; }
+    fetch(API + '/cards?due=1&limit=1&sort=due', { headers: P.authHeaders() })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) return;
+        var n = Number(j.total) || 0;
+        if (!n) { el.hidden = true; return; }
+        el.hidden = false;
+        el.textContent = L('今日待复习 ' + n + ' · 约 ' + Math.max(1, Math.ceil(n * 24 / 60)) + ' 分钟',
+          '今日の復習 ' + n + ' 件・約 ' + Math.max(1, Math.ceil(n * 24 / 60)) + ' 分');
+        el.href = './pool.html#mine?view=srs';
+      })
+      .catch(function () { /* 静默 */ });
+  }
+
+  function resetForSentence() {
+    CUR.attempt = null; CUR.report = null; CUR.savedId = '';
+    var box = $('prRepCard');
+    if (box) box.hidden = true;
+    if (window.PRSession && PRSession._state) {
+      var acts = $('prTlActs');
+      if (acts) acts.hidden = !timelineAttempts().length;
+    }
+  }
+  function refreshLang() {
+    if (CUR.attempt && CUR.report) paintReport({ attempt: CUR.attempt, report: CUR.report });
+    loadDue();
+  }
+  function bind() {
+    var sb = $('prRepSave'); if (sb) sb.addEventListener('click', saveCard);
+    var db = $('prRepDrill'); if (db) db.addEventListener('click', drill);
+    var e1 = $('prExportMd'); if (e1) e1.addEventListener('click', exportRound);
+    var e2 = $('prExportCsv'); if (e2) e2.addEventListener('click', exportCsv);
+    var e3 = $('prExportWeek'); if (e3) e3.addEventListener('click', exportWeek);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-ui-set]')) setTimeout(refreshLang, 60);
+    });
+  }
+  function init() { bind(); loadDue(); }
+  window.PRP4 = {
+    init: init, onAttempt: onAttempt, paintReport: paintReport, systemAudio: systemAudio,
+    resetForSentence: resetForSentence, refreshLang: refreshLang, loadDue: loadDue,
+    exportRound: exportRound, exportCsv: exportCsv, exportWeek: exportWeek,
+    roundMarkdown: roundMarkdown, attemptsCsv: attemptsCsv, weekMarkdown: weekMarkdown,
+    _state: CUR, _audioCache: audioCache
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
@@ -1048,6 +1455,7 @@ html.theme-dark .pr-card { box-shadow: none; }
   /* ---------- practice_page.js 回调 ---------- */
 
   function onStart() {
+    if (window.PRP4 && PRP4.resetForSentence) PRP4.resetForSentence();
     if (S.expired) {
       S.expired = false; S.round = []; S.attempts = []; S.startedAt = 0;
       paintTimeline();
@@ -1075,6 +1483,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     var inp = $('prInput'); if (inp) inp.value = '';
     if (window.PRRec && PRRec.resetForSentence) PRRec.resetForSentence();
     setReport('');
+    if (window.PRP4 && PRP4.resetForSentence) PRP4.resetForSentence();
     if (data.session_started_at) startClock(data.session_started_at);
     else if (!S.startedAt) startClock(Date.now());
     setStage('ready');
@@ -1123,6 +1532,7 @@ html.theme-dark .pr-card { box-shadow: none; }
       finishPosted(res.j.replay
         ? L('这次之前已经记过了', 'この提出はすでに記録済みです')
         : L('已保存 · 第 ' + payload.attempt_no + ' 次默写', '保存しました · ' + payload.attempt_no + ' 回目の書き取り'));
+      if (window.PRP4 && PRP4.onAttempt) PRP4.onAttempt(res.j);
       return;
     }
     if (res.kind === 'local') {
@@ -1172,6 +1582,12 @@ html.theme-dark .pr-card { box-shadow: none; }
       write: { input_text: text, duration_ms: Math.min(SESSION_MS, S.typingSince ? now - S.typingSince : 0), mode: 'text', strict_errors: 0 },
       source: state.source || 'practice'
     };
+    /* P4 合并提交：本句有跟读 attempt 时带上它的 id，服务端一次回听 + 写 + 合计分 */
+    var lastSpeak = '';
+    S.attempts.forEach(function (a) {
+      if (a && a.source === 'speak' && a.speak_score != null && a.sentence_id === s.id) lastSpeak = a.attempt_id || lastSpeak;
+    });
+    if (lastSpeak) payload.speak_attempt_id = lastSpeak;
     setStage('grading');
     if (!P.token() || !payload.session_id) {
       addAttempt(localAttempt(payload, false));
@@ -1321,6 +1737,7 @@ html.theme-dark .pr-card { box-shadow: none; }
     var bits = [];
     if (a.speak_score != null) bits.push(L('听 ', '聞き ') + a.speak_score);
     if (a.write_score != null) bits.push(L('写 ', '書き ') + a.write_score);
+    if (a.combined_score != null && a.write_score != null) bits.push(L('合计 ', '合計 ') + a.combined_score);
     var tail = bits.length ? ' · ' + bits.join(' · ') : '';
     meta.textContent = (a.pending ? L('待补交 · ', '未送信 · ') : '') + (a.local && !a.pending ? L('本机 · ', '端末 · ') : '') + hhmm(a.created_at) + tail;
     li.appendChild(meta);
@@ -1640,6 +2057,7 @@ html.theme-dark .pr-card { box-shadow: none; }
             var sc = (x.j.score && x.j.score.score != null) ? x.j.score.score + (x.j.score.low_conf ? L(' 分（仅供参考）', ' 点（参考値）') : L(' 分', ' 点')) : L('完成', '完了');
             PRSession.setReport(L('已保存 · 跟读 ' + sc, '保存 · 音読 ' + sc));
           }
+          if (window.PRP4 && PRP4.onAttempt) PRP4.onAttempt(x.j);
           P.setMsg('', '', '');
           paint();
           return;

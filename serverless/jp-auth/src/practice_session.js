@@ -13,6 +13,7 @@ import PRESET from './preset_60.json' with { type: 'json' };
 import { clip, ctxOf, gateFlags, SESSION_MS, SESSION_ID_RE } from './practice_util.js';
 import { sentenceGet } from './practice_cache.js';
 import { signedPracticeAudioPath, PRACTICE_AUDIO_SIGN_TTL_SEC } from './ingest_ext.js';
+import { scoreWrite, combineScores } from './practice_write.js';
 
 export const STAGES = [
   'idle', 'planning', 'generating', 'retry', 'ready', 'scoring', 'await_writing', 'grading', 'reported',
@@ -380,25 +381,96 @@ function sanitizeSentenceSnapshot(v) {
   };
 }
 
+/* 参考句以服务端为准：预置 / 句子缓存 → 本会话同句已有 attempt 快照 → 最后才用客户端快照。
+   客户端自带的「原文」只在服务端完全拿不到时才用，避免自造参考句刷 100 分。 */
+async function resolveReference(env, deps, uid, sessionId, sentenceId, clientSnap) {
+  let ref = await resolveSentence(env, deps, sentenceId);
+  if (ref) return ref;
+  const q = await dbFirst(env,
+    "SELECT sentence_json FROM practice_attempts WHERE session_id = ? AND sentence_id = ? AND user_id = ? AND sentence_json != '{}' ORDER BY created_at DESC LIMIT 1",
+    [sessionId, sentenceId, uid]);
+  const snap = parseJson(q.row && q.row.sentence_json, null);
+  if (snap && snap.ja) return publicSentence(snap);
+  return sanitizeSentenceSnapshot(clientSnap);
+}
+
 async function buildAttemptRow(env, deps, b, uid, sessionId, sentenceId, attemptNo, aid, now) {
-  let sentence = sanitizeSentenceSnapshot(b.sentence);
-  if (!sentence) sentence = await resolveSentence(env, deps, sentenceId);
+  let sentence = await resolveReference(env, deps, uid, sessionId, sentenceId, b.sentence);
+  if (!sentence) sentence = sanitizeSentenceSnapshot(b.sentence);
   const write = (b.write && typeof b.write === 'object') ? b.write : {};
   const speak = (b.speak && typeof b.speak === 'object') ? b.speak : {};
   const dur = Math.min(SESSION_MS, clampInt(write.duration_ms, 0, SESSION_MS) + clampInt(speak.duration_ms, 0, SESSION_MS));
-  return {
+  const input = clip(write.input_text, 500);
+  /* P4：写 Agent 批改（typing_engine 对齐；汉字 / 假名都接受，取分高的一边） */
+  const grade = (input && sentence && sentence.ja) ? scoreWrite({ reference: sentence.ja, kana: sentence.kana || '', input: input }) : null;
+  const writeScore = (grade && grade.score != null) ? grade.score : null;
+  const row = {
     attempt_id: aid, user_id: uid, session_id: sessionId, sentence_id: sentenceId,
     sentence_json: JSON.stringify(sentence || {}), attempt_no: attemptNo,
     source: clip(b.source || 'practice', 20),
     text: sentence ? clip(sentence.ja, 200) : '',
     reading: sentence ? clip(sentence.kana, 300) : '',
     translation: sentence ? clip(sentence.zh, 300) : '',
-    speak_score: null, write_score: null, combined_score: null,
-    transcript: '', input_text: clip(write.input_text, 500), error_items: '[]',
+    speak_score: null, write_score: writeScore, combined_score: null,
+    transcript: '', input_text: input, error_items: JSON.stringify(grade ? grade.errors : []),
     stage: 'reported', duration_ms: dur,
     audio_key: '', audio_bytes: 0, audio_expire_at: 0, audio_gone: 0, score_version: 0, low_conf: 0,
     created_at: now, updated_at: now
   };
+  row._grade = grade;
+  return row;
+}
+
+/* P4 合并提交：找出本句的听 attempt（指定 speak_attempt_id 或最近一条有 speak_score 的）。 */
+async function findSpeakAttempt(env, uid, sessionId, sentenceId, speakId) {
+  if (speakId && /^[A-Za-z0-9_-]{8,64}$/.test(speakId)) {
+    const q = await dbFirst(env,
+      'SELECT * FROM practice_attempts WHERE attempt_id = ? AND user_id = ? AND session_id = ? AND sentence_id = ? AND speak_score IS NOT NULL LIMIT 1',
+      [speakId, uid, sessionId, sentenceId]);
+    if (q.row) return q.row;
+  }
+  const q2 = await dbFirst(env,
+    "SELECT * FROM practice_attempts WHERE user_id = ? AND session_id = ? AND sentence_id = ? AND source = 'speak' AND speak_score IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+    [uid, sessionId, sentenceId]);
+  return q2.row || null;
+}
+
+/* 报告：听分 + 写分 + 合并分 + 各自错误项。 */
+export async function buildReport(env, uid, row) {
+  const grade = row.write_score != null && row.input_text
+    ? scoreWrite({ reference: row.text || '', kana: row.reading || '', input: row.input_text || '' }) : null;
+  const speakRow = await findSpeakAttempt(env, uid, row.session_id, row.sentence_id, '');
+  const sp = (speakRow && speakRow.speak_score != null) ? Number(speakRow.speak_score) : null;
+  const wr = (row.write_score != null) ? Number(row.write_score) : null;
+  const combined = combineScores(sp, wr);
+  return {
+    speak_score: sp, write_score: wr, combined_score: combined,
+    errors: parseJson(row.error_items, []),
+    write: grade ? { against: grade.against, accuracy: grade.matched != null ? grade.score : null, matched: grade.matched, total: grade.total } : null,
+    speak: speakRow ? {
+      attempt_id: speakRow.attempt_id, speak_score: sp, transcript: speakRow.transcript || '',
+      low_conf: !!Number(speakRow.low_conf), error_items: parseJson(speakRow.error_items, [])
+    } : null
+  };
+}
+
+function respondAttempt(request, cors, deps, payload) {
+  const accept = String(request.headers.get('Accept') || '');
+  if (accept.indexOf('text/event-stream') >= 0) {
+    const rp = payload.report || {};
+    const score = {
+      speak_score: rp.speak_score == null ? null : rp.speak_score,
+      write_score: rp.write_score == null ? null : rp.write_score,
+      combined_score: rp.combined_score == null ? null : rp.combined_score,
+      attempt_id: payload.attempt ? payload.attempt.attempt_id : ''
+    };
+    const body = 'event: score\ndata: ' + JSON.stringify(score) + '\n\nevent: report\ndata: ' + JSON.stringify(payload) + '\n\n';
+    return new Response(body, {
+      status: 200,
+      headers: Object.assign({}, cors, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' })
+    });
+  }
+  return deps.json(payload, 200, cors);
 }
 
 export async function handlePracticeAttempt(env, body, cors, request, uid, deps) {
@@ -433,7 +505,9 @@ export async function handlePracticeAttempt(env, body, cors, request, uid, deps)
   const ex = await dbFirst(env, 'SELECT * FROM practice_attempts WHERE attempt_id = ?', [aid]);
   if (ex.err) return dbFail(deps, cors);
   if (ex.row) {
-    return deps.json({ ok: true, saved: true, replay: true, duplicate: true, attempt: publicAttempt(ex.row), expired: expired }, 200, cors);
+    const replayPayload = { ok: true, saved: true, replay: true, duplicate: true, attempt: publicAttempt(ex.row), expired: expired };
+    replayPayload.report = await buildReport(env, ctx.uid, ex.row);
+    return respondAttempt(request, cors, deps, replayPayload);
   }
   const dayStart = Date.parse(String(ctx.day || '') + 'T00:00:00+08:00') || (now - 86400000);
   const capRaw = parseInt(env.PRACTICE_ATTEMPT_DAILY, 10);
@@ -448,12 +522,27 @@ export async function handlePracticeAttempt(env, body, cors, request, uid, deps)
   if (ins.changes === 0) {
     const again = await dbFirst(env, 'SELECT * FROM practice_attempts WHERE attempt_id = ?', [aid]);
     if (again.row) {
-      return deps.json({ ok: true, saved: true, replay: true, duplicate: true, attempt: publicAttempt(again.row), expired: expired }, 200, cors);
+      const p2 = { ok: true, saved: true, replay: true, duplicate: true, attempt: publicAttempt(again.row), expired: expired };
+      p2.report = await buildReport(env, ctx.uid, again.row);
+      return respondAttempt(request, cors, deps, p2);
     }
   }
+  const speakId = clip(b.speak_attempt_id || (b.speak && b.speak.attempt_id) || '', 64);
+  const speakRow = await findSpeakAttempt(env, ctx.uid, sessionId, sentenceId, speakId);
+  const sp = (speakRow && speakRow.speak_score != null) ? Number(speakRow.speak_score) : null;
+  const combined = combineScores(sp, row.write_score != null ? Number(row.write_score) : null);
+  if (combined !== row.combined_score) {
+    row.combined_score = combined;
+    try {
+      await env.DB.prepare('UPDATE practice_attempts SET combined_score = ?, updated_at = ? WHERE attempt_id = ? AND user_id = ?')
+        .bind(combined, now, aid, ctx.uid).run();
+    } catch (e) { /* 合并分回写失败不阻断响应 */ }
+  }
   const after = await bumpSessionAfterAttempt(env, ctx.uid, sqRow, sentenceId, aid, attemptNo, now, expired);
-  return deps.json({
+  const payload = {
     ok: true, saved: true, replay: false, duplicate: false, attempt: publicAttempt(row), expired: expired,
-    session: after.session
-  }, 200, cors);
+    session: after.session, report: await buildReport(env, ctx.uid, row)
+  };
+  if (payload.report && payload.report.write_score != null) payload.report.write = payload.report.write || null;
+  return respondAttempt(request, cors, deps, payload);
 }

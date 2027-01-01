@@ -203,7 +203,7 @@
     if (opts.text) {
       if (startByText(opts.text)) return;
       if (AD) {
-        var ad = AD.make(S.lang, opts.text, opts.src, opts.ref);
+        var ad = AD.make(S.lang, opts.text, opts.src, opts.ref, { reading: opts.reading, pinyin: opts.pinyin });
         if (ad) { startItem(ad); return; }
       }
       unmatchedText();
@@ -768,7 +768,8 @@
     loadLang(q.get("lang") === "zh" ? "zh" : "ja", {
       text: q.get("text") || "", item: q.get("item") || "",
       ref: q.get("ref") || "", src: q.get("src") || "",
-      set: q.get("set") || "", i: q.get("i") || ""
+      set: q.get("set") || "", i: q.get("i") || "",
+      reading: q.get("reading") || "", pinyin: q.get("pinyin") || ""
     });
     flushPending();
   }

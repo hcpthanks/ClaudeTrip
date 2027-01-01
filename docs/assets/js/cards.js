@@ -103,6 +103,23 @@
     });
     if (d.readingMeta !== undefined) c.readingMeta = d.readingMeta || null;
     else c.readingMeta = old ? (old.readingMeta || null) : null;
+    /* P4 收藏扩列：sentenceKey / audioKey / level / tags / originAgent / itemType（缺省保留旧值） */
+    function pickStr(k, max) {
+      if (d[k] !== undefined) return clip(d[k], max);
+      return old ? (old[k] || '') : '';
+    }
+    c.sentenceKey = pickStr('sentenceKey', 160);
+    c.audioKey = pickStr('audioKey', 220);
+    c.level = pickStr('level', 4).toUpperCase();
+    c.originAgent = pickStr('originAgent', 12);
+    c.itemType = (function () {
+      var t = String(pickStr('itemType', 12) || 'sentence').toLowerCase();
+      return ['sentence', 'word', 'grammar', 'explain'].indexOf(t) >= 0 ? t : 'sentence';
+    })();
+    if (d.tags !== undefined) {
+      var tg = Array.isArray(d.tags) ? d.tags : String(d.tags || '').split(/[,，]/);
+      c.tags = tg.map(function (x) { return clip(String(x || '').trim(), 24); }).filter(Boolean).slice(0, 8);
+    } else c.tags = old ? (old.tags || []) : [];
     return c;
   }
 
@@ -195,7 +212,8 @@
       }
       var old = idx[id] !== undefined ? db.items[idx[id]] : null;
       var card = cleanDraft({ id: id, src: src, text: text, orig: d.orig, zh: d.zh, ruby: d.ruby, at: d.at, end: d.end, audio: d.audio,
-        author: d.author, genre: d.genre, lang: d.lang, pinyin: d.pinyin, explain: d.explain, readingMeta: d.readingMeta }, old, now);
+        author: d.author, genre: d.genre, lang: d.lang, pinyin: d.pinyin, explain: d.explain, readingMeta: d.readingMeta,
+        sentenceKey: d.sentenceKey, audioKey: d.audioKey, level: d.level, tags: d.tags, originAgent: d.originAgent, itemType: d.itemType }, old, now);
       if (old) db.items[idx[id]] = card;
       else { db.items.unshift(card); idx[id] = 0; refreshIdx(db, idx); }
       saved.push(card);
@@ -218,7 +236,8 @@
     db.items.forEach(function (x, i) { if (x && x.id === id) { card = x; at = i; } });
     if (!card) return Promise.resolve({ ok: false, code: 'not_found' });
     Object.keys(patch || {}).forEach(function (k) {
-      if (k === 'id' || k === 'dirty' || k === 'updated' || k === 'deleted' || k === 'added') return;
+      if (k === 'deleted') { card.deleted = patch.deleted ? 1 : 0; return; }
+      if (k === 'id' || k === 'dirty' || k === 'updated' || k === 'added') return;
       card[k] = patch[k];
     });
     card.author = clip(String(card.author || '').trim(), 60);
@@ -247,7 +266,9 @@
       if (text.length > SET_TEXT_MAX) { skipped.long++; return; }
       if (seen[text]) return;
       seen[text] = 1;
-      items.push({ cardId: c.id, text: text, zh: clip(c.zh, 4000), ruby: clip(c.ruby, 2000), src: 'sentencebook', ref: c.id, _added: Number(c.added) || 0 });
+      var rd = (c.readingMeta && c.readingMeta.kana) ? c.readingMeta.kana : (c.ruby || '');
+      items.push({ cardId: c.id, text: text, zh: clip(c.zh, 4000), ruby: clip(c.ruby, 2000), reading: clip(rd, 2000),
+        pinyin: clip(c.pinyin || '', 2000), src: 'sentencebook', ref: c.id, _added: Number(c.added) || 0 });
     });
     items.sort(function (a, b) { return a._added - b._added; });
     if (items.length > SET_MAX) { skipped.capped = items.length - SET_MAX; items = items.slice(0, SET_MAX); }

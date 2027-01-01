@@ -2454,6 +2454,7 @@ html[data-ui-lang="ja"] #thread .jpchat-row.is-bot::before { content: "アシス
       ruby: lang === 'ja' ? reading : '', pinyin: lang === 'zh' ? reading : '',
       explain: '', author: author, genre: genre,
       src: { kind: 'assistant', id: ctxKey(ctx), name: srcName || T('双语助手', 'バイリンガルアシスタント') },
+      originAgent: 'ask', itemType: 'sentence',
       readingMeta: meta
     };
   }

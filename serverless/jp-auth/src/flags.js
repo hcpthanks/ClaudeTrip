@@ -17,7 +17,9 @@ export const FLAG_DEFAULTS = Object.freeze({
   'flag.prompt_rollback': '0',
   'flag.readonly': '0',
   'practice.enabled': '1',
-  'practice.sse': '1'
+  'practice.sse': '1',
+  /* P4：标准音 TTS 落 R2 持久层（0 = 回旧 Cache API 路径） */
+  'tts_r2': '1'
 });
 
 const FLAG_TTL_MS = 30000;

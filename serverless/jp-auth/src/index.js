@@ -41,7 +41,9 @@ import {
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
 import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
-import { listCards, saveCards } from './cards.js';
+import { listCards, saveCards, reviewCard } from './cards.js';
+import PRESET from './preset_60.json' with { type: 'json' };
+import { ttsObjectKey, ttsAssetPut, touchTtsAsset, cleanupTtsAssets, TTS_SPEED } from './tts_store.js';
 import { saveTypingAttempt, typingProgress, typingQuota } from './typing.js';
 import { addNeedsReview, listNeedsReview, resolveNeedsReview } from './needs_review.js';
 import {
@@ -937,6 +939,15 @@ export default {
         const out = await saveCards(env, uid, body);
         return json(out, out.ok ? 200 : 409, cors);
       }
+      if (request.method === 'POST' && path === '/cards/review') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        const out = await reviewCard(env, uid, body);
+        return json(out, out.ok ? 200 : (out.status || 400), cors);
+      }
+      if (request.method === 'POST' && path === '/practice/tts') {
+        return await practiceTts(env, body, cors, request);
+      }
       if (request.method === 'POST' && path === '/feedback') {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
@@ -1773,19 +1784,30 @@ function submitFunAsrTask(env, row, fileUrl) {
   return submitAsyncAsrTask(env, ASR_MODEL, row, fileUrl);
 }
 
+/* P4：cue 稳定 id（删句 / 重排保持不变；编辑原句 / 译文不改它）。缺省按 job|start|text 哈希生成。 */
+async function cueUidFor(jobId, c) {
+  const given = String((c && c.cue_uid) || '').trim();
+  if (/^[A-Za-z0-9_-]{4,32}$/.test(given)) return given;
+  const h = await sha256Hex(String(jobId) + '|' + Number((c && c.start_ms) || 0) + '|' + String((c && c.text) || ''));
+  return 'cu_' + String(h).slice(0, 12);
+}
+
 async function saveCues(env, id, cues) {
   await env.DB.prepare('DELETE FROM ingest_cues WHERE job_id = ?').bind(id).run();
-  /* D1 每条语句的绑定参数上限是 100：W71 起一行 7 个参数（多了 flags），每批 14 行（98） */
-  for (let i = 0; i < cues.length; i += 14) {
-    const chunk = cues.slice(i, i + 14);
-    const ph = chunk.map(() => '(?,?,?,?,?,?,?)').join(',');
+  /* D1 每条语句的绑定参数上限是 100：W71 起一行 7 个参数，P4 加 cue_uid 为 8 个 → 每批 12 行（96） */
+  const uids = [];
+  for (const c of cues) uids.push(await cueUidFor(id, c));
+  for (let i = 0; i < cues.length; i += 12) {
+    const chunk = cues.slice(i, i + 12);
+    const ph = chunk.map(() => '(?,?,?,?,?,?,?,?)').join(',');
     const vals = [];
-    for (const c of chunk) {
+    for (let k = 0; k < chunk.length; k++) {
+      const c = chunk[k];
       vals.push(id, c.idx, c.start_ms, c.end_ms, c.text, c.tr || null,
-        JSON.stringify(sanitizeCueFlags(c.flags)));
+        JSON.stringify(sanitizeCueFlags(c.flags)), uids[i + k]);
     }
     await env.DB.prepare(
-      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text, tr, flags) VALUES ' + ph
+      'INSERT INTO ingest_cues (job_id, idx, start_ms, end_ms, text, tr, flags, cue_uid) VALUES ' + ph
     ).bind(...vals).run();
   }
 }
@@ -2084,12 +2106,21 @@ async function ingestCues(env, uid, url, cors, request) {
   const row = await ingestRow(env, uid, id);
   if (!row) return json({ ok: false, error: '没有这个任务' }, 404, cors);
   const rows = await env.DB.prepare(
-    'SELECT idx, start_ms, end_ms, text, tr, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+    'SELECT idx, start_ms, end_ms, text, tr, flags, cue_uid FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
-  const cuesOut = (rows.results || []).map((c) => ({
-    idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
-    flags: sanitizeCueFlags(c.flags)
-  }));
+  const cuesOut = [];
+  for (const c of (rows.results || [])) {
+    let uid = String(c.cue_uid || '');
+    if (!uid) {
+      /* 旧行（migrate-w113 之前）按同一哈希规则回填一次 */
+      uid = await cueUidFor(id, c);
+      try { await env.DB.prepare('UPDATE ingest_cues SET cue_uid = ? WHERE job_id = ? AND idx = ?').bind(uid, id, c.idx).run(); } catch (e) { /* 回填失败不阻断 */ }
+    }
+    cuesOut.push({
+      idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text, tr: c.tr,
+      flags: sanitizeCueFlags(c.flags), cue_uid: uid
+    });
+  }
   /* W109：任务自己的术语直接返回；不再回退账号级（避免上一条视频的译名串进来） */
   return json({
     ok: true, id, status: row.status, name: row.name || '',
@@ -2104,12 +2135,21 @@ async function ingestCues(env, uid, url, cors, request) {
 
 async function readJobCues(env, id) {
   const r = await env.DB.prepare(
-    'SELECT idx, start_ms, end_ms, text, tr, flags FROM ingest_cues WHERE job_id = ? ORDER BY idx'
+    'SELECT idx, start_ms, end_ms, text, tr, flags, cue_uid FROM ingest_cues WHERE job_id = ? ORDER BY idx'
   ).bind(id).all();
-  return (r.results || []).map((c) => ({
-    idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text || '',
-    tr: c.tr || '', flags: sanitizeCueFlags(c.flags)
-  }));
+  const out = [];
+  for (const c of (r.results || [])) {
+    let uid = String(c.cue_uid || '');
+    if (!uid) {
+      uid = await cueUidFor(id, c);
+      try { await env.DB.prepare('UPDATE ingest_cues SET cue_uid = ? WHERE job_id = ? AND idx = ?').bind(uid, id, c.idx).run(); } catch (e) { /* 回填失败不阻断 */ }
+    }
+    out.push({
+      idx: c.idx, start_ms: c.start_ms, end_ms: c.end_ms, text: c.text || '',
+      tr: c.tr || '', flags: sanitizeCueFlags(c.flags), cue_uid: uid
+    });
+  }
+  return out;
 }
 async function touchJobAfterCues(env, row, cues, extra) {
   const id = row.id;
@@ -2811,6 +2851,28 @@ async function tts(env, uid, body, cors) {
     return json({ ok: false, error: '这个音色当前的朗读模型不支持', code: 'voice_unsupported' }, 400, cors);
   }
 
+  const autoBreak = !(body && body.break === false);
+  const ssml = autoBreak ? buildTtsSsml(text, lang) : null;
+  const flags = await loadFlags(env);
+  const useR2 = !!(env.SONG_R2 && flagOn(flags['tts_r2']));
+  const r2Key = useR2
+    ? await ttsObjectKey({ voice: voiceId || 'default', lang: lang, hashText: ssml || text })
+    : '';
+
+  /* P4：命中顺序 R2 → 旧 Cache API → 合成。R2 命中不扣费，last_access_at 一天最多写一次。 */
+  if (useR2 && r2Key) {
+    try {
+      const obj = await env.SONG_R2.get(r2Key);
+      if (obj) {
+        await touchTtsAsset(env, r2Key, Date.now());
+        let w = await loadWallet(env, uid);
+        w = await ensureTtsTrial(env, uid, w);
+        const leftR2 = (w && w.chars_balance) || 0;
+        return audioResponse(await obj.arrayBuffer(), cors, leftR2, 'r2', usedModel);
+      }
+    } catch (e) { /* R2 读失败：继续走旧缓存 / 合成 */ }
+  }
+
   const keysFor = m => sha256Hex('tts3|' + m + '|' + voice + '|' + lang + '|' + text);
   let cacheKey = await keysFor(usedModel);
   let cached = await cacheGetTts(cacheKey);
@@ -2861,8 +2923,6 @@ async function tts(env, uid, body, cors) {
     }
   };
 
-  const autoBreak = !(body && body.break === false);
-  const ssml = autoBreak ? buildTtsSsml(text, lang) : null;
   const input = {
     text: ssml || text,
     voice,
@@ -2921,7 +2981,95 @@ async function tts(env, uid, body, cors) {
   });
   await cachePutTts(cacheKey, cacheResp);
 
+  /* P4：合成结果落 R2 持久层 + tts_asset（收藏引用后可避免 90 天清理） */
+  if (useR2 && r2Key) {
+    try {
+      await env.SONG_R2.put(r2Key, buf.slice(0), { httpMetadata: { contentType: 'audio/mpeg' } });
+      await ttsAssetPut(env, {
+        key: r2Key, bytes: buf.byteLength, voice: voiceId || 'default', speed: TTS_SPEED,
+        text_hash: r2Key.slice(-44, -4), created_at: now, last_access_at: now
+      });
+    } catch (e) { /* R2 写失败不影响本次播放 */ }
+  }
+
   return audioResponse(buf, cors, remaining, 'api', usedModel);
+}
+
+/* P4：系统级标准音合成（预置 60 句）。不扣 tts_wallet；受全站预算熔断；成本记 ai_usage practice_tts。
+   仅接受预置句原文 / 读音，避免变成免费 TTS 代理。 */
+async function practiceTts(env, body, cors, request) {
+  const text = String((body && body.text) || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const lang = 'ja';
+  if (!text) return json({ ok: false, error: '没有要朗读的文字' }, 400, cors);
+  const items = (PRESET && Array.isArray(PRESET.items)) ? PRESET.items : [];
+  const hit = items.some(it => String(it.ja || '').trim() === text || String(it.kana || '').trim() === text);
+  if (!hit) return json({ ok: false, error: '只能合成预置句的标准音' }, 400, cors);
+  const now = Date.now();
+  const day = dayInShanghai(now);
+  const flags = await loadFlags(env);
+  if (!flagOn(flags['practice.enabled']) || flagOn(flags['flag.readonly'])) {
+    return json({ ok: false, error: '练习正在维护，稍后再试', code: 'practice_off' }, 503, cors);
+  }
+  const useR2 = !!(env.SONG_R2 && flagOn(flags['tts_r2']));
+  if (!useR2) return json({ ok: false, error: '标准音暂不可用', code: 'tts_off' }, 503, cors);
+  /* 未登录路由：固定音色 + 每 IP 每日上限（默认 30 次合成），避免扫全部预置句 × 音色刷成本 */
+  const ipCapRaw = parseInt(env.PRACTICE_TTS_IP_DAILY, 10);
+  const ipCap = ipCapRaw > 0 ? ipCapRaw : 30;
+  const ipKey = await aiIpKey(env, aiClientIp(request));
+  if (ipKey) {
+    const ipUsed = await aiUsed(env, ipKey, day, 'practice_tts_ip');
+    if (ipUsed >= ipCap) return json({ ok: false, error: '今天标准音合成次数到上限了，明天再来', reason: 'ip' }, 429, cors);
+  }
+  if (!(await aiBudgetOpen(env, day))) return json({ ok: false, error: '今天的 AI 额度已满，请明天再来', reason: 'budget' }, 429, cors);
+  const cfg = await modelFor(env, 'tts.default', env.TTS_MODEL);
+  const model = cfg.model || TTS_DEFAULT_MODEL;
+  const voiceId = 'nagi';
+  let usedModel = model;
+  let voice = await providerVoiceFor(env, model, voiceId, lang);
+  if (!voice && cfg.fallback && cfg.fallback !== model) {
+    const fv = await providerVoiceFor(env, cfg.fallback, voiceId, lang);
+    if (fv) { voice = fv; usedModel = cfg.fallback; }
+  }
+  if (!voice) return json({ ok: false, error: '这个音色当前的朗读模型不支持', code: 'voice_unsupported' }, 400, cors);
+  const ssml = buildTtsSsml(text, lang);
+  const r2Key = await ttsObjectKey({ voice: voiceId, lang: lang, hashText: ssml || text, preset: true });
+  try {
+    const obj = await env.SONG_R2.get(r2Key);
+    if (obj) {
+      await touchTtsAsset(env, r2Key, now);
+      return json({ ok: true, key: r2Key, url: '/song-audio/' + r2Key, source: 'r2' }, 200, cors);
+    }
+  } catch (e) { /* 继续合成 */ }
+  const apiKey = env.DASHSCOPE_API_KEY;
+  if (!apiKey) return json({ ok: false, error: '服务还没有配置' }, 503, cors);
+  const input = { text: ssml || text, voice: voice, format: 'mp3', sample_rate: 24000, language_hints: [lang] };
+  if (ssml) input.enable_ssml = true;
+  let up = await synthTts(apiKey, usedModel, input);
+  if (!up.ok && (up.status === 400 || up.status === 403 || up.status === 404)
+      && cfg.fallback && cfg.fallback !== usedModel) {
+    up = await synthTts(apiKey, cfg.fallback, input);
+    if (up.ok) usedModel = cfg.fallback;
+  }
+  if (!up.ok) return json({ ok: false, error: '合成服务暂时不可用' }, 502, cors);
+  let audioRes;
+  try { audioRes = await fetchWithTimeout(up.url); } catch (e) { audioRes = null; }
+  if (!audioRes || !audioRes.ok) return json({ ok: false, error: '音频下载失败' }, 502, cors);
+  const buf = await audioRes.arrayBuffer();
+  try {
+    await env.SONG_R2.put(r2Key, buf.slice(0), { httpMetadata: { contentType: 'audio/mpeg' } });
+  } catch (e) { return json({ ok: false, error: '标准音保存失败' }, 502, cors); }
+  await ttsAssetPut(env, {
+    key: r2Key, bytes: buf.byteLength, voice: voiceId, speed: TTS_SPEED,
+    text_hash: r2Key.slice(-44, -4), created_at: now, last_access_at: now
+  });
+  try {
+    const perChar = Number(env.TTS_CNY_PER_CHAR) > 0 ? Number(env.TTS_CNY_PER_CHAR) : 0.00014;
+    const cost = Math.round(text.length * perChar * 1000000);
+    await aiBump(env, 'sys:practice-tts', day, 'practice_tts', { n: 1, cost: cost, tier: 'system' });
+    if (ipKey) await aiBump(env, ipKey, day, 'practice_tts_ip', { n: 1, tier: 'ip' });
+    if (typeof aiAfterSpend === 'function') await aiAfterSpend(env, day);
+  } catch (e) { /* 记账失败不影响播放 */ }
+  return json({ ok: true, key: r2Key, url: '/song-audio/' + r2Key, source: 'api' }, 200, cors);
 }
 
 /* ---------- AI 讲解 / 翻译（2026-12-06） ----------
@@ -3355,6 +3503,9 @@ async function scheduled(event, env, ctx) {
       if (pa && pa.removed) console.log('practice audio expired cleanup', pa.removed);
       const pr = await reconcilePracticeR2(env, Date.now());
       if (pr && (pr.deleted || pr.marked)) console.log('practice r2 reconcile', JSON.stringify(pr));
+      /* P4：标准音 TTS 90 天未访问且无收藏引用 → 删对象 + 行（收藏即 pin） */
+      const ta = await cleanupTtsAssets(env, Date.now(), 200);
+      if (ta && ta.removed) console.log('tts asset cleanup', ta.removed);
     } catch (e) {
       console.error('cleanup failed', e && (e.stack || e.message) || e);
     }

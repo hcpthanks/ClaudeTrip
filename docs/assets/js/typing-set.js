@@ -47,9 +47,20 @@
       var copy = {};
       Object.keys(hit).forEach(function (k) { copy[k] = hit[k]; });
       if (entry && entry.ruby) copy.ruby = entry.ruby;
+      /* P4：收藏卡的读音优先（带 reading 且与书内原题不同 → 运行时重建 units / char_units） */
+      if (lang === "ja" && entry && entry.reading && root.TypingUnits && entry.reading !== copy.reading) {
+        var built = root.TypingUnits.enrichJa(entry.reading);
+        if (built) {
+          copy.reading = built.reading;
+          copy.units = built.units;
+          copy.char_units = root.TypingUnits.charUnits(copy.display || text, built.units);
+        }
+      }
       return copy;
     }
-    var ad = AD() && AD().make(lang, text, "sentencebook", (entry && (entry.ref || entry.cardId)) || "");
+    var ad = AD() && AD().make(lang, text, "sentencebook", (entry && (entry.ref || entry.cardId)) || "", {
+      reading: entry && entry.reading, pinyin: entry && entry.pinyin, zh: entry && entry.zh
+    });
     return ad || null;
   }
 

@@ -11,6 +11,9 @@ const DDL = `CREATE TABLE user_cards (
   added INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0,
   author TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT '',
   pinyin TEXT NOT NULL DEFAULT '', explain TEXT NOT NULL DEFAULT '', reading_meta TEXT NOT NULL DEFAULT '',
+  sentence_key TEXT NOT NULL DEFAULT '', audio_key TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]', next_due INTEGER NOT NULL DEFAULT 0, mastery INTEGER NOT NULL DEFAULT 0,
+  origin_agent TEXT NOT NULL DEFAULT '', item_type TEXT NOT NULL DEFAULT 'sentence',
   PRIMARY KEY (user_id, id))`;
 
 function makeEnv() {
