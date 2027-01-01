@@ -7,6 +7,81 @@
 <title>我的日文书 — 读书</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="assets/css/reader.css">
+<link rel="stylesheet" href="assets/css/pdf-text.css">
+<style>
+body { --mb-bg: #fffdf8; --mb-fg: #222; --mb-soft: #6b6458; --mb-line: #e6dfd2; --mb-card: #ffffff; --mb-accent: #8a5a2b; }
+body.mb-theme-sepia { --mb-bg: #f4ead5; --mb-fg: #3a2f1b; --mb-soft: #7a6a4d; --mb-line: #e0d2b6; --mb-card: #fbf3e2; --mb-accent: #8a5a2b; }
+body.mb-theme-dark { --mb-bg: #17181b; --mb-fg: #dfe0dc; --mb-soft: #9a9fa6; --mb-line: #34373d; --mb-card: #202226; --mb-accent: #d59b5e; }
+
+body.mb-orig .book-back,
+body.mb-orig main > h1,
+body.mb-orig main > .meta,
+body.mb-orig #cnBody,
+body.mb-orig #cnMissing,
+body.mb-orig #mbOldBar { display: none !important; }
+
+#mbBar { position: fixed; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center;
+  gap: 4px; padding: 0 8px; background: var(--mb-bg); color: var(--mb-fg);
+  border-bottom: 1px solid var(--mb-line); z-index: 60; box-sizing: border-box; }
+#mbBar[hidden] { display: none !important; }
+.mb-ico { min-width: 40px; height: 38px; padding: 0 8px; border: 1px solid transparent; background: transparent;
+  color: inherit; border-radius: 8px; font-size: 16px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; }
+.mb-ico:hover { background: rgba(127, 127, 127, .14); }
+.mb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.mb-title b { max-width: 100%; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-title span { font-size: 14px; color: var(--mb-soft); }
+
+.mb-drawer { position: fixed; top: 48px; bottom: 0; width: min(360px, 88vw); background: var(--mb-card);
+  color: var(--mb-fg); z-index: 70; box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
+  display: flex; flex-direction: column; border-right: 1px solid var(--mb-line); }
+#mbToc { left: 0; }
+#mbSet { right: 0; left: auto; width: min(330px, 88vw); border-right: 0; border-left: 1px solid var(--mb-line); }
+.mb-drawer[hidden] { display: none !important; }
+.mb-dhead { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--mb-line); font-size: 15px; font-weight: 600; }
+.mb-drawer nav { flex: 1; overflow: auto; padding: 4px 0 24px; }
+.mb-tocitem { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit;
+  padding: 10px 14px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.mb-tocitem:hover { background: rgba(127, 127, 127, .12); }
+.mb-tocitem[data-depth="1"] { padding-left: 26px; }
+.mb-tocitem[data-depth="2"] { padding-left: 38px; }
+.mb-toc-empty { padding: 16px 14px; font-size: 14px; color: var(--mb-soft); }
+.mb-set-sec { padding: 12px 14px; border-bottom: 1px solid var(--mb-line); }
+.mb-set-sec h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--mb-soft); }
+.mb-seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mb-seg button { flex: 1 1 auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--mb-line);
+  background: transparent; color: inherit; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.mb-seg button[aria-pressed="true"] { border-color: var(--mb-accent); background: var(--mb-accent); color: #fff; }
+#mbZoomLbl { min-width: 52px; text-align: center; font-size: 14px; }
+body.mb-pdf .mb-for-epub { display: none !important; }
+body:not(.mb-pdf) .mb-for-pdf { display: none !important; }
+
+#mbView { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; background: var(--mb-bg); }
+#mbView[hidden] { display: none !important; }
+#mbView foliate-view { display: block; width: 100%; height: 100%; }
+
+#mbPdf { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; overflow: auto;
+  background: #676b70; -webkit-overflow-scrolling: touch; }
+#mbPdf[hidden] { display: none !important; }
+.mb-pdf-inner { width: 100%; padding: 12px 0 40px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.mb-pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); overflow: hidden; }
+.mb-pdf-page canvas { display: block; }
+.mb-pdf-page .textLayer { pointer-events: auto; }
+
+#mbLoading, #mbErr { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
+  background: var(--mb-bg); color: var(--mb-fg); font-size: 15px; line-height: 1.7; }
+#mbLoading[hidden], #mbErr[hidden] { display: none !important; }
+#mbErr { color: #b3261e; }
+body.mb-theme-dark #mbErr { color: #f2a49e; }
+
+@media (max-width: 520px) {
+  #mbBar { padding: 0 4px; }
+  .mb-ico { min-width: 38px; padding: 0 6px; }
+  #mbPrev, #mbNext { display: none; }
+}
+</style>
 <script>
 /* ---------- 界面语言（W17） ----------
    uiLang 只决定界面文案；朗读语言永远取书籍语言（data-reader-lang），
@@ -280,8 +355,65 @@ document.documentElement.classList.add('jp-full');
   <p data-zh="这本书不在这台电脑上。可能换了浏览器，或者清理过数据。" data-ja="この本はこの端末にありません。ブラウザを変えたか、データを消した可能性があります。"></p>
   <p><a href="./upload-ja.html"><span data-zh>重新放一本进来</span><span data-ja>もう一度入れ直す</span> →</a></p>
 </div>
+
+<div id="mbBar" hidden>
+  <button type="button" class="mb-ico" id="mbTocBtn" aria-label="目录" title="目录">☰</button>
+  <div class="mb-title"><b id="mbBookTitle"></b><span id="mbProg">…</span></div>
+  <button type="button" class="mb-ico" id="mbPrev" aria-label="上一页" title="上一页">‹</button>
+  <button type="button" class="mb-ico" id="mbNext" aria-label="下一页" title="下一页">›</button>
+  <button type="button" class="mb-ico" id="mbSetBtn" aria-label="显示设置" title="显示设置">Aa</button>
+</div>
+<div id="mbPdf" hidden></div>
+<div id="mbView" hidden></div>
+<aside id="mbToc" class="mb-drawer" hidden aria-label="目录">
+  <div class="mb-dhead"><b>目录</b><button type="button" class="mb-ico" id="mbTocClose" aria-label="关闭">×</button></div>
+  <nav id="mbTocList"></nav>
+</aside>
+<aside id="mbSet" class="mb-drawer" hidden aria-label="显示设置">
+  <div class="mb-dhead"><b>显示设置</b><button type="button" class="mb-ico" id="mbSetClose" aria-label="关闭">×</button></div>
+  <div class="mb-set-sec">
+    <h3>主题</h3>
+    <div class="mb-seg">
+      <button type="button" data-mb-theme="light" aria-pressed="false">浅色</button>
+      <button type="button" data-mb-theme="sepia" aria-pressed="false">护眼</button>
+      <button type="button" data-mb-theme="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+  <div class="mb-set-sec mb-for-epub">
+    <h3>字号</h3>
+    <div class="mb-seg">
+      <button type="button" data-mb-font="small" aria-pressed="false">小</button>
+      <button type="button" data-mb-font="normal" aria-pressed="false">中</button>
+      <button type="button" data-mb-font="large" aria-pressed="false">大</button>
+      <button type="button" data-mb-font="xlarge" aria-pressed="false">特大</button>
+    </div>
+  </div>
+  <div class="mb-set-sec mb-for-epub">
+    <h3>行距</h3>
+    <div class="mb-seg">
+      <button type="button" data-mb-lh="tight" aria-pressed="false">紧</button>
+      <button type="button" data-mb-lh="normal" aria-pressed="false">中</button>
+      <button type="button" data-mb-lh="loose" aria-pressed="false">松</button>
+    </div>
+  </div>
+  <div class="mb-set-sec mb-for-pdf">
+    <h3>缩放</h3>
+    <div class="mb-seg">
+      <button type="button" id="mbZoomOut" aria-label="缩小">−</button>
+      <span id="mbZoomLbl">100%</span>
+      <button type="button" id="mbZoomIn" aria-label="放大">＋</button>
+    </div>
+    <div class="mb-seg" style="margin-top:8px">
+      <button type="button" id="mbFitW">适应宽度</button>
+      <button type="button" id="mbFitP">适应页面</button>
+    </div>
+  </div>
+</aside>
+<div id="mbLoading" hidden>正在打开…</div>
+<div id="mbErr" hidden role="alert"></div>
+
 </main>
-<div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
+<div id="mbOldBar"><div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
 <div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel"></span> <b id="jpChipTime">15:00</b></div>
 
 <div class="dock" id="dock" role="toolbar" data-zh-aria-label="阅读工具条" data-ja-aria-label="読書ツールバー">
@@ -504,7 +636,7 @@ document.documentElement.classList.add('jp-full');
   </div>
 </section>
 <div class="study-toast" id="studyToast" role="status" aria-live="polite" hidden></div>
-
+</div>
 <script src="assets/js/reading-overrides.js"></script>
 <script src="assets/js/kuromoji.js"></script>
 <script>/* 日文上传书的运行期假名：kuromoji 分词取读音，片假名转平假名后挂到 <ruby>。
@@ -659,6 +791,7 @@ document.documentElement.classList.add('jp-full');
   };
 })();</script>
 <script src="assets/js/jp-store.js"></script>
+<script src="assets/js/mybook-reader.js"></script>
 <script>
 (function () {
   var params = new URLSearchParams(location.search);
@@ -678,6 +811,18 @@ document.documentElement.classList.add('jp-full');
     metaEl.setAttribute('data-zh', '日文 · 约 ' + nk + ' 千字' + fmt);
     metaEl.setAttribute('data-ja', '日本語・約 ' + nk + ' 千字' + fmt);
     metaEl.textContent = window.UI ? UI.t(metaEl.getAttribute('data-zh'), metaEl.getAttribute('data-ja')) : metaEl.getAttribute('data-zh');
+
+    var rawFmt = String(book.format || 'txt').toLowerCase();
+    if (rawFmt !== 'txt' && window.MyBook) {
+      /* PDF / EPUB / MOBI / AZW3 / FB2：按原文件原样渲染（新的原格式阅读壳） */
+      document.body.classList.add('mb-orig');
+      var mbLabel = '日文' + ' · ' + rawFmt.toUpperCase() + (book.scanned ? ' · 图片版' : '');
+      metaEl.setAttribute('data-zh', mbLabel);
+      metaEl.textContent = mbLabel;
+      MyBook.open(book, JPStore);
+      return;
+    }
+    document.body.classList.add('mb-text');
 
     var n = 0;                 // 全书段落序号，跨章连续
     var next = 0;              // 下一章

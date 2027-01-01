@@ -301,7 +301,7 @@
       <p class="up-device" id="upDeviceTip"></p>
       <label class="up-label" for="upTitle"><span data-zh>书名（只存一本时用；多选用文件名）</span><span data-ja>書名（一冊だけのとき。複数ならファイル名のまま）</span></label>
       <input class="up-input" id="upTitle" type="text" data-zh-placeholder="不填就用文件名" data-ja-placeholder="空欄ならファイル名のまま" placeholder="不填就用文件名">
-      <label class="up-label" for="upFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 50 MB まで、複数可）</span></label>
+      <label class="up-label" for="upFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 300 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 300 MB まで、複数可）</span></label>
       <label class="up-file" id="upDrop" for="upFile">
         <input type="file" id="upFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
         <span id="upDropText"></span>
@@ -309,9 +309,9 @@
       <ul class="up-list up-queue" id="upQueue"></ul>
       <button class="up-btn" id="upSave" type="button" disabled>存进书架</button>
       <p class="up-msg" id="upMsg" role="status"></p>
-      <p class="up-tip"><span data-zh>带文字层的 PDF 可以直接传；扫描版没有文字，需要先 OCR 成 txt：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。<br>
-        单本不超过 50 MB。epub / mobi / azw3 / fb2 / pdf 的章节自动读出来；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</span><span data-ja>文字の入った PDF はそのまま送れます。スキャンしただけの PDF には文字がないので、先に OCR で txt にしてください：<a href="https://tools.pdf24.org/zh/ocr-pdf" target="_blank" rel="noopener">tools.pdf24.org</a>。アルバムの写真はだめです。写真は文字ではないので、先に txt か文字入り PDF にしてください。<br>
-        一冊 50 MB まで。epub / mobi / azw3 / fb2 / pdf は章を自動で読みます。txt は UTF-8、章は「第一章 / 序言 / 楔子」のような行で区切ってください。</span></p>
+      <p class="up-tip"><span data-zh>PDF 按原样逐页显示（版式、图片、竖排都在）；带文字层的能选中文字，扫描版也能正常看。相册里的书页照片不行，仍然要先转成 PDF 或 txt。<br>
+        单本不超过 300 MB。epub / mobi / azw3 / fb2 保留原版式（假名、竖排、图片）；txt 用 UTF-8，章节按「第一章 / 序言 / 楔子」这类行分开。</span><span data-ja>PDF は元の版式のまま逐ページ表示します（版式・画像・縦書きもそのまま）。文字入りは文字を選べます。スキャン版もそのまま見られます。アルバムの写真はだめです。<br>
+        一冊 300 MB まで。epub / mobi / azw3 / fb2 は元の版式のまま（ふりがな・縦書き・画像を保持）。txt は UTF-8、章は「第一章 / 序言 / 楔子」のような行で区切ってください。</span></p>
     </div>
 
     <h2 style="font-size:17px;margin:28px 0 0"><span data-zh>书架</span><span data-ja>本棚</span></h2>
@@ -354,7 +354,7 @@
   form.hidden = false;
 
   var OK_EXT = /\.(txt|pdf|epub|mobi|azw3|fb2)$/i;
-  var MAX_BYTES = 50 * 1024 * 1024;
+  var MAX_BYTES = 300 * 1024 * 1024;
 
   function deviceHint() {
     var ua = navigator.userAgent || '';
@@ -438,7 +438,7 @@
     var bad = [];
     list.forEach(function (f) {
       if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + T('：只收 txt / pdf / epub / mobi / azw3 / fb2', '：受け取れるのは txt / pdf / epub / mobi / azw3 / fb2 だけです')); return; }
-      if (f.size > MAX_BYTES) { bad.push(f.name + T('：超过 50 MB', '：50 MB を超えています')); return; }
+      if (f.size > MAX_BYTES) { bad.push(f.name + T('：超过 300 MB', '：300 MB を超えています')); return; }
       var dup = picked.some(function (p) {
         return p.raw.name === f.name && p.raw.size === f.size && p.raw.lastModified === f.lastModified;
       });

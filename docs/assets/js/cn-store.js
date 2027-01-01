@@ -126,6 +126,8 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
 
   function checkLang(parsed, want) {
     if (!want) return;
+    // 扫描版 PDF 没有文字层，看不出语言：收下，按用户选的书架放
+    if (parsed.format === 'pdf' && !parsed.chars) return;
     var got = langOf(parsed);
     if (want === 'ja' && got !== 'ja') throw new Error(LANG_ERR.ja);
     if (want === 'zh' && got !== 'zh') throw new Error(LANG_ERR.zh);
@@ -308,10 +310,22 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
   function parseFile(file, opts) {
     opts = opts || {};
     if (!file || !file.size) return Promise.reject(new Error('空文件'));
-    if (/\\.pdf$/i.test(file.name || '') || file.type === 'application/pdf') {
-      return ensurePdfLib().then(function (lib) { return lib.extractPdf(file, opts); });
-    }
     var common = { fileName: file.name || '', size: file.size || 0, _file: file };
+    if (/\\.pdf$/i.test(file.name || '') || file.type === 'application/pdf') {
+      return ensurePdfLib().then(function (lib) { return lib.extractPdf(file, opts); })
+        .catch(function (err) {
+          /* 扫描版 PDF 没有文字层：不拒收，阅读页按原样渲染 */
+          if (err && /没有文字层/.test(err.message || '')) {
+            var out = {
+              title: opts.title || (file.name || '').replace(/\.pdf$/i, '').trim(), author: '',
+              format: 'pdf', chapters: [], chars: 0, scanned: true
+            };
+            for (var k in common) out[k] = common[k];
+            return out;
+          }
+          throw err;
+        });
+    }
     if (isText(file)) {
       return file.text().then(function (text) {
         var p = parse(text);
@@ -352,7 +366,7 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
     opts = opts || {};
     var who = owner();
     if (!who) return Promise.reject(new Error('请先登录'));
-    if (!parsed || !parsed.chars) return Promise.reject(new Error('这本书没有解析出正文'));
+    if (!parsed || (!parsed.chars && parsed.format !== 'pdf')) return Promise.reject(new Error('这本书没有解析出正文'));
     var id = newId();
     var file = parsed._file;
     var meta = {
@@ -363,7 +377,8 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
       chapterCount: parsed.chapters.length,
       createdAt: Date.now(),
       fileName: parsed.fileName || '',
-      size: parsed.size || 0
+      size: parsed.size || 0,
+      scanned: !!parsed.scanned
     };
     return run([S_BOOK, S_CHAP, S_FILE], 'readwrite', function (t) {
       t.objectStore(S_BOOK).add(meta);
@@ -412,12 +427,13 @@ window.BookStoreFactory = window.BookStoreFactory || (function () {
     list: function (who) {
       return txReq(S_BOOK, 'readonly', function (s) { return s.getAll(); }).then(function (all) {
         all = all || [];
-        // v1 的旧记录没有 chapterCount，直接忽略
-        all = all.filter(function (b) { return b && b.chapterCount; });
+        // v1 的旧记录没有 chapterCount，直接忽略；扫描版 PDF 章节数为 0 也要留住
+        all = all.filter(function (b) { return b && (b.chapterCount || (b.format && b.format !== 'txt')); });
         return who ? all.filter(function (b) { return b.owner === who; }) : all;
       });
     },
     get: function (id) { return txReq(S_BOOK, 'readonly', function (s) { return s.get(id); }); },
+    file: function (id) { return txReq(S_FILE, 'readonly', function (s) { return s.get(id); }); },
     chapter: function (id, idx) {
       return txReq(S_CHAP, 'readonly', function (s) { return s.get(id + '#' + idx); });
     },

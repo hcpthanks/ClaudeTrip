@@ -299,7 +299,7 @@
 
     <div id="anyForm" hidden>
       <p class="up-device" id="anyDeviceTip"></p>
-      <label class="up-label" for="anyFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 50 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 50 MB まで、複数可）</span></label>
+      <label class="up-label" for="anyFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 300 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 300 MB まで、複数可）</span></label>
       <label class="up-file" id="anyDrop" for="anyFile">
         <input type="file" id="anyFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
         <span id="anyDropText"></span>
@@ -308,7 +308,7 @@
       <p class="up-msg" id="anyMsg" role="status"></p>
       <button class="up-btn" id="anySave" type="button" disabled>存进书架</button>
       <p class="up-tip"><span data-zh>日文书进日文书库（自动注假名），中文书进中文书库（可标拼音）。<br>
-        两边是分开的两个本地书库，不会互相看见。相册里的书页照片不行——照片不是文字，要先转成 txt 或带文字层的 PDF。</span><span data-ja>日本語の本は日本語の本棚へ（自動でふりがな）。中国語の本は中国語の本棚へ（ピンイン可）。<br>
+        两边是分开的两个本地书库，不会互相看见。扫描版 PDF 也能收，原样逐页显示；相册里的书页照片不行，要先转成 PDF 或 txt。</span><span data-ja>日本語の本は日本語の本棚へ（自動でふりがな）。中国語の本は中国語の本棚へ（ピンイン可）。<br>
         二つは別々のローカル本棚で、互いに見えません。アルバムの写真はだめです。写真は文字ではないので、先に txt か文字入り PDF にしてください。</span></p>
     </div>
 
@@ -347,7 +347,7 @@
   form.hidden = false;
 
   var OK_EXT = /\.(txt|pdf|epub|mobi|azw3|fb2)$/i;
-  var MAX_BYTES = 50 * 1024 * 1024;
+  var MAX_BYTES = 300 * 1024 * 1024;
 
   function deviceHint() {
     var ua = navigator.userAgent || '';
@@ -407,14 +407,15 @@
   }
 
   function readyCount() {
-    return picked.filter(function (it) { return it.status === 'ready'; }).length;
+    return picked.filter(function (it) { return it.status === 'ready' && it.lang; }).length;
   }
 
   function updateSummary() {
     if (busy || !picked.length) return;
     if (picked.length === 1) {
       var it0 = picked[0];
-      if (it0.status === 'ready') msg(it0.note + '。', 'ok');
+      if (it0.status === 'ready' && !it0.lang) msg(it0.note, '');
+      else if (it0.status === 'ready') msg(it0.note + '。', 'ok');
       else if (it0.status === 'bad') msg(it0.note, 'err');
       return;
     }
@@ -444,6 +445,9 @@
       } else if (lang === 'zh') {
         next.parsed = p; next.lang = 'zh'; next.status = 'ready';
         next.note = T('《' + p.title + '》看起来是中文书，会存进中文书库', '「' + p.title + '」は中国語の本のようです。中国語の本棚へ。');
+      } else if (p.format === 'pdf' && !p.chars) {
+        next.parsed = p; next.lang = ''; next.status = 'ready';
+        next.note = T('《' + p.title + '》是扫描版 PDF，看不出语言，点下面按钮选书架', '「' + p.title + '」はスキャン版 PDF で言語がわかりません。下のボタンで本棚を選んでください');
       } else {
         next.status = 'bad';
         next.note = T('《' + p.title + '》看不出是日文还是中文，先不收', '「' + p.title + '」はどちらの言語かわかりません。いまは受け取れません。');
@@ -486,7 +490,7 @@
     var bad = [];
     list.forEach(function (f) {
       if (!OK_EXT.test(f.name) && f.type !== 'text/plain') { bad.push(f.name + T('：只收 txt / pdf / epub / mobi / azw3 / fb2', '：受け取れるのは txt / pdf / epub / mobi / azw3 / fb2 だけです')); return; }
-      if (f.size > MAX_BYTES) { bad.push(f.name + T('：超过 50 MB', '：50 MB を超えています')); return; }
+      if (f.size > MAX_BYTES) { bad.push(f.name + T('：超过 300 MB', '：300 MB を超えています')); return; }
       var dup = picked.some(function (p) {
         return p.raw.name === f.name && p.raw.size === f.size && p.raw.lastModified === f.lastModified;
       });
@@ -519,6 +523,22 @@
       var s = document.createElement('span');
       s.textContent = sizeText(it.raw.size) + ' · ' + statusText(it);
       t.appendChild(b); t.appendChild(s);
+      if (it.status === 'ready' && !it.lang) {
+        var pick = document.createElement('span');
+        pick.style.cssText = 'display:inline-flex;gap:6px;margin-top:6px';
+        [['zh', T('中文书', '中国語')], ['ja', T('日文书', '日本語')]].forEach(function (pair) {
+          var bb = document.createElement('button'); bb.type = 'button'; bb.textContent = pair[1];
+          bb.addEventListener('click', function () {
+            it.lang = pair[0];
+            it.note = pair[0] === 'ja'
+              ? T('日文 · 扫描版 PDF，存进日文书库', '日本語・スキャン版 PDF、日本語の本棚へ')
+              : T('中文 · 扫描版 PDF，存进中文书库', '中国語・スキャン版 PDF、中国語の本棚へ');
+            renderQueue(); updateSummary();
+          });
+          pick.appendChild(bb);
+        });
+        t.appendChild(pick);
+      }
       var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = T('移除', '外す');
       rm.addEventListener('click', function () {
         if (busy || it.status === 'reading') return;
@@ -554,7 +574,7 @@
 
   saveBtn.addEventListener('click', function () {
     if (busy) return;
-    var queue = picked.filter(function (it) { return it.status === 'ready'; });
+    var queue = picked.filter(function (it) { return it.status === 'ready' && it.lang; });
     if (!queue.length) return;
     var i = 0, done = 0, failed = 0, firstBook = null;
     busy = true;

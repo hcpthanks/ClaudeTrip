@@ -1,0 +1,293 @@
+/* 我的书：原格式阅读壳（PDF / EPUB / MOBI / AZW3 / FB2）。
+   TXT 仍走 reader-cn.js / reader.js 老路径；这里只负责把原文件按本来面貌画出来：
+   - PDF：PDF.js 逐页 canvas + 文字层（连续滚动、缩放、目录、页码）
+   - EPUB / MOBI / AZW3 / FB2：foliate-js 原格式渲染（保留假名、竖排、图片、版式）
+   进度与显示偏好存在 localStorage，按书 id 记位置。 */
+(function () {
+  'use strict';
+  var PREF_KEY = 'jp-mybook-prefs-v1';
+  var POS_KEY = 'jp-mybook-pos-v1';
+  var S = { meta: null, store: null, ctrl: null, kind: '', prefs: {}, toc: [], folCss: null };
+
+  function $(id) { return document.getElementById(id); }
+  function T(zh, ja) {
+    try { if (window.UI && UI.t) return UI.t(zh, ja); } catch (e) { }
+    return zh;
+  }
+  function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function writeJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { }
+  }
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+  function openErr(e) {
+    var m = (e && e.message) || '';
+    if (/encrypt|DRM|密码/i.test(m)) return T('这本书有加密保护，打不开。', 'この本は暗号化されていて開けません。');
+    if (/Zip|inflate|invalid|corrupt|Offset/i.test(m)) {
+      return T('文件读不出来，可能损坏或格式不标准。', 'ファイルを読めません。壊れているか、標準的でない形式かもしれません。');
+    }
+    return T('打开失败：', '開けませんでした：') + (m || T('未知错误', '不明なエラー'));
+  }
+  function setLoading(on, text) {
+    var el = $('mbLoading');
+    if (!el) return;
+    if (text) el.textContent = text;
+    el.hidden = !on;
+  }
+  function showError(msg) {
+    setLoading(false);
+    var el = $('mbErr');
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  /* ---------- 显示偏好 ---------- */
+  function themeOf(name) {
+    if (name === 'light' || name === 'sepia' || name === 'dark') return name;
+    return document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light';
+  }
+  function applyTheme(name) {
+    var t = themeOf(name);
+    S.prefs.theme = t;
+    document.body.classList.remove('mb-theme-light', 'mb-theme-sepia', 'mb-theme-dark');
+    document.body.classList.add('mb-theme-' + t);
+    syncPressed();
+  }
+  function savePrefs() { writeJson(PREF_KEY, S.prefs); }
+  function syncPressed() {
+    var p = S.prefs;
+    document.querySelectorAll('[data-mb-theme]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-theme') === p.theme ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-mb-font]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-font') === (p.font || 'normal') ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-mb-lh]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-lh') === (p.lh || 'normal') ? 'true' : 'false');
+    });
+    var zl = $('mbZoomLbl');
+    if (zl) zl.textContent = Math.round(p.pdfZoom || 100) + '%';
+  }
+  function restyleFoliate() {
+    if (S.kind === 'foliate' && S.ctrl && S.folCss) S.ctrl.setStyles(S.folCss(S.prefs));
+  }
+
+  /* ---------- 进度记忆 ---------- */
+  function posOf(id) { return readJson(POS_KEY)[id] || {}; }
+  function savePos(id, data) {
+    var all = readJson(POS_KEY);
+    all[id] = Object.assign({}, all[id] || {}, data, { at: Date.now() });
+    var keys = Object.keys(all);
+    if (keys.length > 80) {
+      keys.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0); });
+      for (var i = 0; i < keys.length - 80; i++) delete all[keys[i]];
+    }
+    writeJson(POS_KEY, all);
+  }
+
+  /* ---------- 目录 ---------- */
+  function tocLabel(x) {
+    if (!x) return '';
+    if (typeof x === 'string') return x;
+    var keys = Object.keys(x);
+    return keys.length ? String(x[keys[0]] || '') : '';
+  }
+  function flattenToc(list, depth, out) {
+    out = out || [];
+    if (!Array.isArray(list)) return out;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it) continue;
+      out.push({ label: tocLabel(it.label) || T('（未命名）', '（名称なし）'), href: it.href || '', page: it.page || 0, depth: depth || 0 });
+      if (it.subitems && it.subitems.length) flattenToc(it.subitems, (depth || 0) + 1, out);
+    }
+    return out;
+  }
+  function renderToc() {
+    var box = $('mbTocList');
+    box.innerHTML = '';
+    if (!S.toc.length) {
+      var empty = document.createElement('p');
+      empty.className = 'mb-toc-empty';
+      empty.textContent = T('这本书没有目录。', 'この本に目次はありません。');
+      box.appendChild(empty);
+      return;
+    }
+    S.toc.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mb-tocitem';
+      b.setAttribute('data-depth', String(Math.min(2, it.depth || 0)));
+      b.textContent = it.label;
+      b.addEventListener('click', function () {
+        closeDrawers();
+        if (!S.ctrl) return;
+        if (S.kind === 'pdf' && it.page) S.ctrl.goToPage(it.page);
+        else if (S.kind === 'foliate' && it.href) S.ctrl.goTo(it.href).catch(function () { });
+      });
+      box.appendChild(b);
+    });
+  }
+  function setToc(items) {
+    S.toc = items || [];
+    renderToc();
+  }
+
+  /* ---------- 顶栏 / 抽屉 ---------- */
+  function closeDrawers() {
+    $('mbToc').hidden = true;
+    $('mbSet').hidden = true;
+  }
+  function toggleDrawer(id) {
+    var el = $(id);
+    var willOpen = el.hidden;
+    closeDrawers();
+    el.hidden = !willOpen;
+  }
+  function step(dir) {
+    if (!S.ctrl) return;
+    try { if (dir > 0) S.ctrl.next(); else S.ctrl.prev(); } catch (e) { }
+  }
+  function onPdfState(st) {
+    $('mbProg').textContent = T('第 ' + st.page + ' / ' + st.total + ' 页', st.page + ' / ' + st.total + ' ページ');
+    savePos(S.meta.id, { page: st.page });
+    if (st.zoom && Math.round(st.zoom) !== Math.round(S.prefs.pdfZoom || 0)) {
+      S.prefs.pdfZoom = Math.round(st.zoom);
+      savePrefs();
+      syncPressed();
+    }
+  }
+  function onFolLoc(detail) {
+    var frac = typeof detail.fraction === 'number' ? detail.fraction : 0;
+    $('mbProg').textContent = Math.round(clamp(frac, 0, 1) * 100) + '%';
+    savePos(S.meta.id, { cfi: detail.cfi || '', fraction: frac });
+  }
+  function bindBar() {
+    $('mbTocBtn').addEventListener('click', function () { toggleDrawer('mbToc'); });
+    $('mbSetBtn').addEventListener('click', function () { toggleDrawer('mbSet'); });
+    $('mbTocClose').addEventListener('click', closeDrawers);
+    $('mbSetClose').addEventListener('click', closeDrawers);
+    $('mbPrev').addEventListener('click', function () { step(-1); });
+    $('mbNext').addEventListener('click', function () { step(1); });
+    document.querySelectorAll('[data-mb-theme]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        applyTheme(b.getAttribute('data-mb-theme'));
+        savePrefs();
+        restyleFoliate();
+      });
+    });
+    document.querySelectorAll('[data-mb-font]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.prefs.font = b.getAttribute('data-mb-font');
+        savePrefs(); syncPressed(); restyleFoliate();
+      });
+    });
+    document.querySelectorAll('[data-mb-lh]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.prefs.lh = b.getAttribute('data-mb-lh');
+        savePrefs(); syncPressed(); restyleFoliate();
+      });
+    });
+    $('mbZoomOut').addEventListener('click', function () { if (S.ctrl && S.ctrl.zoomBy) S.ctrl.zoomBy(1 / 1.15); });
+    $('mbZoomIn').addEventListener('click', function () { if (S.ctrl && S.ctrl.zoomBy) S.ctrl.zoomBy(1.15); });
+    $('mbFitW').addEventListener('click', function () {
+      S.prefs.pdfZoom = 100; savePrefs(); syncPressed();
+      if (S.ctrl && S.ctrl.setZoom) S.ctrl.setZoom(100);
+    });
+    $('mbFitP').addEventListener('click', function () {
+      if (S.ctrl && S.ctrl.fitPage) S.ctrl.fitPage();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeDrawers(); return; }
+      if (S.kind !== 'foliate') return;
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+    });
+  }
+
+  /* ---------- 打开书 ---------- */
+  function fileOf(record, meta) {
+    var blob = record && record.blob;
+    if (!blob) return null;
+    if (typeof File !== 'undefined' && blob instanceof File) return blob;
+    var name = (record && record.name) || meta.fileName || 'book';
+    return new File([blob], name, { type: blob.type || '' });
+  }
+  function startPdf(file) {
+    var pos = posOf(S.meta.id);
+    $('mbPdf').hidden = false;
+    setLoading(true, T('正在打开 PDF…', 'PDF を開いています…'));
+    import('./mybook-pdf.js').then(function (mod) {
+      return mod.openPdf({
+        container: $('mbPdf'),
+        file: file,
+        initial: pos.page || 1,
+        zoom: S.prefs.pdfZoom || 100,
+        onState: onPdfState,
+        onToc: setToc
+      });
+    }).then(function (ctrl) {
+      S.ctrl = ctrl; S.kind = 'pdf';
+      setLoading(false);
+    }).catch(function (e) {
+      try { console.error('PDF 打开失败', e); } catch (_) { }
+      showError(openErr(e));
+    });
+  }
+  function startFoliate(file) {
+    var pos = posOf(S.meta.id);
+    $('mbView').hidden = false;
+    var last = pos.cfi || (typeof pos.fraction === 'number' ? { fraction: pos.fraction } : null);
+    setLoading(true, T('正在打开…', '開いています…'));
+    import('./mybook-foliate.js').then(function (mod) {
+      S.folCss = mod.foliateCss;
+      return mod.openBook({
+        container: $('mbView'),
+        file: file,
+        lastLocation: last,
+        css: mod.foliateCss(S.prefs),
+        onRelocate: onFolLoc,
+        onToc: function (raw) { setToc(flattenToc(raw)); }
+      });
+    }).then(function (ctrl) {
+      S.ctrl = ctrl; S.kind = 'foliate';
+      setLoading(false);
+    }).catch(function (e) {
+      try { console.error('电子书打开失败', e); } catch (_) { }
+      showError(openErr(e));
+    });
+  }
+  function open(meta, store) {
+    S.meta = meta;
+    S.store = store;
+    S.prefs = readJson(PREF_KEY);
+    var fmt = String(meta.format || '').toLowerCase();
+    var isPdf = fmt === 'pdf';
+    document.body.classList.add('mb-orig');
+    if (isPdf) document.body.classList.add('mb-pdf');
+    $('mbBar').hidden = false;
+    $('mbBookTitle').textContent = meta.title || '';
+    $('mbProg').textContent = '…';
+    applyTheme(S.prefs.theme);
+    syncPressed();
+    bindBar();
+    setToc([]);
+    store.file(meta.id).then(function (rec) {
+      var file = fileOf(rec, meta);
+      if (!file) {
+        showError(T('原文件不在这台电脑上（可能换了浏览器或清过数据），请重新上传一本。',
+          '元のファイルがこの端末にありません。もう一度アップロードしてください。'));
+        return;
+      }
+      if (isPdf) startPdf(file); else startFoliate(file);
+    }).catch(function (e) {
+      try { console.error('读取原文件失败', e); } catch (_) { }
+      showError(openErr(e));
+    });
+  }
+
+  window.MyBook = { open: open };
+})();
