@@ -44,7 +44,7 @@
           try { window.turnstile.reset(tsWidget); } catch (e) { }
         }
         tsWait = resolve;
-        setTimeout(function () { settle(null); }, 12000);
+        setTimeout(function () { settle(null); }, 20000);
         try { window.turnstile.execute(tsWidget); } catch (e) { settle(null); }
       });
     }).catch(function () { return ''; });

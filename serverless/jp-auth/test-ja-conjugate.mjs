@@ -40,6 +40,8 @@ test('助かる（五段）与 助ける（一段）：分类与全部活用正�
   assert.equal(formOf(a, 'potential'), '助かれる');
   assert.equal(formOf(a, 'passive'), '助かられる');
   assert.equal(formOf(a, 'causative'), '助からせる');
+  assert.equal(formOf(a, 'causative_passive'), '助からせられる');
+  assert.match(a.forms.find((x) => x.key === 'causative_passive').note, /助からされる/);
   assert.equal(formOf(a, 'volitional'), '助かろう');
   assert.equal(formOf(a, 'ba'), '助かれば');
   assert.equal(formOf(a, 'tara'), '助かったら');
@@ -57,6 +59,7 @@ test('助かる（五段）与 助ける（一段）：分类与全部活用正�
   assert.equal(formOf(b, 'potential'), '助けられる');
   assert.equal(formOf(b, 'passive'), '助けられる');
   assert.equal(formOf(b, 'causative'), '助けさせる');
+  assert.equal(formOf(b, 'causative_passive'), '助けさせられる');
   assert.equal(formOf(b, 'volitional'), '助けよう');
   assert.equal(formOf(b, 'ba'), '助ければ');
 });
@@ -73,10 +76,10 @@ test('常见五段 / 一段 / 不规则动词的活用', () => {
     ['死ぬ', 'godan', { masu: '死にます', ta: '死んだ', te: '死んで', nai: '死なない' }],
     ['遊ぶ', 'godan', { masu: '遊びます', ta: '遊んだ', te: '遊んで', nai: '遊ばない' }],
     ['食べる', 'ichidan', { masu: '食べます', ta: '食べた', te: '食べて', nai: '食べない', potential: '食べられる' }],
-    ['勉強する', 'suru', { masu: '勉強します', ta: '勉強した', nai: '勉強しない', potential: '勉強できる', passive: '勉強される', causative: '勉強させる' }],
-    ['する', 'suru', { masu: 'します', nai: 'しない', ta: 'した', te: 'して', potential: 'できる', volitional: 'しよう' }],
-    ['来る', 'kuru', { masu: '来ます', nai: '来ない', ta: '来た', te: '来て', potential: '来られる', volitional: '来よう' }],
-    ['くる', 'kuru', { masu: 'きます', nai: 'こない', ta: 'きた', te: 'きて', volitional: 'こよう' }]
+    ['勉強する', 'suru', { masu: '勉強します', ta: '勉強した', nai: '勉強しない', potential: '勉強できる', passive: '勉強される', causative: '勉強させる', causative_passive: '勉強させられる' }],
+    ['する', 'suru', { masu: 'します', nai: 'しない', ta: 'した', te: 'して', potential: 'できる', volitional: 'しよう', causative_passive: 'させられる' }],
+    ['来る', 'kuru', { masu: '来ます', nai: '来ない', ta: '来た', te: '来て', potential: '来られる', volitional: '来よう', causative_passive: '来させられる' }],
+    ['くる', 'kuru', { masu: 'きます', nai: 'こない', ta: 'きた', te: 'きて', volitional: 'こよう', causative_passive: 'こさせられる' }]
   ];
   for (const [v, cls, forms] of cases) {
     const r = J.conjugate(v);
