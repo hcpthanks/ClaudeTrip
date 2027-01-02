@@ -570,3 +570,27 @@ test('W118 evalChat：与线上同一提示/模型，不占用户额度；工具
   assert.deepEqual(out2.tools, ['conjugate_ja']);
   assert.equal(out2.pt, 30);
 });
+
+test('W118 跨厂商兜底字段：fellBack + gen=doubao + fallback_vendor + 审计记录主/备模型与豆包成本', async () => {
+  let settled = null, logged = null;
+  const { deps } = fakeDeps({
+    aiSettle: async (env, uid, day, kind, opt) => { settled = opt; },
+    logChat: async (rec) => { logged = rec; },
+    aiChat: async () => ({
+      ok: true, reply: '豆包回答', fellBack: true, vendor: 'doubao',
+      primaryModel: 'qwen3.8-flash', model: 'doubao-seed-2-2-turbo-261215',
+      pt: 10, ct: 5, costMicro: 105, finishReason: 'stop'
+    })
+  });
+  const res = await handleChat({}, 'u1', { question: '你好' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.reply, '豆包回答');
+  assert.equal(res.obj.fellBack, true);
+  assert.equal(res.obj.gen, 'doubao');
+  assert.equal(res.obj.fallback_vendor, 'doubao');
+  assert.deepEqual(settled, { pt: 10, ct: 5, cost: 105 });
+  assert.equal(logged.model, 'qwen3.8-flash');
+  assert.equal(logged.fallback_model, 'doubao-seed-2-2-turbo-261215');
+  assert.equal(logged.fell_back, 1);
+  assert.equal(logged.cost_micro, 105);
+});

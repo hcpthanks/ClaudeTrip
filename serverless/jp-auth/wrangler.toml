@@ -63,6 +63,7 @@ PRACTICE_CALLS = "60"
 PRACTICE_PASS_CALLS = "300"
 # 火山方舟豆包：ARK_API_KEY 走 wrangler secret put ARK_API_KEY（不写这里）；
 # 模型 ID 填 D1 model_config 的 ai.reading.doubao / ai.chat.doubao，或这里的 ARK_READING_MODEL 兜底
+# W118：/chat 主模型千问；超时/失败时用 ai.chat.doubao（豆包）兜底，再回退 qwen-flash；模型 ID 可在 model_config 热改
 # ARK_READING_MODEL = ""
 # ARK_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
 # 单价（元/百万 token）：先按角色配，没配才回退全局 ARK_PRICE_IN/OUT

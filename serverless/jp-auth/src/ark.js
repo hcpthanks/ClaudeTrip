@@ -60,6 +60,8 @@ export async function arkChat(env, opts) {
     thinking: { type: 'disabled' },
     stream: false
   };
+  if (Array.isArray(o.tools) && o.tools.length) body.tools = o.tools;
+  if (o.toolChoice) body.tool_choice = o.toolChoice;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, Number(o.timeoutMs) || 12000) : null;
   let res;
@@ -86,14 +88,28 @@ export async function arkChat(env, opts) {
   try { data = await res.json(); } catch (e) { return errOut(502, 'bad_json', 'ARK 返回异常'); }
   const msg = data && data.choices && data.choices[0] && data.choices[0].message;
   const reply = msg ? String(msg.content || '').trim() : '';
-  if (!reply) return errOut(502, 'empty', 'ARK 没有返回内容');
+  const rawCalls = msg && Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+  const toolCalls = rawCalls.map(function (tc, i) {
+    const fn = (tc && tc.function) || {};
+    return {
+      id: tc && tc.id ? String(tc.id) : ('call_' + i),
+      name: String(fn.name || ''),
+      args: typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments || {})
+    };
+  }).filter(function (c) { return c.name; });
+  if (!reply && !toolCalls.length) return errOut(502, 'empty', 'ARK 没有返回内容');
   const usage = (data && data.usage) || {};
+  const choice = data && data.choices && data.choices[0];
+  const finishReason = choice && choice.finish_reason != null ? String(choice.finish_reason) : '';
   return {
     ok: true,
     reply: reply,
+    toolCalls: toolCalls,
     model: model,
     pt: Number(usage.prompt_tokens) || 0,
-    ct: Number(usage.completion_tokens) || 0
+    ct: Number(usage.completion_tokens) || 0,
+    finishReason: finishReason,
+    truncated: finishReason === 'length'
   };
 }
 

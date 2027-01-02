@@ -100,7 +100,7 @@
       if (done) {
         return {
           ok: true, reply: String(done.reply || reply || ''), remaining: done.remaining,
-          gen: done.gen || 'qwen', fellBack: !!done.fellBack,
+          gen: done.gen || 'qwen', fellBack: !!done.fellBack, fallback_vendor: done.fallback_vendor || '',
           truncated: !!(done.truncated || done.lengthTruncated),
           reason: done.reason || '', format: done.format || 'text', mode: done.mode || '',
           request_id: done.request_id || (meta && meta.request_id) || '',
@@ -158,7 +158,7 @@
           if (res.ok && d && d.ok) {
             return {
               ok: true, reply: String(d.reply || ''), remaining: d.remaining,
-              gen: d.gen || 'qwen', fellBack: !!d.fellBack,
+              gen: d.gen || 'qwen', fellBack: !!d.fellBack, fallback_vendor: d.fallback_vendor || '',
               truncated: !!(d.truncated || d.lengthTruncated),
               reason: d.reason || '',
               format: d.format || opts.format || 'text',

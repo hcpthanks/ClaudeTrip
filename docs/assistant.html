@@ -1395,7 +1395,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         if (Number(r.history_clipped) > 0) state.historyClipped = true;
         var turn = {
           q: q, reply: r.reply, ctx: ctxNow,
-          truncated: !!r.truncated, fellBack: !!r.fellBack,
+          truncated: !!r.truncated, fellBack: !!r.fellBack, fallbackVendor: r.fallback_vendor || '',
           requestId: r.request_id || '', tools: r.tools || [], feedback: '',
           saved: false, _row: null, _saveBtn: null, _fbBtn: null
         };
@@ -1479,6 +1479,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         turn.reply = r.reply;
         turn.truncated = !!r.truncated;
         turn.fellBack = !!r.fellBack;
+        turn.fallbackVendor = r.fallback_vendor || '';
         turn.requestId = r.request_id || '';
         turn.tools = r.tools || [];
         turn.feedback = '';
@@ -1617,7 +1618,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     try {
       if (!state.turns.length) { localStorage.removeItem(CONV_KEY); return; }
       var turns = state.turns.slice(-CONV_MAX_TURNS).map(function (t) {
-        return { q: t.q, reply: t.reply, truncated: !!t.truncated, fellBack: !!t.fellBack,
+        return { q: t.q, reply: t.reply, truncated: !!t.truncated, fellBack: !!t.fellBack, fallbackVendor: t.fallbackVendor || '',
                  saved: !!t.saved, requestId: t.requestId || '', tools: t.tools || [], feedback: t.feedback || '' };
       });
       var total = 0, slim = [];
@@ -1643,7 +1644,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
       }
       state.turns = saved.turns.map(function (t) {
         return { q: String(t.q || ''), reply: String(t.reply || ''), ctx: state.ctx || null,
-                 truncated: !!t.truncated, fellBack: !!t.fellBack, requestId: String(t.requestId || ''),
+                 truncated: !!t.truncated, fellBack: !!t.fellBack, fallbackVendor: String(t.fallbackVendor || ''), requestId: String(t.requestId || ''),
                  tools: Array.isArray(t.tools) ? t.tools : [], feedback: String(t.feedback || ''),
                  saved: !!t.saved, _row: null, _saveBtn: null, _fbBtn: null };
       });
@@ -1891,7 +1892,9 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     if (turn.fellBack) {
       var fn = document.createElement('p');
       fn.className = 'as-sysnote';
-      fn.textContent = T('本条换了备用模型。', 'この回答は予備のモデルに切り替わりました。');
+      fn.textContent = turn.fallbackVendor === 'doubao'
+        ? T('本条换了备用模型（豆包）。', 'この回答は予備モデル（豆包）に切り替わりました。')
+        : T('本条换了备用模型。', 'この回答は予備のモデルに切り替わりました。');
       row.appendChild(fn);
     }
     buildActs(row, replyActions(turn), turn);

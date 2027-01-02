@@ -293,13 +293,15 @@ function sseResponse(cors, produce) {
 
 function payloadCommon(out, max, used, requestId, req, extra) {
   const truncated = !!out.truncated || out.finishReason === 'length';
+  const vendor = (out && out.vendor === 'doubao') ? 'doubao' : 'qwen';
   return Object.assign({
     ok: true,
     reply: String(out.reply || ''),
     remaining: Math.max(0, max - used - 1),
-    gen: 'qwen',
+    gen: vendor,
     mode: 'auto',
     fellBack: !!out.fellBack,
+    fallback_vendor: (out && out.fellBack) ? vendor : '',
     truncated: truncated,
     request_id: requestId,
     history_dropped: req.historyStats.dropped,
@@ -387,7 +389,9 @@ async function failAndRelease(env, uid, day, ai, meta, req, cfg, extra) {
 async function settleAndLog(env, uid, day, ipKey, ai, meta, req, cfg, out, totals, extra) {
   const pt = totals.pt;
   const ct = totals.ct;
-  const cost = ai.aiCostMicro(env, pt, ct);
+  const cost = (out && typeof out.costMicro === 'number')
+    ? out.costMicro
+    : ((totals && typeof totals.costMicro === 'number') ? totals.costMicro : ai.aiCostMicro(env, pt, ct));
   await ai.aiSettle(env, uid, day, 'chat', { pt: pt, ct: ct, cost: cost });
   if (ipKey) await ai.aiBump(env, ipKey, day, 'chat_ip', {});
   await ai.aiAfterSpend(env, day);
@@ -397,8 +401,8 @@ async function settleAndLog(env, uid, day, ipKey, ai, meta, req, cfg, out, total
     fell_back: out.fellBack ? 1 : 0,
     reply_chars: String(out.reply || '').length,
     reply: clipAudit(out.reply || '', 4000),
-    model: out.model || (cfg && cfg.model) || '',
-    fallback_model: out.fellBack ? (out.model || (cfg && cfg.fallback) || '') : ((cfg && cfg.fallback) || ''),
+    model: out.primaryModel || (cfg && cfg.model) || out.model || '',
+    fallback_model: out.fellBack ? (out.model || '') : ((cfg && cfg.fallback) || ''),
     tools_used: JSON.stringify(totals.toolsUsed || [])
   }, extra || {}));
   await logChatSafe(ai, rec);
@@ -436,6 +440,7 @@ async function runToolRounds(env, uid, ai, req, sys, cfg, meta) {
     .concat(req.history)
     .concat([{ role: 'user', content: req.question }]);
   let pt = 0, ct = 0, fellBack = false, model = (cfg && cfg.model) || '';
+  let costMicro = 0, costKnown = true, vendor = 'qwen', primaryModel = (cfg && cfg.model) || '';
   let reply = '', finishReason = 'stop';
   const toolsUsed = [];
   let lastErr = null;
@@ -447,7 +452,10 @@ async function runToolRounds(env, uid, ai, req, sys, cfg, meta) {
     }
     pt += out.pt || 0;
     ct += out.ct || 0;
+    if (typeof out.costMicro === 'number') costMicro += out.costMicro; else costKnown = false;
     if (out.fellBack) fellBack = true;
+    if (out.vendor) vendor = out.vendor;
+    if (out.primaryModel) primaryModel = out.primaryModel;
     if (out.model) model = out.model;
     const calls = Array.isArray(out.toolCalls) ? out.toolCalls : [];
     if (!calls.length) {
@@ -484,10 +492,11 @@ async function runToolRounds(env, uid, ai, req, sys, cfg, meta) {
       lastErr = { status: 502, error: '工具调用轮数过多' };
     }
   }
+  const base = { pt: pt, ct: ct, fellBack: fellBack, vendor: vendor, primaryModel: primaryModel, model: model, toolsUsed: toolsUsed, costMicro: costKnown ? costMicro : null };
   if (lastErr || !reply) {
-    return { ok: false, status: (lastErr && lastErr.status) || 502, error: (lastErr && lastErr.error) || 'AI 没有返回内容', pt: pt, ct: ct, fellBack: fellBack, model: model, toolsUsed: toolsUsed };
+    return Object.assign({ ok: false, status: (lastErr && lastErr.status) || 502, error: (lastErr && lastErr.error) || 'AI 没有返回内容' }, base);
   }
-  return { ok: true, reply: reply, finishReason: finishReason, pt: pt, ct: ct, fellBack: fellBack, model: model, toolsUsed: toolsUsed };
+  return Object.assign({ ok: true, reply: reply, finishReason: finishReason }, base);
 }
 
 async function toolChat(env, uid, day, max, used, ipKey, req, cors, ai, meta, tier, sys, cfg, wantStream) {
@@ -496,7 +505,7 @@ async function toolChat(env, uid, day, max, used, ipKey, req, cors, ai, meta, ti
     await failAndRelease(env, uid, day, ai, meta, req, cfg, { code: 'gen_failed', message: out.error, audit: { pt: out.pt || 0, ct: out.ct || 0, tools_used: JSON.stringify(out.toolsUsed || []) } });
     return ai.json({ ok: false, error: out.error, code: 'gen_failed', mode: 'auto', request_id: meta.requestId }, out.status || 502, cors);
   }
-  const totals = { pt: out.pt, ct: out.ct, toolsUsed: out.toolsUsed };
+  const totals = { pt: out.pt, ct: out.ct, toolsUsed: out.toolsUsed, costMicro: out.costMicro };
   const extra = { tools: out.toolsUsed };
   if (!wantStream) {
     await settleAndLog(env, uid, day, ipKey, ai, meta, req, cfg, out, totals);

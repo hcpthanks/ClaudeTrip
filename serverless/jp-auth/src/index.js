@@ -42,6 +42,7 @@ import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './fr
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
 import { buildChatRequest, evalChat } from './chat.js';
 import { runChatTool } from './chat_tools.js';
+import { arkChat, arkModelFor, arkCostMicro } from './ark.js';
 import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
 import { listCards, saveCards, reviewCard } from './cards.js';
 import PRESET from './preset_60.json' with { type: 'json' };
@@ -3139,6 +3140,10 @@ const GLOSSARY_SAMPLE_MAX = 16000;
    价格放环境变量，改价不用动代码；这两个常数只是兜底。 */
 const AI_MODEL_DEFAULT = 'qwen3.8-flash';
 const AI_FALLBACK_DEFAULT = 'qwen-flash';
+/* W118：跨厂商兜底——千问主答（日文优先），火山方舟豆包做超时重试 / 备份；Key 只在 Worker env */
+const ARK_CHAT_MODEL_DEFAULT = 'doubao-seed-2-2-turbo-261215';
+const CHAT_PRIMARY_TIMEOUT_MS = 20000;
+const CHAT_FALLBACK_TIMEOUT_MS = 45000;
 const AI_PRICE_IN_DEFAULT = 0.8;    // ¥/百万 token
 const AI_PRICE_OUT_DEFAULT = 2.7;
 const AI_EST_IN = 900;              // 上游没回 usage 时的兜底估算
@@ -3581,7 +3586,7 @@ async function scheduled(event, env, ctx) {
 
 async function aiCallMessages(env, model, messages, maxTokens, opts) {
   const apiKey = env.DASHSCOPE_API_KEY;
-  if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
+  if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置', code: 'no_key' };
   const o = opts && typeof opts === 'object' ? opts : {};
   const temperature = typeof o.temperature === 'number' ? o.temperature : 0.3;
   const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
@@ -3595,23 +3600,51 @@ async function aiCallMessages(env, model, messages, maxTokens, opts) {
   };
   if (Array.isArray(o.tools) && o.tools.length) payload.tools = o.tools;
   if (o.toolChoice) payload.tool_choice = o.toolChoice;
+  const timeoutMs = Number(o.timeoutMs) || 0;
+  let ctrl = null, timer = null, timedOut = false;
+  if (typeof AbortController !== 'undefined' && (timeoutMs > 0 || o.signal)) {
+    ctrl = new AbortController();
+    if (o.signal) {
+      if (o.signal.aborted) { try { ctrl.abort(); } catch (e) { /* ignore */ } }
+      else {
+        try {
+          o.signal.addEventListener('abort', function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, { once: true });
+        } catch (e) { /* ignore */ }
+      }
+    }
+    if (timeoutMs > 0) {
+      timer = setTimeout(function () { timedOut = true; try { ctrl.abort(); } catch (e) { /* ignore */ } }, timeoutMs);
+    }
+  }
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
       body: JSON.stringify(payload),
-      signal: o.signal || undefined
+      signal: ctrl ? ctrl.signal : (o.signal || undefined)
     });
   } catch (e) {
-    return { ok: false, status: 502, error: 'AI 服务暂时不可用' };
+    if (timer) clearTimeout(timer);
+    if (o.signal && o.signal.aborted) return { ok: false, status: 499, error: '已停止', aborted: true };
+    if (timedOut) return { ok: false, status: 504, error: 'AI 响应超时', code: 'timeout' };
+    return { ok: false, status: 502, error: 'AI 服务暂时不可用', code: 'network' };
   }
   if (!res.ok) {
+    if (timer) clearTimeout(timer);
     console.error('ai upstream', model, res.status, (await res.text()).slice(0, 300));
-    // 状态码要带出去：400/403/404 是「模型没了 / 没权限」，只有这几种才回退
-    return { ok: false, status: res.status, error: 'AI 服务暂时不可用' };
+    return { ok: false, status: res.status, error: 'AI 服务暂时不可用', code: 'upstream' };
   }
-  const data = await res.json();
+  let data;
+  try {
+    data = await res.json();
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    if (o.signal && o.signal.aborted) return { ok: false, status: 499, error: '已停止', aborted: true };
+    if (timedOut) return { ok: false, status: 504, error: 'AI 响应超时', code: 'timeout' };
+    return { ok: false, status: 502, error: 'AI 返回异常', code: 'bad_json' };
+  }
+  if (timer) clearTimeout(timer);
   const choice = data && data.choices && data.choices[0];
   const msg = choice && choice.message ? choice.message : {};
   const reply = String(msg.content || '').trim();
@@ -3624,7 +3657,7 @@ async function aiCallMessages(env, model, messages, maxTokens, opts) {
       args: typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments || {})
     };
   }).filter(function (c) { return c.name; });
-  if (!reply && !toolCalls.length) return { ok: false, status: 502, error: 'AI 没有返回内容' };
+  if (!reply && !toolCalls.length) return { ok: false, status: 502, error: 'AI 没有返回内容', code: 'empty' };
   const usage = (data && data.usage) || {};
   const finishReason = choice && choice.finish_reason != null ? String(choice.finish_reason) : '';
   return {
@@ -3632,6 +3665,7 @@ async function aiCallMessages(env, model, messages, maxTokens, opts) {
     reply,
     toolCalls,
     model,
+    vendor: 'qwen',
     pt: Number(usage.prompt_tokens) || 0,
     ct: Number(usage.completion_tokens) || 0,
     finishReason: finishReason,
@@ -3643,32 +3677,90 @@ async function aiCall(env, model, system, user, maxTokens) {
   return aiCallMessages(env, model, [{ role: 'system', content: system }, { role: 'user', content: user }], maxTokens);
 }
 
-/* 主模型「不存在 / 无权限 / 已下线」时用备用模型补一次，并给站长发信。
-   5xx 不回退，避免把临时故障放大。history / opts 只在对话接口（/chat）里传。 */
-async function aiChatMsgs(env, key, cfg, msgs, maxTokens, opts) {
+/* W118：主答模型 + 跨厂商兜底链。主模型（千问，日文优先）先跑；
+   失败 / 超时后按顺序：火山方舟豆包（超时重试 / 备份）→ 同厂备用（若配置）。
+   两个 Key 只在 Worker env（DASHSCOPE_API_KEY / ARK_API_KEY），不写前端代码。 */
+async function chatModelTargets(env, cfg) {
   const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
-  const fallback = (cfg && cfg.fallback)
-    || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
-  const out = await aiCallMessages(env, primary, msgs, maxTokens, opts);
-  if (out.ok) return out;
-  const canFallback = fallback && fallback !== primary
-    && (out.status === 400 || out.status === 403 || out.status === 404);
-  if (!canFallback) return out;
-  console.error('ai model fallback', primary, fallback, out.status);
-  const second = await aiCallMessages(env, fallback, msgs, maxTokens, opts);
-  if (!second.ok) return out;
-  second.fellBack = true;
-  await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));
+  const chain = [];
+  let arkModel = '';
+  try {
+    arkModel = await arkModelFor(env, { modelFor: modelFor }, 'ai.chat.doubao', env.ARK_CHAT_MODEL || ARK_CHAT_MODEL_DEFAULT);
+  } catch (e) { arkModel = ''; }
+  if (arkModel && arkModel !== primary) chain.push({ vendor: 'doubao', model: arkModel });
+  const qfb = (cfg && cfg.fallback) || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
+  if (qfb && qfb !== primary && !chain.some(function (x) { return x.model === qfb; })) chain.push({ vendor: 'qwen', model: qfb });
+  return { primary: primary, chain: chain };
+}
+
+function priceChatOut(env, out) {
+  if (!out || !out.ok) return out;
+  const pt = Number(out.pt) || 0;
+  const ct = Number(out.ct) || 0;
+  if (typeof out.costMicro !== 'number') {
+    out.costMicro = out.vendor === 'doubao' ? arkCostMicro(env, pt, ct, 'chat') : aiCostMicro(env, pt, ct);
+  }
+  return out;
+}
+
+async function noteModelFallback(env, key, primary, out) {
+  const fbModel = String((out && out.model) || '');
+  if (!fbModel) return;
+  await logModelEvent(env, key || 'ai', primary, fbModel, 'fallback', 'worker', String((out && out.primaryError) || ''));
   const day = dayInShanghai(Date.now());
   if (await aiAlertOnce(env, 'model_fallback_' + (key || 'ai'), day)) {
-    await notifyOwnerAi(env, 'AI 模型已自动回退：' + primary + ' → ' + fallback, [
+    await notifyOwnerAi(env, 'AI 模型已自动回退：' + primary + ' → ' + fbModel, [
       '角色：' + (key || 'ai'),
-      '主模型返回：' + out.status,
+      '主模型返回：' + String((out && out.primaryError) || '失败'),
+      '备用厂商：' + ((out && out.vendor === 'doubao') ? '火山方舟（豆包）' : '通义千问'),
       '本次请求已用备用模型完成。',
       '请到后台确认模型是否下线或改名。'
     ]);
   }
-  return second;
+}
+
+async function aiChatMsgs(env, key, cfg, msgs, maxTokens, opts) {
+  const targets = await chatModelTargets(env, cfg);
+  const o = Object.assign({}, opts && typeof opts === 'object' ? opts : {});
+  if (key === 'ai.chat' && o.timeoutMs == null) o.timeoutMs = CHAT_PRIMARY_TIMEOUT_MS;
+  const primary = targets.primary;
+  const first = await aiCallMessages(env, primary, msgs, maxTokens, o);
+  if (first.ok) {
+    first.vendor = 'qwen';
+    first.primaryModel = primary;
+    return priceChatOut(env, first);
+  }
+  if (first.aborted) return first;
+  for (const t of targets.chain) {
+    let second;
+    if (t.vendor === 'doubao') {
+      second = await arkChat(env, {
+        model: t.model, messages: msgs,
+        temperature: typeof o.temperature === 'number' ? o.temperature : 0.3,
+        maxTokens: maxTokens, tools: o.tools, toolChoice: o.toolChoice,
+        timeoutMs: CHAT_FALLBACK_TIMEOUT_MS
+      });
+      if (second && second.ok) {
+        second.vendor = 'doubao';
+        second.toolCalls = second.toolCalls || [];
+        second.truncated = !!second.truncated || second.finishReason === 'length';
+      }
+    } else {
+      second = await aiCallMessages(env, t.model, msgs, maxTokens, o);
+      if (second && second.ok) second.vendor = 'qwen';
+    }
+    if (second && second.ok) {
+      second.fellBack = true;
+      second.primaryModel = primary;
+      second.primaryError = String(first.status || '');
+      priceChatOut(env, second);
+      console.error('ai model fallback', primary, t.vendor, second.model, first.status);
+      await noteModelFallback(env, key, primary, second);
+      return second;
+    }
+    if (second && second.aborted) return second;
+  }
+  return first;
 }
 
 async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
@@ -3679,19 +3771,32 @@ async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
 }
 
 /* W118：流式对话（SSE）。返回与 aiChat 相同形状；onDelta 收到每个文本分片。
-   仅在 400/403/404 时回退备用模型（回退发生在流开始前）；5xx / 中断不回退。 */
+   主模型千问（日文优先）；失败 / 首字节超时（默认 20s）后跨厂商回退豆包（非流式补发，一次 onDelta），
+   再到同厂备用 qwen-flash。回退只发生在主模型失败且未向客户端输出内容时；客户端主动停止不重试。 */
 async function aiChatStream(env, key, cfg, system, user, maxTokens, history, opts, onDelta) {
   const o = opts && typeof opts === 'object' ? opts : {};
-  const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
-  const fallback = (cfg && cfg.fallback)
-    || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
+  const targets = await chatModelTargets(env, cfg);
+  const primary = targets.primary;
   const msgs = [{ role: 'system', content: system }]
     .concat(Array.isArray(history) ? history : [])
     .concat([{ role: 'user', content: user }]);
-  async function run(model) {
+
+  async function runQwen(model) {
     const apiKey = env.DASHSCOPE_API_KEY;
-    if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
+    if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置', code: 'no_key' };
     const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+    const firstByteMs = Number(o.firstByteTimeoutMs) || CHAT_PRIMARY_TIMEOUT_MS;
+    let ctrl = null, timer = null, timedOut = false;
+    if (typeof AbortController !== 'undefined') {
+      ctrl = new AbortController();
+      if (o.signal) {
+        if (o.signal.aborted) return { ok: false, status: 499, error: '已停止', aborted: true };
+        try {
+          o.signal.addEventListener('abort', function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, { once: true });
+        } catch (e) { /* ignore */ }
+      }
+      timer = setTimeout(function () { timedOut = true; try { ctrl.abort(); } catch (e) { /* ignore */ } }, firstByteMs);
+    }
     let res;
     try {
       res = await fetch(url, {
@@ -3706,18 +3811,22 @@ async function aiChatStream(env, key, cfg, system, user, maxTokens, history, opt
           stream: true,
           stream_options: { include_usage: true }
         }),
-        signal: o.signal || undefined
+        signal: ctrl ? ctrl.signal : (o.signal || undefined)
       });
     } catch (e) {
-      return { ok: false, status: 499, error: '已停止', aborted: true };
+      if (timer) clearTimeout(timer);
+      if (o.signal && o.signal.aborted) return { ok: false, status: 499, error: '已停止', aborted: true };
+      if (timedOut) return { ok: false, status: 504, error: 'AI 响应超时', code: 'timeout' };
+      return { ok: false, status: 502, error: 'AI 服务暂时不可用', code: 'network' };
     }
     if (!res.ok) {
+      if (timer) clearTimeout(timer);
       console.error('ai upstream stream', model, res.status, (await res.text()).slice(0, 300));
-      return { ok: false, status: res.status, error: 'AI 服务暂时不可用' };
+      return { ok: false, status: res.status, error: 'AI 服务暂时不可用', code: 'upstream' };
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = '', reply = '', finishReason = '', usage = null;
+    let buf = '', reply = '', finishReason = '', usage = null, gotFirst = false;
     try {
       while (true) {
         const chunk = await reader.read();
@@ -3738,6 +3847,8 @@ async function aiChatStream(env, key, cfg, system, user, maxTokens, history, opt
           if (ch.finish_reason) finishReason = String(ch.finish_reason);
           const d = ch.delta && ch.delta.content;
           if (d) {
+            gotFirst = true;
+            if (timer) { clearTimeout(timer); timer = null; }
             const text = String(d);
             reply += text;
             if (typeof onDelta === 'function') { try { onDelta(text); } catch (e) { /* ignore */ } }
@@ -3745,41 +3856,70 @@ async function aiChatStream(env, key, cfg, system, user, maxTokens, history, opt
         }
       }
     } catch (e) {
+      if (timer) clearTimeout(timer);
       try { await reader.cancel(); } catch (e2) { /* ignore */ }
+      if (o.signal && o.signal.aborted) return { ok: false, status: 499, error: '已停止', aborted: true, reply: reply };
+      if (timedOut && !gotFirst) return { ok: false, status: 504, error: 'AI 响应超时', code: 'timeout' };
       return { ok: false, status: 499, error: '已停止', aborted: true, reply: reply };
     }
-    if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
+    if (timer) clearTimeout(timer);
+    if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容', code: 'empty' };
     const u = usage || {};
-    return {
+    const out = {
       ok: true,
       reply,
       model,
+      vendor: 'qwen',
       pt: Number(u.prompt_tokens) || 0,
       ct: Number(u.completion_tokens) || 0,
       finishReason,
       truncated: finishReason === 'length'
     };
+    return priceChatOut(env, out);
   }
-  const out = await run(primary);
-  if (out.ok || out.aborted) return out;
-  const canFallback = fallback && fallback !== primary
-    && (out.status === 400 || out.status === 403 || out.status === 404);
-  if (!canFallback) return out;
-  console.error('ai model fallback stream', primary, fallback, out.status);
-  const second = await run(fallback);
-  if (!second.ok) return out;
-  second.fellBack = true;
-  await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));
-  const day = dayInShanghai(Date.now());
-  if (await aiAlertOnce(env, 'model_fallback_' + (key || 'ai'), day)) {
-    await notifyOwnerAi(env, 'AI 模型已自动回退：' + primary + ' → ' + fallback, [
-      '角色：' + (key || 'ai'),
-      '主模型返回：' + out.status,
-      '本次请求已用备用模型完成。',
-      '请到后台确认模型是否下线或改名。'
-    ]);
+
+  async function runDoubao(model) {
+    const r = await arkChat(env, {
+      model: model, messages: msgs,
+      temperature: typeof o.temperature === 'number' ? o.temperature : 0.3,
+      maxTokens: maxTokens, timeoutMs: CHAT_FALLBACK_TIMEOUT_MS
+    });
+    if (!r || !r.ok) return r || { ok: false, status: 502, error: 'ARK 不可用' };
+    const out = {
+      ok: true,
+      reply: r.reply,
+      model: r.model,
+      vendor: 'doubao',
+      pt: r.pt || 0,
+      ct: r.ct || 0,
+      finishReason: r.finishReason || '',
+      truncated: !!r.truncated || r.finishReason === 'length'
+    };
+    if (typeof onDelta === 'function' && out.reply) { try { onDelta(out.reply); } catch (e) { /* ignore */ } }
+    return priceChatOut(env, out);
   }
-  return second;
+
+  const first = await runQwen(primary);
+  if (first.ok) {
+    first.primaryModel = primary;
+    return first;
+  }
+  if (first.aborted) return first;
+  for (const t of targets.chain) {
+    const second = t.vendor === 'doubao' ? await runDoubao(t.model) : await runQwen(t.model);
+    if (second && second.ok) {
+      second.fellBack = true;
+      second.primaryModel = primary;
+      second.primaryError = String(first.status || '');
+      second.vendor = t.vendor;
+      priceChatOut(env, second);
+      console.error('ai model fallback stream', primary, t.vendor, second.model, first.status);
+      await noteModelFallback(env, key, primary, second);
+      return second;
+    }
+    if (second && second.aborted && o.signal && o.signal.aborted) return second;
+  }
+  return first;
 }
 
 /* W118：请求级审计（chat_requests）。默认写入问题与回答（截断），后台可按用户回查；
@@ -5350,5 +5490,5 @@ async function adminStats(env, days) {
 export {
   modelFor, resetModelCache, ttsVoices, providerVoiceFor, resetVoiceCache,
   listModels, setModel, testModel, promoteModel, rollbackModel,
-  createPayOrder, cuesFromTranscript
+  createPayOrder, cuesFromTranscript, chatModelTargets, aiChatMsgs, aiChatStream
 };
