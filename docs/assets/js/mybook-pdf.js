@@ -13,6 +13,10 @@ const MAX_ZOOM = 300
 const SIDE_PAD = 12
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)) }
+function T(zh, ja) {
+  try { if (window.UI && UI.t) return UI.t(zh, ja); } catch (e) { }
+  return zh;
+}
 
 function makeTransport(file) {
   const transport = new pdfjsLib.PDFDataRangeTransport(file.size, [])
@@ -57,9 +61,14 @@ export async function openPdf(opts) {
       jobs.push(pdf.getPage(i + 1).then(page => {
         const vp = page.getViewport({ scale: 1 })
         sizes[i] = { w: vp.width, h: vp.height }
-      }))
+      }, () => { }))
     }
     await Promise.all(jobs)
+  }
+  /* 个别 PDF 有坏掉的页索引（Bad (uncompressed) XRef entry）：
+     不因为几页读不出来就整本打不开，坏页用相邻页的比例占位，渲染时显示提示。 */
+  for (let i = 0; i < total; i++) {
+    if (!sizes[i]) sizes[i] = sizes[i - 1] || sizes[i + 1] || { w: 595, h: 842 }
   }
 
   const inner = document.createElement('div')
@@ -165,41 +174,61 @@ export async function openPdf(opts) {
 
   async function renderPage(i, gen) {
     if (st.dead || st.rendered.has(i)) return
-    const page = await pdf.getPage(i + 1)
-    if (st.dead || gen !== st.gen) return
     const el = pages[i]
-    const cssScale = el._dispScale || (st.dispW / sizes[i].w)
-    const vpCss = page.getViewport({ scale: cssScale })
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const vpRender = page.getViewport({ scale: cssScale * dpr })
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.floor(vpRender.width))
-    canvas.height = Math.max(1, Math.floor(vpRender.height))
-    canvas.style.width = Math.round(vpCss.width) + 'px'
-    canvas.style.height = Math.round(vpCss.height) + 'px'
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vpRender }).promise
-    if (st.dead || gen !== st.gen) return
-
-    const tlDiv = document.createElement('div')
-    tlDiv.className = 'textLayer'
-    el.replaceChildren(canvas, tlDiv)
+    function showBroken() {
+      const box = document.createElement('div')
+      box.className = 'mb-pdf-broken'
+      box.textContent = T('这一页读不出来（文件索引损坏）。', 'このページは読めません（ファイルの索引が壊れています）。')
+      el.replaceChildren(box)
+      st.rendered.set(i, { gen, page: null })
+    }
+    let page
     try {
-      const tl = new pdfjsLib.TextLayer({
-        textContentSource: await page.streamTextContent(),
-        container: tlDiv,
-        viewport: vpCss,
-      })
-      await tl.render()
-      const end = document.createElement('div')
-      end.className = 'endOfContent'
-      tlDiv.append(end)
-      tlDiv.onpointerdown = () => tlDiv.classList.add('selecting')
-      tlDiv.onpointerup = () => tlDiv.classList.remove('selecting')
+      page = await pdf.getPage(i + 1)
     } catch (e) {
-      try { console.error('文字层渲染失败（不影响看图）', e) } catch (_) { }
+      if (st.dead || gen !== st.gen) return
+      showBroken()
+      return
     }
     if (st.dead || gen !== st.gen) return
-    st.rendered.set(i, { gen, page })
+    try {
+      const cssScale = el._dispScale || (st.dispW / sizes[i].w)
+      const vpCss = page.getViewport({ scale: cssScale })
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const vpRender = page.getViewport({ scale: cssScale * dpr })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.floor(vpRender.width))
+      canvas.height = Math.max(1, Math.floor(vpRender.height))
+      canvas.style.width = Math.round(vpCss.width) + 'px'
+      canvas.style.height = Math.round(vpCss.height) + 'px'
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vpRender }).promise
+      if (st.dead || gen !== st.gen) return
+
+      const tlDiv = document.createElement('div')
+      tlDiv.className = 'textLayer'
+      el.replaceChildren(canvas, tlDiv)
+      try {
+        const tl = new pdfjsLib.TextLayer({
+          textContentSource: await page.streamTextContent(),
+          container: tlDiv,
+          viewport: vpCss,
+        })
+        await tl.render()
+        const end = document.createElement('div')
+        end.className = 'endOfContent'
+        tlDiv.append(end)
+        tlDiv.onpointerdown = () => tlDiv.classList.add('selecting')
+        tlDiv.onpointerup = () => tlDiv.classList.remove('selecting')
+      } catch (e) {
+        try { console.error('文字层渲染失败（不影响看图）', e) } catch (_) { }
+      }
+      if (st.dead || gen !== st.gen) return
+      st.rendered.set(i, { gen, page })
+    } catch (e) {
+      try { console.error('PDF 页渲染失败', i + 1, e) } catch (_) { }
+      if (st.dead || gen !== st.gen) return
+      showBroken()
+    }
   }
 
   function pump() {

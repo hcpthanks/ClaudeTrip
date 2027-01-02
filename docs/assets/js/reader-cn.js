@@ -109,12 +109,30 @@ function jpTop() { scrollTo({ top: 0, behavior: JP_BEHAVIOR }); }
 const SCROLL_KEY = 'jp-scroll:' + BOOK_ID;
 const THEME_KEY = 'jp-theme-dark';
 // 只取正文块：设置面板、提示条、解析面板里的说明文字不能进朗读队列 / 位置锚点
-function bookBlocks() {
+function domBlocks() {
   return Array.from(document.querySelectorAll('h2, p')).filter(el =>
     !el.closest('.toolbar') && !el.closest('.jp-btip') && !el.closest('.jp-btip-mask')
     && !el.closest('.ai-panel') && !el.closest('.provenance')
     && !el.closest('.study-panel') && !el.closest('.dock') && !el.closest('.dialog')
-    && !el.closest('.jpv-mask') && !el.closest('.overlay'));
+    && !el.closest('.jpv-mask') && !el.closest('.overlay')
+    && !el.closest('#cnMissing') && !el.closest('#mbView') && !el.closest('#mbPdf') && !el.closest('#mbToc'));
+}
+/* 内容源适配层（W117）：公共书 / TXT 用默认 DomSource；原格式书接 FoliateSource / PdfSource。
+   TTS / 精读 / 译文统一经 bookBlocks() 与 activeSource() 取内容，不直接认文档结构。 */
+const JP_DOM_SOURCE = {
+  kind: 'dom',
+  lang: document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja',
+  blocks: domBlocks,
+};
+window.JPBookSource = JP_DOM_SOURCE;
+function activeSource() {
+  const s = window.JPBookSource;
+  return s && s.kind && s.kind !== 'dom' ? s : null;
+}
+function bookBlocks() {
+  const s = activeSource();
+  if (s && typeof s.blocks === 'function') return s.blocks();
+  return domBlocks();
 }
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
@@ -131,6 +149,7 @@ let fontTimer = null;
 let toastTimer = null;
 function applyFont() {
   document.documentElement.style.setProperty('--fs', fs + 'px');
+  try { document.dispatchEvent(new CustomEvent('jp-font-change', { detail: { fs: fs } })); } catch (e) { }
 }
 function markFontBtns() {
   FONT_PRESETS.forEach(([px], i) => {
@@ -224,8 +243,12 @@ function toggleRuby() {
 }
 function toggleTheme() {
   const dark = document.body.classList.toggle('dark');
+  document.documentElement.classList.toggle('theme-dark', dark);
+  document.documentElement.classList.toggle('theme-light', !dark);
+  try { localStorage.setItem(THEME_KEY, dark ? '1' : '0'); } catch (e) { }
   const btn = document.getElementById('themeBtn');
   if (btn) btn.setAttribute('aria-pressed', String(dark));
+  try { document.dispatchEvent(new CustomEvent('jp-theme-change', { detail: { dark: dark } })); } catch (e) { }
   return dark;
 }
 (function () {
@@ -379,6 +402,7 @@ function toggleTheme() {
     if (panel) panel.classList.remove('open');
   }
   window.closeToolSheet = closeSheet;
+  window.openToolSheet = openSheet;
   const overlay = document.getElementById('toolOverlay');
   function openSheet() {
     /* 设置与精读面板互斥：打开设置前先收起面板 */
@@ -957,6 +981,8 @@ const TTS = (() => {
   }
 
   function clearHL() {
+    const src0 = activeSource();
+    if (src0 && typeof src0.clearHighlight === 'function') { try { src0.clearHighlight(); } catch (e) { } }
     for (const s of wraps) {
       const parent = s.parentNode;
       if (!parent) continue;
@@ -970,6 +996,13 @@ const TTS = (() => {
   }
 
   function highlight(item) {
+    const src1 = activeSource();
+    if (src1 && typeof src1.highlight === 'function') {
+      clearHL();
+      try { src1.highlight(item); } catch (e) { }
+      mirror();
+      return;
+    }
     clearHL();
     const nodes = textNodesOf(item.el);
     let pos = 0;
@@ -1690,6 +1723,18 @@ const TTS = (() => {
     return null;
   }
 
+  /* 点句入口：原格式书由内容源把坐标映射成队列下标；公共书 / TXT 仍走 DOM。 */
+  function sourceQueueIndex(x, y) {
+    const s = activeSource();
+    if (s && typeof s.pointSentence === 'function') {
+      try {
+        const v = s.pointSentence(x, y);
+        if (typeof v === 'number') return v;
+      } catch (e) { }
+    }
+    return queueIndexAtRange(pointRange(x, y));
+  }
+
   function queueIndexAtRange(range) {
     if (!range) return -1;
     let node = range.startContainer;
@@ -1725,7 +1770,7 @@ const TTS = (() => {
   }
 
   function sentenceAtPoint(x, y) {
-    const i = queueIndexAtRange(pointRange(x, y));
+    const i = sourceQueueIndex(x, y);
     return i >= 0 ? queue[i] : null;
   }
 
@@ -1776,10 +1821,22 @@ const TTS = (() => {
   }
 
   function applySelectionRange() {
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
     if (!queue.length) buildQueue();
     if (!queue.length) return false;
+    const src2 = activeSource();
+    if (src2 && typeof src2.selectionSentences === 'function') {
+      try {
+        const r = src2.selectionSentences();
+        if (r && typeof r.start === 'number' && typeof r.end === 'number') {
+          startIdx = r.start; endIdx = r.end; idx = r.start; pickConsumed = Date.now();
+          if (getState() !== 'idle') stop();
+          updateRangeInfo();
+          return r.end - r.start + 1;
+        }
+      } catch (e) { }
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
     const r = sel.getRangeAt(0);
     let gs = boundaryGlobal(r.startContainer, r.startOffset);
     let ge = boundaryGlobal(r.endContainer, r.endOffset);
@@ -1817,7 +1874,7 @@ const TTS = (() => {
     if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
     if (!queue.length) buildQueue();
     if (!queue.length) return;
-    let i = queueIndexAtRange(pointRange(ev.clientX, ev.clientY));
+    let i = sourceQueueIndex(ev.clientX, ev.clientY);
     if (i < 0) return;
     if (pickMode) {
       if (pickMode === 'end') {
@@ -2064,7 +2121,7 @@ const TTS = (() => {
     const hasRange = startIdx != null || endIdx != null;
     if (!queue.length) buildQueue();
     if (!queue.length) return false;
-    const i = queueIndexAtRange(pointRange(x, y));
+    const i = sourceQueueIndex(x, y);
     if (i < 0) return false;
     if (hasRange) {
       const s = startIdx == null ? 0 : startIdx;

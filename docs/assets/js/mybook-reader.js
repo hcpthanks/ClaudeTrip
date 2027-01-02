@@ -43,32 +43,34 @@
     el.hidden = false;
   }
 
-  /* ---------- 显示偏好 ---------- */
-  function themeOf(name) {
-    if (name === 'light' || name === 'sepia' || name === 'dark') return name;
-    return document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light';
-  }
-  function applyTheme(name) {
-    var t = themeOf(name);
-    S.prefs.theme = t;
-    document.body.classList.remove('mb-theme-light', 'mb-theme-sepia', 'mb-theme-dark');
-    document.body.classList.add('mb-theme-' + t);
-    syncPressed();
-  }
+  /* ---------- 显示偏好（主题 / 字号走站点统一设置） ---------- */
   function savePrefs() { writeJson(PREF_KEY, S.prefs); }
+  function isDark() {
+    return document.documentElement.classList.contains('theme-dark') || document.body.classList.contains('dark');
+  }
+  function currentFontPx() {
+    try {
+      var v = parseFloat(window.JP_LS ? JP_LS.getItem('jp-fs') : localStorage.getItem('jp-fs'));
+      if (v) return v;
+    } catch (e) { }
+    var cs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs'));
+    return cs || 19;
+  }
+  function folPrefs() {
+    return Object.assign({}, S.prefs, { dark: isDark(), fontPx: currentFontPx() });
+  }
+  function folCssNow() { return S.folCss ? S.folCss(folPrefs()) : ''; }
+  function syncFontLbl() {
+    var lbl = $('mbFontLbl');
+    if (lbl) lbl.textContent = Math.round(currentFontPx() / 19 * 100) + '%';
+  }
   function syncPressed() {
     var p = S.prefs;
-    document.querySelectorAll('[data-mb-theme]').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-mb-theme') === p.theme ? 'true' : 'false');
-    });
-    document.querySelectorAll('[data-mb-font]').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-mb-font') === (p.font || 'normal') ? 'true' : 'false');
-    });
-    document.querySelectorAll('[data-mb-lh]').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-mb-lh') === (p.lh || 'normal') ? 'true' : 'false');
-    });
     document.querySelectorAll('[data-mb-cols]').forEach(function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-mb-cols') === (p.cols || '2') ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-mb-cols-bar]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mb-cols-bar') === (p.cols || '2') ? 'true' : 'false');
     });
     document.querySelectorAll('[data-mb-view]').forEach(function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-mb-view') === (p.pdfView || 'single') ? 'true' : 'false');
@@ -77,7 +79,29 @@
     if (zl) zl.textContent = Math.round(p.pdfZoom || 100) + '%';
   }
   function restyleFoliate() {
-    if (S.kind === 'foliate' && S.ctrl && S.folCss) S.ctrl.setStyles(S.folCss(S.prefs));
+    if (S.kind === 'foliate' && S.ctrl && S.folCss) S.ctrl.setStyles(folCssNow());
+  }
+  /* 底栏（dock）高度 → 给 #mbView / #mbPdf 让出空间 */
+  function stepFont(dir) {
+    var sizes = [19, 22, 25];
+    var cur = currentFontPx();
+    var i = 0;
+    for (var k = 0; k < sizes.length; k++) if (Math.abs(sizes[k] - cur) < Math.abs(sizes[i] - cur)) i = k;
+    i = Math.max(0, Math.min(sizes.length - 1, i + (dir > 0 ? 1 : -1)));
+    if (typeof setFont === 'function') setFont(sizes[i]);
+    else {
+      try { (window.JP_LS || localStorage).setItem('jp-fs', String(sizes[i])); } catch (e) { }
+      syncFontLbl(); restyleFoliate();
+    }
+  }
+  function syncDock() {
+    var d = $('dock');
+    var h = 0;
+    if (d) {
+      var r = d.getBoundingClientRect();
+      if (r.height > 0) h = Math.ceil(r.height) + 20;
+    }
+    document.documentElement.style.setProperty('--mb-dock-h', h + 'px');
   }
 
   /* ---------- 进度记忆 ---------- */
@@ -144,7 +168,6 @@
   /* ---------- 顶栏 / 抽屉 ---------- */
   function closeDrawers() {
     $('mbToc').hidden = true;
-    $('mbSet').hidden = true;
   }
   function toggleDrawer(id) {
     var el = $(id);
@@ -177,30 +200,48 @@
   }
   function bindBar() {
     $('mbTocBtn').addEventListener('click', function () { toggleDrawer('mbToc'); });
-    $('mbSetBtn').addEventListener('click', function () { toggleDrawer('mbSet'); });
+    $('mbSetBtn').addEventListener('click', function (ev) {
+      if (ev) ev.stopPropagation();
+      if (window.openToolSheet) { window.openToolSheet(); return; }
+      /* 中文页的脚本包不含 SHELL_SCRIPT：这里自己开同一个设置弹层 */
+      if (window.STUDY && window.STUDY.isOpen && window.STUDY.isOpen()) window.STUDY.close();
+      document.body.classList.add('tools-open');
+    });
+    function closeTools() {
+      if (window.closeToolSheet) window.closeToolSheet();
+      else document.body.classList.remove('tools-open');
+    }
+    var ov = $('toolOverlay');
+    if (ov) ov.addEventListener('click', closeTools);
+    var tx = document.querySelector('.toolbar .tool-sheet-x');
+    if (tx) tx.addEventListener('click', closeTools);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.body.classList.contains('tools-open')) closeTools();
+    });
+    document.addEventListener('click', function (ev) {
+      if (!document.body.classList.contains('tools-open')) return;
+      var t = ev.target;
+      if (t && t.closest && (t.closest('.toolbar') || t.closest('.tool-gear') || t.closest('#mbSetBtn'))) return;
+      setTimeout(closeTools, 0);
+    });
     $('mbTocClose').addEventListener('click', closeDrawers);
-    $('mbSetClose').addEventListener('click', closeDrawers);
     $('mbPrev').addEventListener('click', function () { step(-1); });
     $('mbNext').addEventListener('click', function () { step(1); });
-    document.querySelectorAll('[data-mb-theme]').forEach(function (b) {
+    document.addEventListener('jp-theme-change', restyleFoliate);
+    document.addEventListener('jp-font-change', function () { syncFontLbl(); restyleFoliate(); });
+    $('mbFontOut').addEventListener('click', function () { stepFont(-1); });
+    $('mbFontIn').addEventListener('click', function () { stepFont(1); });
+    document.querySelectorAll('[data-mb-cols-bar]').forEach(function (b) {
       b.addEventListener('click', function () {
-        applyTheme(b.getAttribute('data-mb-theme'));
-        savePrefs();
-        restyleFoliate();
+        var n = b.getAttribute('data-mb-cols-bar');
+        S.prefs.cols = n;
+        savePrefs(); syncPressed();
+        if (S.kind === 'foliate' && S.ctrl && S.ctrl.setColumns) S.ctrl.setColumns(n);
       });
     });
-    document.querySelectorAll('[data-mb-font]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        S.prefs.font = b.getAttribute('data-mb-font');
-        savePrefs(); syncPressed(); restyleFoliate();
-      });
-    });
-    document.querySelectorAll('[data-mb-lh]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        S.prefs.lh = b.getAttribute('data-mb-lh');
-        savePrefs(); syncPressed(); restyleFoliate();
-      });
-    });
+    window.addEventListener('resize', syncDock);
+    setTimeout(syncDock, 300);
+    setTimeout(syncDock, 1200);
     $('mbZoomOut').addEventListener('click', function () { if (S.ctrl && S.ctrl.zoomBy) S.ctrl.zoomBy(1 / 1.15); });
     $('mbZoomIn').addEventListener('click', function () { if (S.ctrl && S.ctrl.zoomBy) S.ctrl.zoomBy(1.15); });
     $('mbFitW').addEventListener('click', function () {
@@ -277,13 +318,18 @@
         container: $('mbView'),
         file: file,
         lastLocation: last,
-        css: mod.foliateCss(S.prefs),
+        css: folCssNow(),
         onRelocate: onFolLoc,
         onToc: function (raw) { setToc(flattenToc(raw)); }
       });
     }).then(function (ctrl) {
       S.ctrl = ctrl; S.kind = 'foliate';
       if (ctrl.setColumns) ctrl.setColumns(S.prefs.cols || '2');
+      var psec = $('mbPageSec');
+      if (psec) psec.hidden = false;
+      var ebar = $('mbEpubBar');
+      if (ebar) ebar.hidden = false;
+      syncPressed();
       setLoading(false);
     }).catch(function (e) {
       try { console.error('电子书打开失败', e); } catch (_) { }
@@ -294,6 +340,7 @@
     S.meta = meta;
     S.store = store;
     S.prefs = readJson(PREF_KEY);
+    if (!S.prefs.cols) S.prefs.cols = '2';
     var fmt = String(meta.format || '').toLowerCase();
     var isPdf = fmt === 'pdf';
     document.body.classList.add('mb-orig');
@@ -301,9 +348,14 @@
     $('mbBar').hidden = false;
     $('mbBookTitle').textContent = meta.title || '';
     $('mbProg').textContent = '…';
-    applyTheme(S.prefs.theme);
+    var psec0 = $('mbPageSec');
+    if (psec0) psec0.hidden = isPdf;
+    var ebar0 = $('mbEpubBar');
+    if (ebar0) ebar0.hidden = isPdf;
+    syncFontLbl();
     syncPressed();
     bindBar();
+    syncDock();
     setToc([]);
     store.file(meta.id).then(function (rec) {
       var file = fileOf(rec, meta);

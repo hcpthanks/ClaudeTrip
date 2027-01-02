@@ -13,9 +13,10 @@ const THEME = {
 
 export function foliateCss(prefs) {
   const p = prefs || {}
-  const font = FONT_PCT[p.font] || FONT_PCT.normal
+  const fontPx = parseFloat(p.fontPx)
+  const font = fontPx > 0 ? Math.round(Math.max(70, Math.min(140, fontPx / 19 * 100))) : (FONT_PCT[p.font] || FONT_PCT.normal)
   const lh = LINE_HEIGHT[p.lh] || LINE_HEIGHT.normal
-  const th = THEME[p.theme] || THEME.light
+  const th = p.dark ? THEME.dark : (THEME[p.theme] || THEME.light)
   return `
     @namespace epub "http://www.idpf.org/2007/ops";
     html, body {

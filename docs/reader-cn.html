@@ -9,16 +9,15 @@
 <link rel="stylesheet" href="assets/css/reader.css">
 <link rel="stylesheet" href="assets/css/pdf-text.css">
 <style>
-body { --mb-bg: #fffdf8; --mb-fg: #222; --mb-soft: #6b6458; --mb-line: #e6dfd2; --mb-card: #ffffff; --mb-accent: #8a5a2b; }
-body.mb-theme-sepia { --mb-bg: #f4ead5; --mb-fg: #3a2f1b; --mb-soft: #7a6a4d; --mb-line: #e0d2b6; --mb-card: #fbf3e2; --mb-accent: #8a5a2b; }
-body.mb-theme-dark { --mb-bg: #17181b; --mb-fg: #dfe0dc; --mb-soft: #9a9fa6; --mb-line: #34373d; --mb-card: #202226; --mb-accent: #d59b5e; }
+body { --mb-bg: var(--bg, #fbf9f3); --mb-fg: var(--fg, #1c1a17); --mb-soft: var(--muted, #6b645b); --mb-line: var(--line, #e0d9cc); --mb-card: var(--surface, #ffffff); --mb-accent: var(--accent, #b8433a); }
+html.theme-dark #mbPdf { background: #2a2d33; }
+#mbPageSec[hidden] { display: none !important; }
 
 body.mb-orig .book-back,
 body.mb-orig main > h1,
 body.mb-orig main > .meta,
 body.mb-orig #cnBody,
-body.mb-orig #cnMissing,
-body.mb-orig #mbOldBar { display: none !important; }
+body.mb-orig #cnMissing { display: none !important; }
 
 #mbBar { position: fixed; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center;
   gap: 4px; padding: 0 8px; background: var(--mb-bg); color: var(--mb-fg);
@@ -36,7 +35,6 @@ body.mb-orig #mbOldBar { display: none !important; }
   color: var(--mb-fg); z-index: 70; box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
   display: flex; flex-direction: column; border-right: 1px solid var(--mb-line); }
 #mbToc { left: 0; }
-#mbSet { right: 0; left: auto; width: min(330px, 88vw); border-right: 0; border-left: 1px solid var(--mb-line); }
 .mb-drawer[hidden] { display: none !important; }
 .mb-dhead { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px;
   border-bottom: 1px solid var(--mb-line); font-size: 15px; font-weight: 600; }
@@ -47,8 +45,6 @@ body.mb-orig #mbOldBar { display: none !important; }
 .mb-tocitem[data-depth="1"] { padding-left: 26px; }
 .mb-tocitem[data-depth="2"] { padding-left: 38px; }
 .mb-toc-empty { padding: 16px 14px; font-size: 14px; color: var(--mb-soft); }
-.mb-set-sec { padding: 12px 14px; border-bottom: 1px solid var(--mb-line); }
-.mb-set-sec h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--mb-soft); }
 .mb-seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .mb-seg button { flex: 1 1 auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--mb-line);
   background: transparent; color: inherit; border-radius: 8px; font-size: 14px; cursor: pointer; }
@@ -57,22 +53,23 @@ body.mb-orig #mbOldBar { display: none !important; }
 body.mb-pdf .mb-for-epub { display: none !important; }
 body:not(.mb-pdf) .mb-for-pdf { display: none !important; }
 
-#mbView { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; background: var(--mb-bg); }
+#mbView { position: fixed; top: 94px; left: 0; right: 0; bottom: var(--mb-dock-h, 0px); background: var(--mb-bg); }
 #mbView[hidden] { display: none !important; }
 #mbView foliate-view { display: block; width: 100%; height: 100%; }
 
-#mbPdf { position: fixed; top: 94px; left: 0; right: 0; bottom: 0; overflow: auto;
+#mbPdf { position: fixed; top: 94px; left: 0; right: 0; bottom: var(--mb-dock-h, 0px); overflow: auto;
   background: #676b70; -webkit-overflow-scrolling: touch; }
 #mbPdf[hidden] { display: none !important; }
 .mb-pdf-inner { width: 100%; box-sizing: border-box; padding: 12px 12px 40px; }
 .mb-pdf-row { display: flex; align-items: flex-start; gap: 12px; width: max-content; max-width: none; margin: 0 auto 12px; }
 .mb-pdf-page { position: relative; flex: none; margin: 0; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); overflow: hidden; }
 
-#mbPdfBar { position: fixed; top: 48px; left: 0; right: 0; height: 46px; box-sizing: border-box;
+#mbPdfBar, #mbEpubBar { position: fixed; top: 48px; left: 0; right: 0; height: 46px; box-sizing: border-box;
   display: flex; align-items: center; gap: 12px; padding: 0 10px; overflow-x: auto; overflow-y: hidden;
   white-space: nowrap; background: var(--mb-card); color: var(--mb-fg);
   border-bottom: 1px solid var(--mb-line); z-index: 59; }
-#mbPdfBar[hidden] { display: none !important; }
+#mbPdfBar[hidden], #mbEpubBar[hidden] { display: none !important; }
+#mbFontLbl { min-width: 50px; text-align: center; font-size: 14px; }
 .mb-pdfctl { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .mb-pdfctl.mb-seg { flex-wrap: nowrap; }
 .mb-pdfctl button { min-width: 38px; height: 36px; box-sizing: border-box; padding: 0 10px;
@@ -82,19 +79,23 @@ body:not(.mb-pdf) .mb-for-pdf { display: none !important; }
 #mbZoomLbl { min-width: 50px; text-align: center; font-size: 14px; }
 .mb-pdf-page canvas { display: block; }
 .mb-pdf-page .textLayer { pointer-events: auto; }
+.mb-pdf-broken { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  padding: 24px; box-sizing: border-box; text-align: center; background: #f3efe8; color: #6b6458;
+  font-family: system-ui, "Microsoft YaHei", sans-serif; font-size: 15px; line-height: 1.7; }
+html.theme-dark .mb-pdf-broken { background: #23262b; color: #a9a49b; }
 
 #mbLoading, #mbErr { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
   background: var(--mb-bg); color: var(--mb-fg); font-size: 15px; line-height: 1.7; }
 #mbLoading[hidden], #mbErr[hidden] { display: none !important; }
 #mbErr { color: #b3261e; }
-body.mb-theme-dark #mbErr { color: #f2a49e; }
+html.theme-dark #mbErr { color: #f2a49e; }
 
 @media (max-width: 520px) {
   #mbBar { padding: 0 4px; }
   .mb-ico { min-width: 38px; padding: 0 6px; }
   #mbPrev, #mbNext { display: none; }
-  #mbPdfBar { gap: 6px; padding: 0 6px; }
+  #mbPdfBar, #mbEpubBar { gap: 6px; padding: 0 6px; }
   .mb-pdfctl button { padding: 0 8px; }
 }
 </style>
@@ -289,6 +290,11 @@ document.documentElement.classList.add('jp-full');
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google" content="notranslate">
 <script>try{document.documentElement.setAttribute('translate','no')}catch(e){}try{if(top!==self){top.location=self.location}}catch(e){}</script>
+<script>try{
+if(typeof Object.groupBy!=='function'){Object.groupBy=function(items,cb){var out=Object.create(null),arr=Array.from?Array.from(items):Array.prototype.slice.call(items);for(var i=0;i<arr.length;i++){var k=cb(arr[i],i),key=(typeof k==='symbol')?k:String(k);if(!Object.prototype.hasOwnProperty.call(out,key))out[key]=[];out[key].push(arr[i]);}return out;};}
+if(typeof Promise.withResolvers!=='function'){Promise.withResolvers=function(){var r,j;var p=new Promise(function(a,b){r=a;j=b;});return{promise:p,resolve:r,reject:j};};}
+if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.prototype,'findLast',{configurable:true,writable:true,value:function(cb,thisArg){for(var i=this.length-1;i>=0;i--){if(cb.call(thisArg,this[i],i,this))return this[i];}return undefined;}});}
+}catch(e){}</script>
 <script>window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};</script>
 <script defer data-site="s_8fuif2cx" data-scroll-depth data-outbound-links data-url-privacy="standard" referrerpolicy="no-referrer" src="https://a7s.ai/js/a7s-privacy.js"></script>
 <script>
@@ -394,46 +400,22 @@ document.documentElement.classList.add('jp-full');
     <button type="button" data-mb-view="spread" aria-pressed="false">双页</button>
   </div>
 </div>
+<div id="mbEpubBar" hidden>
+  <div class="mb-pdfctl">
+    <button type="button" id="mbFontOut" aria-label="缩小字号" title="缩小字号">−</button>
+    <span id="mbFontLbl">100%</span>
+    <button type="button" id="mbFontIn" aria-label="放大字号" title="放大字号">＋</button>
+  </div>
+  <div class="mb-pdfctl mb-seg">
+    <button type="button" data-mb-cols-bar="1" aria-pressed="false"><span data-zh>单页</span><span data-ja>単ページ</span></button>
+    <button type="button" data-mb-cols-bar="2" aria-pressed="false"><span data-zh>双页</span><span data-ja>見開き</span></button>
+  </div>
+</div>
 <div id="mbPdf" hidden></div>
 <div id="mbView" hidden></div>
 <aside id="mbToc" class="mb-drawer" hidden aria-label="目录">
   <div class="mb-dhead"><b>目录</b><button type="button" class="mb-ico" id="mbTocClose" aria-label="关闭">×</button></div>
   <nav id="mbTocList"></nav>
-</aside>
-<aside id="mbSet" class="mb-drawer" hidden aria-label="显示设置">
-  <div class="mb-dhead"><b>显示设置</b><button type="button" class="mb-ico" id="mbSetClose" aria-label="关闭">×</button></div>
-  <div class="mb-set-sec">
-    <h3>主题</h3>
-    <div class="mb-seg">
-      <button type="button" data-mb-theme="light" aria-pressed="false">浅色</button>
-      <button type="button" data-mb-theme="sepia" aria-pressed="false">护眼</button>
-      <button type="button" data-mb-theme="dark" aria-pressed="false">深色</button>
-    </div>
-  </div>
-  <div class="mb-set-sec mb-for-epub">
-    <h3>字号</h3>
-    <div class="mb-seg">
-      <button type="button" data-mb-font="small" aria-pressed="false">小</button>
-      <button type="button" data-mb-font="normal" aria-pressed="false">中</button>
-      <button type="button" data-mb-font="large" aria-pressed="false">大</button>
-      <button type="button" data-mb-font="xlarge" aria-pressed="false">特大</button>
-    </div>
-  </div>
-  <div class="mb-set-sec mb-for-epub">
-    <h3>行距</h3>
-    <div class="mb-seg">
-      <button type="button" data-mb-lh="tight" aria-pressed="false">紧</button>
-      <button type="button" data-mb-lh="normal" aria-pressed="false">中</button>
-      <button type="button" data-mb-lh="loose" aria-pressed="false">松</button>
-    </div>
-  </div>
-  <div class="mb-set-sec mb-for-epub">
-    <h3>页面视图</h3>
-    <div class="mb-seg">
-      <button type="button" data-mb-cols="1" aria-pressed="false">单页</button>
-      <button type="button" data-mb-cols="2" aria-pressed="false">双页</button>
-    </div>
-  </div>
 </aside>
 <div id="mbLoading" hidden>正在打开…</div>
 <div id="mbErr" hidden role="alert"></div>
@@ -522,7 +504,16 @@ document.documentElement.classList.add('jp-full');
         <button type="button" id="themeBtn" class="ts-btn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐ <span data-zh>深色 / 浅色</span><span data-ja>ダーク / ライト</span></button>
       </div>
     </section>
-    <section class="tsg">
+    <section class="tsg" id="mbPageSec" hidden>
+      <h4><span data-zh>页面</span><span data-ja>ページ</span></h4>
+      <div class="ts-row ts-wide">
+        <label data-zh="页面视图" data-ja="ページ表示"></label>
+        <div class="fs-group" role="group" data-zh-aria-label="页面视图" data-ja-aria-label="ページ表示">
+          <button type="button" data-mb-cols="1" aria-pressed="false"><span data-zh>单页</span><span data-ja>単ページ</span></button>
+          <button type="button" data-mb-cols="2" aria-pressed="false"><span data-zh>双页</span><span data-ja>見開き</span></button>
+        </div>
+      </div>
+    </section>    <section class="tsg">
       <h4><span data-zh>朗读</span><span data-ja>朗読</span></h4>
       <div class="tts-field ts-col tts-wide">
         <label for="ttsVoice" data-zh="语音" data-ja="声"></label>
@@ -600,6 +591,13 @@ document.documentElement.classList.add('jp-full');
     metaEl.setAttribute('data-ja', '中国語・約 ' + nk + ' 千字' + fmt);
     metaEl.textContent = window.UI ? UI.t(metaEl.getAttribute('data-zh'), metaEl.getAttribute('data-ja')) : metaEl.getAttribute('data-zh');
 
+    function loadReaderScript() {
+      var s = document.createElement('script');
+      s.src = 'assets/js/reader-cn.js';
+      s.onerror = function () { missing.hidden = false; };
+      document.body.appendChild(s);
+    }
+
     var rawFmt = String(book.format || 'txt').toLowerCase();
     if (rawFmt !== 'txt' && window.MyBook) {
       /* PDF / EPUB / MOBI / AZW3 / FB2：按原文件原样渲染（新的原格式阅读壳） */
@@ -608,6 +606,8 @@ document.documentElement.classList.add('jp-full');
       metaEl.setAttribute('data-zh', mbLabel);
       metaEl.textContent = mbLabel;
       MyBook.open(book, CNStore);
+      /* W117：原格式书也用同一套阅读脚本与底栏（内容由 JPBookSource 适配） */
+      loadReaderScript();
       return;
     }
     document.body.classList.add('mb-text');
@@ -674,12 +674,7 @@ document.documentElement.classList.add('jp-full');
       loadMore: function () { return loadBatch(); }
     };
 
-    loadBatch().then(function () {
-      var s = document.createElement('script');
-      s.src = 'assets/js/reader-cn.js';
-      s.onerror = function () { missing.hidden = false; };
-      document.body.appendChild(s);
-    });
+    loadBatch().then(loadReaderScript);
   }).catch(function () { missing.hidden = false; });
 })();
 </script>
