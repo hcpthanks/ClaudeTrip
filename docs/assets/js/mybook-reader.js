@@ -206,6 +206,14 @@
     savePos(S.meta.id, { cfi: detail.cfi || '', fraction: frac });
   }
   function bindBar() {
+    var back = $('mbBack');
+    if (back) {
+      var isZh = document.documentElement.getAttribute('data-reader-lang') === 'zh';
+      back.href = isZh ? './upload.html' : './upload-ja.html';
+      var backLabel = T('返回我的书', 'マイ本棚へ戻る');
+      back.title = backLabel;
+      back.setAttribute('aria-label', backLabel);
+    }
     $('mbTocBtn').addEventListener('click', function () { toggleDrawer('mbToc'); });
     $('mbSetBtn').addEventListener('click', function (ev) {
       if (ev) ev.stopPropagation();

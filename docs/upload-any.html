@@ -304,6 +304,8 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
 
     <div id="anyForm" hidden>
       <p class="up-device" id="anyDeviceTip"></p>
+      <label class="up-label" for="anyTitle"><span data-zh>书名（只存一本时用；多选用文件名）</span><span data-ja>書名（一冊だけのとき。複数ならファイル名のまま）</span></label>
+      <input class="up-input" id="anyTitle" type="text" data-zh-placeholder="不填就用文件名" data-ja-placeholder="空欄ならファイル名のまま" placeholder="不填就用文件名">
       <label class="up-label" for="anyFile"><span data-zh>书文件（txt / pdf / epub / mobi / azw3 / fb2，单本 300 MB 以内，可多选）</span><span data-ja>本のファイル（txt / pdf / epub / mobi / azw3 / fb2、一冊 300 MB まで、複数可）</span></label>
       <label class="up-file" id="anyDrop" for="anyFile">
         <input type="file" id="anyFile" multiple accept=".txt,.epub,.mobi,.azw3,.fb2,.pdf,text/plain,application/pdf">
@@ -313,7 +315,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
       <p class="up-msg" id="anyMsg" role="status"></p>
       <button class="up-btn" id="anySave" type="button" disabled>存进书架</button>
       <p class="up-tip"><span data-zh>日文书进日文书库（自动注假名），中文书进中文书库（可标拼音）。<br>
-        两边是分开的两个本地书库，不会互相看见。扫描版 PDF 也能收，原样逐页显示；相册里的书页照片不行，要先转成 PDF 或 txt。</span><span data-ja>日本語の本は日本語の本棚へ（自動でふりがな）。中国語の本は中国語の本棚へ（ピンイン可）。<br>
+        两边是分开的两个本地书库，不会互相看见。带文字层的 PDF / EPUB 等打开后也能点句朗读、精读、看译文、叠假名 / 拼音；扫描版 PDF 也能收，只能原样逐页显示。相册里的书页照片不行，要先转成 PDF 或 txt。</span><span data-ja>日本語の本は日本語の本棚へ（自動でふりがな）。中国語の本は中国語の本棚へ（ピンイン可）。<br>
         二つは別々のローカル本棚で、互いに見えません。アルバムの写真はだめです。写真は文字ではないので、先に txt か文字入り PDF にしてください。</span></p>
     </div>
 
@@ -330,6 +332,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
   try { tok = localStorage.getItem('jp-token') || ''; } catch (e) { }
   var gate = document.getElementById('anyGate');
   var form = document.getElementById('anyForm');
+  var titleEl = document.getElementById('anyTitle');
   var fileEl = document.getElementById('anyFile');
   var dropEl = document.getElementById('anyDrop');
   var dropText = document.getElementById('anyDropText');
@@ -599,6 +602,9 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
       }
       var item = queue[i++];
       item.status = 'saving';
+      if (queue.length === 1 && titleEl && (titleEl.value || '').trim()) {
+        item.parsed.title = (titleEl.value || '').trim();
+      }
       renderQueue();
       var store = item.lang === 'ja' ? window.JPStore : window.CNStore;
       store.saveParsed(item.parsed).then(function (book) {

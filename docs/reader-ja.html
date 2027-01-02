@@ -27,6 +27,7 @@ body.mb-orig #cnMissing { display: none !important; }
   color: inherit; border-radius: 8px; font-size: 16px; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
 .mb-ico:hover { background: rgba(127, 127, 127, .14); }
+a.mb-ico { text-decoration: none; }
 .mb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .mb-title b { max-width: 100%; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mb-title span { font-size: 14px; color: var(--mb-soft); }
@@ -400,6 +401,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
 </div>
 
 <div id="mbBar" hidden>
+  <a class="mb-ico" id="mbBack" href="./upload.html" aria-label="返回我的书" title="返回我的书">←</a>
   <button type="button" class="mb-ico" id="mbTocBtn" aria-label="目录" title="目录">☰</button>
   <div class="mb-title"><b id="mbBookTitle"></b><span id="mbProg">…</span></div>
   <button type="button" class="mb-ico" id="mbPrev" aria-label="上一页" title="上一页">‹</button>
@@ -445,7 +447,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
 <div id="mbErr" hidden role="alert"></div>
 
 </main>
-<div id="mbOldBar"><div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
+<div class="read-progress" aria-hidden="true"><i id="readProgress"></i></div>
 <div class="trial-chip" id="jpChip" hidden><span id="jpChipLabel"></span> <b id="jpChipTime">15:00</b></div>
 
 <div class="dock" id="dock" role="toolbar" data-zh-aria-label="阅读工具条" data-ja-aria-label="読書ツールバー">
@@ -668,7 +670,41 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
   </div>
 </section>
 <div class="study-toast" id="studyToast" role="status" aria-live="polite" hidden></div>
+
+<div class="gate" id="jpRemind" hidden>
+  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpRemindTitle">
+    <button class="gate-x" type="button" id="jpRemindX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+    <p class="gate-kicker" data-zh="第三十分钟" data-ja="三十分経過"></p>
+    <h2 id="jpRemindTitle" data-zh="已经坐了半小时了。" data-ja="もう三十分乗っています。"></h2>
+    <p class="gate-lead" data-zh="读了半小时了。通票：讲解 100 · 翻译 600 · 读音核对 200 · 助手 100 · 练习台 1000 句/日，两年有效。" data-ja="三十分読みました。定期券：解説 100・翻訳 600・読み確認 200・アシスタント 100・練習台 1000 文/日、二年有効。"></p>
+    <button class="gate-cta cta-on" type="button" id="jpRemindPay" data-zh="看看通票" data-ja="定期券を見る"></button>
+    <button class="gate-alt" type="button" id="jpRemindLater" data-zh="再读一会儿" data-ja="もう少し読む"></button>
+  </div>
 </div>
+
+<div class="gate" id="jpAuth" hidden>
+  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="jpAuthTitle">
+    <button class="gate-x" type="button" id="jpAuthX" data-zh-aria-label="关闭" data-ja-aria-label="閉じる">×</button>
+    <p class="gate-kicker" data-zh="登录" data-ja="ログイン"></p>
+    <h2 id="jpAuthTitle" data-zh="登录之后，精读就开出来了。" data-ja="ログインすると、精読が使えます。"></h2>
+    <p class="gate-lead" data-zh="不收费，朗读和阅读也不限时。登录只是多一个精读。" data-ja="無料です。朗読も読書も時間制限なし。ログインは、精読がひとつ増えるだけ。"></p>
+    <p class="gate-lead gate-expired" id="jpAuthExpired" hidden data-zh="今日的额度已耗尽，唯有书卷，仍可相伴。" data-ja="今日の枠は尽きました。書物だけは、そばに残ります。"></p>
+    <div class="auth-field">
+      <label for="authEmail" data-zh="邮箱" data-ja="メール"></label>
+      <input id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+    </div>
+    <div class="auth-field" id="authCodeWrap" hidden>
+      <label for="authCode" data-zh="验证码" data-ja="認証コード"></label>
+      <input id="authCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-zh-placeholder="六位数字" data-ja-placeholder="六桁の数字">
+    </div>
+    <p class="auth-msg" id="authMsg" role="status"></p>
+    <button class="auth-btn" type="button" id="authSend" data-zh="发送验证码" data-ja="認証コードを送る"></button>
+    <button class="auth-btn" type="button" id="authLogin" hidden data-zh="登录" data-ja="ログイン"></button>
+    <p class="gate-note" data-zh="收不到的话，先看垃圾邮件。手机运营商邮箱常会拦海外邮件，建议用 Gmail 或电脑邮箱。" data-ja="届かないときは迷惑メールも見てください。携帯キャリアのメールは海外メールを弾くことがあります。Gmailかパソコンのメールがおすすめです。"></p>
+    <button class="auth-quiet" type="button" id="authSkip" data-zh="先不登录，继续读" data-ja="ログインせずに読む"></button>
+  </div>
+</div>
+
 <script src="assets/js/reading-overrides.js"></script>
 <script src="assets/js/kuromoji.js"></script>
 <script>/* 日文上传书的运行期假名：kuromoji 分词取读音，片假名转平假名后挂到 <ruby>。

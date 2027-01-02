@@ -4864,7 +4864,8 @@ window.STUDY = STUDY;
   function close(el) {
     if (!el) return;
     el.hidden = true;
-    if (auth.hidden && remind.hidden) document.body.style.overflow = '';
+    if (!auth && !remind) document.body.style.overflow = '';
+    else if ((!auth || auth.hidden) && (!remind || remind.hidden)) document.body.style.overflow = '';
   }
 
   function bind(ids, fn) {
@@ -4894,8 +4895,8 @@ window.STUDY = STUDY;
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (!remind.hidden) { close(remind); return; }
-    if (!auth.hidden) close(auth);
+    if (remind && !remind.hidden) { close(remind); return; }
+    if (auth && !auth.hidden) close(auth);
   });
 
   /* ---------- 登录 ---------- */
