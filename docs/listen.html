@@ -6424,7 +6424,22 @@ window.JPStudyUI = (function () {
   function bookBlocksSafe() {
     try { return typeof bookBlocks === 'function' ? bookBlocks() : []; } catch (e) { return []; }
   }
-  function blockById(id) { return id ? document.getElementById(id) : null; }
+  function blockById(id) {
+    if (!id) return null;
+    var hit = document.getElementById(id);
+    if (hit) return hit;
+    var src = (typeof activeSource === 'function') ? activeSource() : null;
+    if (src && typeof src.documents === 'function') {
+      try {
+        var docs = src.documents() || [];
+        for (var i = 0; i < docs.length; i++) {
+          var d = docs[i];
+          if (d && d.getElementById) { hit = d.getElementById(id); if (hit) return hit; }
+        }
+      } catch (e) { }
+    }
+    return null;
+  }
   function textOf(el) {
     if (!el) return '';
     var c = el.cloneNode(true);
@@ -6441,18 +6456,22 @@ window.JPStudyUI = (function () {
       return r && r.items ? r.items : [];
     } catch (e) { return []; }
   }
+  function blockVisible(el) {
+    var doc = el.ownerDocument || document;
+    var r = el.getBoundingClientRect();
+    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
+    var win = doc.defaultView || window;
+    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+  }
   function viewportBlock() {
     var blocks = bookBlocksSafe();
     var i;
     for (i = 0; i < blocks.length; i++) {
-      var el = blocks[i];
-      if (el.tagName !== 'P') continue;
-      var r = el.getBoundingClientRect();
-      if (r.bottom > 80 && r.top < innerHeight - 140) return el;
+      if (String(blocks[i].tagName || '').toUpperCase() !== 'P') continue;
+      if (blockVisible(blocks[i])) return blocks[i];
     }
     for (i = 0; i < blocks.length; i++) {
-      var rr = blocks[i].getBoundingClientRect();
-      if (rr.bottom > 80 && rr.top < innerHeight - 140) return blocks[i];
+      if (blockVisible(blocks[i])) return blocks[i];
     }
     return blocks[0] || null;
   }
@@ -6462,13 +6481,13 @@ window.JPStudyUI = (function () {
     var blocks = bookBlocksSafe();
     var k, kk;
     for (k = 0; k < blocks.length; k++) {
-      if (blocks[k].tagName !== 'P') continue;
+      if (String(blocks[k].tagName || '').toUpperCase() !== 'P') continue;
       if (norm(textOf(blocks[k])).indexOf(want) >= 0) return blocks[k];
     }
     var head = want.slice(0, 12);
     if (head.length >= 4) {
       for (kk = 0; kk < blocks.length; kk++) {
-        if (blocks[kk].tagName !== 'P') continue;
+        if (String(blocks[kk].tagName || '').toUpperCase() !== 'P') continue;
         if (norm(textOf(blocks[kk])).indexOf(head) >= 0) return blocks[kk];
       }
     }
@@ -6500,7 +6519,7 @@ window.JPStudyUI = (function () {
     if (bi < 0) return null;
     for (var i = bi + dir; i >= 0 && i < blocks.length; i += dir) {
       var el = blocks[i];
-      if (el.tagName !== 'P') continue;
+      if (String(el.tagName || '').toUpperCase() !== 'P') continue;
       var its = blockItems(el);
       if (!its.length) continue;
       return dir < 0 ? its[its.length - 1] : its[0];
@@ -6559,7 +6578,7 @@ window.JPStudyUI = (function () {
     } else if (inf.open && inf.sentence) {
       text = String(inf.sentence);
       blockEl = blockById(inf.block) || findBlockFor(text);
-    } else if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && document.querySelector('.tts-hl')) {
+    } else if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && (typeof jpHasHighlight === 'function' ? jpHasHighlight() : document.querySelector('.tts-hl'))) {
       var it = TTS.currentItem();
       if (it && it.text) {
         text = String(it.text);

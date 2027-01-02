@@ -34,6 +34,21 @@ export function foliateCss(prefs) {
     a:link, a:visited { color: ${th.link} !important; }
     img, svg, image { max-width: 100% !important; height: auto !important; }
     pre { white-space: pre-wrap !important; }
+    .tts-hl { background: ${p.dark ? '#574619' : '#ffe9a8'} !important; border-radius: 3px; }
+    .tts-start-mark { box-shadow: inset 3px 0 0 #3a8f5c; }
+    .tts-end-mark { box-shadow: inset -3px 0 0 ${th.link}; }
+    .tr-line { display: block; margin: 4px 0 10px; padding: 5px 9px;
+      border-left: 3px solid ${th.link};
+      background: ${p.dark ? 'rgba(255,255,255,.06)' : 'rgba(138,90,43,.07)'};
+      color: ${th.fg}; font-size: .88em; line-height: 1.7; }
+    .tr-line[hidden] { display: none !important; }
+    .tr-line .tr-acts { display: inline-flex; gap: 6px; margin-left: 8px; }
+    .tr-line .tr-act, .tr-ask { font-size: .82em; padding: 1px 6px; border: 1px solid ${th.link};
+      border-radius: 6px; background: transparent; color: ${th.link}; cursor: pointer; }
+    .tr-ask { margin: 2px 0 8px; opacity: .55; }
+    .tr-ask:hover { opacity: 1; }
+    html.tr-mode-zh p, html.tr-mode-zh li, html.tr-mode-zh blockquote, html.tr-mode-zh pre { display: none !important; }
+    ${p.rubyOff ? 'rt { display: none !important; }' : ''}
   `
 }
 
@@ -137,12 +152,208 @@ function bindPaging(view) {
   return attach
 }
 
+/* 内容源适配（W117 C2）：把 foliate 当前一节的 iframe DOM 暴露成 window.JPBookSource，
+   让 TTS / 精读 / 译文 / 助手 / 齐读（假名）沿用公共书那套脚本。
+   - blocks()：当前节里的正文块（p / h1-h6 / li / blockquote / pre / dd / dt / td，最内层）
+   - 事件：iframe 里的点句、选区、鼠标抬起转发给 TTS；换节广播 jp-source-change
+   - 翻页到下一节：loadMore() 给 TTS 的 tryLoadMore 用（读到节末自动续读下一节） */
+const F_BLOCK_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, dd, dt, td'
+const F_SKIP_SEL = 'rt, rp, script, style, nav, [data-no-tts], .tr-line, .tr-ask, .tr-acts'
+
+function extractBlocks(doc, index) {
+  if (!doc || !doc.body) return []
+  const out = []
+  const add = sel => {
+    const list = doc.body.querySelectorAll(sel)
+    for (const el of list) {
+      if (el.closest(F_SKIP_SEL)) continue
+      if (el.querySelector(F_BLOCK_SEL)) continue
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim()
+      if (!txt) continue
+      if (!el.hasAttribute('data-mb-bid')) {
+        const bid = index + '-' + out.length
+        el.setAttribute('data-mb-bid', bid)
+        if (!el.id) el.setAttribute('id', 'mb-s' + index + '-b' + out.length)
+      }
+      out.push(el)
+    }
+  }
+  add(F_BLOCK_SEL)
+  if (!out.length) add('div, section, article')
+  return out
+}
+
+function rangeAtPoint(doc, x, y) {
+  if (doc.caretRangeFromPoint) return doc.caretRangeFromPoint(x, y)
+  if (doc.caretPositionFromPoint) {
+    const p = doc.caretPositionFromPoint(x, y)
+    if (!p) return null
+    const r = doc.createRange()
+    r.setStart(p.offsetNode, p.offset)
+    r.collapse(true)
+    return r
+  }
+  return null
+}
+
+function createFoliateSource(view) {
+  let curDoc = null
+  let curIndex = 0
+  let blocksArr = []
+  let trMode = 'off'
+  let downX = 0, downY = 0
+  const seenDocs = new WeakSet()
+
+  function attachDoc(doc) {
+    if (!doc || seenDocs.has(doc)) return
+    seenDocs.add(doc)
+    doc.addEventListener('mousedown', e => { downX = e.clientX; downY = e.clientY })
+    doc.addEventListener('click', e => onDocClick(doc, e))
+    doc.addEventListener('mouseup', e => onDocMouseUp(doc, e))
+    doc.addEventListener('selectionchange', () => {
+      try { document.dispatchEvent(new Event('selectionchange')) } catch (e) { }
+    })
+  }
+  function onDocClick(doc, e) {
+    const el = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement)
+    if (el && el.closest && el.closest('a, button, input, textarea, select, label, .tr-line, .tr-ask, .tr-acts, [data-no-tts]')) return
+    if (Math.abs(e.clientX - downX) > 5 || Math.abs(e.clientY - downY) > 5) return
+    const win = doc.defaultView
+    const sel = win && win.getSelection ? win.getSelection() : null
+    if (sel && !sel.isCollapsed && String(sel).trim()) return
+    const r = rangeAtPoint(doc, e.clientX, e.clientY)
+    if (!r) return
+    const tts = window.JP_TTS
+    if (tts && typeof tts.sourceClick === 'function') tts.sourceClick(r, e)
+  }
+  function onDocMouseUp() {
+    setTimeout(() => {
+      const tts = window.JP_TTS
+      if (tts && typeof tts.showSelectionAction === 'function') tts.showSelectionAction()
+    }, 0)
+  }
+  function applyTr(doc) {
+    if (doc && doc.documentElement) doc.documentElement.classList.toggle('tr-mode-zh', trMode === 'zh')
+  }
+  function syncCurrent() {
+    try {
+      const cs = (view.renderer && view.renderer.getContents) ? view.renderer.getContents() : []
+      const c = cs && cs[0]
+      if (c && c.doc) handleLoad(c.doc, c.index)
+    } catch (e) { }
+  }
+  function handleLoad(doc, index) {
+    if (!doc) return
+    const same = doc === curDoc && index === curIndex
+    curDoc = doc
+    if (typeof index === 'number') curIndex = index
+    blocksArr = extractBlocks(doc, curIndex)
+    applyTr(doc)
+    attachDoc(doc)
+    if (same) return
+    try {
+      document.dispatchEvent(new CustomEvent('jp-source-change', { detail: { kind: 'section', index: curIndex } }))
+    } catch (e) { }
+  }
+  function sectionList() {
+    const r = view.renderer
+    if (r && r.sections) return r.sections
+    const b = view.book
+    return (b && b.sections) || []
+  }
+  function hasMore() {
+    const list = sectionList()
+    for (let i = curIndex + 1; i < list.length; i++) {
+      if (!list[i] || list[i].linear !== 'no') return true
+    }
+    return false
+  }
+  async function loadMore() {
+    const r = view.renderer
+    if (!r || typeof r.nextSection !== 'function' || !hasMore()) return false
+    const beforeIndex = curIndex
+    const beforeDoc = curDoc
+    try { await r.nextSection() } catch (e) { return false }
+    if (curIndex === beforeIndex && curDoc === beforeDoc) syncCurrent()
+    return curIndex !== beforeIndex || curDoc !== beforeDoc
+  }
+  function selectionRange() {
+    if (!curDoc) return null
+    const win = curDoc.defaultView
+    const sel = win && win.getSelection ? win.getSelection() : null
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null
+    const range = sel.getRangeAt(0)
+    if (!String(range.toString() || '').trim()) return null
+    return { range: range, collapsed: false }
+  }
+  function scrollTo(item, anchorEl) {
+    const el = anchorEl || (item && item.el)
+    if (!el || !view.renderer) return
+    if (el.ownerDocument && curDoc && el.ownerDocument !== curDoc) return
+    try {
+      if (typeof view.renderer.scrollToAnchor === 'function') {
+        const p = view.renderer.scrollToAnchor(el)
+        if (p && p.catch) p.catch(() => { })
+      } else if (typeof view.renderer.goTo === 'function') {
+        const p = view.renderer.goTo({ index: curIndex, anchor: el })
+        if (p && p.catch) p.catch(() => { })
+      }
+    } catch (e) { }
+  }
+  function hasHighlight() {
+    if (curDoc && curDoc.querySelector && curDoc.querySelector('.tts-hl')) return true
+    try {
+      const cs = (view.renderer && view.renderer.getContents) ? view.renderer.getContents() : []
+      for (const c of cs || []) if (c && c.doc && c.doc.querySelector('.tts-hl')) return true
+    } catch (e) { }
+    return false
+  }
+  function documents() {
+    const out = []
+    try {
+      const cs = (view.renderer && view.renderer.getContents) ? view.renderer.getContents() : []
+      for (const c of cs || []) if (c && c.doc && out.indexOf(c.doc) < 0) out.push(c.doc)
+    } catch (e) { }
+    if (curDoc && out.indexOf(curDoc) < 0) out.push(curDoc)
+    return out.length ? out : (curDoc ? [curDoc] : [])
+  }
+  return {
+    kind: 'foliate',
+    lang: document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja',
+    blocks: () => blocksArr,
+    documents,
+    selectionRange,
+    scrollTo,
+    hasHighlight,
+    hasMore,
+    loadMore,
+    handleLoad,
+    syncCurrent,
+    setTranslationMode: mode => {
+      trMode = mode === 'zh' ? 'zh' : 'off'
+      applyTr(curDoc)
+    },
+    iframeRect: () => {
+      try { const r = view.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } }
+      catch (e) { return { left: 0, top: 0, width: 0, height: 0 } }
+    },
+    currentIndex: () => curIndex,
+  }
+}
+
 export async function openBook(opts) {
   const { container, file, lastLocation, css, onRelocate, onToc } = opts
   const view = document.createElement('foliate-view')
   container.replaceChildren(view)
   const attachPaging = bindPaging(view)
-  view.addEventListener('load', e => attachPaging(e.detail && e.detail.doc))
+  const source = createFoliateSource(view)
+  const loader = { hasMore: () => source.hasMore(), loadMore: () => source.loadMore() }
+  window.JP_BOOK_LOADER = loader
+  view.addEventListener('load', e => {
+    const doc = e.detail && e.detail.doc
+    attachPaging(doc)
+    source.handleLoad(doc, e.detail && e.detail.index)
+  })
   await view.open(await repairEpubZip(file))
   const book = view.book || {}
   if (book.transformTarget && book.transformTarget.addEventListener) {
@@ -158,7 +369,12 @@ export async function openBook(opts) {
   await view.init({ lastLocation: lastLocation || null })
   try {
     const contents = view.renderer && view.renderer.getContents ? view.renderer.getContents() : []
-    for (const c of contents || []) if (c && c.doc) attachPaging(c.doc)
+    for (const c of contents || []) {
+      if (c && c.doc) {
+        attachPaging(c.doc)
+        source.handleLoad(c.doc, c.index)
+      }
+    }
   } catch (e) { }
   return {
     kind: 'foliate',
@@ -172,6 +388,12 @@ export async function openBook(opts) {
       view.renderer.setAttribute('max-column-count', String(parseInt(n, 10) === 1 ? 1 : 2))
     },
     getBook: () => book,
-    destroy: () => view.close(),
+    source,
+    destroy: () => {
+      if (window.JP_BOOK_LOADER === loader) {
+        try { delete window.JP_BOOK_LOADER } catch (e) { window.JP_BOOK_LOADER = null }
+      }
+      return view.close()
+    },
   }
 }

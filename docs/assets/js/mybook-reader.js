@@ -66,8 +66,11 @@
     }
     return Math.max(50, Math.min(300, Math.round(v)));
   }
+  function rubyOffNow() {
+    return document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
+  }
   function folPrefs() {
-    return Object.assign({}, S.prefs, { dark: isDark(), fontPct: epubPct() });
+    return Object.assign({}, S.prefs, { dark: isDark(), fontPct: epubPct(), rubyOff: rubyOffNow() });
   }
   function folCssNow() { return S.folCss ? S.folCss(folPrefs()) : ''; }
   function syncFontLbl() {
@@ -232,6 +235,7 @@
     $('mbPrev').addEventListener('click', function () { step(-1); });
     $('mbNext').addEventListener('click', function () { step(1); });
     document.addEventListener('jp-theme-change', restyleFoliate);
+    document.addEventListener('jp-ruby-change', restyleFoliate);
     $('mbFontOut').addEventListener('click', function () { stepFont(-1); });
     $('mbFontIn').addEventListener('click', function () { stepFont(1); });
     document.querySelectorAll('[data-mb-cols-bar]').forEach(function (b) {
@@ -330,6 +334,9 @@
       if (ctrl.setColumns) ctrl.setColumns(S.prefs.cols || '2');
       var ebar = $('mbEpubBar');
       if (ebar) ebar.hidden = false;
+      if (ctrl.source) window.JPBookSource = ctrl.source;
+      try { document.dispatchEvent(new CustomEvent('jp-source-change', { detail: { kind: 'open' } })); } catch (e) { }
+      try { if (typeof TTS !== 'undefined' && TTS && TTS.refreshQueue) TTS.refreshQueue(); } catch (e) { }
       syncPressed();
       setLoading(false);
     }).catch(function (e) {

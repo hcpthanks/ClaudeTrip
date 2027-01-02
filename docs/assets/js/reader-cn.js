@@ -39,7 +39,18 @@
     return out.join('');
   }
 
+  function sourceNow() {
+    try { return (typeof activeSource === 'function') ? activeSource() : null; } catch (e) { return null; }
+  }
+
   function blocks() {
+    var src = sourceNow();
+    if (src && typeof src.blocks === 'function') {
+      return src.blocks().filter(function (el) {
+        var tag = String(el.tagName || '').toUpperCase();
+        return /^(P|H1|H2|H3|H4|H5|H6|LI|BLOCKQUOTE)$/.test(tag) && !el.closest('[data-no-tts]');
+      });
+    }
     return Array.prototype.slice.call(document.querySelectorAll('main p, main h2')).filter(function (el) {
       return !el.closest('.toolbar') && !el.closest('[data-no-tts]');
     });
@@ -73,6 +84,10 @@
     enabled = !!on;
     root.classList.toggle('pinyin-on', enabled);
     var list = blocks();
+    if (sourceNow()) {                                  // 原格式书：iframe 里按节一次性注 / 还原
+      for (var s0 = 0; s0 < list.length; s0++) { if (enabled) annotate(list[s0]); else plain(list[s0]); }
+      return;
+    }
     if (!('IntersectionObserver' in window)) {          // 老浏览器：退化成一次性全注
       for (var k = 0; k < list.length; k++) { if (enabled) annotate(list[k]); else plain(list[k]); }
       return;
@@ -83,6 +98,10 @@
       else { observer.unobserve(list[i]); plain(list[i]); }
     }
   }
+
+  document.addEventListener('jp-source-change', function () {
+    if (enabled) setEnabled(true);
+  });
 
   window.PINYIN = {
     setEnabled: setEnabled,
@@ -133,6 +152,12 @@ function bookBlocks() {
   const s = activeSource();
   if (s && typeof s.blocks === 'function') return s.blocks();
   return domBlocks();
+}
+/* 当前句是否正高亮（iframe 内容源的 .tts-hl 在子文档里，主文档 querySelector 看不到） */
+function jpHasHighlight() {
+  const s = activeSource();
+  if (s && typeof s.hasHighlight === 'function') { try { return !!s.hasHighlight(); } catch (e) { } }
+  return !!document.querySelector('.tts-hl');
 }
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
@@ -236,6 +261,7 @@ function setRuby(mode) {
   if (rt) { try { rt.setEnabled(!off); } catch (e) {} }
   if (m === 'chapter') markRubyChapter();
   syncRubyUI();
+  try { document.dispatchEvent(new CustomEvent('jp-ruby-change', { detail: { mode: m } })); } catch (e) { }
 }
 function toggleRuby() {
   const off = document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
@@ -891,7 +917,8 @@ const TTS = (() => {
 
   function inRt(node) {
     for (let p = node.parentNode; p; p = p.parentNode) {
-      if (p.nodeName === 'RT' || p.nodeName === 'RP') return true;
+      const nm = String(p.nodeName || '').toUpperCase();
+      if (nm === 'RT' || nm === 'RP') return true;
     }
     return false;
   }
@@ -905,7 +932,8 @@ const TTS = (() => {
   }
   function textNodesOf(el) {
     const out = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    const doc = (el && el.ownerDocument) || document;
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: n => (inRt(n) || inNoTts(n)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
@@ -1013,7 +1041,7 @@ const TTS = (() => {
       const s = Math.max(item.start, nodeStart) - nodeStart;
       const e = Math.min(item.end, pos) - nodeStart;
       if (s >= e) continue;
-      if (node.parentNode.nodeName === 'RUBY') {
+      if (String(node.parentNode.nodeName || '').toUpperCase() === 'RUBY') {
         node.parentNode.classList.add('tts-hl');
         rubyHls.push(node.parentNode);
         continue;
@@ -1021,14 +1049,18 @@ const TTS = (() => {
       let target = node;
       if (e < len) target.splitText(e);
       if (s > 0) target = target.splitText(s);
-      const span = document.createElement('span');
+      const ownDoc = item.el.ownerDocument || document;
+      const span = ownDoc.createElement('span');
       span.className = 'tts-hl';
       target.parentNode.insertBefore(span, target);
       span.appendChild(target);
       wraps.push(span);
     }
     const first = wraps[0] || rubyHls[0];
-    if (first) {
+    const srcH = activeSource();
+    if (srcH && typeof srcH.scrollTo === 'function') {
+      try { srcH.scrollTo(item, first); } catch (e) { }
+    } else if (first) {
       const r = first.getBoundingClientRect();
       if (r.top < 80 || r.bottom > innerHeight - 100) {
         first.scrollIntoView({ block: 'center', behavior: (typeof JP_BEHAVIOR === 'undefined' ? 'smooth' : JP_BEHAVIOR) });
@@ -1569,13 +1601,25 @@ const TTS = (() => {
   function showRangeAction() {
     // 日文书阅读页不再有选中浮条或「设为范围」浮层（2026-12-11），直接不浮
     if (window.__JP_SELBAR) { hideRangeAction(); return; }
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
-    const r = sel.getRangeAt(0);
-    if (!String(sel.toString() || '').trim()) { hideRangeAction(); return; }
+    const srcS = activeSource();
+    let r = null, selText = '';
+    if (srcS && typeof srcS.selectionRange === 'function') {
+      try {
+        const sr = srcS.selectionRange();
+        if (sr && sr.range) { r = sr.range; selText = String(sr.range.toString() || ''); }
+      } catch (e) { }
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && !sel.isCollapsed) { r = sel.getRangeAt(0); selText = String(sel.toString() || ''); }
+    }
+    if (!r || !selText.trim()) { hideRangeAction(); return; }
     const anchor = r.commonAncestorContainer;
     const el = anchor.nodeType === 1 ? anchor : anchor.parentElement;
     if (isUiTarget(el)) { hideRangeAction(); return; }
+    let offX = 0, offY = 0;
+    if (srcS && typeof srcS.iframeRect === 'function') {
+      try { const ir = srcS.iframeRect(); offX = ir.left; offY = ir.top; } catch (e) { }
+    }
     // 跨段选区常常很长：取视口内的一段来定位，别用整块外接矩形
     let rect = null;
     const rects = Array.from(r.getClientRects()).filter(x => x.width > 0 || x.height > 0);
@@ -1584,11 +1628,12 @@ const TTS = (() => {
     }
     if (!rect) rect = r.getBoundingClientRect();
     if (!rect || (!rect.width && !rect.height)) { hideRangeAction(); return; }
-    const below = rect.top < 80 && rect.bottom < innerHeight - 70;
-    const left = Math.max(80, Math.min(innerWidth - 80, rect.left + rect.width / 2));
+    const mrect = { left: rect.left + offX, right: rect.right + offX, top: rect.top + offY, bottom: rect.bottom + offY, width: rect.width, height: rect.height };
+    const below = mrect.top < 80 && mrect.bottom < innerHeight - 70;
+    const left = Math.max(80, Math.min(innerWidth - 80, mrect.left + mrect.width / 2));
     const top = below
-      ? Math.min(innerHeight - 62, rect.bottom + 8)
-      : Math.max(64, rect.top - 8);
+      ? Math.min(innerHeight - 62, mrect.bottom + 8)
+      : Math.max(64, mrect.top - 8);
     rangeAction.style.left = left + 'px';
     rangeAction.style.top = top + 'px';
     rangeAction.classList.toggle('below', below);
@@ -1645,12 +1690,20 @@ const TTS = (() => {
     if (loadingMore) return true;
     loadingMore = true;
     const g = gen;
-    Promise.resolve(L.loadMore()).then(function () {
+    Promise.resolve(L.loadMore()).then(function (res) {
       loadingMore = false;
       if (g !== gen) return;
+      const isSrc = !!activeSource();
       /* 内容追加后必须整本重切：buildQueue() 有「已有队列就返回」的快路径 */
       queue = [];
       buildQueue();
+      if (isSrc) {
+        /* 原格式书换节：旧节队列被新节替换，从新节第一句接着读 */
+        if (res === false) { finish(); return; }
+        startIdx = null; endIdx = null;
+        updateRangeInfo();
+        target = 0;
+      }
       if (getState() === 'paused') {
         pendingResumeTarget = target;
         idx = Math.min(target, Math.max(0, queue.length - 1));
@@ -1735,18 +1788,27 @@ const TTS = (() => {
     return queueIndexAtRange(pointRange(x, y));
   }
 
+  function blockOfNode(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest) return null;
+    const b = el.closest('p, h2');
+    if (b) return b;
+    const all = bookBlocks();
+    for (let i = 0; i < all.length; i++) if (all[i].contains(el)) return all[i];
+    return null;
+  }
+
   function queueIndexAtRange(range) {
     if (!range) return -1;
     let node = range.startContainer;
     let off = range.startOffset;
     if (node.nodeType === 3 && inRt(node)) {
       let p = node.parentNode;
-      while (p && p.nodeName !== 'RUBY') p = p.parentNode;
+      while (p && String(p.nodeName || '').toUpperCase() !== 'RUBY') p = p.parentNode;
       const base = p && textNodesOf(p)[0];
       if (base) { node = base; off = 0; }
     }
-    const el = node.nodeType === 1 ? node : node.parentElement;
-    const block = el && el.closest ? el.closest('p, h2') : null;
+    const block = blockOfNode(node);
     if (!block) return -1;
     const nodes = textNodesOf(block);
     let pos = 0;
@@ -1806,16 +1868,17 @@ const TTS = (() => {
   function boundaryGlobal(node, off) {
     if (node.nodeType === 3 && inRt(node)) {
       let p = node.parentNode;
-      while (p && p.nodeName !== 'RUBY') p = p.parentNode;
+      while (p && String(p.nodeName || '').toUpperCase() !== 'RUBY') p = p.parentNode;
       const base = p && textNodesOf(p)[0];
       if (base) { node = base; off = 0; }
     }
     if (node.nodeType !== 3) {
-      const block = node.closest ? node.closest('p, h2') : null;
+      const block = blockOfNode(node);
       if (!block) return -1;
       const nodes = textNodesOf(block);
       if (!nodes.length) return -1;
-      return globalTextOffset(nodes[Math.min(off, nodes.length - 1)], 0);
+      const target = nodes[Math.min(off, nodes.length - 1)];
+      return globalTextOffset(target, off >= nodes.length ? target.nodeValue.length : 0);
     }
     return globalTextOffset(node, off);
   }
@@ -1835,9 +1898,18 @@ const TTS = (() => {
         }
       } catch (e) { }
     }
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
-    const r = sel.getRangeAt(0);
+    let r = null;
+    if (src2 && typeof src2.selectionRange === 'function') {
+      try {
+        const sr = src2.selectionRange();
+        if (sr && sr.range) r = sr.range;
+      } catch (e) { }
+    }
+    if (!r) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+      r = sel.getRangeAt(0);
+    }
     let gs = boundaryGlobal(r.startContainer, r.startOffset);
     let ge = boundaryGlobal(r.endContainer, r.endOffset);
     if (gs < 0 || ge < 0) return false;
@@ -1869,13 +1941,8 @@ const TTS = (() => {
   let downY = 0;
   document.addEventListener('mousedown', ev => { downX = ev.clientX; downY = ev.clientY; });
 
-  function onDocClick(ev) {
-    if (isUiTarget(ev.target)) return;
-    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
-    if (!queue.length) buildQueue();
-    if (!queue.length) return;
-    let i = sourceQueueIndex(ev.clientX, ev.clientY);
-    if (i < 0) return;
+  /* 设起点 / 终点或 Shift+点击：公共书与 iframe 原格式书共用这一段 */
+  function handlePickOrShift(i, ev) {
     if (pickMode) {
       if (pickMode === 'end') {
         if (startIdx != null && i < startIdx) i = startIdx;
@@ -1891,16 +1958,49 @@ const TTS = (() => {
       // 范围变了，声音不能还停在旧范围里
       if (getState() !== 'idle') stop();
       updateRangeInfo();
-      return;
+      return true;
     }
-    if (ev.shiftKey) {
+    if (ev && ev.shiftKey) {
       if (startIdx != null && i < startIdx) i = startIdx;
       endIdx = i;
       pickConsumed = Date.now();
       if (getState() !== 'idle') stop();
       updateRangeInfo();
+      return true;
     }
+    return false;
+  }
+
+  function onDocClick(ev) {
+    if (isUiTarget(ev.target)) return;
+    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
+    if (!queue.length) buildQueue();
+    if (!queue.length) return;
+    let i = sourceQueueIndex(ev.clientX, ev.clientY);
+    if (i < 0) return;
+    handlePickOrShift(i, ev);
     // 普通单击：不改范围。单击起读由正文 click 处理器即时处理，没有 320ms 延迟。
+  }
+
+  /* iframe 内容源（FoliateSource）里的点句：range 来自 iframe 文档，直接当成点击处理 */
+  function sourceClick(range, ev) {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return false;
+    const i = queueIndexAtRange(range);
+    if (i < 0) return false;
+    if (handlePickOrShift(i, ev)) return true;
+    if (Date.now() - pickConsumed < 500) return false;
+    if (document.body.classList.contains('tools-open')) return false;
+    if (panel.classList.contains('open') || pickMode) return false;
+    const hasRange = startIdx != null || endIdx != null;
+    if (hasRange) {
+      const s0 = startIdx == null ? 0 : startIdx;
+      const e0 = endIdx == null ? queue.length - 1 : endIdx;
+      if (i < s0 || i > e0) return false;
+    }
+    idx = i;
+    startFrom(i);
+    return true;
   }
 
   function assetBase() {
@@ -2198,6 +2298,8 @@ const TTS = (() => {
     setPick,
     isPicking() { return !!pickMode; },
     jumpToPoint,
+    sourceClick,
+    showSelectionAction: showRangeAction,
     /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
     applySelection: applySelectionRange,
     /* W36：精读工作台只读接口 */
@@ -2237,7 +2339,26 @@ const TTS = (() => {
       };
     }
   };
+
+  /* 内容源换节：旧的整节队列作废；正在跨节续读（loadingMore）时交给 tryLoadMore 重建 */
+  document.addEventListener('jp-source-change', function (ev) {
+    const d = (ev && ev.detail) || {};
+    if (loadingMore || d.sameDoc) return;
+    if (getState() !== 'idle') stop();
+    queue = [];
+    clearHL();
+    hlIdx = -1;
+    idx = 0;
+    startIdx = null;
+    endIdx = null;
+    repDone = 0;
+    loopDone = 0;
+    updateRangeInfo();
+    updateBtn();
+    updateRepeatBadge();
+  });
 })();
+window.JP_TTS = TTS;
 
 if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   window.__readerTest = {

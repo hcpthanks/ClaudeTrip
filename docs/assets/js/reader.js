@@ -38,6 +38,12 @@ function bookBlocks() {
   if (s && typeof s.blocks === 'function') return s.blocks();
   return domBlocks();
 }
+/* 当前句是否正高亮（iframe 内容源的 .tts-hl 在子文档里，主文档 querySelector 看不到） */
+function jpHasHighlight() {
+  const s = activeSource();
+  if (s && typeof s.hasHighlight === 'function') { try { return !!s.hasHighlight(); } catch (e) { } }
+  return !!document.querySelector('.tts-hl');
+}
 // 「点正文」的边界：按钮、齿轮、播放条、弹窗一律不算点句子。
 // 齿轮在 .toolbar 外面，只判断 .toolbar 会把「打开设置」误当成「点句子」。
 const UI_CLICK_SEL = 'button, a, select, input, textarea, label, option,'
@@ -140,6 +146,7 @@ function setRuby(mode) {
   if (rt) { try { rt.setEnabled(!off); } catch (e) {} }
   if (m === 'chapter') markRubyChapter();
   syncRubyUI();
+  try { document.dispatchEvent(new CustomEvent('jp-ruby-change', { detail: { mode: m } })); } catch (e) { }
 }
 function toggleRuby() {
   const off = document.documentElement.classList.contains('no-ruby') || document.body.classList.contains('no-ruby');
@@ -795,7 +802,8 @@ const TTS = (() => {
 
   function inRt(node) {
     for (let p = node.parentNode; p; p = p.parentNode) {
-      if (p.nodeName === 'RT' || p.nodeName === 'RP') return true;
+      const nm = String(p.nodeName || '').toUpperCase();
+      if (nm === 'RT' || nm === 'RP') return true;
     }
     return false;
   }
@@ -809,7 +817,8 @@ const TTS = (() => {
   }
   function textNodesOf(el) {
     const out = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    const doc = (el && el.ownerDocument) || document;
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: n => (inRt(n) || inNoTts(n)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
@@ -917,7 +926,7 @@ const TTS = (() => {
       const s = Math.max(item.start, nodeStart) - nodeStart;
       const e = Math.min(item.end, pos) - nodeStart;
       if (s >= e) continue;
-      if (node.parentNode.nodeName === 'RUBY') {
+      if (String(node.parentNode.nodeName || '').toUpperCase() === 'RUBY') {
         node.parentNode.classList.add('tts-hl');
         rubyHls.push(node.parentNode);
         continue;
@@ -925,14 +934,18 @@ const TTS = (() => {
       let target = node;
       if (e < len) target.splitText(e);
       if (s > 0) target = target.splitText(s);
-      const span = document.createElement('span');
+      const ownDoc = item.el.ownerDocument || document;
+      const span = ownDoc.createElement('span');
       span.className = 'tts-hl';
       target.parentNode.insertBefore(span, target);
       span.appendChild(target);
       wraps.push(span);
     }
     const first = wraps[0] || rubyHls[0];
-    if (first) {
+    const srcH = activeSource();
+    if (srcH && typeof srcH.scrollTo === 'function') {
+      try { srcH.scrollTo(item, first); } catch (e) { }
+    } else if (first) {
       const r = first.getBoundingClientRect();
       if (r.top < 80 || r.bottom > innerHeight - 100) {
         first.scrollIntoView({ block: 'center', behavior: (typeof JP_BEHAVIOR === 'undefined' ? 'smooth' : JP_BEHAVIOR) });
@@ -1473,13 +1486,25 @@ const TTS = (() => {
   function showRangeAction() {
     // 日文书阅读页不再有选中浮条或「设为范围」浮层（2026-12-11），直接不浮
     if (window.__JP_SELBAR) { hideRangeAction(); return; }
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideRangeAction(); return; }
-    const r = sel.getRangeAt(0);
-    if (!String(sel.toString() || '').trim()) { hideRangeAction(); return; }
+    const srcS = activeSource();
+    let r = null, selText = '';
+    if (srcS && typeof srcS.selectionRange === 'function') {
+      try {
+        const sr = srcS.selectionRange();
+        if (sr && sr.range) { r = sr.range; selText = String(sr.range.toString() || ''); }
+      } catch (e) { }
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && !sel.isCollapsed) { r = sel.getRangeAt(0); selText = String(sel.toString() || ''); }
+    }
+    if (!r || !selText.trim()) { hideRangeAction(); return; }
     const anchor = r.commonAncestorContainer;
     const el = anchor.nodeType === 1 ? anchor : anchor.parentElement;
     if (isUiTarget(el)) { hideRangeAction(); return; }
+    let offX = 0, offY = 0;
+    if (srcS && typeof srcS.iframeRect === 'function') {
+      try { const ir = srcS.iframeRect(); offX = ir.left; offY = ir.top; } catch (e) { }
+    }
     // 跨段选区常常很长：取视口内的一段来定位，别用整块外接矩形
     let rect = null;
     const rects = Array.from(r.getClientRects()).filter(x => x.width > 0 || x.height > 0);
@@ -1488,11 +1513,12 @@ const TTS = (() => {
     }
     if (!rect) rect = r.getBoundingClientRect();
     if (!rect || (!rect.width && !rect.height)) { hideRangeAction(); return; }
-    const below = rect.top < 80 && rect.bottom < innerHeight - 70;
-    const left = Math.max(80, Math.min(innerWidth - 80, rect.left + rect.width / 2));
+    const mrect = { left: rect.left + offX, right: rect.right + offX, top: rect.top + offY, bottom: rect.bottom + offY, width: rect.width, height: rect.height };
+    const below = mrect.top < 80 && mrect.bottom < innerHeight - 70;
+    const left = Math.max(80, Math.min(innerWidth - 80, mrect.left + mrect.width / 2));
     const top = below
-      ? Math.min(innerHeight - 62, rect.bottom + 8)
-      : Math.max(64, rect.top - 8);
+      ? Math.min(innerHeight - 62, mrect.bottom + 8)
+      : Math.max(64, mrect.top - 8);
     rangeAction.style.left = left + 'px';
     rangeAction.style.top = top + 'px';
     rangeAction.classList.toggle('below', below);
@@ -1549,12 +1575,20 @@ const TTS = (() => {
     if (loadingMore) return true;
     loadingMore = true;
     const g = gen;
-    Promise.resolve(L.loadMore()).then(function () {
+    Promise.resolve(L.loadMore()).then(function (res) {
       loadingMore = false;
       if (g !== gen) return;
+      const isSrc = !!activeSource();
       /* 内容追加后必须整本重切：buildQueue() 有「已有队列就返回」的快路径 */
       queue = [];
       buildQueue();
+      if (isSrc) {
+        /* 原格式书换节：旧节队列被新节替换，从新节第一句接着读 */
+        if (res === false) { finish(); return; }
+        startIdx = null; endIdx = null;
+        updateRangeInfo();
+        target = 0;
+      }
       if (getState() === 'paused') {
         pendingResumeTarget = target;
         idx = Math.min(target, Math.max(0, queue.length - 1));
@@ -1639,18 +1673,27 @@ const TTS = (() => {
     return queueIndexAtRange(pointRange(x, y));
   }
 
+  function blockOfNode(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest) return null;
+    const b = el.closest('p, h2');
+    if (b) return b;
+    const all = bookBlocks();
+    for (let i = 0; i < all.length; i++) if (all[i].contains(el)) return all[i];
+    return null;
+  }
+
   function queueIndexAtRange(range) {
     if (!range) return -1;
     let node = range.startContainer;
     let off = range.startOffset;
     if (node.nodeType === 3 && inRt(node)) {
       let p = node.parentNode;
-      while (p && p.nodeName !== 'RUBY') p = p.parentNode;
+      while (p && String(p.nodeName || '').toUpperCase() !== 'RUBY') p = p.parentNode;
       const base = p && textNodesOf(p)[0];
       if (base) { node = base; off = 0; }
     }
-    const el = node.nodeType === 1 ? node : node.parentElement;
-    const block = el && el.closest ? el.closest('p, h2') : null;
+    const block = blockOfNode(node);
     if (!block) return -1;
     const nodes = textNodesOf(block);
     let pos = 0;
@@ -1710,16 +1753,17 @@ const TTS = (() => {
   function boundaryGlobal(node, off) {
     if (node.nodeType === 3 && inRt(node)) {
       let p = node.parentNode;
-      while (p && p.nodeName !== 'RUBY') p = p.parentNode;
+      while (p && String(p.nodeName || '').toUpperCase() !== 'RUBY') p = p.parentNode;
       const base = p && textNodesOf(p)[0];
       if (base) { node = base; off = 0; }
     }
     if (node.nodeType !== 3) {
-      const block = node.closest ? node.closest('p, h2') : null;
+      const block = blockOfNode(node);
       if (!block) return -1;
       const nodes = textNodesOf(block);
       if (!nodes.length) return -1;
-      return globalTextOffset(nodes[Math.min(off, nodes.length - 1)], 0);
+      const target = nodes[Math.min(off, nodes.length - 1)];
+      return globalTextOffset(target, off >= nodes.length ? target.nodeValue.length : 0);
     }
     return globalTextOffset(node, off);
   }
@@ -1739,9 +1783,18 @@ const TTS = (() => {
         }
       } catch (e) { }
     }
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
-    const r = sel.getRangeAt(0);
+    let r = null;
+    if (src2 && typeof src2.selectionRange === 'function') {
+      try {
+        const sr = src2.selectionRange();
+        if (sr && sr.range) r = sr.range;
+      } catch (e) { }
+    }
+    if (!r) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+      r = sel.getRangeAt(0);
+    }
     let gs = boundaryGlobal(r.startContainer, r.startOffset);
     let ge = boundaryGlobal(r.endContainer, r.endOffset);
     if (gs < 0 || ge < 0) return false;
@@ -1773,13 +1826,8 @@ const TTS = (() => {
   let downY = 0;
   document.addEventListener('mousedown', ev => { downX = ev.clientX; downY = ev.clientY; });
 
-  function onDocClick(ev) {
-    if (isUiTarget(ev.target)) return;
-    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
-    if (!queue.length) buildQueue();
-    if (!queue.length) return;
-    let i = sourceQueueIndex(ev.clientX, ev.clientY);
-    if (i < 0) return;
+  /* 设起点 / 终点或 Shift+点击：公共书与 iframe 原格式书共用这一段 */
+  function handlePickOrShift(i, ev) {
     if (pickMode) {
       if (pickMode === 'end') {
         if (startIdx != null && i < startIdx) i = startIdx;
@@ -1795,16 +1843,49 @@ const TTS = (() => {
       // 范围变了，声音不能还停在旧范围里
       if (getState() !== 'idle') stop();
       updateRangeInfo();
-      return;
+      return true;
     }
-    if (ev.shiftKey) {
+    if (ev && ev.shiftKey) {
       if (startIdx != null && i < startIdx) i = startIdx;
       endIdx = i;
       pickConsumed = Date.now();
       if (getState() !== 'idle') stop();
       updateRangeInfo();
+      return true;
     }
+    return false;
+  }
+
+  function onDocClick(ev) {
+    if (isUiTarget(ev.target)) return;
+    if (Math.abs(ev.clientX - downX) > 5 || Math.abs(ev.clientY - downY) > 5) return; // 拖动选字，不改范围
+    if (!queue.length) buildQueue();
+    if (!queue.length) return;
+    let i = sourceQueueIndex(ev.clientX, ev.clientY);
+    if (i < 0) return;
+    handlePickOrShift(i, ev);
     // 普通单击：不改范围。单击起读由正文 click 处理器即时处理，没有 320ms 延迟。
+  }
+
+  /* iframe 内容源（FoliateSource）里的点句：range 来自 iframe 文档，直接当成点击处理 */
+  function sourceClick(range, ev) {
+    if (!queue.length) buildQueue();
+    if (!queue.length) return false;
+    const i = queueIndexAtRange(range);
+    if (i < 0) return false;
+    if (handlePickOrShift(i, ev)) return true;
+    if (Date.now() - pickConsumed < 500) return false;
+    if (document.body.classList.contains('tools-open')) return false;
+    if (panel.classList.contains('open') || pickMode) return false;
+    const hasRange = startIdx != null || endIdx != null;
+    if (hasRange) {
+      const s0 = startIdx == null ? 0 : startIdx;
+      const e0 = endIdx == null ? queue.length - 1 : endIdx;
+      if (i < s0 || i > e0) return false;
+    }
+    idx = i;
+    startFrom(i);
+    return true;
   }
 
   function assetBase() {
@@ -2102,6 +2183,8 @@ const TTS = (() => {
     setPick,
     isPicking() { return !!pickMode; },
     jumpToPoint,
+    sourceClick,
+    showSelectionAction: showRangeAction,
     /* 选中浮动条「设为范围」用：把当前选区落成朗读范围 */
     applySelection: applySelectionRange,
     /* W36：精读工作台只读接口 */
@@ -2141,7 +2224,26 @@ const TTS = (() => {
       };
     }
   };
+
+  /* 内容源换节：旧的整节队列作废；正在跨节续读（loadingMore）时交给 tryLoadMore 重建 */
+  document.addEventListener('jp-source-change', function (ev) {
+    const d = (ev && ev.detail) || {};
+    if (loadingMore || d.sameDoc) return;
+    if (getState() !== 'idle') stop();
+    queue = [];
+    clearHL();
+    hlIdx = -1;
+    idx = 0;
+    startIdx = null;
+    endIdx = null;
+    repDone = 0;
+    loopDone = 0;
+    updateRangeInfo();
+    updateBtn();
+    updateRepeatBadge();
+  });
 })();
+window.JP_TTS = TTS;
 
 if (/[?&]debug=1(?=&|$)/.test(location.search)) {
   window.__readerTest = {
@@ -2965,29 +3067,45 @@ const EXPLAIN = (() => {
 
   function inRt(node) {
     for (let p = node.parentNode; p; p = p.parentNode) {
-      if (p.nodeName === 'RT' || p.nodeName === 'RP') return true;
+      const nm = String(p.nodeName || '').toUpperCase();
+      if (nm === 'RT' || nm === 'RP') return true;
     }
     return false;
   }
   function blockText(el) {
     const out = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    const ownDoc = el.ownerDocument || document;
+    const walker = ownDoc.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: n => inRt(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n.nodeValue);
     return out.join('').replace(/\s+/g, ' ').trim();
   }
   function blockOf(node) {
-    const el = node.nodeType === 1 ? node : node.parentElement;
-    const b = el && el.closest ? el.closest('p, h2') : null;
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest) return null;
+    let b = el.closest('p, h2');
+    if (!b) {
+      const all = (typeof bookBlocks === 'function') ? bookBlocks() : [];
+      for (let i = 0; i < all.length; i++) if (all[i].contains(el)) { b = all[i]; break; }
+    }
     if (!b || !b.closest) return null;
     if (b.closest('.study-panel, .ai-panel, .dock, .toolbar, .dialog, .jpv-mask, .provenance')) return null;
     return b;
   }
-  function selectionInput() {
+  function selectionRangeNow() {
+    const src = (typeof activeSource === 'function') ? activeSource() : null;
+    if (src && typeof src.selectionRange === 'function') {
+      try { const sr = src.selectionRange(); if (sr && sr.range) return sr.range; } catch (e) { }
+      return null;
+    }
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
-    const r = sel.getRangeAt(0);
+    return sel.getRangeAt(0);
+  }
+  function selectionInput() {
+    const r = selectionRangeNow();
+    if (!r) return null;
     const box = document.createElement('div');
     box.appendChild(r.cloneContents());
     box.querySelectorAll('rt, rp').forEach(n => n.remove());
@@ -3423,11 +3541,13 @@ const READER_ZH = (() => {
   }
 
   function blockText(el) {
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    const ownDoc = el.ownerDocument || document;
+    const w = ownDoc.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: n => {
         for (let p = n.parentNode; p; p = p.parentNode) {
           if (p.nodeType !== 1) continue;
-          if (p.nodeName === 'RT' || p.nodeName === 'RP') return NodeFilter.FILTER_REJECT;
+          const nm = String(p.nodeName || '').toUpperCase();
+          if (nm === 'RT' || nm === 'RP') return NodeFilter.FILTER_REJECT;
           if (p.hasAttribute && p.hasAttribute('data-no-tts')) return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -3442,6 +3562,13 @@ const READER_ZH = (() => {
     return !el.closest('.provenance, .ai-panel, .toolbar, .study-panel, .dock, .dialog, .jpv-mask');
   }
   function blocks() { return bookBlocks().filter(allowed); }
+  function allDocs() {
+    const s = activeSource();
+    if (s && typeof s.documents === 'function') {
+      try { const ds = s.documents(); if (ds && ds.length) return ds; } catch (e) { }
+    }
+    return [document];
+  }
 
   function msg(text) {
     let el = document.getElementById('trMsg');
@@ -3461,7 +3588,7 @@ const READER_ZH = (() => {
   function lineFor(el) {
     let n = el.nextElementSibling;
     if (n && n.classList && n.classList.contains('tr-line')) return n;
-    n = document.createElement('div');
+    n = (el.ownerDocument || document).createElement('div');
     n.className = 'tr-line';
     n.setAttribute('data-no-tts', '');
     el.after(n);
@@ -3476,7 +3603,7 @@ const READER_ZH = (() => {
   function ensureChip(el) {
     let n = chipFor(el);
     if (n) return n;
-    n = document.createElement('button');
+    n = (el.ownerDocument || document).createElement('button');
     n.type = 'button';
     n.className = 'tr-ask';
     n.textContent = T('译', '訳');
@@ -3570,9 +3697,17 @@ const READER_ZH = (() => {
   }
 
   document.addEventListener('jp-local-change', () => { if (mode !== 'off') render(); });
+  document.addEventListener('jp-source-change', () => {
+    if (mode === 'off') return;
+    const s = activeSource();
+    if (s && typeof s.setTranslationMode === 'function') {
+      try { s.setTranslationMode(mode); } catch (e) { }
+    }
+    render();
+  });
 
   function cleanup() {
-    document.querySelectorAll('.tr-line, .tr-ask, .jpv-mine, .jpv-tag').forEach(n => n.remove());
+    allDocs().forEach(doc => doc.querySelectorAll('.tr-line, .tr-ask, .jpv-mine, .jpv-tag').forEach(n => n.remove()));
   }
 
   function startObs() {
@@ -3595,9 +3730,13 @@ const READER_ZH = (() => {
     if (sel && sel.value !== mode) sel.value = mode;
     const dock = document.getElementById('rcTrans');
     if (dock) dock.setAttribute('aria-pressed', String(mode !== 'off'));
+    const srcA = activeSource();
+    if (srcA && typeof srcA.setTranslationMode === 'function') {
+      try { srcA.setTranslationMode(mode); } catch (e) { }
+    }
     if (mode === 'off') { stopObs(); cleanup(); return; }
     render();
-    startObs();
+    if (!srcA) startObs();
   }
   function setMode(next) {
     mode = (next === 'zh' || next === 'both') ? next : 'off';
@@ -3760,17 +3899,32 @@ const READER_ZH = (() => {
 
   function closestBlock(node) {
     const el = node && (node.nodeType === 1 ? node : node.parentElement);
-    const b = el && el.closest ? el.closest('p, h2') : null;
+    if (!el || !el.closest) return null;
+    let b = el.closest('p, h2');
+    if (!b) {
+      const all = blocks();
+      for (let i = 0; i < all.length; i++) if (all[i].contains(el)) { b = all[i]; break; }
+    }
     if (!b || !b.closest) return null;
     if (b.closest('.provenance, .ai-panel, .toolbar, .study-panel, .dock, .dialog, .jpv-mask')) return null;
     return b;
   }
-  function selectionRange() {
+  function currentRange() {
+    const s = activeSource();
+    if (s && typeof s.selectionRange === 'function') {
+      try { const sr = s.selectionRange(); if (sr && sr.range) return sr.range; } catch (e) { }
+      return null;
+    }
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    return sel.getRangeAt(0);
+  }
+  function selectionRange() {
+    const range = currentRange();
+    if (!range) return null;
     const all = blocks();
-    const a0 = closestBlock(sel.getRangeAt(0).startContainer);
-    const b0 = closestBlock(sel.getRangeAt(0).endContainer) || a0;
+    const a0 = closestBlock(range.startContainer);
+    const b0 = closestBlock(range.endContainer) || a0;
     if (!a0) return null;
     let a = all.indexOf(a0), b = all.indexOf(b0);
     if (a < 0) return null;
@@ -4033,30 +4187,66 @@ const STUDY = (() => {
     }
     return -1;
   }
+  function blockOfNode(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest) return null;
+    var b = el.closest('p, h2');
+    if (b) return b;
+    var all = bookList();
+    for (var i = 0; i < all.length; i++) if (all[i].contains(el)) return all[i];
+    return null;
+  }
+  function sourceNow() {
+    try { return (typeof activeSource === 'function') ? activeSource() : null; } catch (e) { return null; }
+  }
+  function rangePlainText(range) {
+    try {
+      var box = document.createElement('div');
+      box.appendChild(range.cloneContents());
+      box.querySelectorAll('rt, rp').forEach(function (n) { n.parentNode.removeChild(n); });
+      return String(box.textContent || '').replace(/\s+/g, ' ').trim();
+    } catch (e) { return ''; }
+  }
   function selectionInfo() {
-    var sel = window.getSelection();
-    var raw = sel ? String(sel).replace(/\s+/g, ' ').trim() : '';
-    if (raw.length < 2 || !sel || !sel.anchorNode) return null;
-    var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-    if (!node || !node.closest) return null;
-    if (node.closest('.study-panel, .dock, .toolbar, .gate, .ai-panel, .jpv-mask, .dialog')) return null;
-    var p = node.closest('p, h2');
+    var src = sourceNow();
+    var range = null, raw = '';
+    if (src && typeof src.selectionRange === 'function') {
+      try {
+        var sr = src.selectionRange();
+        if (sr && sr.range) { range = sr.range; raw = rangePlainText(sr.range); }
+      } catch (e) { }
+    } else {
+      var sel = window.getSelection();
+      raw = sel ? String(sel).replace(/\s+/g, ' ').trim() : '';
+      if (raw.length >= 2 && sel && sel.anchorNode && sel.rangeCount && !sel.isCollapsed) range = sel.getRangeAt(0);
+    }
+    if (raw.length < 2 || !range) return null;
+    var node = range.startContainer;
+    var el0 = node.nodeType === 1 ? node : node.parentElement;
+    if (!el0 || !el0.closest) return null;
+    if (el0.closest('.study-panel, .dock, .toolbar, .gate, .ai-panel, .jpv-mask, .dialog')) return null;
+    var p = blockOfNode(node);
     if (!p) return null;
     var all = bookList();
     if (all.indexOf(p) < 0) return null;
     return { raw: raw, block: p };
   }
+  function blockVisible(el) {
+    var doc = el.ownerDocument || document;
+    var r = el.getBoundingClientRect();
+    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
+    var win = doc.defaultView || window;
+    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+  }
   function viewportBlock() {
     var all = bookList();
     var i;
     for (i = 0; i < all.length; i++) {
-      if (all[i].tagName !== 'P') continue;
-      var r = all[i].getBoundingClientRect();
-      if (r.bottom > 80 && r.top < innerHeight - 140) return all[i];
+      if (String(all[i].tagName || '').toUpperCase() !== 'P') continue;
+      if (blockVisible(all[i])) return all[i];
     }
     for (i = 0; i < all.length; i++) {
-      var rr = all[i].getBoundingClientRect();
-      if (rr.bottom > 80 && rr.top < innerHeight - 140) return all[i];
+      if (blockVisible(all[i])) return all[i];
     }
     return all[0] || null;
   }
@@ -4068,7 +4258,8 @@ const STUDY = (() => {
       return { block: sel.block, items: its, idx: ix >= 0 ? ix : 0, sel: sel.raw };
     }
     var curItem = (typeof TTS !== 'undefined' && TTS && TTS.currentItem) ? TTS.currentItem() : null;
-    if (curItem && curItem.el && document.querySelector('.tts-hl') && bookList().indexOf(curItem.el) >= 0) {
+    var hlNow = (typeof jpHasHighlight === 'function') ? jpHasHighlight() : !!document.querySelector('.tts-hl');
+    if (curItem && curItem.el && hlNow && bookList().indexOf(curItem.el) >= 0) {
       var its2 = itemsOf(curItem.el);
       var ix2 = sentIdx(its2, curItem.text);
       return { block: curItem.el, items: its2, idx: ix2 >= 0 ? ix2 : 0, sel: null };
@@ -4354,7 +4545,7 @@ const STUDY = (() => {
       if (!blockEl || !s) return '';
       var slug = SRC.replace(/^\/books\//, '').replace(/^\/cn\//, '').replace(/\/.*$/, '').replace(/\.html$/, '');
       if (!slug) return '';
-      var ps = bookList().filter(function (el) { return el.tagName === 'P'; });
+      var ps = bookList().filter(function (el) { return String(el.tagName || '').toUpperCase() === 'P'; });
       var pi = ps.indexOf(blockEl);
       if (pi < 0) return '';
       var plain = blockText(blockEl);
@@ -4794,7 +4985,22 @@ window.STUDY = STUDY;
   function bookBlocksSafe() {
     try { return typeof bookBlocks === 'function' ? bookBlocks() : []; } catch (e) { return []; }
   }
-  function blockById(id) { return id ? document.getElementById(id) : null; }
+  function blockById(id) {
+    if (!id) return null;
+    var hit = document.getElementById(id);
+    if (hit) return hit;
+    var src = (typeof activeSource === 'function') ? activeSource() : null;
+    if (src && typeof src.documents === 'function') {
+      try {
+        var docs = src.documents() || [];
+        for (var i = 0; i < docs.length; i++) {
+          var d = docs[i];
+          if (d && d.getElementById) { hit = d.getElementById(id); if (hit) return hit; }
+        }
+      } catch (e) { }
+    }
+    return null;
+  }
   function textOf(el) {
     if (!el) return '';
     var c = el.cloneNode(true);
@@ -4811,18 +5017,22 @@ window.STUDY = STUDY;
       return r && r.items ? r.items : [];
     } catch (e) { return []; }
   }
+  function blockVisible(el) {
+    var doc = el.ownerDocument || document;
+    var r = el.getBoundingClientRect();
+    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
+    var win = doc.defaultView || window;
+    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+  }
   function viewportBlock() {
     var blocks = bookBlocksSafe();
     var i;
     for (i = 0; i < blocks.length; i++) {
-      var el = blocks[i];
-      if (el.tagName !== 'P') continue;
-      var r = el.getBoundingClientRect();
-      if (r.bottom > 80 && r.top < innerHeight - 140) return el;
+      if (String(blocks[i].tagName || '').toUpperCase() !== 'P') continue;
+      if (blockVisible(blocks[i])) return blocks[i];
     }
     for (i = 0; i < blocks.length; i++) {
-      var rr = blocks[i].getBoundingClientRect();
-      if (rr.bottom > 80 && rr.top < innerHeight - 140) return blocks[i];
+      if (blockVisible(blocks[i])) return blocks[i];
     }
     return blocks[0] || null;
   }
@@ -4832,13 +5042,13 @@ window.STUDY = STUDY;
     var blocks = bookBlocksSafe();
     var k, kk;
     for (k = 0; k < blocks.length; k++) {
-      if (blocks[k].tagName !== 'P') continue;
+      if (String(blocks[k].tagName || '').toUpperCase() !== 'P') continue;
       if (norm(textOf(blocks[k])).indexOf(want) >= 0) return blocks[k];
     }
     var head = want.slice(0, 12);
     if (head.length >= 4) {
       for (kk = 0; kk < blocks.length; kk++) {
-        if (blocks[kk].tagName !== 'P') continue;
+        if (String(blocks[kk].tagName || '').toUpperCase() !== 'P') continue;
         if (norm(textOf(blocks[kk])).indexOf(head) >= 0) return blocks[kk];
       }
     }
@@ -4870,7 +5080,7 @@ window.STUDY = STUDY;
     if (bi < 0) return null;
     for (var i = bi + dir; i >= 0 && i < blocks.length; i += dir) {
       var el = blocks[i];
-      if (el.tagName !== 'P') continue;
+      if (String(el.tagName || '').toUpperCase() !== 'P') continue;
       var its = blockItems(el);
       if (!its.length) continue;
       return dir < 0 ? its[its.length - 1] : its[0];
@@ -4929,7 +5139,7 @@ window.STUDY = STUDY;
     } else if (inf.open && inf.sentence) {
       text = String(inf.sentence);
       blockEl = blockById(inf.block) || findBlockFor(text);
-    } else if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && document.querySelector('.tts-hl')) {
+    } else if (typeof TTS !== 'undefined' && TTS && TTS.currentItem && (typeof jpHasHighlight === 'function' ? jpHasHighlight() : document.querySelector('.tts-hl'))) {
       var it = TTS.currentItem();
       if (it && it.text) {
         text = String(it.text);

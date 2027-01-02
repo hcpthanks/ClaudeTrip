@@ -702,7 +702,19 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
     return loading;
   }
 
+  function sourceNow() {
+    try { return (typeof activeSource === 'function') ? activeSource() : null; } catch (e) { return null; }
+  }
+
   function blocks() {
+    var src = sourceNow();
+    if (src && typeof src.blocks === 'function') {
+      return src.blocks().filter(function (el) {
+        var tag = String(el.tagName || '').toUpperCase();
+        return /^(P|H1|H2|H3|H4|H5|H6|LI|BLOCKQUOTE)$/.test(tag)
+          && !el.closest('[data-no-tts]');
+      });
+    }
     return Array.prototype.slice.call(
       document.querySelectorAll('main p, main h2')
     ).filter(function (el) {
@@ -758,7 +770,9 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
 
   function annotateVisible() {
     var list = blocks();
+    var src = sourceNow();
     for (var i = 0; i < list.length; i++) {
+      if (src) { annotate(list[i]); continue; }
       var r = list[i].getBoundingClientRect();
       if (r.bottom > -300 && r.top < innerHeight + 300) annotate(list[i]);
     }
@@ -781,6 +795,10 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
       status('');
       return;
     }
+    if (sourceNow()) {
+      loadDict().then(annotateVisible).catch(function () { });
+      return;
+    }
     if (!('IntersectionObserver' in window)) {
       loadDict().then(function () { list.forEach(annotate); }).catch(function () { });
       return;
@@ -789,6 +807,13 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
     for (var j = 0; j < list.length; j++) observer.observe(list[j]);
     loadDict().then(annotateVisible).catch(function () { });
   }
+
+  document.addEventListener('jp-source-change', function () {
+    if (!enabled) return;
+    /* 原格式书换节：给新一节的正文块补假名（已注过的块在 WeakSet 里跳过） */
+    blocks();
+    loadDict().then(annotateVisible).catch(function () { });
+  });
 
   window.RUBY_RUNTIME = {
     setEnabled: setEnabled,
@@ -799,6 +824,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
   };
 })();</script>
 <script src="assets/js/jp-store.js"></script>
+<script src="assets/js/cards.js" defer></script>
 <script src="assets/js/mybook-reader.js"></script>
 <script>
 (function () {
