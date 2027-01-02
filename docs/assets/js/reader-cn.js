@@ -5280,6 +5280,7 @@ window.STUDY = STUDY;
     return -1;
   }
   function neighborParaItem(blockEl, dir) {
+    /* W118：当前段整段 + 前后各 2 段节选（供助手结合上下文；仍是本次阅读器里已加载的块） */
     var blocks = bookBlocksSafe();
     var bi = blockEl ? blocks.indexOf(blockEl) : -1;
     if (bi < 0) return null;
@@ -5291,6 +5292,20 @@ window.STUDY = STUDY;
       return dir < 0 ? its[its.length - 1] : its[0];
     }
     return null;
+  }
+  function nearbyText(blockEl) {
+    var blocks = bookBlocksSafe();
+    var bi = blockEl ? blocks.indexOf(blockEl) : -1;
+    if (bi < 0) return '';
+    var out = [];
+    var lo = Math.max(0, bi - 2), hi = Math.min(blocks.length - 1, bi + 2);
+    for (var i = lo; i <= hi; i++) {
+      var b = blocks[i];
+      if (i !== bi && String(b.tagName || '').toUpperCase() !== 'P') continue;
+      var tx = textOf(b);
+      if (tx) out.push(tx);
+    }
+    return out.join('\n').slice(0, 3000);
   }
   /* 阅读顺序里的相邻句；段首 / 段尾跨到上一段最后一句 / 下一段第一句 */
   function adjacent(blockEl, items, idx) {
@@ -5439,6 +5454,8 @@ window.STUDY = STUDY;
       located: located,
       idx: located ? idx : -1,
       sentence: t.sentence || '',
+      paragraph: located && t.blockEl ? textOf(t.blockEl) : '',
+      nearby: located ? nearbyText(t.blockEl) : '',
       raw: t.raw || t.sentence || '',
       translation: tr || '',
       before: adj.before || '',
@@ -5476,6 +5493,7 @@ window.STUDY = STUDY;
   /* 回原处：阅读页按 ?ab=<段>&asent=<句>#<段> 高亮那一句并滚到附近（TTS 光标同步）。
      浏览器跳到 #段 会晚于 DOMContentLoaded，所以 load / 稍后再校准一次，保证那一句在视口里。 */
   var anchorDone = false;
+  var anchorWaiting = false;
   function restoreAnchor(force) {
     if (anchorDone && !force) return;
     var p;
@@ -5484,7 +5502,19 @@ window.STUDY = STUDY;
     var idx = parseInt(p.get('asent'), 10);
     if (!ab || !(idx >= 0)) return;
     var blockEl = blockById(ab);
-    if (!blockEl) return;
+    if (!blockEl) {
+      /* W118：分章懒加载的书（books/<slug>/cN.html），先加载到目标章再高亮 */
+      var L = window.JP_BOOK_LOADER;
+      var m = /^b(\d+)$/.exec(ab);
+      if (!anchorWaiting && m && L && L.loadUntil && L.chapterOf) {
+        var ch = L.chapterOf(+m[1]);
+        if (ch > 0) {
+          anchorWaiting = true;
+          L.loadUntil(ch).then(function () { anchorWaiting = false; restoreAnchor(true); });
+        }
+      }
+      return;
+    }
     var items = blockItems(blockEl);
     var it = items[idx];
     if (!it) return;

@@ -352,6 +352,41 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
       + ' 次/日，通票 ×10；打满人数占比高说明免费档不够用。');
     h += '<p class="adm-st">' + esc(aiTip.join(' ')) + '</p>';
 
+    /* W118：双语助手请求级用量与最近问答（问/答/失败/截断/点踩） */
+    var ch = j.chat || {};
+    var chatRecent = ch.recent || [];
+    h += '<p class="adm-sub">双语助手（' + j.days + ' 天内）</p><div class="adm-cards">'
+      + stat('提问次数', fmt(ch.requests || 0))
+      + stat('失败', fmt(ch.errors || 0))
+      + stat('截断', fmt(ch.truncated || 0))
+      + stat('换备用模型', fmt(ch.fellBack || 0))
+      + stat('带工具', fmt(ch.withTools || 0))
+      + stat('点踩 / 赞', fmt(ch.down || 0) + ' / ' + fmt(ch.up || 0))
+      + stat('平均耗时', fmt(ch.avgLatencyMs || 0) + ' ms')
+      + stat('本期花费', '¥' + fmt(ch.costCny || 0))
+      + '</div>';
+    if (chatRecent.length) {
+      h += '<details class="adm-chat-recent"><summary>最近助手问答（' + chatRecent.length + ' 条，含问题与回答）</summary>'
+        + '<table class="adm-table"><thead><tr><th>时间</th><th>问题</th><th>回答</th><th>状态</th><th class="n">耗时</th><th>反馈</th></tr></thead><tbody>';
+      chatRecent.forEach(function (x) {
+        var flags = [];
+        if (x.error_code) flags.push('失败:' + x.error_code);
+        if (x.truncated) flags.push('截断');
+        if (x.fell_back) flags.push('备用模型');
+        if (x.history_dropped) flags.push('丢 ' + x.history_dropped + ' 轮');
+        if (x.history_clipped) flags.push('压缩 ' + x.history_clipped + ' 条');
+        if (x.tools_used && x.tools_used !== '[]') flags.push('工具 ' + x.tools_used);
+        var fb = x.feedback === 'down' ? '踩' : (x.feedback === 'up' ? '赞' : '—');
+        h += '<tr><td>' + esc(when(x.created_at)) + '</td>'
+          + '<td class="adm-chat-q">' + esc(String(x.question || '').slice(0, 200)) + '</td>'
+          + '<td class="adm-chat-a">' + esc(String(x.reply || x.error_message || '').slice(0, 300)) + '</td>'
+          + '<td>' + esc(flags.join(' · ') || '正常') + '</td>'
+          + '<td class="n">' + esc(String(Math.round((x.latency_ms || 0)))) + ' ms</td>'
+          + '<td>' + esc(fb) + '</td></tr>';
+      });
+      h += '</tbody></table></details>';
+    }
+
     h += '<p class="adm-sub">免费额度与成本</p><div class="adm-cards">'
       + stat('免费额度已消耗', mins(u.freeSeconds) + ' 分钟', '累计，含通票赠送')
       + stat('免费额度累计成本', '¥' + c.freeLifetimeCny, '按 ¥' + c.ratePerHour + ' / 小时')

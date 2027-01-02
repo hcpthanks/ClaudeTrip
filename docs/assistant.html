@@ -169,6 +169,8 @@ html[data-ui-lang="ja"] #thread .jpchat-row.is-bot::before { content: "アシス
 
 /* 自由回答 Markdown 排版：表格 / 代码块横向滚动，不撑破气泡 */
 .as-prose { min-width: 0; overflow-wrap: anywhere; }
+.as-prose a.as-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+#thread .jpchat-act[disabled] { opacity: .65; cursor: default; }
 .as-prose p { margin: 0 0 10px; font-size: 15.5px; line-height: 1.75; }
 .as-prose p:last-child { margin-bottom: 0; }
 .as-prose h1, .as-prose h2, .as-prose h3, .as-prose h4 { margin: 14px 0 6px; font-family: var(--serif);
@@ -721,7 +723,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
 <script>
 /* 助手页文案数据（中/日成对），由 assistant_page.py 内联在 assistant_page.js 之前。
  * 范围只有三种：当前句（sent）/ 选区（sel）/ 这条字幕（cue）。
- * 不记上次对话 → 改成真实口径：本次对话会记住前几轮，不跨会话记忆。 */
+ * W118：再看整段、前后段、公开书检索与工具；对话会保存在本机，刷新后还能看到，不跨会话记忆。 */
 (function (root) {
   "use strict";
   var COPY = {
@@ -761,26 +763,26 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         kicker: ['围绕这条字幕', 'この字幕について'],
         h2: ['从这条字幕开始问。', 'この字幕から聞く。'],
         lead: ['这条字幕、译文、前后条字幕和匹配的讲解都带过来了。点一个常见问法，或在下面自己问。', 'この字幕・訳・前後の字幕・対応する解説は左にあります。よくある聞き方を選ぶか、下で自由に。'],
-        foot: ['助手只看到这些，不检索视频里的其他内容；本次对话会记住前几轮，不跨会话记忆。', 'アシスタントが見るのはこれだけです。動画内のほかの部分は検索せず、この会話の前の数往復だけ覚えています。セッションをまたいでは覚えません。']
+        foot: ['助手会看到当前字幕、译文、前后几条字幕和匹配的讲解；动词变形、读音、句型和公开书检索会先用小工具查准。本次对话会记住前几轮，刷新后在本机还能看到，不跨会话记忆。', 'アシスタントは今の字幕・訳・前後数件の字幕・対応する解説を見ます。動詞活用・読み・文型・公開書籍の検索は先にツールで確認します。この会話は前の数往復を覚え、更新してもこの端末に残ります。セッションをまたいでは覚えません。']
       },
       sel: {
         kicker: ['围绕选区', '選択範囲について'],
         h2: ['关于选中的这几个字。', '選んだこの部分について。'],
         lead: ['选中的文字、所在句、译文、前后句和匹配的讲解都带过来了。', '選んだ文字・含まれる文・訳・前後の文・対応する解説は左にあります。'],
-        foot: ['助手只看到这些，不检索整本书；本次对话会记住前几轮，不跨会话记忆。', 'アシスタントが見るのはこれだけです。本全体は検索せず、この会話の前の数往復だけ覚えています。セッションをまたいでは覚えません。']
+        foot: ['助手会带选区、所在句、整段、前后段节选、译文和匹配的讲解；公开书可按关键词检索并标出处。本次对话会记住前几轮，刷新后在本机还能看到，不跨会话记忆。', 'アシスタントは選択範囲・含まれる文・段落全文・前後の段落・訳・対応する解説を持ちます。公開書籍はキーワード検索して出典を付けます。この会話は前の数往復を覚え、更新してもこの端末に残ります。セッションをまたいでは覚えません。']
       },
       sent: {
         kicker: ['围绕当前句', 'この文について'],
         h2: ['从这一句开始问。', 'この一文から聞く。'],
         lead: ['这一句、前后句、当前句译文和匹配的讲解都带过来了。点一个常见问法，或在下面自己问。', 'この文・前後の文・訳・対応する解説は左にあります。よくある聞き方を選ぶか、下で自由に。'],
-        foot: ['助手只看到这些，不检索整本书；本次对话会记住前几轮，不跨会话记忆。', 'アシスタントが見るのはこれだけです。本全体は検索せず、この会話の前の数往復だけ覚えています。セッションをまたいでは覚えません。']
+        foot: ['助手会带当前句、整段、前后段节选、译文和匹配的讲解；动词变形、读音、句型与公开书检索会先用小工具查准，并标出处。本次对话会记住前几轮，刷新后在本机还能看到，不跨会话记忆。', 'アシスタントは今の文・段落全文・前後の段落・訳・対応する解説を持ちます。動詞活用・読み・文型・公開書籍の検索は先にツールで確認し、出典を付けます。この会話は前の数往復を覚え、更新してもこの端末に残ります。セッションをまたいでは覚えません。']
       }
     },
     guide: {
       row1k: ['能做什么', 'できること'],
       row1: ['想问什么问什么：讲语法、辨语气、比较译法、改自然、给例句，也可以直接贴一句原文让我解释或翻译。', '何でも聞いてください：文法・ニュアンス・訳の比較・自然な言い換え・例文。文を貼って解説や翻訳を頼むこともできます。'],
       row2k: ['范围与保存', '範囲と保存'],
-      row2: ['从阅读页底栏「助手」或精听页的「助手」进来，会带上当前句、前后句、译文和匹配的讲解。助手只看到这些和你贴的文字，不检索整本书；本次对话会记住前几轮，不跨会话记忆。回答下点「收」，收进我的句子。', '読書ページ下の「アシスタント」か精聴ページの「アシスタント」から来ると、今の文・前後の文・訳・対応する解説が届きます。アシスタントが見るのはそれと貼った文だけで、本全体は検索しません。この会話の前の数往復だけ覚え、セッションをまたいでは覚えません。回答の下の「収める」からマイ文庫に収められます。']
+      row2: ['从阅读页、精听、练习台、我的书或句子本把内容带过来，会带上当前句、整段和前后段节选、译文、讲解（练习台还带进度与错题）。动词变形、读音、句型、书里找句子、收过的句子会先用小工具查准；公开书检索结果会标出处与原文链接。过长的回答会压缩首尾保留在历史里，对话存在本机、刷新后还能看到，不跨会话记忆。回答下点「收」，收进我的句子。', '読書・精聴・練習台・マイブック・マイ文庫から内容を持ってくると、今の文・段落全文・前後の段落・訳・解説（練習台は進度と間違いも）が届きます。動詞活用・読み・文型・本文検索・収集文は先にツールで確認し、公開書籍は出典と原文リンクを付けます。長い回答は前後を残して圧縮し、会話はこの端末に保存されるので更新しても見られます（セッションをまたいでは覚えません）。回答の下の「収める」からマイ文庫に収められます。']
     }
   };
   root.JPAssistantCopy = COPY;
@@ -804,9 +806,17 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     var x = a.slice(-1), y = b.charAt(0);
     return (isCjk(x) || isCjk(y)) ? a + b : a + " " + b;
   }
+  function safeHref(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (/^(javascript|data|vbscript|file):/i.test(u)) return "";
+    if (u.indexOf("//") === 0) return "";
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return /^https?:/i.test(u) ? u : "";
+    return u;
+  }
   function inline(el, text) {
     var s = String(text == null ? "" : text);
-    var re = /(\*\*[^*]+\*\*|`[^`]+`)/g, last = 0, m;
+    var re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]\n]+\]\([^)\s]+\))/g, last = 0, m;
     while ((m = re.exec(s))) {
       if (m.index > last) el.appendChild(document.createTextNode(s.slice(last, m.index)));
       var tok = m[0];
@@ -814,6 +824,20 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         var code = document.createElement("code");
         code.textContent = tok.slice(1, -1);
         el.appendChild(code);
+      } else if (tok.charAt(0) === "[") {
+        var lm = /^\[([^\]\n]+)\]\(([^)\s]+)\)$/.exec(tok);
+        var href = lm ? safeHref(lm[2]) : "";
+        if (href) {
+          var a = document.createElement("a");
+          a.className = "as-link";
+          a.href = href;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = lm[1];
+          el.appendChild(a);
+        } else {
+          el.appendChild(document.createTextNode(lm ? lm[1] : tok));
+        }
       } else {
         var b = document.createElement("strong");
         b.className = "as-b";
@@ -1077,11 +1101,11 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     }
     function boundary(ctx, T) {
       if (isCue(ctx)) {
-        return T('助手只看到这些，不检索视频里的其他内容；本次对话会记住前几轮，不跨会话记忆。',
-          'アシスタントが見るのはこれだけです。動画内のほかの部分は検索せず、この会話の前の数往復だけ覚えています。セッションをまたいでは覚えません。');
+        return T('助手会看到当前字幕和前后几条字幕；其他内容不检索。本次对话会记住前几轮，刷新后在本机还能看到。',
+          'アシスタントは今の字幕と前後数件だけを見ます。ほかの内容は検索しません。この会話は前の数往復を覚え、更新してもこの端末に残ります。');
       }
-      return T('助手只看到这些，不检索整本书；本次对话会记住前几轮，不跨会话记忆。',
-        'アシスタントが見るのはこれだけです。本全体は検索せず、この会話の前の数往復だけ覚えています。セッションをまたいでは覚えません。');
+      return T('助手能看到当前句、整段和前后几段；公开书籍可按关键词检索并给出处，上传的书只用你提供的段落。本次对话会记住前几轮，刷新后在本机还能看到。',
+        'アシスタントは今の文・段落全文・前後の段落を見ます。公開書籍はキーワード検索して出典を付けますが、アップロード本は渡した段落だけを使います。この会話は前の数往復を覚え、更新してもこの端末に残ります。');
     }
     function sourceShort(ctx, T) {
       if (!ctx) return '';
@@ -1150,6 +1174,14 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         : T('未带', 'なし');
       h += fieldHtml(T('讲解', '解説'), exp, expTag, exp ? 'is-ok' : '',
         T('（没有匹配的讲解，不带）', '（対応する解説なし・送りません）'), 'ctx-expl', api);
+      if (!cue) {
+        h += fieldHtml(T('当前段（整段）', '現在の段落（全文）'), ctx.paragraph,
+          T('随问题发送', '質問と一緒に送信'), '', T('（无）', '（なし）'), 'ctx-dim', api);
+      }
+      if (ctx.nearby) {
+        h += fieldHtml(T('上下文节选（前后段）', '前後の段落（抜粋）'), ctx.nearby,
+          T('随问题发送', '質問と一緒に送信'), '', T('（无）', '（なし）'), 'ctx-dim', api);
+      }
       return { cue: cue, sc: sc, located: loc, exp: exp, ti: ti, bookHtml: bookHtml, cardHtml: h };
     }
     function emptyStateHtml(ctx, scopeNow, copy, opts) {
@@ -1188,8 +1220,10 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
         var cue = c.cue || {};
         return {
           stage: 'listen', scope: 'cue', book: book,
+          lang: c.lang === 'zh' ? 'zh' : (c.lang === 'ja' ? 'ja' : ''),
           sentence: api.clip(cue.text || c.sentence, 1200),
           translation: api.clip(cue.tr || c.translation, 1200),
+          nearby: api.clip(c.nearby || '', 2500),
           before: api.clip(c.before, 200), after: api.clip(c.after, 200),
           explanation: expClip
         };
@@ -1197,7 +1231,11 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
       var sc = (c.scope === 'sel' && c.sel) ? 'sel' : 'sent';
       var base = {
         stage: 'reader', scope: sc, book: book,
+        bookSlug: api.line(c.bookSlug || '', 80),
+        lang: c.lang === 'zh' ? 'zh' : (c.lang === 'ja' ? 'ja' : ''),
         sentence: api.clip(targetSentence(c), 1200),
+        paragraph: api.clip(c.paragraph || '', 1500),
+        nearby: api.clip(c.nearby || '', 2500),
         translation: api.clip(targetTranslation(c), 1200),
         before: api.clip(c.before, 200), after: api.clip(c.after, 200),
         explanation: expClip
@@ -1263,6 +1301,214 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   root.JPAsVoice = { init: initVoice };
   root.JPAsCtx = C;
 })(typeof window !== "undefined" ? window : globalThis);
+/* W118 助手页发送 / 重答：流式增量渲染、请求字段、本机保存与反馈。由 assistant_page.js 注入 host。 */
+(function (root) {
+  'use strict';
+
+  function create(host) {
+    var state = host.state;
+    var T = host.T;
+
+    function paintStream(getRow, text) {
+      var row = getRow && getRow();
+      if (!row || !row.parentNode) return;
+      var b = row.querySelector('.jpchat-bubble');
+      if (!b) return;
+      if (root.JPAsRender && root.JPAsRender.fillProse) root.JPAsRender.fillProse(b, text);
+      else b.textContent = text;
+    }
+
+    function setRowPending(row, on) {
+      if (!row) return;
+      row.classList.toggle('is-pending', !!on);
+      var acts = row.querySelector('.jpchat-acts');
+      if (acts) acts.hidden = !!on;
+      var notes = row.querySelectorAll('.as-tail-note, .as-sysnote');
+      for (var i = 0; i < notes.length; i++) notes[i].hidden = !!on;
+      var bubble = row.querySelector('.jpchat-bubble');
+      if (on && bubble) {
+        bubble.classList.remove('as-plain');
+        bubble.textContent = T('回答中…', '回答中…');
+      }
+    }
+
+    function send(q, opts) {
+      opts = opts || {};
+      q = String(q || '').trim();
+      if (!q || state.busy) return;
+      if (state.loaded && state.used >= state.max) { host.toast(T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')); return; }
+      var Chat = root.JPChat;
+      if (!Chat || typeof Chat.ask !== 'function') { host.toast(T('聊天脚本没有加载，请刷新页面再试', 'チャットスクリプトが読み込めません。更新して再試行')); return; }
+      var ctrl = new AbortController();
+      state.ctrl = ctrl;
+      state.busy = true;
+      var my = ++state.seq;
+      var ctxNow = state.ctx;
+      var histPack = host.buildHistory(opts.continueOf || null, null);
+      if (histPack.dropped > 0) state.historyDropped = true;
+      var input = document.getElementById('chatInput');
+      if (input) { input.value = ''; host.autoGrow(); }
+      host.appendUserRow(q);
+      var pending = host.appendPending();
+      host.updateSendBtn();
+      host.renderChips();
+      host.renderQuota();
+      var streamBuf = '', streamTmr = 0;
+      function paint(text) {
+        streamBuf = text;
+        if (streamTmr) return;
+        streamTmr = setTimeout(function () {
+          streamTmr = 0;
+          paintStream(function () { return pending; }, streamBuf);
+          host.scrollToBottom();
+        }, 70);
+      }
+      Chat.ask({
+        apiBase: host.api, token: host.token(), question: q,
+        history: histPack.list,
+        context: host.buildChatContextFor(ctxNow),
+        signal: ctrl.signal,
+        stream: true,
+        onDelta: function (delta, full) { paint(full || (streamBuf + delta)); }
+      }).then(function (r) {
+        if (streamTmr) { clearTimeout(streamTmr); streamTmr = 0; }
+        if (my !== state.seq) return;
+        state.busy = false;
+        state.ctrl = null;
+        if (pending && pending.parentNode) pending.remove();
+        host.updateSendBtn();
+        if (r && r.aborted) {
+          host.appendStopNote();
+          host.renderChips();
+          host.renderQuota();
+          return;
+        }
+        if (!r.ok) {
+          if (r.status === 401) { host.clearToken(); host.showGate(); return; }
+          host.handleError(r);
+          return;
+        }
+        if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
+        else state.used = Math.min(state.max, state.used + 1);
+        state.loaded = true;
+        if (Number(r.history_dropped) > 0) state.historyDropped = true;
+        if (Number(r.history_clipped) > 0) state.historyClipped = true;
+        var turn = {
+          q: q, reply: r.reply, ctx: ctxNow,
+          truncated: !!r.truncated, fellBack: !!r.fellBack,
+          requestId: r.request_id || '', tools: r.tools || [], feedback: '',
+          saved: false, _row: null, _saveBtn: null, _fbBtn: null
+        };
+        state.turns.push(turn);
+        host.appendPlainReply(turn.reply, turn);
+        host.paintHistoryNote();
+        host.saveConversation();
+        host.renderChips();
+        host.renderQuota();
+      }).catch(function () {
+        if (streamTmr) { clearTimeout(streamTmr); streamTmr = 0; }
+        if (my !== state.seq) return;
+        state.busy = false;
+        state.ctrl = null;
+        if (pending && pending.parentNode) pending.remove();
+        host.updateSendBtn();
+        host.appendError(T('提问失败：', '質問に失敗：') + T('网络错误，请稍后再试。', 'ネットワークエラーです。後でもう一度お試しください。'));
+        host.renderChips();
+        host.renderQuota();
+      });
+    }
+
+    function redo(turn) {
+      if (!turn || state.busy) return;
+      var idx = state.turns.indexOf(turn);
+      if (idx < 0) return;
+      if (state.loaded && state.used >= state.max) { host.toast(T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')); return; }
+      var Chat = root.JPChat;
+      if (!Chat || typeof Chat.ask !== 'function') return;
+      var ctrl = new AbortController();
+      state.ctrl = ctrl;
+      state.busy = true;
+      var my = ++state.seq;
+      var oldReply = turn.reply, oldTrunc = turn.truncated, oldFall = turn.fellBack;
+      var histPack = host.buildHistory(null, turn);
+      if (histPack.dropped > 0) state.historyDropped = true;
+      setRowPending(turn._row, true);
+      host.updateSendBtn();
+      host.renderChips();
+      host.renderQuota();
+      var streamBuf = '', streamTmr = 0;
+      function paint(text) {
+        streamBuf = text;
+        if (streamTmr) return;
+        streamTmr = setTimeout(function () {
+          streamTmr = 0;
+          paintStream(function () { return turn._row; }, streamBuf);
+        }, 70);
+      }
+      Chat.ask({
+        apiBase: host.api, token: host.token(), question: turn.q,
+        history: histPack.list,
+        context: host.buildChatContextFor(turn.ctx || state.ctx),
+        signal: ctrl.signal,
+        stream: true,
+        onDelta: function (delta, full) { paint(full || (streamBuf + delta)); }
+      }).then(function (r) {
+        if (streamTmr) { clearTimeout(streamTmr); streamTmr = 0; }
+        if (my !== state.seq) return;
+        state.busy = false;
+        state.ctrl = null;
+        host.updateSendBtn();
+        if (r && r.aborted) {
+          turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
+          host.rebuildTurnRow(turn);
+          host.appendStopNote();
+          host.renderChips();
+          host.renderQuota();
+          return;
+        }
+        if (!r.ok) {
+          if (r.status === 401) { host.clearToken(); host.showGate(); return; }
+          turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
+          host.rebuildTurnRow(turn);
+          host.handleError(r);
+          return;
+        }
+        if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
+        else state.used = Math.min(state.max, state.used + 1);
+        state.loaded = true;
+        turn.reply = r.reply;
+        turn.truncated = !!r.truncated;
+        turn.fellBack = !!r.fellBack;
+        turn.requestId = r.request_id || '';
+        turn.tools = r.tools || [];
+        turn.feedback = '';
+        if (Number(r.history_dropped) > 0) state.historyDropped = true;
+        if (Number(r.history_clipped) > 0) state.historyClipped = true;
+        turn.saved = false;
+        host.rebuildTurnRow(turn);
+        host.paintHistoryNote();
+        host.saveConversation();
+        host.renderChips();
+        host.renderQuota();
+      }).catch(function () {
+        if (streamTmr) { clearTimeout(streamTmr); streamTmr = 0; }
+        if (my !== state.seq) return;
+        state.busy = false;
+        state.ctrl = null;
+        host.updateSendBtn();
+        turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
+        host.rebuildTurnRow(turn);
+        host.appendError(T('提问失败：', '質問に失敗：') + T('网络错误，请稍后再试。', 'ネットワークエラーです。後でもう一度お試しください。'));
+        host.renderChips();
+        host.renderQuota();
+      });
+    }
+
+    return { send: send, redo: redo };
+  }
+
+  root.JPAsSender = { create: create };
+})(window);
 (function () {
   'use strict';
   /* W108 双语助手独立页：读 sessionStorage['jp-assistant-ctx']，走 JPChat.ask → POST /chat。
@@ -1272,8 +1518,11 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   var localish = location.protocol === 'file:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost';
   if (localish) API = 'http://127.0.0.1:8787';
   var STORE_KEY = 'jp-assistant-ctx';
+  var CONV_KEY = 'jp-assistant-chat-v1';
+  var CONV_MAX_TURNS = 20;
+  var CONV_MAX_CHARS = 120000;
   var MAX_INPUT_H = 240;
-  var MAX_HISTORY_MSGS = 12;
+  var MAX_HISTORY_MSGS = 24;
   var MAX_HISTORY_CHARS = 6000;
   var UI = window.UI;
   var COPY = window.JPAssistantCopy || {};
@@ -1283,7 +1532,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   function T(zh, ja) { return (UI && UI.t) ? UI.t(zh, ja) : zh; }
   function pair(p) { return T(p[0], p[1]); }
   var state = { ctx: null, scope: 'none', busy: false, seq: 0, ctrl: null,
-                used: 0, max: 5, loaded: false, turns: [], historyDropped: false };
+                used: 0, max: 5, loaded: false, turns: [], historyDropped: false, historyClipped: false };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -1356,6 +1605,77 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
       if (saved && (saved.v === 1 || saved.v === 2) && (saved.src === 'reader' || saved.src === 'listen')) return saved;
     } catch (e) { }
     return null;
+  }
+  /* W118：本机对话持久化（刷新后还能看；同一个上下文才恢复） */
+  function ctxKey(ctx) {
+    if (!ctx) return '';
+    return [ctx.src || '', ctx.scope || '', ctx.bookSlug || ctx.materialId || '', ctx.book || '',
+      ctx.paraNo || '', ctx.idx == null ? '' : ctx.idx, (ctx.cue && ctx.cue.index) || '',
+      (ctx.sel && ctx.sel.text) || '', String(ctx.sentence || '').slice(0, 80), String(ctx.url || '')].join('|');
+  }
+  function saveConversation() {
+    try {
+      if (!state.turns.length) { localStorage.removeItem(CONV_KEY); return; }
+      var turns = state.turns.slice(-CONV_MAX_TURNS).map(function (t) {
+        return { q: t.q, reply: t.reply, truncated: !!t.truncated, fellBack: !!t.fellBack,
+                 saved: !!t.saved, requestId: t.requestId || '', tools: t.tools || [], feedback: t.feedback || '' };
+      });
+      var total = 0, slim = [];
+      for (var i = turns.length - 1; i >= 0; i--) {
+        var n = String(turns[i].q || '').length + String(turns[i].reply || '').length;
+        if (slim.length && total + n > CONV_MAX_CHARS) break;
+        total += n;
+        slim.unshift(turns[i]);
+      }
+      localStorage.setItem(CONV_KEY, JSON.stringify({ v: 1, ctxKey: ctxKey(state.ctx), ctx: state.ctx || null, turns: slim, at: Date.now() }));
+    } catch (e) { }
+  }
+  function restoreConversation() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(CONV_KEY) || 'null');
+      if (!saved || saved.v !== 1 || !Array.isArray(saved.turns) || !saved.turns.length) return false;
+      var curKey = state.ctx ? ctxKey(state.ctx) : '';
+      if (String(saved.ctxKey || '') !== curKey) return false;
+      if (!state.ctx && saved.ctx) {
+        state.ctx = saved.ctx;
+        state.scope = ctxScope(state.ctx);
+        renderContext();
+      }
+      state.turns = saved.turns.map(function (t) {
+        return { q: String(t.q || ''), reply: String(t.reply || ''), ctx: state.ctx || null,
+                 truncated: !!t.truncated, fellBack: !!t.fellBack, requestId: String(t.requestId || ''),
+                 tools: Array.isArray(t.tools) ? t.tools : [], feedback: String(t.feedback || ''),
+                 saved: !!t.saved, _row: null, _saveBtn: null, _fbBtn: null };
+      });
+      state.historyDropped = false;
+      state.historyClipped = false;
+      return state.turns.length > 0;
+    } catch (e) { return false; }
+  }
+  function sendFeedback(turn) {
+    if (!turn || !turn.requestId || turn.feedback) return;
+    fetch(API + '/chat/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+      body: JSON.stringify({ request_id: turn.requestId, vote: 'down' })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { s: r.status, d: d }; });
+    }).then(function (res) {
+      if (res.s === 200 && res.d && res.d.ok) {
+        turn.feedback = 'down';
+        if (turn._fbBtn) {
+          turn._fbBtn.textContent = T('已反馈 ✓', 'フィードバック済み ✓');
+          turn._fbBtn.classList.add('is-saved');
+          turn._fbBtn.disabled = true;
+        }
+        saveConversation();
+        toast(T('谢谢反馈，我们会看这条。', 'フィードバックありがとうございます。'));
+      } else {
+        toast(T('反馈没发出去，稍后再试。', '送信できませんでした。後でもう一度お試しください。'));
+      }
+    }).catch(function () {
+      toast(T('反馈没发出去，稍后再试。', '送信できませんでした。後でもう一度お試しください。'));
+    });
   }
   /* ---------- 渲染上下文（本次一起发送） ---------- */
   function renderPlaceholder() {
@@ -1521,8 +1841,10 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'jpchat-act'; b.textContent = a.label;
       if (a.k === 'save' && turn && turn.saved) b.classList.add('is-saved');
+      if (a.k === 'bad' && turn && turn.feedback) { b.classList.add('is-saved'); b.disabled = true; }
       b.addEventListener('click', function () { if (a.onClick) a.onClick(); });
       if (a.k === 'save' && turn) turn._saveBtn = b;
+      if (a.k === 'bad' && turn) turn._fbBtn = b;
       bar.appendChild(b);
     });
     row.appendChild(bar);
@@ -1538,6 +1860,13 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     });
     var href = state.ctx ? openHref(state.ctx) : '';
     if (href) acts.push({ k: 'back', label: T('回原处', '元の場所へ'), onClick: function () { location.href = href; } });
+    if (turn && turn.requestId) {
+      acts.push({
+        k: 'bad',
+        label: turn.feedback ? T('已反馈 ✓', 'フィードバック済み ✓') : T('没答好', 'いまいち'),
+        onClick: function () { sendFeedback(turn); }
+      });
+    }
     acts.push({ k: 'redo', label: T('重答', 'もう一度'), onClick: function () { redo(turn); } });
     if (turn && turn.truncated) acts.push({ k: 'cont', label: T('继续', '続き'), onClick: function () { continueTurn(turn); } });
     return acts;
@@ -1545,6 +1874,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   function buildBotRow(turn) {
     turn = turn || { reply: '' };
     turn._saveBtn = null;
+    turn._fbBtn = null;
     var row = document.createElement('div');
     row.className = 'jpchat-row is-bot';
     var bubble = document.createElement('div');
@@ -1632,10 +1962,15 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     var thread = $('#thread');
     if (!thread) return;
     var old = thread.querySelector('.as-hist-note');
-    if (state.historyDropped && !old && hasRows()) {
+    if (old) old.remove();
+    if (!hasRows()) return;
+    var text = '';
+    if (state.historyDropped) text = T('更早的轮次不在上下文里了。', '古いやり取りは文脈に含まれていません。');
+    else if (state.historyClipped) text = T('过长的回答已压缩后带入上下文。', '長い回答は圧縮して文脈に含めています。');
+    if (text) {
       var n = document.createElement('p');
       n.className = 'as-hist-note';
-      n.textContent = T('更早的轮次不在上下文里了。', '古いやり取りは文脈に含まれていません。');
+      n.textContent = text;
       thread.insertBefore(n, thread.firstChild);
     }
   }
@@ -1643,7 +1978,7 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     var thread = $('#thread');
     thread.textContent = '';
     state.turns.forEach(function (t) {
-      t._row = null; t._saveBtn = null;
+      t._row = null; t._saveBtn = null; t._fbBtn = null;
       thread.appendChild(makeUserRow(t.q));
       var row = buildBotRow(t);
       t._row = row;
@@ -1717,6 +2052,8 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     abortInFlight();
     state.turns = [];
     state.historyDropped = false;
+    state.historyClipped = false;
+    saveConversation();
     var thread = $('#thread');
     if (thread) thread.textContent = '';
     updateSendBtn();
@@ -1755,154 +2092,12 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     renderQuota();
     loadQuota();
   }
-  function send(q, opts) {
-    opts = opts || {};
-    q = String(q || '').trim();
-    if (!q || state.busy) return;
-    if (state.loaded && state.used >= state.max) { toast(T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')); return; }
-    if (typeof JPChat === 'undefined') { toast(T('聊天脚本没有加载，请刷新页面再试', 'チャットスクリプトが読み込めません。更新して再試行')); return; }
-    var ctrl = new AbortController();
-    state.ctrl = ctrl;
-    state.busy = true;
-    var my = ++state.seq;
-    var ctxNow = state.ctx;
-    var histPack = buildHistory(opts.continueOf || null, null);
-    if (histPack.dropped > 0) state.historyDropped = true;
-    var input = $('#chatInput');
-    if (input) { input.value = ''; autoGrow(); }
-    appendUserRow(q);
-    var pending = appendPending();
-    updateSendBtn();
-    renderChips();
-    renderQuota();
-    JPChat.ask({
-      apiBase: API, token: token(), question: q,
-      history: histPack.list,
-      context: buildChatContextFor(ctxNow),
-      signal: ctrl.signal
-    }).then(function (r) {
-      if (my !== state.seq) return;
-      state.busy = false;
-      state.ctrl = null;
-      if (pending && pending.parentNode) pending.remove();
-      updateSendBtn();
-      if (r && r.aborted) {
-        appendStopNote();
-        renderChips();
-        renderQuota();
-        return;
-      }
-      if (!r.ok) {
-        if (r.status === 401) { clearToken(); showGate(); return; }
-        handleError(r);
-        return;
-      }
-      if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
-      else state.used = Math.min(state.max, state.used + 1);
-      state.loaded = true;
-      var turn = {
-        q: q, reply: r.reply, ctx: ctxNow,
-        truncated: !!r.truncated, fellBack: !!r.fellBack,
-        saved: false, _row: null, _saveBtn: null
-      };
-      state.turns.push(turn);
-      appendPlainReply(turn.reply, turn);
-      paintHistoryNote();
-      renderChips();
-      renderQuota();
-    }).catch(function () {
-      if (my !== state.seq) return;
-      state.busy = false;
-      state.ctrl = null;
-      if (pending && pending.parentNode) pending.remove();
-      updateSendBtn();
-      appendError(T('提问失败：', '質問に失敗：') + T('网络错误，请稍后再试。', 'ネットワークエラーです。後でもう一度お試しください。'));
-      renderChips();
-      renderQuota();
-    });
-  }
   function continueTurn(turn) {
     if (!turn || state.busy) return;
-    send(T('继续', '続き'), { continueOf: turn });
+    sender.send(T('继续', '続き'), { continueOf: turn });
   }
-  function setRowPending(row, on) {
-    if (!row) return;
-    row.classList.toggle('is-pending', !!on);
-    var acts = row.querySelector('.jpchat-acts');
-    if (acts) acts.hidden = !!on;
-    var notes = row.querySelectorAll('.as-tail-note, .as-sysnote');
-    for (var i = 0; i < notes.length; i++) notes[i].hidden = !!on;
-    var bubble = row.querySelector('.jpchat-bubble');
-    if (on && bubble) {
-      bubble.classList.remove('as-plain');
-      bubble.textContent = T('回答中…', '回答中…');
-    }
-  }
-  function redo(turn) {
-    if (!turn || state.busy) return;
-    var idx = state.turns.indexOf(turn);
-    if (idx < 0) return;
-    if (state.loaded && state.used >= state.max) { toast(T('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日')); return; }
-    if (typeof JPChat === 'undefined') return;
-    var ctrl = new AbortController();
-    state.ctrl = ctrl;
-    state.busy = true;
-    var my = ++state.seq;
-    var oldReply = turn.reply, oldTrunc = turn.truncated, oldFall = turn.fellBack;
-    var histPack = buildHistory(null, turn);
-    if (histPack.dropped > 0) state.historyDropped = true;
-    setRowPending(turn._row, true);
-    updateSendBtn();
-    renderChips();
-    renderQuota();
-    JPChat.ask({
-      apiBase: API, token: token(), question: turn.q,
-      history: histPack.list,
-      context: buildChatContextFor(turn.ctx || state.ctx),
-      signal: ctrl.signal
-    }).then(function (r) {
-      if (my !== state.seq) return;
-      state.busy = false;
-      state.ctrl = null;
-      updateSendBtn();
-      if (r && r.aborted) {
-        turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
-        rebuildTurnRow(turn);
-        appendStopNote();
-        renderChips();
-        renderQuota();
-        return;
-      }
-      if (!r.ok) {
-        if (r.status === 401) { clearToken(); showGate(); return; }
-        turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
-        rebuildTurnRow(turn);
-        handleError(r);
-        return;
-      }
-      if (typeof r.remaining === 'number') state.used = Math.max(0, state.max - r.remaining);
-      else state.used = Math.min(state.max, state.used + 1);
-      state.loaded = true;
-      turn.reply = r.reply;
-      turn.truncated = !!r.truncated;
-      turn.fellBack = !!r.fellBack;
-      turn.saved = false;
-      rebuildTurnRow(turn);
-      paintHistoryNote();
-      renderChips();
-      renderQuota();
-    }).catch(function () {
-      if (my !== state.seq) return;
-      state.busy = false;
-      state.ctrl = null;
-      updateSendBtn();
-      turn.reply = oldReply; turn.truncated = oldTrunc; turn.fellBack = oldFall;
-      rebuildTurnRow(turn);
-      appendError(T('提问失败：', '質問に失敗：') + T('网络错误，请稍后再试。', 'ネットワークエラーです。後でもう一度お試しください。'));
-      renderChips();
-      renderQuota();
-    });
-  }
+  function send(q, opts) { return sender.send(q, opts); }
+  function redo(turn) { return sender.redo(turn); }
   function clearContext() {
     state.ctx = null;
     state.scope = 'none';
@@ -1928,6 +2123,18 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
     if (!ta || !el) return;
     el.textContent = T('已输入 ', '入力 ') + String(ta.value.length) + '/1000';
   }
+
+  /* W118：发送 / 重答 / 流式 / 本机保存交给 assistant_sender.js；这里注入页面能力 */
+  var sender = window.JPAsSender.create({
+    api: API, token: token, T: T, toast: toast, state: state,
+    buildHistory: buildHistory, buildChatContextFor: buildChatContextFor,
+    appendUserRow: appendUserRow, appendPending: appendPending, appendError: appendError,
+    appendPlainReply: appendPlainReply, rebuildTurnRow: rebuildTurnRow,
+    updateSendBtn: updateSendBtn, renderChips: renderChips, renderQuota: renderQuota,
+    handleError: handleError, paintHistoryNote: paintHistoryNote, saveConversation: saveConversation,
+    scrollToBottom: scrollToBottom, appendStopNote: appendStopNote,
+    clearToken: clearToken, showGate: showGate, autoGrow: autoGrow
+  });
 
   /* ---------- 绑定 ---------- */
   function initVoice() {
@@ -2009,7 +2216,9 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   localizeStatic();
   bind();
   renderContext();
-  showEmpty();
+  var restored = restoreConversation();
+  if (restored) paintThread();
+  else showEmpty();
   autoGrow();
   renderChips();
   renderQuota();

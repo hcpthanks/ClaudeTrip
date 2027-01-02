@@ -19,7 +19,10 @@ export const FLAG_DEFAULTS = Object.freeze({
   'practice.enabled': '1',
   'practice.sse': '1',
   /* P4：标准音 TTS 落 R2 持久层（0 = 回旧 Cache API 路径） */
-  'tts_r2': '1'
+  'tts_r2': '1',
+  /* W118 助手升级：小工具 / SSE 流式（1=开；0 可一键回退旧行为） */
+  'chat.tools': '1',
+  'chat.stream': '1'
 });
 
 const FLAG_TTL_MS = 30000;

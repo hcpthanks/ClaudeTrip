@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAT_DAILY_DEFAULT, CHAT_PASS_DAILY_DEFAULT, CHAT_HISTORY_MAX, CHAT_HISTORY_CHARS, CHAT_MSG_CHARS, CHAT_QUESTION_MAX, CHAT_MAX_TOKENS,
-  buildChatRequest, buildChatSystem, chatDailyBase, chatPassDaily, cleanChatContext, cleanChatHistory, handleChat
+  buildChatRequest, buildChatSystem, chatDailyBase, chatPassDaily, cleanChatContext, cleanChatHistory, handleChat, evalChat
 } from './src/chat.js';
 import { CHAT_PROMPT_VERSION, CHAT_SYS } from './src/prompts.js';
 
@@ -28,7 +28,7 @@ test('buildChatRequest 校验问题', () => {
   assert.deepEqual(ok.history, []);
 });
 
-test('cleanChatHistory 成对裁剪：丢坏角色 / 孤立消息，单条不截断，任一条超长整对丢弃', () => {
+test('cleanChatHistory 成对裁剪：丢坏角色 / 孤立消息，超长单条首尾摘录（不整对丢弃）', () => {
   const raw = [
     { role: 'assistant', content: '开场白' },
     { role: 'system', content: 'x' },
@@ -38,40 +38,52 @@ test('cleanChatHistory 成对裁剪：丢坏角色 / 孤立消息，单条不截
     { role: 'user', content: '问二' }, { role: 'assistant', content: '答二' }
   ];
   const h = cleanChatHistory(raw);
-  assert.deepEqual(h.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
-  assert.deepEqual(h.map((m) => m.content), ['问一', '答一', '问二', '答二']);
+  assert.deepEqual(h.list.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
+  assert.deepEqual(h.list.map((m) => m.content), ['问一', '答一', '问二', '答二']);
+  assert.equal(h.clipped, 0);
 
   const long = cleanChatHistory([
     { role: 'user', content: 'u'.repeat(CHAT_MSG_CHARS + 1) }, { role: 'assistant', content: '答一' },
     { role: 'user', content: '问二' }, { role: 'assistant', content: 'a'.repeat(CHAT_MSG_CHARS + 1) },
     { role: 'user', content: '问三' }, { role: 'assistant', content: '答三' }
   ]);
-  assert.deepEqual(long.map((m) => m.content), ['问三', '答三']);
-  assert.equal(cleanChatHistory([{ role: 'user', content: 'a'.repeat(5000) }, { role: 'assistant', content: 'b' }]).length, 0);
+  assert.equal(long.list.length, 6, '长回答不再整对丢弃');
+  assert.equal(long.clipped, 2);
+  assert.ok(long.list[0].content.includes('中间省略'));
+  assert.ok(long.list[3].content.includes('中间省略'));
+  assert.equal(long.list[4].content, '问三');
+  assert.equal(long.list[5].content, '答三');
+  const one = cleanChatHistory([{ role: 'user', content: 'a'.repeat(5000) }, { role: 'assistant', content: 'b' }]);
+  assert.equal(one.list.length, 2);
+  assert.equal(one.clipped, 1);
+  assert.ok(one.list[0].content.length <= CHAT_MSG_CHARS + 8);
   const edge = cleanChatHistory([{ role: 'user', content: 'x'.repeat(CHAT_MSG_CHARS) }, { role: 'assistant', content: 'y'.repeat(CHAT_MSG_CHARS) }]);
-  assert.equal(edge.length, 2);
-  assert.equal(edge[0].content.length, CHAT_MSG_CHARS);
+  assert.equal(edge.list.length, 2);
+  assert.equal(edge.list[0].content.length, CHAT_MSG_CHARS);
+  assert.equal(edge.clipped, 0);
 });
 
-test('cleanChatHistory 预算：最多 12 条 / 6000 字，保留最新成对消息且以 user 开头', () => {
-  const pairs = Array.from({ length: 9 }, (_, i) => ([
+test('cleanChatHistory 预算：最多 24 条（12 轮）/ 6000 字，保留最新成对消息且以 user 开头', () => {
+  const pairs = Array.from({ length: 15 }, (_, i) => ([
     { role: 'user', content: '问' + i }, { role: 'assistant', content: '答' + i }
   ])).flat();
   const h = cleanChatHistory(pairs);
-  assert.equal(h.length, CHAT_HISTORY_MAX);
-  assert.equal(h[0].role, 'user');
-  assert.equal(h[0].content, '问3');
-  assert.equal(h[h.length - 1].role, 'assistant');
-  assert.equal(h[h.length - 1].content, '答8');
+  assert.equal(CHAT_HISTORY_MAX, 24);
+  assert.equal(h.list.length, CHAT_HISTORY_MAX);
+  assert.equal(h.dropped, 3);
+  assert.equal(h.list[0].role, 'user');
+  assert.equal(h.list[0].content, '问3');
+  assert.equal(h.list[h.list.length - 1].role, 'assistant');
+  assert.equal(h.list[h.list.length - 1].content, '答14');
 
   const big = Array.from({ length: 4 }, (_, i) => ([
     { role: 'user', content: String(i).repeat(1400) }, { role: 'assistant', content: String(i).repeat(1400) }
   ])).flat();
   const kept = cleanChatHistory(big);
-  assert.ok(kept.reduce((n, m) => n + m.content.length, 0) <= CHAT_HISTORY_CHARS);
-  assert.equal(kept.length, 4);
-  assert.equal(kept[0].content[0], '2');
-  assert.equal(kept[kept.length - 1].content[0], '3');
+  assert.ok(kept.list.reduce((n, m) => n + m.content.length, 0) <= CHAT_HISTORY_CHARS);
+  assert.equal(kept.list.length, 4);
+  assert.equal(kept.list[0].content[0], '2');
+  assert.equal(kept.list[kept.list.length - 1].content[0], '3');
 });
 
 test('cleanChatContext 只收白名单字段并按上限截断', () => {
@@ -112,8 +124,8 @@ test('buildChatSystem 没上下文只用 CHAT_SYS；有上下文拼【当前内�
 });
 
 test('CHAT_SYS 带一致性规则，保留自由 Markdown 与简体中文口径，版本已升', () => {
-  assert.equal(CHAT_PROMPT_VERSION, 7);
-  for (const kw of ['先给结论', '上一条说错了', '以原句为准', '没把握', '引用原句', '不编造上下文之外', '简体中文', 'Markdown']) {
+  assert.equal(CHAT_PROMPT_VERSION, 8);
+  for (const kw of ['先给结论', '上一条说错了', '以原句为准', '没把握', '引用原句', '不编造上下文之外', '简体中文', 'Markdown', '看不到更早的对话', '系统提供工具时']) {
     assert.ok(CHAT_SYS.includes(kw), '缺少：' + kw);
   }
   assert.ok(CHAT_SYS.includes('【已有讲解】'));
@@ -238,11 +250,11 @@ test('buildChatRequest 忽略旧 format / gen 字段，只留问题、历史与�
   assert.equal('gen' in req, false);
 });
 
-test('handleChat 统一自由回答，max_tokens 固定为 1800，temperature 0.15', async () => {
+test('handleChat 统一自由回答，max_tokens 固定为 CHAT_MAX_TOKENS(3000)，temperature 0.15', async () => {
   const { deps, calls } = fakeDeps();
   await handleChat({}, 'u1', { question: '给例句', format: 'blocks', gen: 'doubao' }, '*', {}, deps);
   assert.equal(calls.chat.maxTokens, CHAT_MAX_TOKENS);
-  assert.equal(CHAT_MAX_TOKENS, 1800);
+  assert.equal(CHAT_MAX_TOKENS, 3000);
   assert.equal(calls.chat.key, 'ai.chat');
   assert.deepEqual(calls.chat.opts, { temperature: 0.15 });
 });
@@ -357,4 +369,204 @@ test('P5：practice 上下文（stage / scores / errors / 读音 / 默写）清�
   // 练习 errors 上限 300，其他 120
   assert.equal(cleanChatContext({ stage: 'practice', errors: 'x'.repeat(400) }).errors.length, 300);
   assert.equal(cleanChatContext({ stage: 'typing', errors: 'x'.repeat(400) }).errors.length, 120);
+});
+
+/* ---------- W118 升级：整段上下文 / 历史压缩 / 工具 / 流式 / 审计 ---------- */
+
+test('W118 cleanChatContext / buildChatSystem 带整段、前后段节选、书名 slug 与材料语言', () => {
+  const c = cleanChatContext({
+    stage: 'reader', scoped: 'x', book: '羅生門', bookSlug: 'rashomon', lang: 'ja',
+    sentence: 'ある日の暮方の事である。', paragraph: 'ある日の暮方の事である。一人の下人が、羅生門の下で雨やみを待っていた。',
+    nearby: '前一段。\n后一段。', translation: '某天傍晚。', before: '前句', after: '后句'
+  });
+  assert.equal(c.bookSlug, 'rashomon');
+  assert.equal(c.lang, 'ja');
+  assert.equal(c.paragraph.length > 10, true);
+  assert.equal(c.nearby, '前一段。\n后一段。');
+  const sys = buildChatSystem(c);
+  assert.ok(sys.includes('材料语言：日语'));
+  assert.ok(sys.includes('当前段（整段）：ある日の暮方の事である。'));
+  assert.ok(sys.includes('上下文节选（前后段）：前一段。'));
+  const zh = cleanChatContext({ stage: 'reader', lang: 'zh', paragraph: '整段中文' });
+  assert.ok(buildChatSystem(zh).includes('材料语言：中文'));
+  assert.equal(cleanChatContext({ lang: 'en' }).lang, '');
+});
+
+test('W118 历史超长回答被摘录保留：2269 字回答仍进历史，返回 history_clipped', async () => {
+  const { deps, calls } = fakeDeps();
+  const longA = '助かる是五段动词。'.repeat(220); // > 2269 字
+  const res = await handleChat({}, 'u1', {
+    question: '继续',
+    history: [
+      { role: 'user', content: '助かる的活用？' },
+      { role: 'assistant', content: longA }
+    ]
+  }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.obj.history_clipped, 1);
+  assert.equal(res.obj.history_dropped, 0);
+  assert.equal(calls.chat.history.length, 2);
+  assert.equal(calls.chat.history[0].content, '助かる的活用？');
+  assert.ok(calls.chat.history[1].content.includes('中间省略'));
+  assert.ok(calls.chat.history[1].content.includes('助かる是五段动词'));
+});
+
+test('W118 工具流程：活用类问题走有界工具循环，合并两轮 token 只结算一次', async () => {
+  let settled = null;
+  const seen = { tool: null, rounds: [] };
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1' || v === 'true',
+    aiSettle: async (env, uid, day, kind, opt) => { settled = opt; },
+    runTool: async (name, args) => { seen.tool = { name: name, args: args }; return { ok: true, classZh: '五段动词（一类动词）', forms: [{ key: 'masu', label: 'ます形（礼貌）', form: '助かります' }] }; },
+    aiChatMsgs: async (env, key, cfg, msgs, maxTokens, opts) => {
+      seen.rounds.push(msgs.map((m) => ({ role: m.role, content: typeof m.content === 'string' ? (m.role === 'tool' ? m.content : m.content.slice(0, 60)) : m.content, tool_calls: m.tool_calls || null, tool_call_id: m.tool_call_id || '' })));
+      if (msgs[msgs.length - 1].role !== 'tool') {
+        return { ok: true, reply: '', toolCalls: [{ id: 'call_1', name: 'conjugate_ja', args: '{"verb":"助かる"}' }], model: 'qwen3.8-flash', pt: 100, ct: 20, finishReason: 'tool_calls' };
+      }
+      return { ok: true, reply: '助かる是五段动词（一类），ます形是助かります。', model: 'qwen3.8-flash', pt: 200, ct: 50, finishReason: 'stop' };
+    }
+  });
+  const res = await handleChat({}, 'u1', { question: '助かる的活用是什么？' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.ok(res.obj.reply.includes('五段动词'));
+  assert.deepEqual(res.obj.tools, ['conjugate_ja']);
+  assert.equal(seen.tool.name, 'conjugate_ja');
+  assert.deepEqual(seen.tool.args, { verb: '助かる' });
+  assert.equal(seen.rounds.length, 2);
+  const second = seen.rounds[1];
+  assert.equal(second[second.length - 1].role, 'tool');
+  assert.equal(second[second.length - 1].tool_call_id, 'call_1');
+  assert.ok(second[second.length - 1].content.includes('助かります'));
+  assert.equal(calls.reserve, 1);
+  assert.equal(calls.release, 0);
+  assert.deepEqual(settled, { pt: 300, ct: 70, cost: 123 });
+});
+
+test('W118 非工具问题仍走原来的单次 aiChat；工具开关关闭时也不走工具', async () => {
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1',
+    runTool: async () => { throw new Error('不应调用'); },
+    aiChatMsgs: async () => { throw new Error('不应调用 aiChatMsgs'); }
+  });
+  const res = await handleChat({}, 'u1', { question: '帮我总结一下这段话的语气' }, '*', {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(calls.chat.key, 'ai.chat');
+  assert.equal(res.obj.reply, '这是解释。');
+
+  const off = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '0', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1',
+    runTool: async () => { throw new Error('不应调用'); },
+    aiChatMsgs: async () => { throw new Error('不应调用'); }
+  });
+  const res2 = await handleChat({}, 'u1', { question: '助かる的活用是什么？' }, '*', {}, off.deps);
+  assert.equal(res2.status, 200);
+  assert.equal(off.calls.chat.key, 'ai.chat');
+});
+
+test('W118 流式：aiChatStream 分片 → SSE meta/delta/done，结算并在审计里记回复', async () => {
+  let settled = null, logged = null;
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1',
+    aiSettle: async (env, uid, day, kind, opt) => { settled = opt; },
+    logChat: async (rec) => { logged = rec; },
+    aiChatStream: async (env, key, cfg, sys, user, maxTokens, history, opts, onDelta) => {
+      onDelta('你好');
+      onDelta('！');
+      return { ok: true, reply: '你好！', model: 'qwen3.8-flash', pt: 100, ct: 20, finishReason: 'stop' };
+    }
+  });
+  const res = await handleChat({}, 'u1', { question: '打个招呼', stream: true }, '*', {}, deps);
+  assert.ok(res && typeof res.text === 'function');
+  const text = await res.text();
+  assert.ok(text.includes('event: meta'));
+  assert.ok(text.includes('event: delta'));
+  assert.ok(text.includes('event: done'));
+  assert.ok(text.includes('你好'));
+  assert.equal(calls.reserve, 1);
+  assert.equal(calls.release, 0);
+  assert.deepEqual(settled, { pt: 100, ct: 20, cost: 123 });
+  assert.ok(logged);
+  assert.equal(logged.reply, '你好！');
+  assert.ok(logged.request_id.startsWith('cr_'));
+  assert.equal(logged.question, '打个招呼');
+});
+
+test('W118 流式失败：退回占位并发送 error 事件（不结算）', async () => {
+  let logged = null;
+  const { deps, calls } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1',
+    logChat: async (rec) => { logged = rec; },
+    aiChatStream: async () => ({ ok: false, status: 502, error: 'AI 服务暂时不可用' })
+  });
+  const res = await handleChat({}, 'u1', { question: '问一下', stream: true }, '*', {}, deps);
+  const text = await res.text();
+  assert.ok(text.includes('event: error'));
+  assert.equal(calls.reserve, 1);
+  assert.equal(calls.release, 1);
+  assert.equal(calls.settle, 0);
+  assert.ok(logged);
+  assert.equal(logged.error_code, 'gen_failed');
+});
+
+test('W118 审计：配额不足时记录 error_code=quota 与 request_id', async () => {
+  let logged = null;
+  const { deps } = fakeDeps({
+    aiUsed: async () => 5,
+    logChat: async (rec) => { logged = rec; }
+  });
+  const res = await handleChat({}, 'u1', { question: '再问一句' }, '*', {}, deps);
+  assert.equal(res.status, 429);
+  assert.ok(res.obj.request_id && res.obj.request_id.startsWith('cr_'));
+  assert.ok(logged);
+  assert.equal(logged.error_code, 'quota');
+  assert.equal(logged.question, '再问一句');
+  assert.equal(logged.request_id, res.obj.request_id);
+});
+
+test('W118 工具问题 + stream:true：走工具循环后以 SSE 返回完整回答', async () => {
+  const { deps } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1', 'chat.stream': '1' }),
+    flagOn: (v) => v === '1',
+    runTool: async () => ({ ok: true, classZh: '五段动词（一类动词）' }),
+    aiChatMsgs: async (env, key, cfg, msgs) => {
+      if (msgs[msgs.length - 1].role !== 'tool') return { ok: true, reply: '', toolCalls: [{ id: 'c1', name: 'conjugate_ja', args: '{"verb":"助かる"}' }], model: 'qwen3.8-flash', pt: 10, ct: 5, finishReason: 'tool_calls' };
+      return { ok: true, reply: '助かる是五段动词。', model: 'qwen3.8-flash', pt: 20, ct: 10, finishReason: 'stop' };
+    }
+  });
+  const res = await handleChat({}, 'u1', { question: '助かる的活用是什么？', stream: true }, '*', {}, deps);
+  const text = await res.text();
+  assert.ok(text.includes('event: delta'));
+  assert.ok(text.includes('助かる是五段动词。'));
+  assert.ok(text.includes('"tools":["conjugate_ja"]'));
+});
+
+test('W118 evalChat：与线上同一提示/模型，不占用户额度；工具问题可走工具循环', async () => {
+  const { deps } = fakeDeps();
+  const req = buildChatRequest({ question: '你好', context: { book: '坊っちゃん', sentence: '親譲りの無鉄砲で' } });
+  const out = await evalChat({}, req, deps);
+  assert.equal(out.ok, true);
+  assert.equal(out.reply, '这是解释。');
+  assert.deepEqual(out.tools, []);
+
+  let called = 0;
+  const { deps: tdeps } = fakeDeps({
+    loadFlags: async () => ({ 'chat.tools': '1' }),
+    flagOn: (v) => v === '1',
+    runTool: async (name, args) => { called++; return { ok: true, classZh: '五段动词（一类动词）' }; },
+    aiChatMsgs: async (env, key, cfg, msgs) => {
+      if (msgs[msgs.length - 1].role !== 'tool') return { ok: true, reply: '', toolCalls: [{ id: 'c1', name: 'conjugate_ja', args: '{"verb":"助かる"}' }], model: 'qwen3.8-flash', pt: 10, ct: 5, finishReason: 'tool_calls' };
+      return { ok: true, reply: '助かる是五段动词。', model: 'qwen3.8-flash', pt: 20, ct: 10, finishReason: 'stop' };
+    }
+  });
+  const req2 = buildChatRequest({ question: '助かる的活用是什么？' });
+  const out2 = await evalChat({}, req2, tdeps);
+  assert.equal(out2.ok, true);
+  assert.equal(called, 1);
+  assert.deepEqual(out2.tools, ['conjugate_ja']);
+  assert.equal(out2.pt, 30);
 });

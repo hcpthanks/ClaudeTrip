@@ -1603,6 +1603,11 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     tb.textContent = T('练这句', 'この文を練習');
     tb.addEventListener('click', function (e) { e.stopPropagation(); goTyping(it); });
     acts.appendChild(tb);
+    var ab = document.createElement('button');
+    ab.type = 'button';
+    ab.textContent = T('问这句', 'この文を聞く');
+    ab.addEventListener('click', function (e) { e.stopPropagation(); goAsk(it); });
+    acts.appendChild(ab);
     var rb = document.createElement('button');
     rb.type = 'button';
     rb.textContent = T('回忆复习', '思い出し復習');
@@ -1640,6 +1645,23 @@ window.JP_POOL_CARDS = [{"id": "audio-bus-stop-00", "item": "audio-bus-stop", "t
     location.href = './typing.html?lang=' + lang + '&text=' + encodeURIComponent(text) + '&src=sentencebook'
       + (lang === 'ja' && rd ? '&reading=' + encodeURIComponent(String(rd).slice(0, 200)) : '')
       + (lang === 'zh' && py ? '&pinyin=' + encodeURIComponent(String(py).slice(0, 400)) : '');
+  }
+  /* W118：带着这张卡片去问助手（和阅读页「助手」共用同一个上下文形状） */
+  function goAsk(it) {
+    var lang = (JC() && JC().cardLang) ? JC().cardLang(it) : (/[\u3040-\u30ff]/.test(it.text || '') ? 'ja' : 'zh');
+    var title = String(it.src_name || it.author || (lang === 'zh' ? '我的句子' : 'マイ文')).trim();
+    var sent = String(it.orig || it.text || '').trim();
+    var ctx = {
+      v: 2, src: 'reader', scope: 'sent',
+      book: title, author: String(it.author || ''), genre: String(it.genre || ''), bookSlug: '',
+      materialKind: 'sentencebook', materialId: String(it.id || ''),
+      paraNo: 0, paraCount: 0, located: true, idx: 0,
+      sentence: sent, paragraph: sent, nearby: '',
+      translation: String(it.zh || ''), before: '', after: '', explanation: '',
+      sel: null, url: sourceUrl(it) || '', lang: lang
+    };
+    try { sessionStorage.setItem('jp-assistant-ctx', JSON.stringify(ctx)); } catch (e) { }
+    location.href = './assistant.html';
   }
   function setSel(dim, val) {
     state.sel[dim] = val || '';

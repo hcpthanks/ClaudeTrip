@@ -50,6 +50,76 @@
     }).catch(function () { return ''; });
   }
 
+  function readSse(res, onDelta) {
+    var reader = res.body.getReader();
+    var dec = new TextDecoder();
+    var buf = '', ev = '', dataLines = [];
+    var reply = '', meta = null, done = null, err = null;
+    function dispatch() {
+      if (!dataLines.length && !ev) return;
+      var raw = dataLines.join('\n');
+      var data = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch (e) { data = {}; }
+      if (ev === 'delta') {
+        var t = data && data.text != null ? String(data.text) : '';
+        if (t) {
+          reply += t;
+          if (typeof onDelta === 'function') { try { onDelta(t, reply); } catch (e2) { } }
+        }
+      } else if (ev === 'meta') meta = data;
+      else if (ev === 'done') done = data;
+      else if (ev === 'error') err = data;
+      ev = ''; dataLines = [];
+    }
+    function line(s) {
+      if (!s) { dispatch(); return; }
+      var i = s.indexOf(':');
+      var field = i >= 0 ? s.slice(0, i) : s;
+      var val = i >= 0 ? s.slice(i + 1) : '';
+      if (val.charAt(0) === ' ') val = val.slice(1);
+      if (field === 'event') ev = val.trim();
+      else if (field === 'data') dataLines.push(val);
+    }
+    function readAll() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          buf += dec.decode();
+          if (buf) buf.split(/\r?\n/).forEach(line);
+          buf = '';
+          dispatch();
+          return;
+        }
+        buf += dec.decode(r.value, { stream: true });
+        var parts = buf.split(/\r?\n/);
+        buf = parts.pop();
+        parts.forEach(line);
+        return readAll();
+      });
+    }
+    return readAll().then(function () {
+      if (done) {
+        return {
+          ok: true, reply: String(done.reply || reply || ''), remaining: done.remaining,
+          gen: done.gen || 'qwen', fellBack: !!done.fellBack,
+          truncated: !!(done.truncated || done.lengthTruncated),
+          reason: done.reason || '', format: done.format || 'text', mode: done.mode || '',
+          request_id: done.request_id || (meta && meta.request_id) || '',
+          history_dropped: done.history_dropped || 0, history_clipped: done.history_clipped || 0,
+          tools: done.tools || (meta && meta.tools) || []
+        };
+      }
+      if (err) {
+        return { ok: false, status: err.status || 500, error: err.error || '', code: err.code || '',
+                 reason: err.reason || '', request_id: err.request_id || (meta && meta.request_id) || '', gen: err.gen || '' };
+      }
+      if (reply) {
+        return { ok: true, reply: reply, fellBack: false, truncated: false,
+                 request_id: (meta && meta.request_id) || '', history_dropped: 0, history_clipped: 0 };
+      }
+      return { ok: false, status: 0, error: '网络错误，请稍后再试' };
+    });
+  }
+
   function ask(opts) {
     var base = String(opts.apiBase || '').replace(/\/+$/, '');
     var signal = opts.signal || null;
@@ -62,22 +132,28 @@
           ok: false, status: 403, reason: 'turnstile',
           error: (window.UI && UI.t)
             ? UI.t('人机校验没有完成：如果开着代理 / VPN，请让 challenges.cloudflare.com 直连后再试，或刷新页面。',
-                    '認証を完了できませんでした。プロキシ / VPN を使っている場合は challenges.cloudflare.com を直通にしてから再試行してください。')
+                    '認証を完了できませんでした。プロキシ / VPN を使っている場合は、challenges.cloudflare.com を直通にしてから再試行してください。')
             : '人机校验没有完成：如果开着代理 / VPN，请让 challenges.cloudflare.com 直连后再试，或刷新页面。'
         };
       }
       var headers = { 'Content-Type': 'application/json' };
       if (opts.token) headers.Authorization = 'Bearer ' + opts.token;
+      var body = {
+        question: opts.question,
+        history: opts.history || [],
+        context: opts.context || {},
+        turnstileToken: ts
+      };
+      if (opts.stream !== false) body.stream = true;
       return fetch(base + '/chat', {
         method: 'POST', headers: headers,
-        body: JSON.stringify({
-          question: opts.question,
-          history: opts.history || [],
-          context: opts.context || {},
-          turnstileToken: ts
-        }),
+        body: JSON.stringify(body),
         signal: signal || undefined
       }).then(function (res) {
+        var ct = String((res.headers && res.headers.get && res.headers.get('content-type')) || '');
+        if (res.ok && ct.indexOf('text/event-stream') >= 0 && res.body && res.body.getReader) {
+          return readSse(res, opts.onDelta);
+        }
         return res.json().catch(function () { return {}; }).then(function (d) {
           if (res.ok && d && d.ok) {
             return {
@@ -86,14 +162,16 @@
               truncated: !!(d.truncated || d.lengthTruncated),
               reason: d.reason || '',
               format: d.format || opts.format || 'text',
-              mode: d.mode || '', requestedGen: d.requestedGen || ''
+              mode: d.mode || '', requestedGen: d.requestedGen || '',
+              request_id: d.request_id || '', history_dropped: d.history_dropped || 0,
+              history_clipped: d.history_clipped || 0, tools: d.tools || []
             };
           }
           var msg = (d && d.error) || '';
           if (!msg && res.status === 401) msg = (window.UI && UI.t) ? UI.t('登录已过期，请重新登录', 'ログインの期限が切れました。再度ログインしてください') : '登录已过期，请重新登录';
           if (res.status === 429 && !msg) msg = (window.UI && UI.t) ? UI.t('今天的提问次数用完了，明天再来', '今日の質問回数を使い切りました。また明日') : '今天的提问次数用完了，明天再来';
           return { ok: false, status: res.status, error: msg || ('HTTP ' + res.status), code: (d && d.code) || '',
-                   reason: (d && d.reason) || '', gen: (d && d.gen) || '' };
+                   reason: (d && d.reason) || '', gen: (d && d.gen) || '', request_id: (d && d.request_id) || '' };
         });
       });
     }).catch(function (err) {

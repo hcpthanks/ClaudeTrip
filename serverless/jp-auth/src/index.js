@@ -40,6 +40,8 @@ import {
 } from './ingest_ext.js';
 import { freeTaken as ingestFreeTaken, claimFree as ingestClaimFree } from './free_grants.js';
 import { chatDailyBase, chatPassDaily, handleChat } from './chat.js';
+import { buildChatRequest, evalChat } from './chat.js';
+import { runChatTool } from './chat_tools.js';
 import { handleReadingVerify, handleAdminReadingBatch } from './reading_route.js';
 import { listCards, saveCards, reviewCard } from './cards.js';
 import PRESET from './preset_60.json' with { type: 'json' };
@@ -953,6 +955,46 @@ export default {
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await sendFeedback(env, uid, body, cors);
       }
+      if (request.method === 'GET' && path === '/admin/chat-requests') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get('days'), 10) || 7));
+        const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 100));
+        const flag = String(url.searchParams.get('flag') || '');
+        let where = 'created_at >= ?';
+        const args = [Date.now() - days * 86400000];
+        if (flag === 'error') where += " AND error_code <> ''";
+        else if (flag === 'truncated') where += ' AND truncated = 1';
+        else if (flag === 'down') where += " AND feedback = 'down'";
+        else if (flag === 'tools') where += " AND tools_used <> '' AND tools_used <> '[]'";
+        const rows = await env.DB.prepare(
+          'SELECT request_id, user_id, day, created_at, latency_ms, stage, scope, model, fallback_model, pt, ct, cost_micro, '
+          + 'truncated, fell_back, history_msgs, history_chars, history_dropped, history_clipped, question_chars, reply_chars, '
+          + 'question, reply, error_code, error_message, client_aborted, feedback, feedback_text, tools_used '
+          + 'FROM chat_requests WHERE ' + where + ' ORDER BY created_at DESC LIMIT ?'
+        ).bind(...args, limit).all();
+        return json({ ok: true, days: days, items: rows.results || [] }, 200, cors);
+      }
+      if (request.method === 'POST' && path === '/admin/chat-eval') {
+        if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
+        const items = Array.isArray(body.items) ? body.items.slice(0, 40) : [];
+        if (!items.length) return json({ ok: false, error: 'items 为空' }, 400, cors);
+        if (!(await aiBudgetOpen(env, dayInShanghai(Date.now())))) {
+          return json({ ok: false, error: '今天的 AI 额度已满，请明天再来' }, 429, cors);
+        }
+        const evalDeps = {
+          json: json, aiChat: aiChat, aiChatMsgs: aiChatMsgs, modelFor: modelFor,
+          runTool: function (name, args, info) { return runChatTool(env, 'eval', name, args, info); },
+          loadFlags: loadFlags, flagOn: flagOn, defaultModel: AI_MODEL_DEFAULT
+        };
+        const results = [];
+        for (const it of items) {
+          const req = buildChatRequest({ question: it && it.question, history: it && it.history, context: it && it.context });
+          if (req.error) { results.push({ id: String((it && it.id) || ''), ok: false, error: req.error }); continue; }
+          const r = await evalChat(env, req, evalDeps);
+          results.push(Object.assign({ id: String((it && it.id) || '') }, r));
+        }
+        return json({ ok: true, results: results }, 200, cors);
+      }
       if (request.method === 'GET' && path === '/admin/feedback') {
         if (!isAdmin(env, request)) return json({ ok: false, error: '没有权限' }, 403, cors);
         const rows = await env.DB.prepare(
@@ -974,6 +1016,11 @@ export default {
         const uid = await readToken(env, request.headers.get('Authorization'));
         if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
         return await aiChatTurn(env, uid, body, cors, request);
+      }
+      if (request.method === 'POST' && path === '/chat/feedback') {
+        const uid = await readToken(env, request.headers.get('Authorization'));
+        if (!uid) return json({ ok: false, error: '登录已过期' }, 401, cors);
+        return await chatFeedback(env, uid, body, cors);
       }
       if (request.method === 'POST' && path === '/reading/verify') {
         const uid = await readToken(env, request.headers.get('Authorization'));
@@ -3506,6 +3553,9 @@ async function scheduled(event, env, ctx) {
       /* P4：标准音 TTS 90 天未访问且无收藏引用 → 删对象 + 行（收藏即 pin） */
       const ta = await cleanupTtsAssets(env, Date.now(), 200);
       if (ta && ta.removed) console.log('tts asset cleanup', ta.removed);
+      /* W118：助手请求审计 30 天清理 */
+      const cr = await cleanupChatRequests(env, Date.now(), 30);
+      if (cr) console.log('chat requests cleanup', cr);
     } catch (e) {
       console.error('cleanup failed', e && (e.stack || e.message) || e);
     }
@@ -3535,19 +3585,23 @@ async function aiCallMessages(env, model, messages, maxTokens, opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const temperature = typeof o.temperature === 'number' ? o.temperature : 0.3;
   const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+  const payload = {
+    model,
+    messages,
+    temperature: temperature,
+    max_tokens: maxTokens,
+    // qwen3.8-flash 默认带思考，讲解这种任务不需要；关掉能省一半以上的输出 token
+    enable_thinking: false
+  };
+  if (Array.isArray(o.tools) && o.tools.length) payload.tools = o.tools;
+  if (o.toolChoice) payload.tool_choice = o.toolChoice;
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: temperature,
-        max_tokens: maxTokens,
-        // qwen3.8-flash 默认带思考，讲解这种任务不需要；关掉能省一半以上的输出 token
-        enable_thinking: false
-      })
+      body: JSON.stringify(payload),
+      signal: o.signal || undefined
     });
   } catch (e) {
     return { ok: false, status: 502, error: 'AI 服务暂时不可用' };
@@ -3559,13 +3613,24 @@ async function aiCallMessages(env, model, messages, maxTokens, opts) {
   }
   const data = await res.json();
   const choice = data && data.choices && data.choices[0];
-  const reply = choice && choice.message ? String(choice.message.content || '').trim() : '';
-  if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
+  const msg = choice && choice.message ? choice.message : {};
+  const reply = String(msg.content || '').trim();
+  const rawCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+  const toolCalls = rawCalls.map(function (tc, i) {
+    const fn = (tc && tc.function) || {};
+    return {
+      id: tc && tc.id ? String(tc.id) : ('call_' + i),
+      name: String(fn.name || ''),
+      args: typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments || {})
+    };
+  }).filter(function (c) { return c.name; });
+  if (!reply && !toolCalls.length) return { ok: false, status: 502, error: 'AI 没有返回内容' };
   const usage = (data && data.usage) || {};
   const finishReason = choice && choice.finish_reason != null ? String(choice.finish_reason) : '';
   return {
     ok: true,
     reply,
+    toolCalls,
     model,
     pt: Number(usage.prompt_tokens) || 0,
     ct: Number(usage.completion_tokens) || 0,
@@ -3580,13 +3645,10 @@ async function aiCall(env, model, system, user, maxTokens) {
 
 /* 主模型「不存在 / 无权限 / 已下线」时用备用模型补一次，并给站长发信。
    5xx 不回退，避免把临时故障放大。history / opts 只在对话接口（/chat）里传。 */
-async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
+async function aiChatMsgs(env, key, cfg, msgs, maxTokens, opts) {
   const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
   const fallback = (cfg && cfg.fallback)
     || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
-  const msgs = [{ role: 'system', content: system }]
-    .concat(Array.isArray(history) ? history : [])
-    .concat([{ role: 'user', content: user }]);
   const out = await aiCallMessages(env, primary, msgs, maxTokens, opts);
   if (out.ok) return out;
   const canFallback = fallback && fallback !== primary
@@ -3609,6 +3671,174 @@ async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
   return second;
 }
 
+async function aiChat(env, key, cfg, system, user, maxTokens, history, opts) {
+  const msgs = [{ role: 'system', content: system }]
+    .concat(Array.isArray(history) ? history : [])
+    .concat([{ role: 'user', content: user }]);
+  return await aiChatMsgs(env, key, cfg, msgs, maxTokens, opts);
+}
+
+/* W118：流式对话（SSE）。返回与 aiChat 相同形状；onDelta 收到每个文本分片。
+   仅在 400/403/404 时回退备用模型（回退发生在流开始前）；5xx / 中断不回退。 */
+async function aiChatStream(env, key, cfg, system, user, maxTokens, history, opts, onDelta) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const primary = (cfg && cfg.model) || AI_MODEL_DEFAULT;
+  const fallback = (cfg && cfg.fallback)
+    || (primary === AI_MODEL_DEFAULT ? AI_FALLBACK_DEFAULT : '');
+  const msgs = [{ role: 'system', content: system }]
+    .concat(Array.isArray(history) ? history : [])
+    .concat([{ role: 'user', content: user }]);
+  async function run(model) {
+    const apiKey = env.DASHSCOPE_API_KEY;
+    if (!apiKey) return { ok: false, status: 503, error: '服务还没有配置' };
+    const url = env.ASSIST_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+        body: JSON.stringify({
+          model,
+          messages: msgs,
+          temperature: typeof o.temperature === 'number' ? o.temperature : 0.3,
+          max_tokens: maxTokens,
+          enable_thinking: false,
+          stream: true,
+          stream_options: { include_usage: true }
+        }),
+        signal: o.signal || undefined
+      });
+    } catch (e) {
+      return { ok: false, status: 499, error: '已停止', aborted: true };
+    }
+    if (!res.ok) {
+      console.error('ai upstream stream', model, res.status, (await res.text()).slice(0, 300));
+      return { ok: false, status: res.status, error: 'AI 服务暂时不可用' };
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', reply = '', finishReason = '', usage = null;
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buf += dec.decode(chunk.value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line || line.indexOf('data:') !== 0) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
+          let j;
+          try { j = JSON.parse(data); } catch (e) { continue; }
+          if (j && j.usage) usage = j.usage;
+          const ch = j && j.choices && j.choices[0];
+          if (!ch) continue;
+          if (ch.finish_reason) finishReason = String(ch.finish_reason);
+          const d = ch.delta && ch.delta.content;
+          if (d) {
+            const text = String(d);
+            reply += text;
+            if (typeof onDelta === 'function') { try { onDelta(text); } catch (e) { /* ignore */ } }
+          }
+        }
+      }
+    } catch (e) {
+      try { await reader.cancel(); } catch (e2) { /* ignore */ }
+      return { ok: false, status: 499, error: '已停止', aborted: true, reply: reply };
+    }
+    if (!reply) return { ok: false, status: 502, error: 'AI 没有返回内容' };
+    const u = usage || {};
+    return {
+      ok: true,
+      reply,
+      model,
+      pt: Number(u.prompt_tokens) || 0,
+      ct: Number(u.completion_tokens) || 0,
+      finishReason,
+      truncated: finishReason === 'length'
+    };
+  }
+  const out = await run(primary);
+  if (out.ok || out.aborted) return out;
+  const canFallback = fallback && fallback !== primary
+    && (out.status === 400 || out.status === 403 || out.status === 404);
+  if (!canFallback) return out;
+  console.error('ai model fallback stream', primary, fallback, out.status);
+  const second = await run(fallback);
+  if (!second.ok) return out;
+  second.fellBack = true;
+  await logModelEvent(env, key || 'ai', primary, fallback, 'fallback', 'worker', String(out.status));
+  const day = dayInShanghai(Date.now());
+  if (await aiAlertOnce(env, 'model_fallback_' + (key || 'ai'), day)) {
+    await notifyOwnerAi(env, 'AI 模型已自动回退：' + primary + ' → ' + fallback, [
+      '角色：' + (key || 'ai'),
+      '主模型返回：' + out.status,
+      '本次请求已用备用模型完成。',
+      '请到后台确认模型是否下线或改名。'
+    ]);
+  }
+  return second;
+}
+
+/* W118：请求级审计（chat_requests）。默认写入问题与回答（截断），后台可按用户回查；
+   cron 清理 30 天前记录。表未建时静默忽略。 */
+async function logChatRequest(env, rec) {
+  if (!rec || !env || !env.DB) return;
+  try {
+    await env.DB.prepare(
+      'INSERT INTO chat_requests (request_id, user_id, day, created_at, latency_ms, stage, scope, model, fallback_model, '
+      + 'pt, ct, cost_micro, truncated, fell_back, history_msgs, history_chars, history_dropped, history_clipped, '
+      + 'question_chars, reply_chars, question, reply, error_code, error_message, client_aborted, feedback, feedback_text, tools_used) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(
+      String(rec.request_id || ''), String(rec.user_id || ''), String(rec.day || ''), Number(rec.created_at) || Date.now(),
+      Number(rec.latency_ms) || 0, String(rec.stage || ''), String(rec.scope || ''), String(rec.model || ''), String(rec.fallback_model || ''),
+      Number(rec.pt) || 0, Number(rec.ct) || 0, Number(rec.cost_micro) || 0,
+      Number(rec.truncated) ? 1 : 0, Number(rec.fell_back) ? 1 : 0,
+      Number(rec.history_msgs) || 0, Number(rec.history_chars) || 0,
+      Number(rec.history_dropped) || 0, Number(rec.history_clipped) || 0,
+      Number(rec.question_chars) || 0, Number(rec.reply_chars) || 0,
+      String(rec.question || ''), String(rec.reply || ''),
+      String(rec.error_code || ''), String(rec.error_message || ''),
+      Number(rec.client_aborted) ? 1 : 0,
+      String(rec.feedback || ''), String(rec.feedback_text || ''), String(rec.tools_used || '')
+    ).run();
+  } catch (e) {
+    console.error('chat audit failed', e && (e.message || e));
+  }
+}
+
+async function cleanupChatRequests(env, nowMs, days) {
+  const keep = (days || 30) * 86400000;
+  try {
+    const r = await env.DB.prepare('DELETE FROM chat_requests WHERE created_at < ?').bind(nowMs - keep).run();
+    return (r && r.meta && Number(r.meta.changes)) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+/* W118：助手回答点踩/点赞反馈（只允许改自己的请求）。 */
+async function chatFeedback(env, uid, body, cors) {
+  const rid = String((body && body.request_id) || '').trim();
+  const vote = String((body && body.vote) || '').trim().toLowerCase();
+  if (!rid || (vote !== 'up' && vote !== 'down' && vote !== '')) {
+    return json({ ok: false, error: '参数不对' }, 400, cors);
+  }
+  const text = String((body && body.text) || '').trim().slice(0, 300);
+  try {
+    const row = await env.DB.prepare('SELECT request_id FROM chat_requests WHERE request_id = ? AND user_id = ?').bind(rid, uid).first();
+    if (!row) return json({ ok: false, error: '没有找到这条问答' }, 404, cors);
+    await env.DB.prepare('UPDATE chat_requests SET feedback = ?, feedback_text = ? WHERE request_id = ? AND user_id = ?')
+      .bind(vote, text, rid, uid).run();
+    return json({ ok: true, request_id: rid, feedback: vote }, 200, cors);
+  } catch (e) {
+    return json({ ok: false, error: '反馈保存失败，稍后再试' }, 503, cors);
+  }
+}
+
 /* /chat 的依赖在这里注入，对话逻辑和提示词在 src/chat.js、src/prompts.js。 */
 function aiChatTurn(env, uid, body, cors, request) {
   return handleChat(env, uid, body, cors, request, {
@@ -3617,6 +3847,9 @@ function aiChatTurn(env, uid, body, cors, request) {
     aiUsed: aiUsed, aiIpKey: aiIpKey, aiIpOn: aiIpOn, ipDaily: AI_IP_DAILY, aiBudgetOpen: aiBudgetOpen,
     aiReserve: aiReserve, aiRelease: aiRelease, aiSettle: aiSettle, aiBump: aiBump,
     aiAfterSpend: aiAfterSpend, aiCostMicro: aiCostMicro, modelFor: modelFor, aiChat: aiChat,
+    aiChatMsgs: aiChatMsgs, aiChatStream: aiChatStream,
+    runTool: function (name, args, info) { return runChatTool(env, uid, name, args, info); },
+    logChat: function (rec) { return logChatRequest(env, rec); },
     loadFlags: loadFlags, flagOn: flagOn,
     defaultModel: AI_MODEL_DEFAULT, estIn: AI_EST_IN, estOut: AI_EST_OUT
   });
@@ -4994,6 +5227,20 @@ async function adminStats(env, days) {
   /* W78 成本告警：队列 / 并发 / 排队时长 / 今日转写成本（阈值见 成本警告表格_20261219） */
   const todaySec = ((ingestDaily || []).find(r => r.d === dayInShanghai(now)) || {}).secs || 0;
   const ingestCost = await ingestCostSummary(env, ingestAgg, todaySec, cny);
+  const chatAgg = await first(
+    'SELECT COUNT(*) AS n, '
+    + "COALESCE(SUM(CASE WHEN error_code <> '' THEN 1 ELSE 0 END),0) AS errors, "
+    + 'COALESCE(SUM(truncated),0) AS truncated, COALESCE(SUM(fell_back),0) AS fellback, '
+    + "COALESCE(SUM(CASE WHEN feedback = 'down' THEN 1 ELSE 0 END),0) AS down, "
+    + "COALESCE(SUM(CASE WHEN feedback = 'up' THEN 1 ELSE 0 END),0) AS up, "
+    + 'COALESCE(AVG(latency_ms),0) AS latency, COALESCE(SUM(pt),0) AS pt, COALESCE(SUM(ct),0) AS ct, '
+    + 'COALESCE(SUM(cost_micro),0) AS cost, '
+    + "COALESCE(SUM(CASE WHEN tools_used <> '' AND tools_used <> '[]' THEN 1 ELSE 0 END),0) AS tools "
+    + 'FROM chat_requests WHERE created_at >= ?', since);
+  const chatRecent = await all(
+    'SELECT request_id, user_id, created_at, latency_ms, stage, scope, model, fallback_model, pt, ct, truncated, fell_back, '
+    + 'history_dropped, history_clipped, question, reply, error_code, error_message, feedback, tools_used '
+    + 'FROM chat_requests WHERE created_at >= ? ORDER BY created_at DESC LIMIT 30', since);
 
   return {
     ok: true,
@@ -5073,6 +5320,20 @@ async function adminStats(env, days) {
     reading: {
       seconds: Number(readAgg && readAgg.secs) || 0,
       users: Number(readAgg && readAgg.users) || 0
+    },
+    chat: {
+      requests: Number(chatAgg && chatAgg.n) || 0,
+      errors: Number(chatAgg && chatAgg.errors) || 0,
+      truncated: Number(chatAgg && chatAgg.truncated) || 0,
+      fellBack: Number(chatAgg && chatAgg.fellback) || 0,
+      down: Number(chatAgg && chatAgg.down) || 0,
+      up: Number(chatAgg && chatAgg.up) || 0,
+      withTools: Number(chatAgg && chatAgg.tools) || 0,
+      avgLatencyMs: Math.round(Number(chatAgg && chatAgg.latency) || 0),
+      pt: Number(chatAgg && chatAgg.pt) || 0,
+      ct: Number(chatAgg && chatAgg.ct) || 0,
+      costCny: Math.round((Number(chatAgg && chatAgg.cost) || 0) / 1e4) / 100,
+      recent: chatRecent || []
     },
     daily: Object.keys(daily).sort().reverse().map(k => daily[k]),
     cost: {
