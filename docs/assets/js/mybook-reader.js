@@ -200,10 +200,28 @@
     }
     if (dirty) { savePrefs(); syncPressed(); }
   }
-  function onFolLoc(detail) {
-    var frac = typeof detail.fraction === 'number' ? detail.fraction : 0;
-    $('mbProg').textContent = Math.round(clamp(frac, 0, 1) * 100) + '%';
-    savePos(S.meta.id, { cfi: detail.cfi || '', fraction: frac });
+  function onFolLoc(detail, view) {
+    var rawFrac = detail.fraction;
+    var fracOk = typeof rawFrac === 'number' && isFinite(rawFrac);
+    var frac = fracOk ? clamp(rawFrac, 0, 1) : 0;
+    $('mbProg').textContent = Math.round(frac * 100) + '%';
+    var data = { cfi: detail.cfi || '' };
+    if (fracOk) data.fraction = frac;
+    /* 另存「第几节 + 节内位置」：书名 / 假名 / 高亮会改 iframe DOM，CFI 可能失效；
+       节序号 + 节内比例不受 DOM 结构影响，恢复更稳。 */
+    try {
+      var sec = detail.section && typeof detail.section.current === 'number' ? detail.section.current : -1;
+      if (fracOk && sec >= 0 && view && typeof view.getSectionFractions === 'function') {
+        var fr = view.getSectionFractions();
+        var a = sec === 0 ? 0 : (fr[sec] - Number.EPSILON);
+        var b = (fr[sec + 1] != null ? fr[sec + 1] : 1) - Number.EPSILON;
+        if (b > a) {
+          data.sec = sec;
+          data.sub = clamp((rawFrac - a) / (b - a), 0, 1);
+        }
+      }
+    } catch (e) { }
+    savePos(S.meta.id, data);
   }
   function bindBar() {
     var back = $('mbBack');
@@ -299,13 +317,23 @@
     var name = (record && record.name) || meta.fileName || 'book';
     return new File([blob], name, { type: blob.type || '' });
   }
-  /* 扫描版 PDF（无文字层）：提示 + 禁用学习按钮；带文字层时恢复。 */
+  /* 扫描版 PDF（无文字层）：提示 15 秒后自动消失 + 禁用学习按钮；带文字层时恢复。 */
+  var noticeTimer = 0;
+  function hideNotice() {
+    var n = $('mbPdfNotice');
+    if (n) n.hidden = true;
+    noticeTimer = 0;
+  }
   function setScanned(on) {
     document.body.classList.toggle('mb-pdf-scanned', !!on);
     var note = $('mbPdfNotice');
+    if (noticeTimer) { clearTimeout(noticeTimer); noticeTimer = 0; }
     if (note) {
       note.hidden = !on;
-      if (on) note.textContent = T('扫描版 PDF 没有文字层，暂时只能原样阅读。', 'スキャン版 PDF はテキスト層がないため、今はそのまま読むことだけできます。');
+      if (on) {
+        note.textContent = T('扫描版 PDF 没有文字层，暂时只能原样阅读。', 'スキャン版 PDF はテキスト層がないため、今はそのまま読むことだけできます。');
+        noticeTimer = setTimeout(hideNotice, 15000);
+      }
     }
     var sel = '#rcPlay,#rcPrev,#rcNext,#rcStop,#rcTrans,#rcStudy,#rcType,#rcAssist,#rubyMode,#readMode button,.dock-play button,.dock-play select';
     document.querySelectorAll(sel).forEach(function (b) {
@@ -354,14 +382,20 @@
   function startFoliate(file) {
     var pos = posOf(S.meta.id);
     $('mbView').hidden = false;
-    var last = pos.cfi || (typeof pos.fraction === 'number' ? { fraction: pos.fraction } : null);
+    /* 位置恢复顺序：节序号 + 节内比例（最稳）→ 全书 fraction → CFI（DOM 变了可能失效）→ 从头 */
+    var locs = [];
+    if (typeof pos.sec === 'number' && typeof pos.sub === 'number' && isFinite(pos.sub)) {
+      locs.push({ sec: pos.sec, sub: pos.sub });
+    }
+    if (typeof pos.fraction === 'number' && isFinite(pos.fraction)) locs.push({ fraction: pos.fraction });
+    if (pos.cfi) locs.push(pos.cfi);
     setLoading(true, T('正在打开…', '開いています…'));
     import('./mybook-foliate.js').then(function (mod) {
       S.folCss = mod.foliateCss;
       return mod.openBook({
         container: $('mbView'),
         file: file,
-        lastLocation: last,
+        locations: locs,
         css: folCssNow(),
         onRelocate: onFolLoc,
         onToc: function (raw) { setToc(flattenToc(raw)); }

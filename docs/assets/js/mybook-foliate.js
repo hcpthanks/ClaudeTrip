@@ -10,6 +10,7 @@ const THEME = {
   sepia: { bg: '#f4ead5', fg: '#3a2f1b', link: '#8a5a2b' },
   dark: { bg: '#17181b', fg: '#dfe0dc', link: '#d59b5e' },
 }
+function clamp01(n) { const v = Number(n); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0 }
 
 export function foliateCss(prefs) {
   const p = prefs || {}
@@ -341,32 +342,80 @@ function createFoliateSource(view) {
   }
 }
 
-export async function openBook(opts) {
-  const { container, file, lastLocation, css, onRelocate, onToc } = opts
+/* 建一个 foliate-view 并打开 + 恢复位置。失败时清掉这个 view，方便换一种恢复方式重试。 */
+async function mountView(opts, loc) {
+  const { container, file, css, onRelocate } = opts
   const view = document.createElement('foliate-view')
   container.replaceChildren(view)
   const attachPaging = bindPaging(view)
   const source = createFoliateSource(view)
-  const loader = { hasMore: () => source.hasMore(), loadMore: () => source.loadMore() }
-  window.JP_BOOK_LOADER = loader
   view.addEventListener('load', e => {
     const doc = e.detail && e.detail.doc
     attachPaging(doc)
     source.handleLoad(doc, e.detail && e.detail.index)
   })
-  await view.open(await repairEpubZip(file))
-  const book = view.book || {}
-  if (book.transformTarget && book.transformTarget.addEventListener) {
-    book.transformTarget.addEventListener('data', ({ detail }) => {
-      detail.data = Promise.resolve(detail.data).catch(() => '')
+  let stage = 'open'
+  try {
+    await view.open(await repairEpubZip(file))
+    stage = 'init'
+    const book = view.book || {}
+    if (book.transformTarget && book.transformTarget.addEventListener) {
+      book.transformTarget.addEventListener('data', ({ detail }) => {
+        detail.data = Promise.resolve(detail.data).catch(() => '')
+      })
+    }
+    if (view.renderer && view.renderer.setStyles) view.renderer.setStyles(css || '')
+    view.addEventListener('relocate', e => {
+      if (onRelocate) onRelocate(e.detail || {}, view)
     })
+    if (loc && typeof loc.sec === 'number') {
+      const total = (book.sections || []).length
+      const idx = Math.max(0, Math.min(Math.max(0, total - 1), loc.sec | 0))
+      await view.renderer.goTo({ index: idx, anchor: clamp01(loc.sub) })
+    } else {
+      await view.init({ lastLocation: loc || null })
+    }
+    let hasContent = false
+    try {
+      const cs = view.renderer && view.renderer.getContents ? view.renderer.getContents() : []
+      hasContent = (cs || []).some(c => c && c.doc)
+    } catch (_) { }
+    if (!hasContent) throw new Error('EPUB 位置恢复后没有内容')
+    return { view, source, book, attachPaging }
+  } catch (e) {
+    try { view.close() } catch (_) { }
+    try { e.mbStage = stage } catch (_) { }
+    throw e
   }
-  if (view.renderer && view.renderer.setStyles) view.renderer.setStyles(css || '')
-  if (onToc) onToc(Array.isArray(book.toc) ? book.toc : [])
-  view.addEventListener('relocate', e => {
-    if (onRelocate) onRelocate(e.detail || {})
-  })
-  await view.init({ lastLocation: lastLocation || null })
+}
+
+export async function openBook(opts) {
+  const tries = []
+  const locs = Array.isArray(opts.locations) ? opts.locations
+    : [opts.lastLocation, opts.altLocation].filter(Boolean)
+  for (const loc of locs) {
+    if (loc && tries.every(x => JSON.stringify(x) !== JSON.stringify(loc))) tries.push(loc)
+  }
+  tries.push(null)
+  let mounted = null
+  let lastErr = null
+  for (const loc of tries) {
+    try {
+      mounted = await mountView(opts, loc)
+      break
+    } catch (e) {
+      if (e && e.mbStage === 'open') throw e
+      lastErr = e
+      try {
+        if (loc) console.warn('EPUB 位置恢复失败，换一种方式重试', e)
+      } catch (_) { }
+    }
+  }
+  if (!mounted) throw lastErr || new Error('打开失败')
+  const { view, source, book, attachPaging } = mounted
+  const loader = { hasMore: () => source.hasMore(), loadMore: () => source.loadMore() }
+  window.JP_BOOK_LOADER = loader
+  if (opts.onToc) opts.onToc(Array.isArray(book.toc) ? book.toc : [])
   try {
     const contents = view.renderer && view.renderer.getContents ? view.renderer.getContents() : []
     for (const c of contents || []) {

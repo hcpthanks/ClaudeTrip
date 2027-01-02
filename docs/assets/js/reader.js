@@ -18,7 +18,7 @@ function domBlocks() {
     !el.closest('.toolbar') && !el.closest('.jp-btip') && !el.closest('.jp-btip-mask')
     && !el.closest('.ai-panel') && !el.closest('.provenance')
     && !el.closest('.study-panel') && !el.closest('.dock') && !el.closest('.dialog')
-    && !el.closest('.jpv-mask') && !el.closest('.overlay')
+    && !el.closest('.jpv-mask') && !el.closest('.overlay') && !el.closest('.gate')
     && !el.closest('#cnMissing') && !el.closest('#mbView') && !el.closest('#mbPdf') && !el.closest('#mbPdfModel') && !el.closest('#mbToc'));
 }
 /* 内容源适配层（W117）：公共书 / TXT 用默认 DomSource；原格式书接 FoliateSource / PdfSource。
@@ -2980,7 +2980,7 @@ const EXPLAIN = (() => {
 
   const PROMPT_VERSION = 5;
   /* 讲解语言按素材方向：日文书 → 中文讲解，中文书 → 日文讲解；不看界面语言。
-     中文书的阅读页不加载讲解脚本，所以这里实际只需日文书的中文讲解。 */
+     中文书与日文书共用这份脚本，Worker 同样按素材方向决定讲解语言。 */
   function explainLang() {
     return document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'ja' : 'zh';
   }
@@ -3180,6 +3180,7 @@ const EXPLAIN = (() => {
     return ui;
   }
 
+  function T(zh, ja) { return document.documentElement.getAttribute('data-ui-lang') === 'ja' ? ja : zh; }
   function setStatus(s) { if (!ui) initUI(); if (ui && ui.status) ui.status.textContent = s || ''; }
   /* 今日剩余次数：只显示，额度判定在服务端 */
   function paintQuota() {
@@ -3187,8 +3188,8 @@ const EXPLAIN = (() => {
     if (!ui) initUI();
     if (!ui || !ui.quota) return;
     if (!qState) { ui.quota.textContent = ''; return; }
-    ui.quota.textContent = '讲解 ' + qState.explain.used + '/' + qState.explain.limit +
-      ' · 翻译 ' + qState.translate.used + '/' + qState.translate.limit;
+    ui.quota.textContent = T('讲解 ', '解説 ') + qState.explain.used + '/' + qState.explain.limit +
+      T(' · 翻译 ', '・翻訳 ') + qState.translate.used + '/' + qState.translate.limit;
   }
   async function loadQuota() {
     if (!useServer() || !token()) { qState = null; paintQuota(); return; }
@@ -3248,7 +3249,7 @@ const EXPLAIN = (() => {
     paintCopyQ();
     if (needsKey()) {
       paintPlain('这个服务商要 API Key：打开阅读设置里的「连接设置」填写，再点「重试」。\n\n不想配 Key，就点「复制给外部 AI」，贴到任意 AI 网页。');
-      setStatus('缺少 API Key');
+      setStatus(T('缺少 API Key', 'API Key がありません'));
       setRetry(true);
       return;
     }
@@ -3262,7 +3263,7 @@ const EXPLAIN = (() => {
         paintReply(hit);
         lastResult = hit;
         setRetry(false);
-        setStatus('缓存结果');
+        setStatus(T('缓存结果', 'キャッシュ'));
         return;
       }
     }
@@ -3270,7 +3271,7 @@ const EXPLAIN = (() => {
     if (useServer()) {
       if (!token()) {
         paintPlain('本站服务需要先登录。点页面右上角登录，把 ⚙ 里切成「我自己接模型」，或者点「复制给外部 AI」。');
-        setStatus('需要登录');
+        setStatus(T('需要登录', 'ログインが必要です'));
         paintCopyQ();
         return;
       }
@@ -3279,12 +3280,12 @@ const EXPLAIN = (() => {
       ctrl = new AbortController();
       setBusy(true);
       ui.body.textContent = '';
-      setStatus('讲解生成中…');
+      setStatus(T('讲解生成中…', '解説を生成中…'));
       try {
         const res = await fetch(apiBase() + '/explain', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-          body: JSON.stringify({ text: t.sentence, before: t.before, after: t.after, kind: 'sentence', genre: 'book', explainLang: explainLang() }),
+          body: JSON.stringify({ text: t.sentence, before: t.before, after: t.after, kind: 'sentence', genre: 'book', from: document.documentElement.getAttribute('data-reader-lang') === 'zh' ? 'zh' : 'ja', explainLang: explainLang() }),
           signal: ctrl.signal
         });
         const data = await res.json().catch(() => ({}));
@@ -3299,13 +3300,13 @@ const EXPLAIN = (() => {
         if (!data.degraded) cachePut(cacheKey, data.reply);
         if (!data.cached && qState) { qState.explain.used++; paintQuota(); }
         setRetry(!!data.degraded);
-        setStatus(data.degraded ? '降级结果 · 可点「重试」' : (data.cached ? '缓存结果' : '讲解 · 今天还剩 ' + data.remaining + ' 次'));
+        setStatus(data.degraded ? T('降级结果 · 可点「重试」', '簡易結果・「再試行」でやり直せます') : (data.cached ? T('缓存结果', 'キャッシュ') : T('讲解 · 今天还剩 ' + data.remaining + ' 次', '解説・今日はあと ' + data.remaining + ' 回')));
       } catch (e) {
-        if (e && e.name === 'AbortError') { setStatus('已停止'); return; }
+        if (e && e.name === 'AbortError') { setStatus(T('已停止', '停止しました')); return; }
         lastResult = '';
         setRetry(true);
-        paintPlain('讲解失败：' + (e && e.message ? e.message : e));
-        setStatus('失败');
+        paintPlain(T('讲解失败：', '解説に失敗：') + (e && e.message ? e.message : e));
+        setStatus(T('失败', '失敗'));
       } finally {
         if (mine === gen) setBusy(false);
       }
@@ -3317,7 +3318,7 @@ const EXPLAIN = (() => {
     ctrl = new AbortController();
     setBusy(true);
     ui.body.textContent = '';
-    setStatus('连接模型…');
+    setStatus(T('连接模型…', 'モデルに接続中…'));
     let out = '';
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -3340,7 +3341,7 @@ const EXPLAIN = (() => {
         const msg = (await res.text()).slice(0, 300);
         throw new Error('HTTP ' + res.status + ' ' + msg);
       }
-      setStatus('讲解生成中…');
+      setStatus(T('讲解生成中…', '解説を生成中…'));
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -3371,15 +3372,15 @@ const EXPLAIN = (() => {
         cachePut(cacheKey, out);
         lastResult = out;
         setRetry(false);
-        setStatus('完成');
+        setStatus(T('完成', '完了'));
         paintReply(out);
       } else {
         setRetry(true);
-        setStatus('模型没有返回内容，检查模型名是否正确');
+        setStatus(T('模型没有返回内容，检查模型名是否正确', 'モデルの応答が空です。モデル名を確認してください'));
       }
     } catch (e) {
       if (my !== gen) return;
-      if (e.name === 'AbortError') { setStatus('已停止'); return; }
+      if (e.name === 'AbortError') { setStatus(T('已停止', '停止しました')); return; }
       lastResult = '';
       setRetry(true);
       const local = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(base());
@@ -3394,14 +3395,14 @@ const EXPLAIN = (() => {
           '2. 浏览器直连是否被服务商拦截（CORS）：DeepSeek、通义等常见，需要 Worker 反代，或改用「复制给外部 AI」\n' +
           '3. 地址和模型名是否正确：' + base() + ' / ' + model() + '\n' +
           '4. 账户余额是否足够');
-      setStatus('出错了');
+      setStatus(T('出错了', 'エラー'));
     } finally {
       if (my === gen) setBusy(false);
     }
   }
 
   function copyQuestion() {
-    if (!current) { setStatus('先选一句，再复制。'); return; }
+    if (!current) { setStatus(T('先选一句，再复制。', '先に文を選んでからコピーしてください。')); return; }
     copyTextContent(sysPrompt() + '\n\n' + buildPrompt(current), '已复制。贴到任意 AI 网页。');
   }
   function copyTextContent(txt, okMsg) {
@@ -3418,7 +3419,7 @@ const EXPLAIN = (() => {
     ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) { setStatus('复制失败'); }
+    try { document.execCommand('copy'); done(); } catch (e) { setStatus(T('复制失败', 'コピーに失敗しました')); }
     ta.remove();
   }
 
@@ -3570,7 +3571,7 @@ const READER_ZH = (() => {
   }
 
   function allowed(el) {
-    return !el.closest('.provenance, .ai-panel, .toolbar, .study-panel, .dock, .dialog, .jpv-mask');
+    return !el.closest('.provenance, .ai-panel, .toolbar, .study-panel, .dock, .dialog, .jpv-mask, .gate');
   }
   function blocks() { return bookBlocks().filter(allowed); }
   function allDocs() {
@@ -3824,6 +3825,7 @@ const READER_ZH = (() => {
     return out.join('\n');
   }
   function ensureTerms() {
+    if (LANG === 'zh') return Promise.resolve('');   // 中文素材译成日文，不需要日语译名约定
     const had = getTerms();
     if (had) return Promise.resolve(had);
     const texts = blocks().map(b => blockText(b)).filter(Boolean);
@@ -3835,7 +3837,7 @@ const READER_ZH = (() => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
       },
-      body: JSON.stringify({ texts: [sample] })
+      body: JSON.stringify({ texts: [sample], from: LANG })
     }).then(r => r.json().catch(() => ({}))).then(d => {
       if (d && d.ok && d.terms) {
         termsMem = String(d.terms);
@@ -3855,7 +3857,7 @@ const READER_ZH = (() => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + (JP_LS.getItem('jp-token') || '')
       },
-      body: JSON.stringify({ cues: cues, to: 'zh', terms: terms || '', genre: 'book' })
+      body: JSON.stringify({ cues: cues, to: LANG === 'zh' ? 'ja' : 'zh', from: LANG, terms: terms || '', genre: 'book' })
     }).then(r => r.json().catch(() => ({}))).then(d => {
       if (!d || !d.ok) return { ok: false, error: (d && d.error) || '' };
       const got = new Map();
@@ -3945,7 +3947,6 @@ const READER_ZH = (() => {
 
   /* 选中浮动条的「译」：把选中的段落整段译出来 */
   function translateSelection() {
-    if (LANG !== 'ja') return;
     const r = selectionRange();
     if (!r) { msg(T('先选中要译的段落', '訳す段落を選んでください')); return; }
     if (mode === 'off') setMode(lastMode || 'both');
@@ -3953,12 +3954,11 @@ const READER_ZH = (() => {
   }
   /* 控制台「译」没有选区时：只译当前这一段，并把译文层打开 */
   function translateBlock(i) {
-    if (LANG !== 'ja') return;
     if (mode === 'off') setMode(lastMode || 'both');
     translateRange(i, i);
   }
   function translateRange(a, b) {
-    if (LANG !== 'ja' || busy) return;
+    if (busy) return;
     if (!JP_LS.getItem('jp-token')) { msg(T('译文需要先登录', '訳にはログインが必要です')); return; }
     const all = blocks();
     const list = [];
@@ -3973,7 +3973,7 @@ const READER_ZH = (() => {
   }
 
   function translateAround(el) {
-    if (LANG !== 'ja' || busy) return;
+    if (busy) return;
     if (!JP_LS.getItem('jp-token')) { msg(T('译文需要先登录', '訳にはログインが必要です')); return; }
     const list = [];
     blocks().forEach(b => {
@@ -4094,7 +4094,7 @@ const READER_ZH = (() => {
   }
   /* 面板「译这句」：只翻这一句，带当前译名表；缓存命中时不发请求 */
   function translateSentence(sentence, cb) {
-    if (LANG !== 'ja' || !sentence) { if (cb) cb(''); return; }
+    if (!sentence) { if (cb) cb(''); return; }
     const hit = wbGet(sentence);
     if (hit) { if (cb) cb(hit); return; }
     if (busy) { if (cb) cb(''); return; }
@@ -4315,7 +4315,7 @@ const STUDY = (() => {
   function renderTranslation() {
     var s = sentenceAt();
     var total = items.length || 1;
-    var info = (rz() && rz().sentenceInfo && blockEl && isJa)
+    var info = (rz() && rz().sentenceInfo && blockEl)
       ? rz().sentenceInfo(blockEl, s, idx, total)
       : { baseTr: '', tr: '', mine: false, keyText: s, single: total === 1 };
     var disp = info.tr || '';
@@ -4433,7 +4433,7 @@ const STUDY = (() => {
     if (sc) sc.scrollTop = 0;
   }
   function open(t) {
-    if (!isJa || !panel) return;
+    if (!panel) return;
     if (typeof window.closeToolSheet === 'function') window.closeToolSheet();
     if (ui() && ui().anyDialogOpen && ui().anyDialogOpen()) ui().closeDialogs();
     var sel = selectionInfo();
@@ -4654,7 +4654,7 @@ const STUDY = (() => {
     if (rcStudy) {
       var hasToken = false;
       try { hasToken = !!JP_LS.getItem('jp-token'); } catch (e) { }
-      if (!isJa || !hasToken) rcStudy.hidden = true;
+      if (!hasToken) rcStudy.hidden = true;
       else {
         rcStudy.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
         rcStudy.addEventListener('click', onDockStudy);

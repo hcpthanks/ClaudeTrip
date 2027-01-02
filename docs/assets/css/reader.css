@@ -160,8 +160,6 @@ body.tts-preparing .rc-play { animation: ttsPreparing 1s ease-in-out infinite; }
 }
 .read-cluster .rc-study:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .read-cluster .rc-act { font-size: 14px; letter-spacing: .04em; }
-/* 中文书没有 AI 译 / 解，控制台上不显示这两个键 */
-html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcExplain, html[data-reader-lang="zh"] #rcAssist { display: none; }
 /* 三档模式：三个按钮直接排进控制台网格，尺寸和播放键一致（60×44） */
 .read-cluster .rc-mode, .read-cluster .rc-mode .tts-mode { display: contents; }
 .read-cluster .rc-mode button { font-size: 14px; letter-spacing: .04em; }
@@ -1169,9 +1167,6 @@ body.ls-page .tr-line { display: none; }
   .dock, .scrim, .study-panel, .overlay, .dialog, .study-toast { display: none !important; }
 }
 html.jp-limited .dock-study, html.jp-limited .study-panel { display: none !important; }
-html[data-reader-lang="zh"] #rcTrans, html[data-reader-lang="zh"] #rcAssist, html[data-reader-lang="zh"] #rcStudy {
-  display: none !important;
-}
 
 /* W2 核对读音（精读面板句子级按钮）：只显示推荐读法 / 其他读法 / 采用，不显示后台字段 */
 .rc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-2px 0 10px}
