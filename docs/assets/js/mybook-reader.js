@@ -291,6 +291,34 @@
     var name = (record && record.name) || meta.fileName || 'book';
     return new File([blob], name, { type: blob.type || '' });
   }
+  /* 扫描版 PDF（无文字层）：提示 + 禁用学习按钮；带文字层时恢复。 */
+  function setScanned(on) {
+    document.body.classList.toggle('mb-pdf-scanned', !!on);
+    var note = $('mbPdfNotice');
+    if (note) {
+      note.hidden = !on;
+      if (on) note.textContent = T('扫描版 PDF 没有文字层，暂时只能原样阅读。', 'スキャン版 PDF はテキスト層がないため、今はそのまま読むことだけできます。');
+    }
+    var sel = '#rcPlay,#rcPrev,#rcNext,#rcStop,#rcTrans,#rcStudy,#rcType,#rcAssist,#rubyMode,#readMode button,.dock-play button,.dock-play select';
+    document.querySelectorAll(sel).forEach(function (b) {
+      b.disabled = !!on;
+      if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    });
+  }
+  function bindPdfSource(ctrl) {
+    var src = ctrl && ctrl.source;
+    window.JPBookSource = src || null;
+    var scanned = !!(src && src.textLayer === false);
+    setScanned(scanned);
+    if (src) {
+      window.JP_BOOK_LOADER = {
+        hasMore: function () { return src.hasMore(); },
+        loadMore: function () { return src.loadMore(); }
+      };
+    }
+    try { document.dispatchEvent(new CustomEvent('jp-source-change', { detail: { kind: 'open' } })); } catch (e) { }
+    try { if (typeof TTS !== 'undefined' && TTS && TTS.refreshQueue) TTS.refreshQueue(); } catch (e) { }
+  }
   function startPdf(file) {
     var pos = posOf(S.meta.id);
     $('mbPdf').hidden = false;
@@ -308,6 +336,7 @@
       });
     }).then(function (ctrl) {
       S.ctrl = ctrl; S.kind = 'pdf';
+      bindPdfSource(ctrl);
       setLoading(false);
     }).catch(function (e) {
       try { console.error('PDF 打开失败', e); } catch (_) { }
@@ -345,6 +374,11 @@
     });
   }
   function open(meta, store) {
+    if (S.ctrl && S.ctrl.destroy) { try { S.ctrl.destroy(); } catch (e) { } }
+    S.ctrl = null;
+    try { window.JPBookSource = window.JP_DOM_SOURCE || null; } catch (e) { }
+    try { delete window.JP_BOOK_LOADER; } catch (e) { window.JP_BOOK_LOADER = null; }
+    setScanned(false);
     S.meta = meta;
     S.store = store;
     S.prefs = readJson(PREF_KEY);

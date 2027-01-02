@@ -134,7 +134,7 @@ function domBlocks() {
     && !el.closest('.ai-panel') && !el.closest('.provenance')
     && !el.closest('.study-panel') && !el.closest('.dock') && !el.closest('.dialog')
     && !el.closest('.jpv-mask') && !el.closest('.overlay')
-    && !el.closest('#cnMissing') && !el.closest('#mbView') && !el.closest('#mbPdf') && !el.closest('#mbToc'));
+    && !el.closest('#cnMissing') && !el.closest('#mbView') && !el.closest('#mbPdf') && !el.closest('#mbPdfModel') && !el.closest('#mbToc'));
 }
 /* 内容源适配层（W117）：公共书 / TXT 用默认 DomSource；原格式书接 FoliateSource / PdfSource。
    TTS / 精读 / 译文统一经 bookBlocks() 与 activeSource() 取内容，不直接认文档结构。 */
@@ -998,6 +998,13 @@ const TTS = (() => {
   function indexAtViewport() {
     if (!queue.length) buildQueue();
     if (!queue.length) return 0;
+    const sv = activeSource();
+    if (sv && typeof sv.viewportBlock === 'function') {
+      try {
+        const vb = sv.viewportBlock();
+        if (vb) { for (let i = 0; i < queue.length; i++) if (queue[i].el === vb) return i; }
+      } catch (e) { }
+    }
     const ps = bookBlocks();
     let block = null;
     for (const el of ps) {
@@ -1606,7 +1613,10 @@ const TTS = (() => {
     if (srcS && typeof srcS.selectionRange === 'function') {
       try {
         const sr = srcS.selectionRange();
-        if (sr && sr.range) { r = sr.range; selText = String(sr.range.toString() || ''); }
+        if (sr && sr.range) {
+          r = sr.visual || sr.range;
+          selText = String(sr.text != null ? sr.text : (sr.range.toString() || ''));
+        }
       } catch (e) { }
     } else {
       const sel = window.getSelection();
@@ -1776,13 +1786,14 @@ const TTS = (() => {
     return null;
   }
 
-  /* 点句入口：原格式书由内容源把坐标映射成队列下标；公共书 / TXT 仍走 DOM。 */
+  /* 点句入口：原格式书由内容源把坐标映射成队列下标（或模型块里的 Range）；公共书 / TXT 仍走 DOM。 */
   function sourceQueueIndex(x, y) {
     const s = activeSource();
     if (s && typeof s.pointSentence === 'function') {
       try {
         const v = s.pointSentence(x, y);
         if (typeof v === 'number') return v;
+        if (v && v.startContainer) return queueIndexAtRange(v);
       } catch (e) { }
     }
     return queueIndexAtRange(pointRange(x, y));

@@ -6464,6 +6464,10 @@ window.JPStudyUI = (function () {
     return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
   }
   function viewportBlock() {
+    var vsrc = (typeof activeSource === 'function') ? activeSource() : null;
+    if (vsrc && typeof vsrc.viewportBlock === 'function') {
+      try { var vb = vsrc.viewportBlock(); if (vb) return vb; } catch (e) { }
+    }
     var blocks = bookBlocksSafe();
     var i;
     for (i = 0; i < blocks.length; i++) {

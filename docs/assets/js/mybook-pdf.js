@@ -4,6 +4,7 @@
    每页按自己的原始尺寸等比缩放：100% = 每页都适应容器宽度（竖版、横排双页拼版混在一起也能看全）；
    缩放只改显示宽度，横竖朝向不变。只负责显示与翻页/缩放/目录。 */
 import * as pdfjsLib from '../pdf/vendor/pdf.mjs'
+import { createPdfSource } from './mybook-pdf-source.js'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../pdf/vendor/pdf.worker.mjs', import.meta.url).href
 const CMAP_URL = new URL('../pdf/cmaps/', import.meta.url).href
@@ -96,6 +97,10 @@ export async function openPdf(opts) {
     dead: false,
   }
 
+  const source = createPdfSource({
+    pdf, lib: pdfjsLib, container, pages, sizes, st, total,
+  })
+
   /* 单页：每页一行；双页：封面单独一行，之后 (2,3)(4,5)… 两页并排 */
   function buildRows() {
     for (const r of Array.from(inner.querySelectorAll('.mb-pdf-row'))) r.remove()
@@ -163,6 +168,7 @@ export async function openPdf(opts) {
     }
     updateVisible()
     emit()
+    if (source && source.onLayout) { try { source.onLayout() } catch (e) { } }
   }
 
   function currentAnchor() {
@@ -224,6 +230,7 @@ export async function openPdf(opts) {
       }
       if (st.dead || gen !== st.gen) return
       st.rendered.set(i, { gen, page })
+      if (source && source.onPageRendered) { try { source.onPageRendered(i) } catch (e) { } }
     } catch (e) {
       try { console.error('PDF 页渲染失败', i + 1, e) } catch (_) { }
       if (st.dead || gen !== st.gen) return
@@ -340,9 +347,11 @@ export async function openPdf(opts) {
     updateVisible()
   }
   loadOutline()
+  try { await source.init() } catch (e) { }
 
   return {
     kind: 'pdf',
+    source: source,
     getState: () => ({ page: st.current + 1, total, zoom: st.zoom, view: st.view }),
     next: () => goToPage(st.current + 2),
     prev: () => goToPage(st.current),
@@ -380,6 +389,7 @@ export async function openPdf(opts) {
     },
     destroy: () => {
       st.dead = true
+      try { source.destroy() } catch (e) { }
       if (raf) cancelAnimationFrame(raf)
       clearTimeout(resizeTimer)
       container.removeEventListener('scroll', onScroll)
