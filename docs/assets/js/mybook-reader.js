@@ -25,7 +25,7 @@
   function openErr(e) {
     var m = (e && e.message) || '';
     if (/encrypt|DRM|密码/i.test(m)) return T('这本书有加密保护，打不开。', 'この本は暗号化されていて開けません。');
-    if (/Zip|inflate|invalid|corrupt|Offset/i.test(m)) {
+    if (/Zip|inflate|invalid|corrupt|Offset|bounds/i.test(m)) {
       return T('文件读不出来，可能损坏或格式不标准。', 'ファイルを読めません。壊れているか、標準的でない形式かもしれません。');
     }
     return T('打开失败：', '開けませんでした：') + (m || T('未知错误', '不明なエラー'));
