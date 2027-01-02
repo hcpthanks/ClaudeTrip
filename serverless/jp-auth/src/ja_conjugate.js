@@ -60,8 +60,7 @@
     if (kana) {
       var k = kataToHira(String(kana));
       for (var j = 0; j < KANA_GODAN_EXCEPTIONS.length; j++) {
-        var ke = KANA_GODAN_EXCEPTIONS[j];
-        if (k === ke || k.slice(-ke.length) === ke) return true;
+        if (k === KANA_GODAN_EXCEPTIONS[j]) return true;
       }
     }
     return false;

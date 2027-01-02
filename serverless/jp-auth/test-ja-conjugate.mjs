@@ -62,6 +62,23 @@ test('助かる（五段）与 助ける（一段）：分类与全部活用正�
   assert.equal(formOf(b, 'causative_passive'), '助けさせられる');
   assert.equal(formOf(b, 'volitional'), '助けよう');
   assert.equal(formOf(b, 'ba'), '助ければ');
+
+  // 给了读音也不能因为「ける / きる」等后缀误判为五段例外
+  const b2 = J.conjugate('助ける', 'たすける');
+  assert.equal(b2.class, 'ichidan');
+  assert.equal(formOf(b2, 'masu'), '助けます');
+  const b3 = J.conjugate('起きる', 'おきる');
+  assert.equal(b3.class, 'ichidan');
+  assert.equal(formOf(b3, 'masu'), '起きます');
+  const b4 = J.conjugate('届ける', 'とどける');
+  assert.equal(b4.class, 'ichidan');
+  assert.equal(formOf(b4, 'masu'), '届けます');
+  const b5 = J.conjugate('でかける');
+  assert.equal(b5.class, 'ichidan');
+  assert.equal(formOf(b5, 'masu'), 'でかけます');
+  // 纯假名例外词仍按五段
+  assert.equal(J.conjugate('ける').class, 'godan');
+  assert.equal(J.conjugate('かえる').class, 'godan');
 });
 
 test('常见五段 / 一段 / 不规则动词的活用', () => {
@@ -127,6 +144,12 @@ test('runConjugate：自动查读音后生成 见る / 戻る；助かる无需�
   assert.equal(c.class, 'godan');
   assert.equal(formOf(c, 'masu'), '助かります');
   assert.equal(formOf(c, 'ta'), '助かった');
+  const d = runConjugate({ verb: '助ける', reading: 'たすける' });
+  assert.equal(d.ok, true);
+  assert.equal(d.class, 'ichidan');
+  assert.equal(formOf(d, 'masu'), '助けます');
+  assert.equal(formOf(d, 'ta'), '助けた');
+  assert.equal(formOf(d, 'causative_passive'), '助けさせられる');
   const bad = runConjugate({ verb: '' });
   assert.equal(bad.ok, false);
 });
