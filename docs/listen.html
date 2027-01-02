@@ -6453,12 +6453,35 @@ window.JPStudyUI = (function () {
       return r && r.items ? r.items : [];
     } catch (e) { return []; }
   }
+  function pageSource() {
+    return (typeof activeSource === 'function') ? activeSource() : null;
+  }
+  function readBottom() {
+    var d = document.getElementById('dock');
+    if (d) {
+      var dr = d.getBoundingClientRect();
+      if (dr.height > 0 && dr.top > innerHeight * 0.4) return dr.top;
+    }
+    return innerHeight;
+  }
   function blockVisible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    /* PDF 模型块在隐藏容器里，没有布局矩形：看它和当前可见页是不是同一页 */
+    if (el.closest && el.closest('#mbPdfModel')) {
+      var srcP = pageSource();
+      var vp = srcP && typeof srcP.viewportBlock === 'function' ? srcP.viewportBlock() : null;
+      var pg = el.getAttribute && el.getAttribute('data-page');
+      return !!(vp && pg && vp.getAttribute && vp.getAttribute('data-page') === pg);
+    }
     var doc = el.ownerDocument || document;
     var r = el.getBoundingClientRect();
-    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
-    var win = doc.defaultView || window;
-    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+    var h = r.height || 0;
+    var top = 0, bottom = 0;
+    if (doc === document) { top = 80; bottom = readBottom(); }
+    else { var win = doc.defaultView || window; bottom = win.innerHeight || 800; }
+    /* 至少露出半段或 24px，避免只露一条边的段被当成「当前段」 */
+    var vis = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+    return vis >= Math.min(Math.max(h * 0.5, 1), 24);
   }
   function viewportBlock() {
     var vsrc = (typeof activeSource === 'function') ? activeSource() : null;
@@ -6584,6 +6607,13 @@ window.JPStudyUI = (function () {
       if (it && it.text) {
         text = String(it.text);
         blockEl = it.el || findBlockFor(text);
+      }
+    } else if (typeof TTS !== 'undefined' && TTS && TTS.lastItem) {
+      /* 停止播放后仍记得最后点过 / 读过的那句（所在段还在视野里才算当前句） */
+      var li = TTS.lastItem();
+      if (li && li.text && li.el) {
+        var lb = bookBlocksSafe().indexOf(li.el) >= 0 ? li.el : findBlockFor(String(li.text));
+        if (lb && blockVisible(lb)) { text = String(li.text); blockEl = lb; }
       }
     }
     if (!text) {
@@ -6785,6 +6815,8 @@ window.JPStudyUI = (function () {
   }
   window.addEventListener('load', function () { restoreAnchor(true); });
   setTimeout(function () { restoreAnchor(true); }, 140);
+  /* 上传的原格式书异步打开（EPUB / PDF），内容就绪后再试一次「回原处」 */
+  document.addEventListener('jp-source-change', function () { restoreAnchor(); });
 })();
 </script>
 </body>

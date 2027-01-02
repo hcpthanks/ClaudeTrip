@@ -118,7 +118,7 @@ function nearestPreset(v) {
   return FONT_PRESETS.reduce((a, p) => Math.abs(p[0] - v) < Math.abs(a - v) ? p[0] : a, FONT_PRESETS[0][0]);
 }
 let fs = nearestPreset(parseFloat(JP_LS.getItem('jp-fs')) || 19);
-const BOOK_ID = document.body.dataset.book || 'default';
+const BOOK_ID = document.body.dataset.bookId || document.body.dataset.book || 'default';
 const JP_RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JP_BEHAVIOR = JP_RM ? 'auto' : 'smooth';
 function jpTop() { scrollTo({ top: 0, behavior: JP_BEHAVIOR }); }
@@ -854,6 +854,7 @@ const TTS = (() => {
   let queue = [];
   let idx = 0;
   let hlIdx = -1;      // 已高亮的句子下标，-1 表示无
+  let touched = false; // 用户点过 / 读过某句后为 true；停止播放后仍记得最后一句
   // 播放状态由 P（播放器内核）持有：'idle' | 'playing' | 'paused' | 'gap'
   let gen = 0;         // 每次重新发声自增，用于丢弃 cancel 后迟到的回调
   let repDone = 0;     // 当前句已读完的遍数
@@ -1031,6 +1032,7 @@ const TTS = (() => {
   }
 
   function highlight(item) {
+    touched = true;
     const src1 = activeSource();
     if (src1 && typeof src1.highlight === 'function') {
       clearHL();
@@ -1421,6 +1423,7 @@ const TTS = (() => {
   function startFrom(i) {
     if (!queue.length) buildQueue();
     if (!queue.length) return;
+    touched = true;
     cancelGap();
     pendingResumeTarget = null;
     idx = Math.max(0, Math.min(i, queue.length - 1));
@@ -2326,6 +2329,13 @@ const TTS = (() => {
       const q = queue[idx];
       return q ? { text: q.text, el: q.el, start: q.start, end: q.end } : null;
     },
+    /* W117：最后停留的句子（点过 / 读过；停止播放后仍在，用于「练这句 / 助手 / 精读」取当前句） */
+    lastItem() {
+      if (!touched) return null;
+      if (!queue.length) buildQueue();
+      const q = queue[idx];
+      return q ? { text: q.text, el: q.el, start: q.start, end: q.end } : null;
+    },
     togglePanel() { panel.classList.toggle('open'); },
     /* 自动化测试用：把光标移到指定句（不播放） */
     debugGoTo(i) {
@@ -2359,6 +2369,7 @@ const TTS = (() => {
     queue = [];
     clearHL();
     hlIdx = -1;
+    touched = false;
     idx = 0;
     startIdx = null;
     endIdx = null;
@@ -3624,7 +3635,7 @@ window.__JP_SELBAR = true;
    译文元素带 data-no-tts，不进朗读队列、不参与选区。
 */
 const READER_ZH = (() => {
-  const BOOK = document.body.getAttribute('data-book') || location.pathname;
+  const BOOK = (document.body && (document.body.dataset.bookId || document.body.dataset.book)) || location.pathname;
   const MODE_KEY = 'jp-zh-mode';
   const CACHE_KEY = 'jp-book-tr:' + BOOK;
   const MAX = 3000;
@@ -4343,8 +4354,10 @@ const STUDY = (() => {
       } catch (e) { }
     } else {
       var sel = window.getSelection();
-      raw = sel ? String(sel).replace(/\s+/g, ' ').trim() : '';
-      if (raw.length >= 2 && sel && sel.anchorNode && sel.rangeCount && !sel.isCollapsed) range = sel.getRangeAt(0);
+      if (sel && sel.anchorNode && sel.rangeCount && !sel.isCollapsed) {
+        range = sel.getRangeAt(0);
+        raw = rangePlainText(range);   /* 去掉 <rt> 假名 / 拼音，避免把读音带进「练这句」 */
+      }
     }
     if (raw.length < 2 || !range) return null;
     var node = range.startContainer;
@@ -4357,12 +4370,32 @@ const STUDY = (() => {
     if (all.indexOf(p) < 0) return null;
     return { raw: raw, block: p };
   }
+  function readBottom() {
+    var d = document.getElementById('dock');
+    if (d) {
+      var dr = d.getBoundingClientRect();
+      if (dr.height > 0 && dr.top > innerHeight * 0.4) return dr.top;
+    }
+    return innerHeight;
+  }
   function blockVisible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    /* PDF 模型块在隐藏容器里，没有布局矩形：看它和当前可见页是不是同一页 */
+    if (el.closest && el.closest('#mbPdfModel')) {
+      var srcP = sourceNow();
+      var vp = srcP && typeof srcP.viewportBlock === 'function' ? srcP.viewportBlock() : null;
+      var pg = el.getAttribute && el.getAttribute('data-page');
+      return !!(vp && pg && vp.getAttribute && vp.getAttribute('data-page') === pg);
+    }
     var doc = el.ownerDocument || document;
     var r = el.getBoundingClientRect();
-    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
-    var win = doc.defaultView || window;
-    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+    var h = r.height || 0;
+    var top = 0, bottom = 0;
+    if (doc === document) { top = 80; bottom = readBottom(); }
+    else { var win = doc.defaultView || window; bottom = win.innerHeight || 800; }
+    /* 至少露出半段或 24px，避免只露一条边的段被当成「当前段」 */
+    var vis = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+    return vis >= Math.min(Math.max(h * 0.5, 1), 24);
   }
   function viewportBlock() {
     var src = sourceNow();
@@ -4393,6 +4426,13 @@ const STUDY = (() => {
       var its2 = itemsOf(curItem.el);
       var ix2 = sentIdx(its2, curItem.text);
       return { block: curItem.el, items: its2, idx: ix2 >= 0 ? ix2 : 0, sel: null };
+    }
+    /* 停止播放后仍记得最后点过 / 读过的那句（所在段还在视野里才算当前句） */
+    var lastIt = (typeof TTS !== 'undefined' && TTS && TTS.lastItem) ? TTS.lastItem() : null;
+    if (lastIt && lastIt.el && lastIt.text && bookList().indexOf(lastIt.el) >= 0 && blockVisible(lastIt.el)) {
+      var itsL = itemsOf(lastIt.el);
+      var ixL = sentIdx(itsL, lastIt.text);
+      return { block: lastIt.el, items: itsL, idx: ixL >= 0 ? ixL : 0, sel: null };
     }
     var b = viewportBlock();
     var its3 = itemsOf(b);
@@ -4670,15 +4710,16 @@ const STUDY = (() => {
       if (window.__readerAssist && window.__readerAssist.updateHandoff) window.__readerAssist.updateHandoff();
     });
   }
-  function sentenceRef(s) {
+  function sentenceRef(s, blk) {
     try {
-      if (!blockEl || !s) return '';
+      blk = blk || blockEl;
+      if (!blk || !s) return '';
       var slug = SRC.replace(/^\/books\//, '').replace(/^\/cn\//, '').replace(/\/.*$/, '').replace(/\.html$/, '');
       if (!slug) return '';
       var ps = bookList().filter(function (el) { return String(el.tagName || '').toUpperCase() === 'P'; });
-      var pi = ps.indexOf(blockEl);
+      var pi = ps.indexOf(blk);
       if (pi < 0) return '';
-      var plain = blockText(blockEl);
+      var plain = blockText(blk);
       var re = /[^。！？!?]+[。！？!?]+[」』）)\]]?/g;
       var want = norm(s).replace(/[。、，．！？!?.,]/g, '');
       var m, si = -1, k = 0;
@@ -4696,18 +4737,21 @@ const STUDY = (() => {
     return (c.textContent || '').replace(/\s+/g, '');
   }
   function goType() {
-    var s = sentenceAt();
+    var s = '', blk = null;
+    /* 精读面板开着时用面板当前句（可能已用上一句 / 下一句切过）；面板关着就不读旧状态 */
+    if (opened && items.length) { s = sentenceAt(); blk = blockEl; }
     if (!s) {
       var sel = selectionInfo();
-      if (sel) s = sel.raw;
-      else {
-        var t = resolveTarget();
-        s = (t.items && t.items[t.idx] ? t.items[t.idx].text : (t.block ? plainText(t.block) : ''));
-      }
+      if (sel) { s = sel.raw; blk = sel.block; }
+    }
+    if (!s) {
+      var t = resolveTarget();
+      blk = t.block || null;
+      s = (t.items && t.items[t.idx] ? t.items[t.idx].text : (blk ? plainText(blk) : ''));
     }
     if (!s) return;
     var lang = isJa ? 'ja' : 'zh';
-    var ref = sentenceRef(s);
+    var ref = sentenceRef(s, blk);
     location.href = '/typing.html?lang=' + lang + '&text=' + encodeURIComponent(s.slice(0, 300))
       + (ref ? '&ref=' + encodeURIComponent(ref) : '') + '&src=book';
   }
@@ -4781,7 +4825,10 @@ const STUDY = (() => {
       rcTrans.addEventListener('click', onDockTrans);
     }
     var rcType = $('rcType');
-    if (rcType) rcType.addEventListener('click', goType);
+    if (rcType) {
+      rcType.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+      rcType.addEventListener('click', goType);
+    }
     document.addEventListener('jp-local-change', function () {
       if (opened) renderPanel(false);
       var rc = $('rcTrans');
@@ -5148,12 +5195,35 @@ window.STUDY = STUDY;
       return r && r.items ? r.items : [];
     } catch (e) { return []; }
   }
+  function pageSource() {
+    return (typeof activeSource === 'function') ? activeSource() : null;
+  }
+  function readBottom() {
+    var d = document.getElementById('dock');
+    if (d) {
+      var dr = d.getBoundingClientRect();
+      if (dr.height > 0 && dr.top > innerHeight * 0.4) return dr.top;
+    }
+    return innerHeight;
+  }
   function blockVisible(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    /* PDF 模型块在隐藏容器里，没有布局矩形：看它和当前可见页是不是同一页 */
+    if (el.closest && el.closest('#mbPdfModel')) {
+      var srcP = pageSource();
+      var vp = srcP && typeof srcP.viewportBlock === 'function' ? srcP.viewportBlock() : null;
+      var pg = el.getAttribute && el.getAttribute('data-page');
+      return !!(vp && pg && vp.getAttribute && vp.getAttribute('data-page') === pg);
+    }
     var doc = el.ownerDocument || document;
     var r = el.getBoundingClientRect();
-    if (doc === document) return r.bottom > 80 && r.top < innerHeight - 140;
-    var win = doc.defaultView || window;
-    return r.bottom > 0 && r.top < ((win.innerHeight || 800) - 40);
+    var h = r.height || 0;
+    var top = 0, bottom = 0;
+    if (doc === document) { top = 80; bottom = readBottom(); }
+    else { var win = doc.defaultView || window; bottom = win.innerHeight || 800; }
+    /* 至少露出半段或 24px，避免只露一条边的段被当成「当前段」 */
+    var vis = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+    return vis >= Math.min(Math.max(h * 0.5, 1), 24);
   }
   function viewportBlock() {
     var vsrc = (typeof activeSource === 'function') ? activeSource() : null;
@@ -5279,6 +5349,13 @@ window.STUDY = STUDY;
       if (it && it.text) {
         text = String(it.text);
         blockEl = it.el || findBlockFor(text);
+      }
+    } else if (typeof TTS !== 'undefined' && TTS && TTS.lastItem) {
+      /* 停止播放后仍记得最后点过 / 读过的那句（所在段还在视野里才算当前句） */
+      var li = TTS.lastItem();
+      if (li && li.text && li.el) {
+        var lb = bookBlocksSafe().indexOf(li.el) >= 0 ? li.el : findBlockFor(String(li.text));
+        if (lb && blockVisible(lb)) { text = String(li.text); blockEl = lb; }
       }
     }
     if (!text) {
@@ -5480,4 +5557,6 @@ window.STUDY = STUDY;
   }
   window.addEventListener('load', function () { restoreAnchor(true); });
   setTimeout(function () { restoreAnchor(true); }, 140);
+  /* 上传的原格式书异步打开（EPUB / PDF），内容就绪后再试一次「回原处」 */
+  document.addEventListener('jp-source-change', function () { restoreAnchor(); });
 })();

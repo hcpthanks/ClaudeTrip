@@ -725,7 +725,11 @@ if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.
   CNStore.get(id).then(function (book) {
     if (!book) { missing.hidden = false; return; }
     try { document.title = book.title + ' — 读书'; } catch (e) { }
-    document.body.dataset.book = 'cnp:' + book.id;
+    /* data-book 用书名（助手 / 精读展示）；位置记忆 / 译文缓存仍用稳定的 bookId（与旧版 cnp: 键一致） */
+    document.body.dataset.book = book.title || '我的书';
+    document.body.dataset.bookId = 'cnp:' + book.id;
+    document.body.dataset.bookSlug = book.id;
+    if (book.author) document.body.dataset.bookAuthor = book.author;
     document.getElementById('bookStart').textContent = book.title;
     var nk = Math.max(1, Math.round(book.chars / 1000));
     var fmt = (book.format && book.format !== 'txt' ? ' · ' + book.format.toUpperCase() : '');
