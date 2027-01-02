@@ -11,7 +11,7 @@
 <style>
 body { --mb-bg: var(--bg, #fbf9f3); --mb-fg: var(--fg, #1c1a17); --mb-soft: var(--muted, #6b645b); --mb-line: var(--line, #e0d9cc); --mb-card: var(--surface, #ffffff); --mb-accent: var(--accent, #b8433a); }
 html.theme-dark #mbPdf { background: #2a2d33; }
-#mbPageSec[hidden] { display: none !important; }
+body.mb-orig #jpFontRow { display: none !important; }
 
 body.mb-orig .book-back,
 body.mb-orig main > h1,
@@ -493,7 +493,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
           <button type="button" id="rubyBtn" class="on ts-btn" onclick="toggleRuby()" aria-label="显示拼音" aria-pressed="true">拼</button>
         </div>
       </div>
-      <div class="ts-row ts-wide"><label data-zh="字号" data-ja="文字サイズ"></label>
+      <div class="ts-row ts-wide" id="jpFontRow"><label data-zh="字号" data-ja="文字サイズ"></label>
         <div class="fs-group" role="group" data-zh-aria-label="字号" data-ja-aria-label="文字サイズ">
           <button type="button" id="fsBtn0" onclick="setFont(19)" data-zh-title="标准字号 19px" data-ja-title="標準 19px" data-zh-aria-label="标准字号 19 像素" data-ja-aria-label="標準文字サイズ 19 ピクセル">A</button>
           <button type="button" id="fsBtn1" onclick="setFont(22)" data-zh-title="大字号 22px" data-ja-title="大きめ 22px" data-zh-aria-label="大字号 22 像素" data-ja-aria-label="大きめ文字サイズ 22 ピクセル">A+</button>
@@ -504,16 +504,7 @@ if(typeof Array.prototype.findLast!=='function'){Object.defineProperty(Array.pro
         <button type="button" id="themeBtn" class="ts-btn" onclick="toggleTheme()" data-zh-title="深色 / 浅色" data-ja-title="ダーク / ライト" data-zh-aria-label="深色模式" data-ja-aria-label="ダークモード" aria-pressed="false">◐ <span data-zh>深色 / 浅色</span><span data-ja>ダーク / ライト</span></button>
       </div>
     </section>
-    <section class="tsg" id="mbPageSec" hidden>
-      <h4><span data-zh>页面</span><span data-ja>ページ</span></h4>
-      <div class="ts-row ts-wide">
-        <label data-zh="页面视图" data-ja="ページ表示"></label>
-        <div class="fs-group" role="group" data-zh-aria-label="页面视图" data-ja-aria-label="ページ表示">
-          <button type="button" data-mb-cols="1" aria-pressed="false"><span data-zh>单页</span><span data-ja>単ページ</span></button>
-          <button type="button" data-mb-cols="2" aria-pressed="false"><span data-zh>双页</span><span data-ja>見開き</span></button>
-        </div>
-      </div>
-    </section>    <section class="tsg">
+    <section class="tsg">
       <h4><span data-zh>朗读</span><span data-ja>朗読</span></h4>
       <div class="tts-field ts-col tts-wide">
         <label for="ttsVoice" data-zh="语音" data-ja="声"></label>

@@ -9,7 +9,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../pdf/vendor/pdf.worker.mjs',
 const CMAP_URL = new URL('../pdf/cmaps/', import.meta.url).href
 const FONT_DATA_URL = new URL('../pdf/standard_fonts/', import.meta.url).href
 const MIN_ZOOM = 10
-const MAX_ZOOM = 300
+const MAX_ZOOM = 600
 const SIDE_PAD = 12
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)) }

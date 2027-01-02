@@ -56,13 +56,23 @@
     var cs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs'));
     return cs || 19;
   }
+  /* EPUB 自己的字号比例（50%–300%，步进 10%）：和站点统一设置的 3 档字号分开存，
+     页面上只保留页面条一处调整，避免两套控件互相覆盖、卡在 25px 上限。 */
+  function epubPct() {
+    var v = Number(S.prefs.fontPct);
+    if (!(v > 0)) {
+      var old = parseFloat(S.prefs.fontPx) || currentFontPx();
+      v = old > 0 ? Math.round(old / 19 * 100) : 100;
+    }
+    return Math.max(50, Math.min(300, Math.round(v)));
+  }
   function folPrefs() {
-    return Object.assign({}, S.prefs, { dark: isDark(), fontPx: currentFontPx() });
+    return Object.assign({}, S.prefs, { dark: isDark(), fontPct: epubPct() });
   }
   function folCssNow() { return S.folCss ? S.folCss(folPrefs()) : ''; }
   function syncFontLbl() {
     var lbl = $('mbFontLbl');
-    if (lbl) lbl.textContent = Math.round(currentFontPx() / 19 * 100) + '%';
+    if (lbl) lbl.textContent = epubPct() + '%';
   }
   function syncPressed() {
     var p = S.prefs;
@@ -83,16 +93,10 @@
   }
   /* 底栏（dock）高度 → 给 #mbView / #mbPdf 让出空间 */
   function stepFont(dir) {
-    var sizes = [19, 22, 25];
-    var cur = currentFontPx();
-    var i = 0;
-    for (var k = 0; k < sizes.length; k++) if (Math.abs(sizes[k] - cur) < Math.abs(sizes[i] - cur)) i = k;
-    i = Math.max(0, Math.min(sizes.length - 1, i + (dir > 0 ? 1 : -1)));
-    if (typeof setFont === 'function') setFont(sizes[i]);
-    else {
-      try { (window.JP_LS || localStorage).setItem('jp-fs', String(sizes[i])); } catch (e) { }
-      syncFontLbl(); restyleFoliate();
-    }
+    S.prefs.fontPct = Math.max(50, Math.min(300, epubPct() + (dir > 0 ? 10 : -10)));
+    savePrefs();
+    syncFontLbl();
+    restyleFoliate();
   }
   function syncDock() {
     var d = $('dock');
@@ -228,7 +232,6 @@
     $('mbPrev').addEventListener('click', function () { step(-1); });
     $('mbNext').addEventListener('click', function () { step(1); });
     document.addEventListener('jp-theme-change', restyleFoliate);
-    document.addEventListener('jp-font-change', function () { syncFontLbl(); restyleFoliate(); });
     $('mbFontOut').addEventListener('click', function () { stepFont(-1); });
     $('mbFontIn').addEventListener('click', function () { stepFont(1); });
     document.querySelectorAll('[data-mb-cols-bar]').forEach(function (b) {
@@ -325,8 +328,6 @@
     }).then(function (ctrl) {
       S.ctrl = ctrl; S.kind = 'foliate';
       if (ctrl.setColumns) ctrl.setColumns(S.prefs.cols || '2');
-      var psec = $('mbPageSec');
-      if (psec) psec.hidden = false;
       var ebar = $('mbEpubBar');
       if (ebar) ebar.hidden = false;
       syncPressed();
@@ -348,8 +349,7 @@
     $('mbBar').hidden = false;
     $('mbBookTitle').textContent = meta.title || '';
     $('mbProg').textContent = '…';
-    var psec0 = $('mbPageSec');
-    if (psec0) psec0.hidden = isPdf;
+    if (!S.prefs.fontPct) S.prefs.fontPct = epubPct();
     var ebar0 = $('mbEpubBar');
     if (ebar0) ebar0.hidden = isPdf;
     syncFontLbl();

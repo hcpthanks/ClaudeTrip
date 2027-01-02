@@ -14,7 +14,9 @@ const THEME = {
 export function foliateCss(prefs) {
   const p = prefs || {}
   const fontPx = parseFloat(p.fontPx)
-  const font = fontPx > 0 ? Math.round(Math.max(70, Math.min(140, fontPx / 19 * 100))) : (FONT_PCT[p.font] || FONT_PCT.normal)
+  const rawPct = Number(p.fontPct) > 0 ? Number(p.fontPct)
+    : (fontPx > 0 ? Math.round(fontPx / 19 * 100) : (FONT_PCT[p.font] || FONT_PCT.normal))
+  const font = Math.round(Math.max(30, Math.min(500, rawPct)))
   const lh = LINE_HEIGHT[p.lh] || LINE_HEIGHT.normal
   const th = p.dark ? THEME.dark : (THEME[p.theme] || THEME.light)
   return `
@@ -77,10 +79,70 @@ export async function repairEpubZip(file) {
   return new File([buf], file.name || 'book.epub', { type: file.type || 'application/epub+zip' })
 }
 
+/* 翻页手势：滚轮 / 触控板上下滑、左右方向键 / PageUp/PageDown、手机左右划。
+   foliate 的 paginator 默认只响应它自己的翻页按钮和点击边缘，滚轮在 iframe 里没有反应；
+   事件分别挂在 foliate-view 和各节 iframe 的 doc 上（iframe 内滚轮不会冒泡到父页）。 */
+function bindPaging(view) {
+  let acc = 0, last = 0, touchX = 0, touchY = 0, touching = false
+  function turn(dir) {
+    const now = Date.now()
+    if (now - last < 240) return
+    last = now
+    try {
+      const p = dir > 0 ? view.next() : view.prev()
+      if (p && p.catch) p.catch(() => { })
+    } catch (e) { }
+  }
+  function onWheel(e) {
+    if (e.ctrlKey || e.metaKey) return
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+    if (!d) return
+    e.preventDefault()
+    if (Date.now() - last > 420) acc = 0
+    acc += d
+    if (Math.abs(acc) >= 40) { const dir = acc > 0 ? 1 : -1; acc = 0; turn(dir) }
+  }
+  function onKey(e) {
+    const tag = e.target && e.target.tagName || ''
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); turn(1) }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); turn(-1) }
+  }
+  function onTouchStart(e) {
+    if (!e.touches || e.touches.length !== 1) { touching = false; return }
+    touching = true; touchX = e.touches[0].clientX; touchY = e.touches[0].clientY
+  }
+  function onTouchEnd(e) {
+    if (!touching || !e.changedTouches || !e.changedTouches.length) return
+    touching = false
+    const dx = e.changedTouches[0].clientX - touchX
+    const dy = e.changedTouches[0].clientY - touchY
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.2) return
+    const sel = (e.target && e.target.ownerDocument && e.target.ownerDocument.getSelection)
+      ? String(e.target.ownerDocument.getSelection()) : ''
+    if (sel.trim()) return
+    turn(dx < 0 ? 1 : -1)
+  }
+  const seen = new WeakSet()
+  function attach(doc) {
+    if (!doc || seen.has(doc)) return
+    seen.add(doc)
+    doc.addEventListener('wheel', onWheel, { passive: false })
+    doc.addEventListener('keydown', onKey)
+    doc.addEventListener('touchstart', onTouchStart, { passive: true })
+    doc.addEventListener('touchend', onTouchEnd, { passive: true })
+  }
+  view.addEventListener('wheel', onWheel, { passive: false })
+  view.addEventListener('keydown', onKey)
+  return attach
+}
+
 export async function openBook(opts) {
   const { container, file, lastLocation, css, onRelocate, onToc } = opts
   const view = document.createElement('foliate-view')
   container.replaceChildren(view)
+  const attachPaging = bindPaging(view)
+  view.addEventListener('load', e => attachPaging(e.detail && e.detail.doc))
   await view.open(await repairEpubZip(file))
   const book = view.book || {}
   if (book.transformTarget && book.transformTarget.addEventListener) {
@@ -94,6 +156,10 @@ export async function openBook(opts) {
     if (onRelocate) onRelocate(e.detail || {})
   })
   await view.init({ lastLocation: lastLocation || null })
+  try {
+    const contents = view.renderer && view.renderer.getContents ? view.renderer.getContents() : []
+    for (const c of contents || []) if (c && c.doc) attachPaging(c.doc)
+  } catch (e) { }
   return {
     kind: 'foliate',
     next: () => view.next(),
